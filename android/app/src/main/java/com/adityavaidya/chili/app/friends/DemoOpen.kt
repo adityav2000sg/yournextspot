@@ -24,6 +24,7 @@ object DemoOpen {
             "tab" -> push(Route.Tab); "tabperson" -> TabStore.people.firstOrNull()?.let { push(com.adityavaidya.chili.app.money.TabPersonPage(it.key)) }
             "chat", "chatplan", "chatafter", "chattyping" -> { if (name != "chat") { Chats.demoFlags.add(name.removePrefix("chat")); Chats.demoAgain() }; f.firstOrNull { it.id == "f-priya" }?.let { push(Route.Chat(it)) } }
             "crewchat", "crewdoor" -> { if (name == "crewdoor") { Chats.demoFlags.add("door"); Chats.demoAgain() }; push(Route.Chat(crewFriend("demo-crew", "Thursday dinner lot"))) }
+            "chats", "chatsold", "chatold" -> { if (name != "chats") { Chats.demoFlags.add("old"); Chats.demoAgain() }; if (name == "chatold") f.firstOrNull { it.id == "f-mei" }?.let { push(Route.Chat(it)) } else push(com.adityavaidya.chili.app.chats.ChatsPage) }
             "chatempty" -> f.firstOrNull { it.id == "f-arjun" }?.let { push(Route.Chat(it)) }
             "money" -> push(com.adityavaidya.chili.app.money.MoneyPage)
             "sharein", "shareone" -> com.adityavaidya.chili.app.chats.ShareIn.seedDemo(name == "shareone")

@@ -121,7 +121,7 @@ fun ReceiptButton(country: String, people: Int, shared: Boolean, modifier: Modif
     }
     Choice(choosing, { choosing = false }, L("Add the receipt"), L("Scanning flattens it best. A photo you took earlier, or a screenshot, works too."),
         listOf(DialogButton(L("Scan it now")) { scan() }, DialogButton(L("Choose from Photos")) { pick() }, DialogButton(L("Cancel"), ButtonKind.Cancel)))
-    Choice(failed, { failed = false }, L("We couldn't read that one"), L("Curled paper and flash glare are the usual culprits. Lay it flat on the table, turn the flash off and fill the frame."),
+    Choice(failed, { failed = false }, L("We couldn't read that one"), L("Lay the receipt flat, turn the flash off and fill the frame."),
         listOf(DialogButton(L("Try again")) { choosing = true }, DialogButton(L("Just enter the total")) { type() }, DialogButton(L("Cancel"), ButtonKind.Cancel)))
     val d = draft; var last by remember { mutableStateOf(d) }; if (d != null) last = d
     Sheet(d != null, { draft = null }, hold = d != null && (d.changed || !d.read.typed)) { last?.let { box -> ReceiptSheet(box, people, shared, tint) { res ->
@@ -186,7 +186,7 @@ private fun ColumnScope.ReceiptSheet(d: ReceiptDraft, people: Int, shared: Boole
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(sf("exclamationmark.triangle.fill"), null, Modifier.size(20.dp), tint = Theme.amberText); Text(t, style = Typo.headline, color = Theme.amberText) }
                 Text(s, style = Typo.secondary, color = Ember.ink2); if (fix) Text(L("Add what's missing"), Modifier.pressable(action = add).padding(vertical = 4.dp), style = Typo.headline, color = tint) } }
             when {
-                check is Check.Good && unsure == 0 -> note("checkmark.seal.fill", L("Adds up. Nice clean receipt."), Theme.green)
+                check is Check.Good && unsure == 0 -> note("checkmark.seal.fill", L("The receipt adds up."), Theme.green)
                 check is Check.Short -> wrong(L("Something's missing"), L("The lines add up to %@, the receipt says %@. A line may be bent out of view or faded.", Money.exact(cur, check.have), Money.exact(cur, check.want)), true)
                 check is Check.Over -> wrong(L("Doesn't add up"), L("The lines come to %@, more than the %@ printed. A price was probably misread. Check the highlighted ones.", Money.exact(cur, check.have), Money.exact(cur, check.want)), false)
                 unsure > 0 -> note("eye.fill", L("%lld lines were hard to read. Give them a quick look.", unsure), Theme.amberText)

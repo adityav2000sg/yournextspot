@@ -49,6 +49,7 @@ object FriendsSetup {
         Destinations.show<com.adityavaidya.chili.app.money.TabPersonPage> { com.adityavaidya.chili.app.money.TabPersonView(it.key) }
         Destinations.show<com.adityavaidya.chili.app.money.MoneyPage> { com.adityavaidya.chili.app.money.MoneyView() }
         Destinations.show<Route.Chat> { com.adityavaidya.chili.app.chats.ChatView(it.friend) }
+        Destinations.show<com.adityavaidya.chili.app.chats.ChatsPage> { com.adityavaidya.chili.app.chats.ChatsView() }
         Chats.offerFace = com.adityavaidya.chili.app.chats.ShareRowFaces::offer; Chats.forgetFace = com.adityavaidya.chili.app.chats.ShareRowFaces::forget
         com.adityavaidya.chili.app.spots.SpotsParts.faces = { com.adityavaidya.chili.app.outings.VisitFaces(it) }
         com.adityavaidya.chili.app.place.TableBooking.info = { p -> PlaceInfoStore.info(p).let { it?.website to it?.phone } }
@@ -56,6 +57,7 @@ object FriendsSetup {
         Links.chatHeaders = ChatCountry::headers
         com.adityavaidya.chili.app.place.PlaceDoors.send = { com.adityavaidya.chili.app.chats.ChatStage.sending = it }
         FriendsParts.all.add(FriendsPart({ TabStore.people.isNotEmpty() }, { TabStore.load() }) { com.adityavaidya.chili.app.money.TabRow() })
+        FriendsParts.all.add(0, FriendsPart({ com.adityavaidya.chili.app.past.PastLinks.open.isNotEmpty() }, { com.adityavaidya.chili.app.past.PastLinks.load(true) }) { com.adityavaidya.chili.app.past.PastVisitsRow() })
         OutingStore.reveal = com.adityavaidya.chili.app.outings.Reveal::offer
         Links.followsDrop = Follows::drop
         Links.followsLoadRequests = { Follows.loadRequests() }
@@ -81,7 +83,7 @@ fun FriendsView() {
     val friends = Store.friends; val signedIn = Session.signedIn || AppConfig.demo
     val followsMore = Follows.on && (Session.user?.followingCount ?: 0) > friends.size
     LaunchedEffect(friends.map { it.id }) { Chats.load(); FriendProfiles.loadAll(friends) }
-    LaunchedEffect(signedIn) { if (signedIn) { Links.activityLoad(); Links.followsLoadRequests(); Social.refresh() } }
+    LaunchedEffect(signedIn) { if (signedIn) { Links.activityLoad(); Links.followsLoadRequests(); Social.refresh(); com.adityavaidya.chili.app.past.PastLinks.load() } }
     FriendsLinks(stack)
     val invite = rememberInvite()
     val margin = Modifier.padding(horizontal = Theme.margin.dp)
@@ -101,7 +103,9 @@ fun FriendsView() {
                     FitText(L("Friends"), TypoStep.Large.style, Modifier.weight(1f).semantics { heading() }, Ember.ink, 0.6f)
                     if (signedIn) { ActivityButton(); IconCircle("plus", L("Add friends"), size = 44.dp, ember = true) { adding = true } }
                 }
-                if (!signedIn) { FriendsEmpty(L("Eating's better with friends"), L("Sign in to swap spots with friends."), margin.padding(top = 24.dp), button = L("Sign in")) { profile = true }; return@Column }
+                if (!signedIn) { FriendsEmpty(L("Add your friends"), L("Sign in to swap spots with friends."), margin.padding(top = 24.dp), button = L("Sign in")) { profile = true }; return@Column }
+                // Chats first: one row, always in the same place. What's said is behind it, not on people's own rows.
+                if (Chats.isOn && (friends.isNotEmpty() || Chats.crews.isNotEmpty())) com.adityavaidya.chili.app.chats.ChatsRow(margin.padding(top = 12.dp))
                 UsernameCard(margin.padding(top = 24.dp))
                 if (Store.incoming.isNotEmpty() || Store.outgoing.isNotEmpty() || Follows.asking.isNotEmpty()) RequestsCard(margin.padding(top = 24.dp)) { stack.push(Route.Person(it)) }
                 when {

@@ -147,7 +147,7 @@ fun MoneyView() {
                     if (showAll) Countries(d, p, allCountries) { allCountries = !allCountries }
                     // Averaged, so three cheap coffees don't count against one big dinner. One spot isn't a comparison.
                     val best = perSpot(mine).filter { Store.verdictOrNever(it.place) == Rating.Obsessed }.sortedWith(compareBy<SpotSum> { it.each }.thenBy { it.name }).take(3)
-                    if (best.size > 1) Section(L("Best value")) { Text(L("Obsessed, and the least it cost you."), Modifier.padding(top = 4.dp), style = Typo.subheadline, color = Ember.ink2); best.forEachIndexed { i, r -> key(r.place.id) { row(r.place, null, Money.format(pot.symbol, r.each), i == best.size - 1) } } }
+                    if (best.size > 1) Section(L("Best value")) { Text(L("The cheapest place you rated Obsessed."), Modifier.padding(top = 4.dp), style = Typo.subheadline, color = Ember.ink2); best.forEachIndexed { i, r -> key(r.place.id) { row(r.place, null, Money.format(pot.symbol, r.each), i == best.size - 1) } } }
                 }
                 val t = FXRates.table; val credit = t?.credit
                 if (showAll && credit != null) Text(t.updatedAt?.let { L("%@, updated %@", credit, DayText.text(it, "dMMM")) } ?: credit, Modifier.padding(top = 16.dp).then(t.creditUrl?.let { u -> Modifier.clickable(rememberPress(), null) { Leave.web(c, u) } } ?: Modifier), style = Typo.footnote, color = Ember.ink2)
@@ -206,7 +206,7 @@ private fun Total(pot: MoneyData.Pot, mine: List<MoneyData.Spend>, p: Period, to
                 }
             } } }
             parts.firstOrNull { it.first.id == lit }?.let { (x, v) -> val name = PeriodWords.full(x, p); val much = Money.format(pot.symbol, v)
-                Text(if (bar != null) "$name: $much" else if (x.days.by == Period.By.Month) L("%@ did the damage: %@.", name, much) else L("money.peak", name, much), style = Typo.subheadline, color = Ember.ink2) }
+                Text(if (bar != null) "$name: $much" else if (x.days.by == Period.By.Month) L("You spent the most in %@: %@.", name, much) else L("money.peak", name, much), style = Typo.subheadline, color = Ember.ink2) }
         }
     }
 }
@@ -293,7 +293,7 @@ fun MoneyEntryCard(modifier: Modifier = Modifier) {
             }
         } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (months[peak] > 0) L("%@ did the damage: %@.", PeriodWords.month(LocalDate.of(year, peak + 1, 1)), Money.format(sym, months[peak])) else "", Modifier.weight(1f).alignByBaseline(), style = scaled(15f, FontWeight.Normal, 1.8f), color = Ember.ink2)
+            Text(if (months[peak] > 0) L("You spent the most in %@: %@.", PeriodWords.month(LocalDate.of(year, peak + 1, 1)), Money.format(sym, months[peak])) else "", Modifier.weight(1f).alignByBaseline(), style = scaled(15f, FontWeight.Normal, 1.8f), color = Ember.ink2)
             TextLink(L("See all"), Modifier.alignByBaseline()) { pages.push(MoneyPage) }
         }
     }

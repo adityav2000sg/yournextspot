@@ -55,15 +55,43 @@ fun OnYourPlate(modifier: Modifier = Modifier, onRate: () -> Unit, onAll: () -> 
 @Composable
 fun ColumnScope.WaitingAllView(onRate: () -> Unit) {
     val close = LocalDismiss.current; val items = WaitingInbox.items()
-    SheetBar(L("Waiting on you"), close)
+    SheetBar("", close)
     // Pulled down: friends' tags, your visits (something logged on another phone answers a row) and the calendar.
     PullToRefresh({ OutingStore.load(); Store.refresh(); WaitingInbox.scan() }, Modifier.weight(1f).fillMaxWidth()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp, vertical = 16.dp).navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 8.dp, bottom = 48.dp).navigationBarsPadding()) {
             if (items.isEmpty()) Column(Modifier.fillMaxWidth().padding(top = 48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                 Icon(sf("checkmark.circle.fill"), null, Modifier.size(38.dp), tint = Ember.kicker); Text(L("All caught up"), style = TypoStep.Section.style, color = Ember.ink)
-            } else WaitingList(items, opensSpots = false, present = { go -> close(); Store.scope.launch { delay(450); go() } }, onRate = onRate)
+            } else WaitingParts(items, { go -> close(); Store.scope.launch { delay(450); go() } }, onRate)
         }
     }
+}
+
+/** People, this week, your past, and around you: each under its own heading, and only while there's something in it. `leave`: the other screen opens from the app's root, so this one gets out of the way first. */
+@Composable
+private fun WaitingParts(items: List<WaitingItem>, leave: (() -> Unit) -> Unit, onRate: () -> Unit) = Column(Modifier.fillMaxWidth().animateContentSize(Weight.settle()), Arrangement.spacedBy(32.dp)) {
+    Text(L("Waiting on you"), Modifier.semantics { heading() }, style = TypoStep.Large.style, color = Ember.ink)
+    fun part(k: Kind) = when (k) { is Kind.Invite, is Kind.Request, is Kind.Who -> 0; is Kind.Rate, is Kind.Unnamed -> 1; is Kind.Past, is Kind.Imports -> 2; is Kind.Trip -> 3 }
+    val titles = listOf(L("People"), L("This week"), L("Your past"), L("Around you"))
+    titles.forEachIndexed { n, t ->
+        val mine = items.filter { part(it.kind) == n }; val rows = mine.filter { it.kind !is Kind.Past }; val past = mine.firstNotNullOfOrNull { (it.kind as? Kind.Past)?.past }
+        if (mine.isNotEmpty()) key(n) { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            EmberTitle(t)
+            if (past != null) PastDays(past, leave)
+            if (rows.isNotEmpty()) WaitingList(rows, opensSpots = false, present = leave, onRate = onRate)
+        } }
+    }
+}
+
+/** Four of the days themselves, how many there are, and one way in. */
+@Composable
+private fun PastDays(p: WaitingInbox.Past, leave: (() -> Unit) -> Unit) = Column(Modifier.padding(top = 8.dp), Arrangement.spacedBy(16.dp)) {
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, Arrangement.spacedBy(8.dp)) { p.days.take(4).forEach { (d, kind) -> com.adityavaidya.chili.app.past.DayTile(d, kind, Modifier.weight(1f)) } }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(pastTitle(p), style = TypoStep.Title.style, color = Ember.ink)
+        Text(pastLine(p), style = Typo.subheadline, color = Ember.ink2)
+        p.source?.let { Text(it, style = Typo.subheadline, color = Ember.ink2) }
+    }
+    EmberButton(L("Check past visits")) { leave { AppRouter.openCalendar = true } }
 }
 
 @Composable
@@ -133,6 +161,7 @@ private fun WaitingRow(item: WaitingItem, opensSpots: Boolean, present: (() -> U
         is Kind.Imports -> ({ present(onRate) })
         is Kind.Trip -> ({ present { Social.showTrip = true } })
         is Kind.Unnamed -> ({ present { WaitingInbox.openUnnamed(k.log) } })
+        is Kind.Past -> ({ present { AppRouter.openCalendar = true } })
         else -> null
     }
     val about: @Composable (Modifier) -> Unit = { m ->
@@ -141,6 +170,8 @@ private fun WaitingRow(item: WaitingItem, opensSpots: Boolean, present: (() -> U
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                 Text(title(k), style = Typo.headline, color = Ember.ink, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 Crossfade(subtitle(item, stage), animationSpec = Weight.fade(), label = "line") { Text(it, style = Typo.subheadline, color = Ember.ink2, maxLines = if (large) 3 else 2, overflow = TextOverflow.Ellipsis) }
+                // Where Chili got the idea that you were there, while it's still a question.
+                if (stage == Stage.Ask && k is Kind.Rate) (k.bookings.firstOrNull()?.source ?: if (k.stayed) L("From your location: you stayed a while") else null)?.let { Text(it, style = Typo.subheadline, color = Ember.ink2) }
             }
         }
     }
@@ -191,7 +222,11 @@ private fun title(k: Kind) = when (k) {
     is Kind.Imports -> L("%lld imported spots to rate", k.places.size)
     is Kind.Trip -> L("In %@?", k.trip.city)
     is Kind.Unnamed -> L("Which place was it?")
+    is Kind.Past -> pastTitle(k.past)
 }
+
+private fun pastTitle(p: WaitingInbox.Past) = L("%lld past visits found in your calendar", p.days.size)
+private fun pastLine(p: WaitingInbox.Past) = L("The oldest is from %@", Days.say(p.days.last().first, "MMMMyyyy"))
 
 private fun subtitle(item: WaitingItem, stage: Stage): String {
     val k = item.kind
@@ -207,6 +242,7 @@ private fun subtitle(item: WaitingItem, stage: Stage): String {
         is Kind.Imports -> L("One tap each and they're on your map")
         is Kind.Trip -> L("%lld spots your friends love here", k.trip.places.size)
         is Kind.Unnamed -> L("%@, %@", k.log.rating.word, DayText.whenWords(k.log.date))
+        is Kind.Past -> pastLine(k.past)
     }
 }
 
@@ -221,5 +257,6 @@ private fun Thumb(k: Kind) {
         is Kind.Imports -> k.places.firstOrNull()?.let { photo(it) }
         is Kind.Trip -> k.trip.places.firstOrNull()?.let { photo(it.place.place) }
         is Kind.Unnamed -> RatingMark(k.log.rating, 56.dp)
+        is Kind.Past -> com.adityavaidya.chili.app.past.DayLeaf(k.past.days[0].first)
     }
 }

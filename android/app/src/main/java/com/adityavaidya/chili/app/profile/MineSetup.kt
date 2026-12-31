@@ -36,6 +36,7 @@ import com.adityavaidya.chili.app.trips.TripMaker
 import com.adityavaidya.chili.app.trips.TripPlanView
 import com.adityavaidya.chili.app.trips.TripPlans
 import com.adityavaidya.chili.app.trips.place
+import com.adityavaidya.chili.app.trips.words
 import com.adityavaidya.chili.app.trips.TripDesk
 import com.adityavaidya.chili.app.trips.TripOrder
 import com.adityavaidya.chili.app.year.*
@@ -113,7 +114,7 @@ object MineSetup {
         BuiltTrips.changedInChats = { id, now -> ChatTrips.changed(id, now) }
         ChatTrips.plan = { id -> BuiltTrips.all.firstOrNull { it.id == id && it.cancelled == null }?.let(::forChat) }
         TripParts.canSend = { Chats.isOn && Chats.partners.isNotEmpty() }
-        TripParts.sendSheet = { t, show, close -> com.adityavaidya.chili.app.chats.SendTripSheet(show, forChat(t), t.id, close) }
+        TripParts.sendSheet = { t, show, close -> com.adityavaidya.chili.app.chats.SendTripSheet(show, forChat(t), t.id, t.words(), close) }
         TripParts.addedByFriends = { com.adityavaidya.chili.app.chats.TripAddedByFriends(it.id) }
         LookBackRows.all = YearRows.all; PassportExtras.over = { YearVideoSheet(YearRows.video.value, com.adityavaidya.chili.core.Facts.thisYear) { YearRows.video.value = false } }
         Slots.storyShare = { url, text, title -> StoryShareSheet(url, text, title) }
@@ -135,7 +136,8 @@ object MineSetup {
         Slots.critics = { CriticsCard() }
         CalendarWatch.start(); Links.calendarSweep = { CalendarWatch.sweep() }
         // Waiting on you asks about the last week only; what's older waits in Your past.
-        WaitingInbox.bookings = { val now = Instant.now(); CalendarWatch.unlogged.filter { it.at < now && it.at > now.minusSeconds(7 * 86_400) }.map { WaitingInbox.Booking(it.id, it.place, it.at, it.title.orEmpty()) } }
+        WaitingInbox.bookings = { val now = Instant.now(); CalendarWatch.unlogged.filter { it.at < now && it.at > now.minusSeconds(7 * 86_400) }.map { WaitingInbox.Booking(it.id, it.place, it.at, it.title.orEmpty(), if (it.id.startsWith("table-")) L("You booked it in Chili") else L("From your calendar")) } }
+        WaitingInbox.past = { val old = Instant.now().minusSeconds(7 * 86_400); com.adityavaidya.chili.app.past.CalendarFind.all(CalendarWatch.unlogged.filter { it.date <= old }).flatMap { it.bookings }.sortedByDescending { it.date }.takeIf { it.isNotEmpty() }?.let { l -> WaitingInbox.Past(l.map { it.day to it.place.experience }, L("From your calendar")) } }
         fun real(b: WaitingInbox.Booking) = CalendarWatch.unlogged.firstOrNull { it.id == b.id }
         WaitingInbox.hideBooking = { real(it)?.let(CalendarWatch::hide) }; WaitingInbox.bookingDone = { real(it)?.let(CalendarWatch::finished) }; WaitingInbox.scan = { CalendarWatch.scan() }
         ProfileParts.setupNote = { val n = CalendarWatch.unlogged.count { it.at < Instant.now() }; if (n > 0) L("%lld to log", n) else null }

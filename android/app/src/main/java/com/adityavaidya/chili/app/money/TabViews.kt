@@ -41,7 +41,7 @@ data class TabPersonPage(val key: String) : Page
 @Composable
 fun TabRow() {
     val pages = LocalPages.current; val s = TabStore.sums.firstOrNull()
-    Box(Modifier.rowPress { pages.push(Route.Tab) }) { PlainRowLabel(L("The tab"), if (s == null) (if (TabStore.unsettled.isEmpty()) L("Everyone's square") else L("What's left from shared bills")) else if (s.amount > 0) L("%@ is coming back to you", s.words) else L("You owe %@", s.words)) }
+    Box(Modifier.rowPress { pages.push(Route.Tab) }) { PlainRowLabel(L("The tab"), if (s == null) (if (TabStore.unsettled.isEmpty()) L("Everyone is settled up") else L("What's left from shared bills")) else if (s.amount > 0) L("%@ is coming back to you", s.words) else L("You owe %@", s.words)) }
 }
 
 @Composable
@@ -54,10 +54,10 @@ fun TabPage() {
         if (t.people.isEmpty()) { item { Text(if (t.loaded) L("Nothing on the tab. Say who paid on a shared bill and what's left adds up here.") else L("Adding it up…"), style = Typo.body, color = Ember.ink2) }; return@ListPage }
         item { Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
             val sums = t.sums
-            if (sums.isEmpty()) Text(if (t.unsettled.isEmpty()) L("Everyone's square.") else L("It evens out."), style = TypoStep.Title.style, color = Ember.ink)
+            if (sums.isEmpty()) Text(if (t.unsettled.isEmpty()) L("Everyone is settled up.") else L("Nobody owes anything overall."), style = TypoStep.Title.style, color = Ember.ink)
             sums.forEach { s -> FitText(s.words, TypoStep.Hero.style, color = Ember.ink, minScale = 0.5f); Text(if (s.amount > 0) L("is coming back to you.") else L("is yours to pay."), style = TypoStep.Section.style, color = Ember.ink) }
         } }
-        listOf(null to t.unsettled.filter { !it.youOwe }, L("You owe") to t.unsettled.filter { it.youOwe }, L("All square") to t.people.filter { it.square }).forEach { (title, people) ->
+        listOf(null to t.unsettled.filter { !it.youOwe }, L("You owe") to t.unsettled.filter { it.youOwe }, L("Settled up") to t.people.filter { it.square }).forEach { (title, people) ->
             if (people.isNotEmpty()) item { Column(Modifier.padding(top = 32.dp), Arrangement.spacedBy(12.dp)) {
                 if (title != null) EmberTitle(title)
                 Column(Modifier.fillMaxWidth().plate(corner(Corner.card))) { people.forEachIndexed { i, p ->
@@ -115,7 +115,7 @@ fun TabPersonView(key: String, bar: @Composable () -> Unit = { PageBar(TabStore.
                 else if (p.claimed) EmberButton(L("It arrived"), enabled = !busy) { settle(p) }
                 else {
                     link?.let { url -> EmberButton(L("Send %@ the tab", p.first), enabled = !busy) { Leave.share(c, L("What's left from our last few bills") + "\n" + url); TabStore.used(key) } }
-                    QuietButton(if (p.owesYou) L("%@ has paid", p.first) else L("We're square"), enabled = !busy) { settle(p) }
+                    QuietButton(if (p.owesYou) L("%@ has paid", p.first) else L("Mark as settled"), enabled = !busy) { settle(p) }
                 }
             } }
             if (done.isNotEmpty()) item { Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(12.dp)) { EmberTitle(L("Settled")); TabBills(done, p.first) } }
@@ -178,7 +178,7 @@ fun BillTabRows(outing: Outing) {
             Hairline(Modifier.padding(start = 16.dp))
             Row(Modifier.rowPress { if (TabStore.opens(p.key)) showing = p.key else { asked = p.key; ask = ProAsk.tab(TabStore.freeName) } }.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Text(L("Your tab with %@", p.first), Modifier.weight(1f), style = Typo.body, color = Ember.ink)
-                Text(p.totals.firstOrNull()?.words ?: L("All square"), style = Typo.headline, color = Ember.ink, maxLines = 1)
+                Text(p.totals.firstOrNull()?.words ?: L("Settled up"), style = Typo.headline, color = Ember.ink, maxLines = 1)
                 EmberChevron()
             }
         }
@@ -247,7 +247,7 @@ private fun ColumnScope.TripTabView(title: String, ids: List<String>) {
             val r = got
             if (r == null) { if (failed) LoadFailedRow(title = L("Couldn't add it up.")) { load(false) } else WaitingHere(Modifier.padding(top = 64.dp)) } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (r.payments.isEmpty()) L("Everyone's square.") else if (r.payments.size == 1) L("One payment and it's settled.") else L("%lld payments and it's settled.", r.payments.size), style = TypoStep.Title.style, color = Ember.ink)
+                Text(if (r.payments.isEmpty()) L("Everyone is settled up.") else if (r.payments.size == 1) L("One payment and it's settled.") else L("%lld payments and it's settled.", r.payments.size), style = TypoStep.Title.style, color = Ember.ink)
                 if (r.bills < ids.size) Text(L("Bills that don't say who paid aren't in it."), style = Typo.body, color = Ember.ink2)
             }
             if (r.payments.isNotEmpty()) {

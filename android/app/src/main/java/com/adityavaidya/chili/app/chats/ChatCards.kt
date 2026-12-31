@@ -310,7 +310,7 @@ private fun BillPlate(title: String, line: String, content: @Composable () -> Un
 
 /** Opens your visit to put the bill on it, then looks again: the visit saves on its own, and the sums follow it. */
 private fun addBill(v: Visit, id: String) {
-    PlaceDoors.edit(v)
+    com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(v.place, editing = v, splitting = true))
     Store.scope.launch { delay(2500); while (com.adityavaidya.chili.kit.SomethingOpen.now) delay(500); for (n in 0 until 3) { delay(2000); OutingStore.get(id); TabStore.load(); if (OutingStore.byId[id]?.bill != null) return@launch } }
 }
 

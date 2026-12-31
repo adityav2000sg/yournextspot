@@ -709,6 +709,16 @@ object Chats {
         crews[id]?.let { return if (it.joined) Friend(id, it.name) else null }
         return if (canChat?.contains(id) == true) Store.friends.firstOrNull { it.id == id } else null
     }
+    /** Every chat with something in it, newest first. */
+    val talks: List<Friend> get() = rows.values.sortedByDescending { it.last.createdAt }.map { r -> crews[r.friend.id]?.let { Friend(r.friend.id, it.name) } ?: Store.friends.firstOrNull { it.id == r.friend.id } ?: r.friend }
+    /** What you haven't read, without the ones you've muted. */
+    val unreadCount: Int get() { val quiet = Store.friends.filter { it.muted == true }.map { it.id }.toSet() + crews.filter { it.value.muted }.keys; return rows.values.filter { it.friend.id !in quiet }.sumOf { it.unread } }
+    /** Friends and crews you could write to and haven't. */
+    val fresh: List<Friend> get() = (Store.friends.filter { rows[it.id] == null && canChat?.contains(it.id) != false } + crews.filter { rows[it.key] == null }.map { Friend(it.key, it.value.name) }).sortedBy { FirstName.fold(it.name) }
+    /** Friends whose Chili can't show a chat. Nobody until the server has said. */
+    val without: List<Friend> get() { val can = canChat ?: return emptyList(); return Store.friends.filter { rows[it.id] == null && it.id !in can }.sortedBy { FirstName.fold(it.name) } }
+    /** Whether this friend can be written to. Not known counts as yes: the server has the last word. */
+    fun reaches(f: Friend): Boolean = rooms[f.id]?.canChat ?: canChat?.contains(f.id) ?: true
     /** Everyone and every crew a place can go to in Chili: whoever you talk to most lately first, then by name. */
     val partners: List<Friend> get() = (Store.friends.filter { canChat?.contains(it.id) == true } + crews.filter { it.value.joined }.map { Friend(it.key, it.value.name) })
         .sortedWith(compareByDescending<Friend> { rows[it.id]?.last?.createdAt ?: Instant.EPOCH }.thenBy { FirstName.fold(it.name) })
@@ -764,13 +774,13 @@ object Chats {
         refresh(chat.id)
     }
 
-    // MARK: Demo. "plan": a day is picked; "after": it was last night; "typing"; "door": you haven't joined the crew's chat.
+    // MARK: Demo. "plan": a day is picked; "after": it was last night; "typing"; "door": you haven't joined the crew's chat; "old": Mei's Chili is too old for chats.
 
     val demoFlags = mutableSetOf<String>()
     fun demoAgain() { rooms = emptyMap(); rows = emptyMap(); crews = emptyMap(); seedDemo() }
     private fun seedDemo() {
         if (rooms.isNotEmpty() || Store.friends.isEmpty()) return
-        canChat = setOf("f-priya", "f-arjun", "f-mei")
+        val old = "old" in demoFlags; canChat = if (old) setOf("f-priya", "f-arjun") else setOf("f-priya", "f-arjun", "f-mei")
         val place = DemoSpots.place("atlas-bar"); val after = "after" in demoFlags; val planned = after || "plan" in demoFlags; val now = Instant.now()
         val night = LocalDate.now().plusDays(if (after) -1 else 2)
         val card = ChatCard("demo-card", place.id, place, "https://www.instagram.com/reel/abc/", if (planned) ChatDay.key(night) else null, if (planned) "20:00" else null, if (planned) listOf("f-priya", me) else listOf("f-priya"))
@@ -780,7 +790,7 @@ object Chats {
             if (planned) listOf(m("d3", true, ChatMessage.Kind.Want, 40), m("d4", true, ChatMessage.Kind.Text, 39, "Only if you're buying the first round"), m("d5", false, ChatMessage.Kind.Day, 30)) else emptyList()
         val last = said.last()
         // Nobody has written to Arjun and Mei yet: an empty chat, as the server would answer.
-        rooms = mapOf("f-priya" to Room(1, true, said, mapOf(card.id to card), more = false), "f-arjun" to Room(1, true, emptyList(), more = false), "f-mei" to Room(1, true, emptyList(), more = false))
+        rooms = mapOf("f-priya" to Room(1, true, said, mapOf(card.id to card), more = false), "f-arjun" to Room(1, true, emptyList(), more = false), "f-mei" to Room(1, !old, emptyList(), more = false))
         rows = mapOf("f-priya" to Row(Friend("f-priya", "Priya"), if (planned) 0 else 2, Last(last.mine, kind = last.kind, text = last.text, createdAt = last.createdAt, placeName = place.name)))
         seen = mapOf("f-priya" to ChatSeen("typing" in demoFlags, now, if (planned) now else null))
         seedCrew(); count()

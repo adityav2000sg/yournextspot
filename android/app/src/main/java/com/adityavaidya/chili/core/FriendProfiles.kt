@@ -179,11 +179,11 @@ object TasteMatch {
     const val threshold = 3
     data class Verdict(val name: String, val line: String)
     fun verdict(a: Int): Verdict = when {
-        a >= 90 -> Verdict(L("Taste twins"), L("You'd share a tasting menu without a fight."))
-        a >= 75 -> Verdict(L("Same wavelength"), L("You can order for each other and nobody sulks."))
-        a >= 60 -> Verdict(L("Mostly aligned"), L("Agree on dinner, debate dessert."))
-        a >= 40 -> Verdict(L("Agree to disagree"), L("Split the starters. Argue about the mains."))
-        else -> Verdict(L("Opposites attract"), L("One of you is wrong. Dinner will settle it."))
+        a >= 90 -> Verdict(L("Very similar taste"), L("You like almost all the same places."))
+        a >= 75 -> Verdict(L("Similar taste"), L("You like most of the same places."))
+        a >= 60 -> Verdict(L("Fairly similar taste"), L("You agree more often than not."))
+        a >= 40 -> Verdict(L("Mixed taste"), L("You agree about half the time."))
+        else -> Verdict(L("Different taste"), L("You usually like different places."))
     }
     private val prefs get() = ChiliApp.instance.getSharedPreferences("chili.defaults", 0)
     private const val key = "tasteMatch.counted"

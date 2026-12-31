@@ -109,6 +109,8 @@ fun ChatView(friend: Friend) {
     fun name(id: String?): String = if (!isCrew) first else id?.let { Chats.face(it, person) }?.let { FirstName.of(it.name) } ?: L("Someone")
     val seen = Chats.seen[friend.id]; val writing = if (seen == null) null else if (isCrew) seen.typers.takeIf { it.isNotEmpty() }?.let { l -> Outing.list(l.map { name(it) }) } else if (seen.typing) first else null
     val scroll = rememberScrollState(Int.MAX_VALUE); val d = LocalDensity.current; val focus = LocalFocusManager.current
+    // The room between the bar and the box, so a chat with one thing in it fills the page.
+    var tall by remember { mutableIntStateOf(0) }
 
     HideTabBar()
     DisposableEffect(friend.id) {
@@ -179,7 +181,7 @@ fun ChatView(friend: Friend) {
     Column(Modifier.fillMaxSize().background(Theme.ground).imePadding()) {
         PageBar(person.name, center = {
             Row(Modifier.clickable(rememberPress(), null) { pages.push(friend.crewId?.let { Route.Crew(it) } ?: Route.Person(person)) }.heightIn(min = 44.dp).semantics(mergeDescendants = true) { contentDescription = person.name; onClick(if (isCrew) L("Opens the crew") else L("Opens %@'s Passport", first), null) }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                ChatFace(person, 32.dp); Text(person.name, style = Typo.headline, color = Ember.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ChatFace(person, 32.dp); Text(person.name, style = Typo.headline, color = Ember.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)); EmberChevron()
             }
         }) {
             TapMenu(buildList {
@@ -189,17 +191,19 @@ fun ChatView(friend: Friend) {
                     add(MenuItem(L("Who's in the chat"), "person.2") { desk.people = true })
                     add(MenuItem(if (crew.muted) L("Unmute") else L("Mute"), if (crew.muted) "bell" else "bell.slash") { Store.scope.launch { Chats.mute(person, !crew.muted) } })
                 }
-                add(MenuItem(L("Read receipts"), "eye", checked = Chats.receipts) { Store.scope.launch { Chats.changeReceipts(!Chats.receipts) } })
-                add(MenuItem(if (isCrew) L("Report crew") else L("Report"), "flag") { desk.reporting = true })
-                if (!isCrew) add(MenuItem(L("Block"), "hand.raised", destructive = true) { desk.blocking = true }) else if (crew?.joined == true) add(MenuItem(L("Leave the chat"), "rectangle.portrait.and.arrow.right", destructive = true) { desk.leaving = true })
+                if (!isCrew) add(MenuItem(L("Report or block"), "flag", more = listOf(MenuItem(L("Report"), "flag") { desk.reporting = true }, MenuItem(L("Block"), "hand.raised", destructive = true) { desk.blocking = true })))
+                else add(MenuItem(L("Report crew"), "flag") { desk.reporting = true })
+                if (isCrew && crew?.joined == true) add(MenuItem(L("Leave the chat"), "rectangle.portrait.and.arrow.right", destructive = true) { desk.leaving = true })
             }, L("More for %@", person.name)) { IconCircleLabel("ellipsis", 44.dp) }
         }
         if (started && !isCrew) ChatTabLine(person)
-        Box(Modifier.weight(1f)) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Theme.margin.dp, vertical = 16.dp), Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f).onSizeChanged { tall = it.height }) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).heightIn(min = with(d) { tall.toDp() }).padding(horizontal = Theme.margin.dp, vertical = 16.dp), Arrangement.spacedBy(12.dp)) {
                 if (outside) CrewChatDoor(person)
                 else if (started) {
                     if (room?.more == true) Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), Alignment.Center) { TextLink(L("Earlier"), chevron = false) { scope.launch { desk.above = true; if (!Chats.older(friend.id)) desk.above = false } } }
+                    // The whole chat is here: it opens with who it's with, and what's said sits by the box however little it is.
+                    else { ChatStart(person); Spacer(Modifier.weight(1f)) }
                     entries.forEach { e -> key(e.id) { Box(Modifier.fillMaxWidth().onGloballyPositioned { desk.places[e.id] = it }) { DisposableEffect(e.id) { onDispose { desk.places.remove(e.id) } }
                         val shown: @Composable () -> Unit = { when (val w = e.show) {
                             is ChatWhat.Day -> Small("${Ago.alone(w.at)}, ${DayText.time(w.at)}")
@@ -231,16 +235,8 @@ fun ChatView(friend: Friend) {
                     } }
                 } else if (room == null && failed) LoadFailedRow(Modifier.padding(top = 24.dp), L("Couldn't load this chat.")) { Chats.refresh(friend.id) }
                 else if (room == null && Chats.isOn) WaitingHere(Modifier.heightIn(min = 200.dp))
-                else Column(Modifier.fillMaxWidth().padding(top = 24.dp), Arrangement.spacedBy(16.dp)) {
-                    if (canChat) {
-                        Text(L("Start with a place"), style = TypoStep.Title.style, color = Ember.ink)
-                        Text(if (isCrew) L("Send the crew somewhere you want to go, ask them where to eat, or just write below. Only people who've joined the chat see it.") else L("Send %@ somewhere you want to go, or just write below. It stays here, between you two.", first), style = Typo.body, color = Ember.ink2)
-                        EmberButton(L("Choose a place"), Modifier.padding(top = 4.dp)) { desk.picking = true }
-                    } else {
-                        Text(L("%@ can't get chats yet", first), style = TypoStep.Title.style, color = Ember.ink)
-                        Text(L("Their Chili may need an update, or chats aren't open in their country yet. For now, open any place and send it as a link."), style = Typo.body, color = Ember.ink2)
-                    }
-                }
+                else if (canChat) { ChatStart(person); Spacer(Modifier.height(8.dp)); ChatFirstPlaces(person) { desk.picking = true } }
+                else ReachThem(person, Modifier.padding(top = 8.dp))
             }
             androidx.compose.animation.AnimatedVisibility(started && !desk.atEnd, Modifier.align(Alignment.BottomEnd).padding(end = Theme.margin.dp, bottom = 12.dp), enter = fadeIn(Weight.fade()), exit = fadeOut(Weight.fade())) { Box {
                 IconCircle("arrow.down", if (desk.below > 0) L("New messages below") else L("Go to the newest"), size = 44.dp, overImagery = true) { desk.toEnd() }

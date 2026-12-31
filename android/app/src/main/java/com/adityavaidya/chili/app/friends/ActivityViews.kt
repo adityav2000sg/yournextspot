@@ -196,6 +196,9 @@ fun FriendFeedView() {
         } catch (e: CancellationException) { throw e } catch (_: Exception) { failed = true } finally { loading = false }
     }
     LaunchedEffect(Unit) { if (cursor == null) more() }
+    // Somebody left or joined your friends while this is open: the server knows who's in it now.
+    val circle = Store.friends.map { it.id }.toSet(); val first = remember { mutableStateOf(circle) }
+    LaunchedEffect(circle) { if (first.value != circle) { first.value = circle; if (Follows.on) more(fresh = true) } }
     ListPage(if (Follows.on) L("People you follow") else L("From your friends"), refresh = { Store.pullFriends(); if (Follows.on) more(fresh = true) }) {
         itemsIndexed(rows, key = { _, v -> v.id }) { i, v ->
             val been = Store.visited(v.place); val on = v.place in Store.wantToGo; val name = FirstName.of(v.friend.name)

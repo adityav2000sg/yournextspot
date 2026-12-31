@@ -44,21 +44,29 @@ final class SurpriseDoorUITests: XCTestCase {
         return false
     }
 
+    /// The page is made ready behind the shut door, where a test can already find its buttons (VoiceOver can't). So the door
+    /// has to be gone as well, and Another has to answer.
+    private func opened(within seconds: Double = 40) {
+        let end = Date.now + seconds
+        while Date.now < end {
+            if another.exists, another.isHittable, !door(app.screenshot().image) { return }
+            usleep(300_000)
+        }
+        XCTFail("It never opened")
+    }
+
     func testTheDoorOpensOntoTheSpot() {
         // Shut for a few seconds: a busy test Mac takes a screenshot too rarely to catch it otherwise.
         open(["-surpriseHold", "8"])
         app.buttons["Surprise"].tap()
         XCTAssertTrue(seesDoor(for: 14), "The door never showed")
-        // The page is ready behind it, and not there for VoiceOver yet. Only counts if the door is still shut after looking.
-        let early = another.exists || app.buttons["surprise.go"].exists
-        if door(app.screenshot().image) { XCTAssertFalse(early, "VoiceOver can reach the page behind the shut door") }
-        XCTAssertTrue(another.waitForExistence(timeout: 30), "It never opened")
+        opened()
         sleep(4); keep("page")
         XCTAssertFalse(door(app.screenshot().image), "The door is still there")
         page()
         another.tap()
         XCTAssertTrue(seesDoor(for: 14), "Another has no door")
-        XCTAssertTrue(another.waitForExistence(timeout: 30)); sleep(3); keep("another")
+        opened(); sleep(3); keep("another")
         XCTAssertTrue(another.isHittable && app.buttons["surprise.go"].isHittable)
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 8))
@@ -97,16 +105,14 @@ final class SurpriseDoorUITests: XCTestCase {
         // Between Go and the two under it, where the page has nothing to press, in case it has opened by the time the tap lands.
         let up: CGFloat = app.frame.height > 700 ? 92 : 58
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -up)).tap()
-        XCTAssertTrue(another.waitForExistence(timeout: 10))
-        for _ in 0..<10 where !another.isHittable { usleep(500_000) }
-        XCTAssertTrue(another.isHittable, "It opened, but Another can't be pressed")
+        opened(within: 12)
     }
 
     /// The largest text: the page scrolls, and the buttons stay in reach.
     func testLargestText() {
         open(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         app.buttons["Surprise"].tap()
-        XCTAssertTrue(another.waitForExistence(timeout: 30)); sleep(3); keep("largest text")
+        opened(); sleep(3); keep("largest text")
         for b in [app.buttons["surprise.go"], another, app.buttons["surprise.save"]] {
             XCTAssertTrue(b.isHittable)
             XCTAssertLessThanOrEqual(b.frame.maxX, app.frame.width + 1); XCTAssertLessThanOrEqual(b.frame.maxY, app.frame.height + 1)

@@ -518,6 +518,28 @@ final class SharedVisitUITests: XCTestCase {
         }
     }
 
+    /// A total typed under what a friend's share already is: the split says it doesn't add up, nothing can be saved until it
+    /// does, and the total typed is the one that's saved. (Build 78 showed a tick, and saved the old amount.)
+    func testATotalUnderAShareIsNeverSavedQuietly() {
+        log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        let id = invites(ben).compactMap { $0["id"] as? String }.first!
+        log(ben, Self.cafe, verdict: 4, with: [ana.name], tag: [], joining: id)
+        editBill(as: ana, "Tanjong Beans")
+        type("1225", into: app.textFields["cost"])
+        type("372.83", into: app.textFields["share.You"])
+        type("852.17", into: app.textFields["share." + ben.name])
+        type("120.50", into: app.textFields["cost"])
+        XCTAssertTrue(says("The shares come to").firstMatch.waitForExistence(timeout: 5), "It doesn't say the shares are more than the bill")
+        XCTAssertFalse(app.buttons["Save changes"].isEnabled, "A split that doesn't add up can be saved")
+        XCTAssertEqual(app.textFields["cost"].value as? String, "120.50")
+        shot("a total under a share")
+        type("80.25", into: app.textFields["share." + ben.name])
+        XCTAssertEqual(share("You"), "40.25")
+        app.buttons["Save changes"].tapWhenReady()
+        until("the bill") { self.outings(self.ben).first?["bill"] is [String: Any] }
+        for p in [ana!, ben!] { XCTAssertEqual((outings(p).first?["bill"] as? [String: Any])?["total"] as? Double, 120.5, "\(p.first)'s copy") }
+    }
+
     /// Ben changes the split: what Ana spent follows, on the visit, on the place's page and on the server, without her saving
     /// anything. Ben's own part is his too. An amount she typed herself, never from a bill, stays hers.
     func testAFriendsNewSplitIsWhatYouSpent() {

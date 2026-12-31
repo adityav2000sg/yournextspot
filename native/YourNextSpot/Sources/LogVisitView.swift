@@ -263,7 +263,10 @@ struct LogVisitView: View {
             if totalLeads, total == nil { return nil }
             values = typed.map { $0 ?? 0 }
             let sum = values.compactMap { $0 }.reduce(0, +)
-            if sum > 0 {
+            // A total typed under what somebody's share already is stays as typed, and the split says it doesn't add up. The
+            // shares' own sum was saved over it without a word: 120.50 typed, and Owen still owed 852.17.
+            let near = splitDigits == 0 ? 1.0 : 0.01 * Double(max(1, values.count))
+            if sum > 0, !totalLeads || total.map({ abs($0.value - sum) <= near }) ?? true {
                 total = (billSymbol, (sum * 100).rounded() / 100)
             }
         case .percent:
@@ -701,7 +704,7 @@ struct LogVisitView: View {
         d.costIsTable = costIsTable; d.tableSize = tableSize; d.costSymbol = costSymbol
         d.receiptTable = receiptTable; d.receiptPeople = receiptPeople; d.receiptEven = receiptEven
         d.splitMode = splitMode; d.splitValues = splitValues; d.splitTyped = splitTyped; d.gaveWay = Array(gaveWay)
-        d.splitWhole = splitWhole; d.splitNames = splitNames; d.notInBill = notInBill; d.putIn = putIn
+        d.splitWhole = splitWhole; d.totalLeads = totalLeads; d.splitNames = splitNames; d.notInBill = notInBill; d.putIn = putIn
         d.openedBill = openedBill; d.tableBill = tableBill; d.tableCost = tableCost; d.ownCost = ownCost
         d.shareShown = shareShown; d.hadBill = hadBill
         return (d, photos)
@@ -763,7 +766,7 @@ struct LogVisitView: View {
     }
 
     private func putSplit(_ d: FormDraft) {
-        splitMode = d.splitMode; splitWhole = d.splitWhole
+        splitMode = d.splitMode; splitWhole = d.splitWhole; totalLeads = d.totalLeads ?? false
         splitTyped = d.splitTyped; gaveWay = Set(d.gaveWay); splitValues = d.splitValues
     }
 

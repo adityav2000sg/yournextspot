@@ -800,6 +800,8 @@ struct FullMapView: View {
         }
         .padding(.top, 4).padding(.bottom, 8)
         .frame(maxWidth: .infinity)
+        // The title is on the page's own colour, as on Home, up behind the status bar; the filters under it float on the map.
+        .background(alignment: .top) { MapHead(solid: 148).offset(y: -100) }
     }
 
     private var map: some View {

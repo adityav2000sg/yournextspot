@@ -24,6 +24,8 @@ struct HomeHero: View {
     @State private var picked = false
     /// What the map is showing, by name. Not observed here: a new name must never draw the map again.
     @State private var named = MapName()
+    /// The name as it is: two lines when it's long, or in large text.
+    @State private var nameTall = Self.nameHeight
     /// The name's line over the search bar, and what it adds to the top of the map: the map is that much taller, so the pins keep
     /// the room they had.
     static let nameHeight: CGFloat = 36
@@ -84,15 +86,17 @@ struct HomeHero: View {
     /// What the camera was last set for, as one word to compare.
     private func seen(_ few: [Place], _ city: String, _ fitted: Bool, _ width: CGFloat, _ top: CGFloat) -> String {
         let on = fitted ? few.map(\.id).joined(separator: "|") : city + "|" + String(where_.nearby == true) + "|" + String(few.count)
-        return on + "|" + String(Int(width)) + "|" + String(Int(top))
+        // Moved about half a kilometre: the map comes along.
+        let me = where_.nearby == true ? where_.here.map { "\(Int(($0.latitude * 200).rounded()))," + "\(Int(($0.longitude * 200).rounded()))" } ?? "" : ""
+        return me + "|" + on + "|" + String(Int(width)) + "|" + String(Int(top))
     }
 
     /// Many spots, all in one part of a city: framed on them (and on you, when you're there), or they'd sit in a corner
     /// under the buttons. Spread wider than the city's own frame, it's the city.
     private static func many(_ spots: [CLLocationCoordinate2D], _ city: MKCoordinateRegion, _ size: CGSize, _ clear: CGRect) -> MKMapRect {
-        // The city's frame in the map's own shape, as the map would show it.
+        // The city's frame in the map's own shape, its middle in the middle of the clear part and not under the filters.
         let r = PinFrame.rect(city), scale = max(r.width / max(1, size.width), r.height / max(1, size.height))
-        let whole = MKMapRect(x: r.midX - size.width * scale / 2, y: r.midY - size.height * scale / 2, width: size.width * scale, height: size.height * scale)
+        let whole = MKMapRect(x: r.midX - clear.midX * scale, y: r.midY - clear.midY * scale, width: size.width * scale, height: size.height * scale)
         let close = PinFrame.rect(spots, in: size, clear: clear)
         return close.width < whole.width ? close : whole
     }
@@ -110,19 +114,19 @@ struct HomeHero: View {
             .prefix(3))
         let starIDs = Set(stars.map(\.id))
         let kinds = Experience.allCases.filter { e in pins.visited.contains { $0.experience == e } }
-        // Framed on you when you're in this city; on the city when you're not. Every pin is drawn either way.
-        let centre = where_.nearby == true ? (where_.here ?? city.center) : city.center
         // A few spots: the map frames exactly those, clear of the search bar, and re-frames as you add more.
         let few = (pins.visited + pins.wants).filter { $0.cityKey == city.id }
         let fitted = few.count <= 12 && !few.isEmpty
-        let region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centre.latitude - city.span * 0.12, longitude: centre.longitude),
+        let region = MKCoordinateRegion(center: city.center,
                                         span: .init(latitudeDelta: city.span * 1.25, longitudeDelta: city.span))
         GeometryReader { g in
         let clear = PinFrame.home(g.size, top: top, card: picked)
         // The map runs on under the page's edge, and frames what's in sight above it.
         let open = CGSize(width: g.size.width, height: g.size.height - 12)
-        let rect = fitted ? PinFrame.rect(few.map(\.coordinate), in: open, clear: clear)
-            : Self.many(few.map(\.coordinate) + (where_.nearby == true ? [centre] : []), region, open, clear)
+        // In this city: the streets around you, with the nearest of your spots, never all of the city at once.
+        let me: CLLocationCoordinate2D? = where_.nearby == true ? where_.here : nil
+        let rect: MKMapRect = me.map { PinFrame.around($0, few.map(\.coordinate), in: open, clear: clear) } ?? (fitted ? PinFrame.rect(few.map(\.coordinate), in: open, clear: clear)
+            : Self.many(few.map(\.coordinate), region, open, clear))
         let across: Double = rect.width / Double(max(1, g.size.width)), down: Double = rect.height / Double(max(1, g.size.height))
         let others: [Place] = (visited + wants).filter { !starIDs.contains($0.id) }
         let bunches: [PinBunch] = PinBunch.make(stars + others, scale: max(across, down)) { (p: Place) -> CGFloat in
@@ -138,11 +142,11 @@ struct HomeHero: View {
         ZStack(alignment: .top) {
             // The map opens the full map (with its heat mode).
             ZoomLink(value: Route.map) {
-                Map(position: $camera) { pinned(wants: soloWants, visited: soloVisited, crowds: crowds, stars: soloStars, fitted: fitted) }
+                Map(position: $camera) { if me != nil { UserAnnotation() }; pinned(wants: soloWants, visited: soloVisited, crowds: crowds, stars: soloStars, fitted: fitted) }
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))
                 .safeAreaPadding(.bottom, Self.lip)   // Apple's mark stays in sight above the page
                 .allowsHitTesting(false)
-                .onMapCameraChange(frequency: .onEnd) { ctx in named.rest(ctx); place(bunches, proxy, g.size) }
+                .onMapCameraChange(frequency: .onEnd) { ctx in named.rest(ctx, lower: Double((clear.midY - g.size.height / 2) / max(1, g.size.height))); place(bunches, proxy, g.size) }
                 // Another kind picked, or a spot logged: the camera may not move, but the pins do.
                 .onChange(of: bunches.map(\.id)) { place(bunches, proxy, g.size) }
                 // The size is part of it: the first pass can come before there is one.
@@ -152,11 +156,7 @@ struct HomeHero: View {
                 }
                 // The pick arrived: the pins make room for it.
                 .onChange(of: picked) { withAnimation(.smooth(duration: 0.7)) { camera = .rect(rect) } }
-                // Night only: a little darkness under the status bar. By day the map runs clean to the top.
-                .overlay(alignment: .top) {
-                    LinearGradient(colors: [Ember.mapTop, .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 90)
-                        .allowsHitTesting(false)
-                }
+                .overlay(alignment: .top) { MapHead(solid: top + 6 + nameTall) }
                 .frame(height: Self.height + Self.lip - 12)
                 // The page lies over the map: its rounded top edge, and the soft shadow it throws.
                 .overlay(alignment: .bottom) {
@@ -196,9 +196,10 @@ struct HomeHero: View {
             }
 
             VStack(spacing: Self.short ? 8 : 12) {
-                // Words only, nothing to tap: a touch goes through to the map, which opens the full one.
-                MapTitle(named: named, before: city.id.isEmpty ? "" : locCity(city.name), height: Self.nameHeight, id: "home.place")
+                // A title, nothing to tap: a touch goes through to the map, which opens the full one.
+                MapTitle(named: named, before: city.id.isEmpty ? "" : locCity(city.name), page: true)
                     .frame(maxWidth: .infinity, minHeight: Self.nameHeight, alignment: .leading).allowsHitTesting(false)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { nameTall = $0 }
                 HStack(spacing: 12) {
                     Button { showSearch = true } label: {
                         HStack(spacing: 12) {
@@ -284,6 +285,22 @@ enum PinFrame {
         // On a small iPhone the lowest pin may stand behind the pick's glass: any less room and the whole country is in view.
         let end = max(start + 90, HomeHero.height - (card ? 154 : 72))   // 72: a name on two lines stays clear of Apple's mark
         return CGRect(x: 48, y: start, width: max(80, size.width - 96), height: end - start)
+    }
+
+    /// The streets around you, with you in the middle of the clear part: 3 km across it, or up to 8 to have three of your spots in
+    /// sight. When even the nearest is further than that, as far as it takes to see that one.
+    static func around(_ me: CLLocationCoordinate2D, _ spots: [CLLocationCoordinate2D], in size: CGSize, clear: CGRect) -> MKMapRect {
+        let at = MKMapPoint(me), metre = MKMapPointsPerMeterAtLatitude(me.latitude)
+        /// Map points to a point of screen that just bring this one in.
+        let needs = spots.map { s -> Double in
+            let p = MKMapPoint(s)
+            return max(abs(p.x - at.x) / Double(clear.width / 2), abs(p.y - at.y) / Double(clear.height / 2))
+        }.sorted()
+        let least = 3_000 * metre / Double(clear.width), most = 8_000 * metre / Double(clear.width), farthest = 25_000 * metre / Double(clear.width)
+        var scale = least
+        if let third = needs.prefix(3).last { scale = min(most, max(least, third * 1.08)) }
+        if let first = needs.first, first > most { scale = min(farthest, first * 1.08) }
+        return MKMapRect(x: at.x - Double(clear.midX) * scale, y: at.y - Double(clear.midY) * scale, width: Double(size.width) * scale, height: Double(size.height) * scale)
     }
 
     static func rect(_ spots: [CLLocationCoordinate2D], in size: CGSize, clear: CGRect) -> MKMapRect {

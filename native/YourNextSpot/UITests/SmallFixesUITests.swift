@@ -120,9 +120,22 @@ final class SmallFixesUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 30)); sleep(5); print("HOME \(name.label)")
         XCTAssertTrue(name.label.contains("Singapore"), "It says \(name.label)")
         XCTAssertLessThanOrEqual(name.frame.maxY, search.frame.minY + 1); XCTAssertGreaterThanOrEqual(name.frame.minY, 18); XCTAssertLessThan(name.frame.minX, 40)
-        // On a surface of its own, as tall as the buttons under the search bar, and only as wide as its words.
-        XCTAssertGreaterThanOrEqual(name.frame.height, 34); XCTAssertLessThan(name.frame.maxX, app.frame.width - 16)
+        // A title and not a button: from the page's own margin, in line with the search bar.
+        XCTAssertEqual(name.frame.minX, search.frame.minX, accuracy: 2); XCTAssertFalse(app.buttons["home.place"].exists)
         XCTAssertLessThan(app.buttons["Log it"].firstMatch.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "Log it is behind the tab bar")
+    }
+
+    /// In a city of yours, Home opens on the streets around you: your nearest spots are in the clear part of the map, under the
+    /// filters and over the page, and not a city's worth of them.
+    func testHomeOpensAroundYou() {
+        open(["-tab", "home", "-hereAt", "1.3048,103.8318"])
+        let pins = app.buttons.matching(NSPredicate(format: "identifier == 'pin' OR identifier == 'crowd'")), log = app.buttons["Log it"].firstMatch
+        XCTAssertTrue(pins.firstMatch.waitForExistence(timeout: 30)); sleep(5)
+        let chips = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All '")).firstMatch
+        let clear = pins.allElementsBoundByIndex.map(\.frame).filter { $0.midY > chips.frame.maxY && $0.maxY < log.frame.minY && $0.midX > 0 && $0.midX < app.frame.width }
+        print("AROUND \(app.staticTexts["home.place"].label): \(clear.count) of \(pins.count) in the clear")
+        XCTAssertGreaterThanOrEqual(clear.count, 1, "No spot in the clear part of the map")
+        XCTAssertTrue(app.staticTexts["home.place"].label.contains("Singapore"))
     }
 
     /// Trips with nothing planned: the cities they've eaten in fill the foot, and each opens.

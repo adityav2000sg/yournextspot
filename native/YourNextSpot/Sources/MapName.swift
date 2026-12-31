@@ -63,9 +63,9 @@ final class MapName: ObservableObject {
     private var seas: [String: CLPlacemark] = [:]
 
     /// The map is moving. Said on every frame, so it only notes where, and answers a few times a second off the main thread.
-    func moving(_ c: MapCameraUpdateContext) {
+    func moving(_ c: MapCameraUpdateContext, lower: Double = 0) {
         looking?.cancel()
-        latest = view(c)
+        latest = view(c, lower)
         guard following == nil else { return }
         following = Task {
             while let v = latest {
@@ -84,9 +84,11 @@ final class MapName: ObservableObject {
     }
 
     /// The map came to rest here.
-    func rest(_ c: MapCameraUpdateContext) {
-        moving(c)
-        let v = view(c), at = c.camera.centerCoordinate
+    /// `lower`: how far under the middle of the map the middle of its clear part is, as a share of its height. Home's top is under the
+    /// title and the filters, and close in that's another neighbourhood.
+    func rest(_ c: MapCameraUpdateContext, lower: Double = 0) {
+        moving(c, lower: lower)
+        let v = view(c, lower), at = CLLocationCoordinate2D(latitude: v.lat, longitude: v.lng)
         looking = Task {
             await following?.value
             guard !Task.isCancelled else { return }
@@ -107,6 +109,12 @@ final class MapName: ObservableObject {
             // A neighbourhood in its city; no neighbourhood, or one called the same: the city in its country.
             if let n = MapWords(found?.area, in: city), n.under != nil { say(n) } else { say(MapWords(city ?? found?.area, in: country) ?? MapWords(country)) }
         }
+    }
+
+    private func view(_ c: MapCameraUpdateContext, _ lower: Double) -> MapView2D {
+        var v = view(c)
+        if lower != 0 { let d = v.dot(0, -2 * lower); v.lat = d.lat; v.lng = d.lng }
+        return v
     }
 
     /// The screen in kilometres. A turned map is given as the box round it, so the screen is worked back out of that. A leaning one
@@ -145,31 +153,44 @@ final class MapName: ObservableObject {
     private func say(_ n: MapWords?) { if let n, n != name { name = n } }
 }
 
-/// The name over a map: the place, and what it's in, smaller. On one line when there's room. On the same glass as the search
-/// bar and the buttons beside it, so it's one of them and never loose words on the streets.
+/// The name over a map: a title, never a control. Plain words on the page's own colour (`MapHead`), the place first and what it's in
+/// smaller on the same line, or under it when there's no room. No glass, plate or outline: those are for what you can tap.
 /// Observed in here, so a new name draws these words again and never the map or its pins.
 struct MapTitle: View {
     @ObservedObject var named: MapName
     /// Until the map has settled once.
     let before: String
-    var height: CGFloat = 44
-    var id = "map.name"
+    /// Home: a page's title, from the left. The full map: between its two buttons.
+    var page = false
     var body: some View {
         if let n = named.name ?? MapWords(before) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) { title(n); under(n) }.fixedSize()
-                VStack(alignment: .center, spacing: 0) { title(n).minimumScaleFactor(0.8); under(n).minimumScaleFactor(0.87) }
+                VStack(alignment: page ? .leading : .center, spacing: 0) { title(n).minimumScaleFactor(0.7); under(n).minimumScaleFactor(0.87) }
             }
             .lineLimit(1)
-            .padding(.horizontal, 16).padding(.vertical, 4).frame(minHeight: height)
-            .glass(Capsule(), dark: false)
             .contentTransition(.opacity).animation(Weight.fade, value: n)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(n.said).accessibilityAddTraits([.isHeader, .isStaticText]).accessibilityIdentifier(id)
+            .accessibilityLabel(n.said).accessibilityAddTraits([.isHeader, .isStaticText]).accessibilityIdentifier(page ? "home.place" : "map.name")
         }
     }
-    private func title(_ n: MapWords) -> some View { Text(n.title).typo(.group).foregroundStyle(Ember.ink) }
+    private func title(_ n: MapWords) -> some View { Text(n.title).typo(page ? .title : .group).foregroundStyle(Ember.ink) }
     @ViewBuilder private func under(_ n: MapWords) -> some View {
         if let u = n.under { Text(u).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+    }
+}
+
+/// The page's own colour over the top of a map, solid behind the status bar and the title and gone by the buttons under them, from
+/// side to side: the title sits on the page, and the map comes out from under it.
+struct MapHead: View {
+    /// Down to the foot of the title.
+    let solid: CGFloat
+    private static let melt: CGFloat = 44
+    var body: some View {
+        VStack(spacing: 0) {
+            Theme.ground.frame(height: solid)
+            LinearGradient(colors: [Theme.ground, Theme.ground.opacity(0.72), Theme.ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: Self.melt)
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 }

@@ -97,24 +97,6 @@ struct MapTile<End: View>: View {
     }
 }
 
-/// Two by two, each pair as tall as the taller one, and one left over takes the whole width. One above the other at the largest text sizes.
-struct Pairs<Item: Identifiable, Tile: View>: View {
-    let items: [Item]
-    @ViewBuilder let tile: (Item) -> Tile
-    @Environment(\.dynamicTypeSize) private var typeSize
-    var body: some View {
-        let across = typeSize.isAccessibilitySize ? 1 : 2
-        VStack(spacing: 12) {
-            ForEach(Array(stride(from: 0, to: items.count, by: across)), id: \.self) { i in
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(items[i..<min(i + across, items.count)]) { tile($0).frame(maxWidth: .infinity) }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-}
-
 /// Plays something.
 struct PlayDisc: View {
     var side: CGFloat = 44

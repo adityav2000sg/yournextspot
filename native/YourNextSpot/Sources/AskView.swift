@@ -399,7 +399,7 @@ struct AskView: View {
                 ForEach(Array(r.picks.enumerated()), id: \.element.id) { i, p in
                     if i > 0 { Hairline() }
                     Button { if p.onMaps { path.append(Route.place(p.place)); if isLast { openedPlace() } } else { unplaced = p.place.name } } label: {
-                        row(p.place.name, p.onMaps ? [p.place.subtitle, p.spot.vote.line] : [p.spot.vote.line, String(localized: "\(p.place.city). Not found on Apple Maps.")], opens: p.onMaps)
+                        row(p.place.name, p.onMaps ? [p.place.subtitle, p.spot.vote.line, p.spot.listed ?? "", p.spot.been && p.spot.vote.kind != "own" ? String(localized: "You've been here.") : ""] : [p.spot.vote.line, String(localized: "\(p.place.city). Not found on Apple Maps.")], opens: p.onMaps)
                     }
                     .buttonStyle(RowStyle()).accessibilityIdentifier(isLast ? "ask.pick.\(i)" : "")
                 }

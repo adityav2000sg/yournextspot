@@ -72,6 +72,7 @@ import com.adityavaidya.chili.kit.Chip
 import com.adityavaidya.chili.kit.Corner
 import com.adityavaidya.chili.kit.Ember
 import com.adityavaidya.chili.kit.EmberButton
+import com.adityavaidya.chili.kit.QuietButton
 import com.adityavaidya.chili.kit.Feel
 import com.adityavaidya.chili.kit.FullName
 import com.adityavaidya.chili.kit.Haptics
@@ -172,7 +173,7 @@ fun HomeView() {
                 AppNewsCards(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
                 // Somewhere none of your spots are: say so, rather than quietly showing another city.
                 AwayCard(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
-                HomeActions(Modifier.padding(horizontal = 12.dp).padding(top = 24.dp))
+                HomeActions(Modifier.padding(horizontal = Theme.margin.dp).padding(top = 24.dp))
                 com.adityavaidya.chili.app.pro.ProBanner(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
                 // Spots near you that friends have logged and you haven't: one tap on a verdict.
                 BeenThereCard(Modifier.padding(top = SECTION))
@@ -358,7 +359,7 @@ private fun HomeHero(top: Dp) {
 @Composable
 fun ProfileCircle() {
     val u = Session.user
-    Box(Modifier.size(44.dp).glass(CircleShape, dark = false).pressable { HomeDoors.profile() }.semantics { contentDescription = L("Profile") },
+    Box(Modifier.size(44.dp).glass(CircleShape, dark = false).pressable { HomeDoors.profile() }.semantics { contentDescription = L("Settings") },
         contentAlignment = Alignment.Center) {
         val initial = u?.displayName?.firstOrNull()?.uppercase()
         if (initial != null) Text(initial, style = scaled(17f, FontWeight.SemiBold, 1.2f), color = Ember.ink)
@@ -370,12 +371,13 @@ fun ProfileCircle() {
 
 @Composable
 private fun HomeActions(modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        RoundAction("plus", L("Log it"), Modifier.weight(1f), primary = true) { HomeDoors.logNearest() }
-        RoundAction("safari", L("Recommend"), Modifier.weight(1f)) { HomeDoors.recommend() }
-        RoundAction("dice", L("Surprise"), Modifier.weight(1f)) { HomeDoors.surprise() }
-        RoundAction("flag", L("Showdown"), Modifier.weight(1f)) { HomeDoors.showdown() }
-    }
+    // Under the map: log where you are, or find somewhere to go. Surprise and Showdown are on the page the second one opens:
+    // three buttons here used to answer one question. Side by side when both fit on one line; in the largest text one under the other.
+    val stacked = LocalDensity.current.fontScale >= 1.6f
+    val log = @Composable { m: Modifier -> EmberButton(L("Log it"), m, icon = "plus") { HomeDoors.logNearest() } }
+    val find = @Composable { m: Modifier -> QuietButton(L("Find a spot"), m, icon = "safari", height = 52.dp) { HomeDoors.recommend() } }
+    if (stacked) Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) { log(Modifier.fillMaxWidth()); find(Modifier.fillMaxWidth()) }
+    else Row(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) { log(Modifier.weight(1f)); find(Modifier.weight(1f)) }
 }
 
 // MARK: - Lately
@@ -397,7 +399,7 @@ private fun LatelyCarousel() {
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         list.forEach { v ->
             val elsewhere = if (v.place.cityKey == Store.city.id || v.place.cityKey == "Elsewhere") null else Store.cityFor(v.place).name
-            Box(Modifier.pressable { pages.push(Route.Place(v.place)) }) { LatelyTile(v, elsewhere) }
+            Box(Modifier.pressable { pages.push(com.adityavaidya.chili.app.log.VisitRoute(v.id)) }) { LatelyTile(v, elsewhere) }
         }
     }
 }
@@ -405,15 +407,19 @@ private fun LatelyCarousel() {
 /** A Lately photo tile: the picture, with the name and verdict on the fade. */
 @Composable
 fun LatelyTile(visit: Visit, elsewhere: String? = null) {
+    // A photo of yours goes on its tile. With none, a plain card with dark words and the kind's mark, the same for every kind.
     val shape = RoundedCornerShape(Corner.card.dp)
-    Box(Modifier.size(132.dp, 168.dp).clip(shape).semantics(mergeDescendants = true) {}) {
-        PlaceThumb(visit.place, Modifier.fillMaxSize(), side = 168.dp, cornerRadius = 0f, words = 0.42f)
+    val pictured = ownPhotoFile(visit.place) != null
+    Box(Modifier.size(132.dp, 168.dp).clip(shape).then(if (pictured) Modifier else Modifier.background(Theme.ground).background(Ember.wash).border(1.dp, Ember.line, shape))
+        .semantics(mergeDescendants = true) {}) {
+        if (pictured) PlaceThumb(visit.place, Modifier.fillMaxSize(), side = 168.dp, cornerRadius = 0f, words = 0.42f)
+        else ExperienceIcon(visit.place.experience, Ember.ink2, Modifier.padding(16.dp).size(20.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (elsewhere != null) Text(L10n.city(elsewhere), style = scaled(13f, FontWeight.SemiBold, 1.5f), color = Color.White.copy(alpha = 0.75f), maxLines = 1)
-            FullName(visit.place.name, step = TypoStep.Group, color = Color.White)
+            if (elsewhere != null) Text(L10n.city(elsewhere), style = scaled(13f, FontWeight.SemiBold, 1.5f), color = if (pictured) Color.White.copy(alpha = 0.75f) else Ember.ink2, maxLines = 1)
+            FullName(visit.place.name, step = TypoStep.Group, color = if (pictured) Color.White else Ember.ink)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RatingMark(visit.rating, 18.dp)
-                Text(visit.rating.short, style = scaled(13f, FontWeight.SemiBold, 1.8f), color = Ember.paper)
+                Text(visit.rating.short, style = scaled(13f, FontWeight.SemiBold, 1.8f), color = if (pictured) Ember.paper else Ember.ink)
             }
         }
     }
@@ -586,15 +592,27 @@ fun ListDeck(name: String, places: List<Place>, count: Int? = null, progress: Li
 /** A list's cover: its first spot's picture; with no picture, what's on it, written on the kind's light. */
 @Composable
 private fun ListCover(places: List<Place>) {
-    val first = places.first()
-    if (first.hasStreet || ownPhotoFile(first) != null) {
-        PlaceThumb(first, Modifier.fillMaxSize(), side = 150.dp, cornerRadius = 0f)
-        return
-    }
-    Box(Modifier.fillMaxSize()) {
-        KindLight(first.experience, Modifier.fillMaxSize())
-        Column(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            places.take(3).forEach { Text(it.name, style = scaled(17f, FontWeight.SemiBold, 1.2f), color = Ember.paper, maxLines = 2) }
+    // The photos of its first spots, up to four. With no photos, what's on it, in dark words on a plain card.
+    val pictured = places.take(8).filter { ownPhotoFile(it) != null }.take(4)
+    @Composable fun thumb(i: Int, m: Modifier) = PlaceThumb(pictured[i], m, side = 150.dp, cornerRadius = 0f)
+    Box(Modifier.fillMaxSize().background(Theme.ground)) {
+        when (pictured.size) {
+            0 -> Box(Modifier.fillMaxSize().background(Ember.wash)) {
+                Column(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    places.take(3).forEach { Text(it.name, style = scaled(17f, FontWeight.SemiBold, 1.2f), color = Ember.ink, maxLines = 2) }
+                }
+            }
+            1 -> thumb(0, Modifier.fillMaxSize())
+            // The seams between photos.
+            2 -> Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp)) { thumb(0, Modifier.weight(1f).fillMaxWidth()); thumb(1, Modifier.weight(1f).fillMaxWidth()) }
+            3 -> Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp)) {
+                thumb(0, Modifier.weight(1f).fillMaxWidth())
+                Row(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) { thumb(1, Modifier.weight(1f).fillMaxHeight()); thumb(2, Modifier.weight(1f).fillMaxHeight()) }
+            }
+            else -> Column(Modifier.fillMaxSize(), Arrangement.spacedBy(2.dp)) {
+                Row(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) { thumb(0, Modifier.weight(1f).fillMaxHeight()); thumb(1, Modifier.weight(1f).fillMaxHeight()) }
+                Row(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) { thumb(2, Modifier.weight(1f).fillMaxHeight()); thumb(3, Modifier.weight(1f).fillMaxHeight()) }
+            }
         }
     }
 }
@@ -607,7 +625,7 @@ private fun HomeEmpty(modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxWidth().height(if (LocalConfiguration.current.screenHeightDp < 700) 72.dp else 220.dp).clip(RoundedCornerShape(Corner.card.dp))
             .background(Brush.radialGradient(listOf(Ember.glow.copy(alpha = 0.3f), Color.Transparent))))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(L("Your map's looking hungry."), style = TypoStep.Title.style, color = Ember.ink)
+            Text(L("Log your first place"), style = TypoStep.Title.style, color = Ember.ink)
             Text(L("Log the last great place you ate or drank at. Any city, any hour. Takes about 20 seconds."), style = Typo.body, color = Ember.ink2)
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

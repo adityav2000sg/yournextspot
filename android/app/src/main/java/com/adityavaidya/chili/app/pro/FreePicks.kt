@@ -79,6 +79,15 @@ object PickCount {
     fun had(asking: String): Boolean = kept.day == day && keys(asking)[0] in kept.today
     fun isLast(p: Place): Boolean = !newMonth && kept.day == day && keys(p).any { it in kept.last }
 
+    /** Looked at in passing on the way to Surprise me, which counts its own: the one just used isn't. */
+    fun giveBack(p: Place) {
+        if (off || newMonth || kept.used <= 0 || !had(p)) return
+        val gone = keys(p).toSet()
+        val k = kept.copy(today = kept.today.filter { it !in gone }, last = kept.last.filter { it !in gone }, used = kept.used - 1)
+        kept = k
+        d.edit().putString(key, Api.json.encodeToString(Kept.serializer(), k)).apply()
+    }
+
     internal fun use(p: Place) = use(keys(p), had(p))
     internal fun use(asking: String) = use(keys(asking), had(asking = asking))
     private fun use(keys: List<String>, had: Boolean) {

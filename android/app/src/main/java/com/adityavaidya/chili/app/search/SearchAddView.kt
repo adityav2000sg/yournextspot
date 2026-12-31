@@ -149,7 +149,7 @@ fun SearchAddView(startFilter: Experience? = null, pick: ((Place) -> Unit)? = nu
     LaunchedEffect(apple.query) { if (allVisits) allVisits = false }
 
     Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding()) {
-        SheetBar(L("Find a spot"), close = onClose)
+        SheetBar(L("Search"), close = onClose)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = Theme.margin.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)) {
             // The field.
@@ -299,7 +299,7 @@ private fun Results(apple: PlaceSearch, filter: Experience?, expanded: Set<Strin
                 Text(L("You're offline"), style = TypoStep.Section.style, color = Ember.ink)
                 Text(L("Until you're back, only your own spots show here."), style = Typo.secondary, color = Ember.ink2)
             } else {
-                Text(L("Nothing called that. Yet."), style = TypoStep.Section.style, color = Ember.ink)
+                Text(L("We couldn't find a place with that name."), style = TypoStep.Section.style, color = Ember.ink)
                 Text(L("Try the name plus the city, like “%@ Dubai”.", apple.query), style = Typo.secondary, color = Ember.ink2)
             }
         }
@@ -395,7 +395,7 @@ private fun WaysIn(surprise: Boolean, onSurprise: () -> Unit, onLink: () -> Unit
                 Icon(sf("dice.fill"), null, tint = Ember.ember, modifier = Modifier.size(20.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(L("Surprise me"), style = TypoStep.Group.style, color = Color.White)
+                Text(L("Pick for me"), style = TypoStep.Group.style, color = Color.White)
                 Text(L("Near you, with a vote behind it"), style = Typo.secondary, color = Color.White.copy(alpha = 0.85f))
             }
             Icon(sf("arrow.right"), null, tint = Color.White, modifier = Modifier.size(17.dp))

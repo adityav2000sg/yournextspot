@@ -149,7 +149,7 @@ struct HomeView: View {
                     ProBanner().padding(.horizontal, Theme.margin).gapAbove(24)
                     #endif
 
-                    // "27 in 2027": how the year's new places are going, or the ask (hides itself once waved away).
+                    // "40 in 2027": how the year's new places are going, or the ask (hides itself once waved away).
                     if !store.justStarted { YearGoalCard { path.append(.yearGoal($0)) }.padding(.horizontal, Theme.margin).gapAbove(24) }
 
                     // Spots near you that friends have logged and you haven't: one tap on a verdict.

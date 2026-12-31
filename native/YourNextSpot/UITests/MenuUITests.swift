@@ -88,6 +88,48 @@ final class MenuUITests: XCTestCase {
         }
     }
 
+    /// No photo: the map of its street, light and dark, with the pin in sight. Without a signal the same page, and the name
+    /// is where it is once a photo comes.
+    func testTheStreetWithoutAPhoto() {
+        var foot: CGFloat = 0
+        // The app has its own light and dark, whatever the phone says.
+        for (n, args) in [("light", ["-appearance", "1"]), ("dark", ["-appearance", "2"]), ("nosignal", ["-appearance", "2", "-noStreet"])] {
+            launch(args + ["-streetSeen"])
+            let street = app.staticTexts["street"].firstMatch
+            XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15)); XCTAssertTrue(street.waitForExistence(timeout: 10), "No street at the top")
+            if n == "nosignal" { sleep(3); XCTAssertEqual(street.label, "Street waiting") } else {
+                let done = expectation(for: NSPredicate(format: "label BEGINSWITH 'Street drawn'"), evaluatedWith: street)
+                XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 60), .completed, "Apple's map never came")
+                print("STREET", n, street.label)
+                let v = street.label.split(separator: " ").compactMap { Double($0) }
+                XCTAssertEqual(v.count, 4)
+                XCTAssertEqual(v[0], v[2] / 2, accuracy: v[2] * 0.2, "The pin is off to a side"); XCTAssertGreaterThan(v[1], (v[3] + 100) / 2 - 8, "The pin is up by the buttons"); XCTAssertLessThan(v[1], v[3] - 16)
+            }
+            sleep(1); shot("street-\(n)"); fits()
+            let name = app.staticTexts.matching(identifier: "Bar Cicheti").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+            if foot == 0 { foot = name.frame.maxY } else { XCTAssertEqual(name.frame.maxY, foot, accuracy: 1) }
+            print("NAME", n, name.frame, "of", app.frame)
+            for _ in 0..<3 { down() }
+            shot("street-\(n)-below")
+        }
+        launch(["-heroPhotos", "1"])
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15)); sleep(1); shot("street-photo")
+        let name = app.staticTexts.matching(identifier: "Bar Cicheti").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+        XCTAssertEqual(name.frame.maxY, foot, accuracy: 1, "The name moves when a photo comes")
+    }
+
+    /// Only to look at: Home, the lists and search, where most spots have no photo.
+    func testLookAtSpotsWithoutPhotos() throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["LOG_OUT"] == nil, "Nothing to keep the pictures in")
+        for (look, mode) in [("light", "1"), ("dark", "2")] {
+            for (n, args) in [("home", ["-tab", "home"]), ("friends", ["-tab", "friends"]), ("passport", ["-tab", "passport"]), ("spots", ["-spotsList"])] {
+                app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-appearance", mode] + args
+                app.launch(); sleep(5)
+                for i in 0..<6 { shot("look-\(look)-\(n)-\(i)"); down(); sleep(2) }
+            }
+        }
+    }
+
     func testOneAndManyPhotos() {
         launch(["-heroPhotos", "1"])
         XCTAssertTrue(app.staticTexts["Bar Cicheti"].firstMatch.waitForExistence(timeout: 15)); sleep(1); shot("one")
@@ -171,9 +213,21 @@ final class MenuUITests: XCTestCase {
     func testNoMenu() {
         launch([], place: "candlenut")
         XCTAssertTrue(has("Mei is obsessed.").waitForExistence(timeout: 15), "The friend who went isn't up top"); shot("10-before")
-        XCTAssertFalse(app.buttons["Menu"].isEnabled, "A menu button with no menu")
+        XCTAssertTrue(app.buttons["Menu"].isEnabled, "No way to a menu")
         find(has("What friends had"), "What friends had")
-        find(app.buttons["Photograph the menu"], "Photograph the menu"); fits(); shot("11-none")
+        find(app.buttons["Search the web for their menu"], "Search the web"); find(app.buttons["Photograph the menu"], "Photograph the menu"); fits(); shot("11-none")
+        app.buttons["Search the web for their menu"].tap()
+        XCTAssertTrue(app.buttons["Search the web for their menu"].wait(for: \.isHittable, toEqual: false, timeout: 10), "Nothing opened"); sleep(3); shot("11-web")
+    }
+
+    /// The spot's own photo on Home's big card, with whose it is.
+    func testTheirPhotoOnACard() {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-tab", "home", "-heroTheirs"]
+        app.launch(); sleep(3); shot("card-0")
+        let whose = has("Photo from example.com")
+        for i in 1..<14 where !(whose.exists && whose.frame.minY > 60 && whose.frame.maxY < app.frame.height - 130) { down(); shot("card-\(i)") }
+        XCTAssertTrue(whose.exists, "No card says whose photo it is"); fits(); shot("card-theirs")
+        XCTAssertLessThanOrEqual(whose.frame.maxX, app.frame.width)
     }
 
     /// There is one, but only as a picture.

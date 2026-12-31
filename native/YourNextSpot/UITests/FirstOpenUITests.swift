@@ -112,10 +112,170 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 10), "Log it didn't open")
     }
 
+    /// The first screen, after its film and again without it: nothing touches anything else, in every language, at the largest
+    /// text, with an invite or a copied link on it, and both ways in answer.
+    func testTheOpeningFits() {
+        app.launch()
+        let start = app.buttons["hook.start"]
+        start.waitForIt()
+        // The buttons rise at the end of the film, later still on a slow first start.
+        for _ in 0..<40 where !(start.isHittable && app.buttons["hook.signIn"].isHittable) { usleep(500_000) }
+        sleep(3)   // the globe comes to rest
+        opening("after the film")
+        app.buttons["Sign in"].waitThenTap()
+        XCTAssertTrue(app.staticTexts["Welcome back."].waitForExistence(timeout: 6), "Sign in didn't open")
+        look("sign in")
+
+        let big = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        var ways: [(String, [String])] = [("large text", big), ("light", ["-appearance", "1"]), ("invite", ["-crewInvite"]), ("paste row", ["-pasteRow"]),
+                                          ("invite large text", ["-crewInvite"] + big), ("paste row large text", ["-pasteRow"] + big)]
+        for l in ["es", "pt-BR", "pt-PT", "pl"] { ways.append((l, ["-pasteRow", "-AppleLanguages", "(\(l))"])); ways.append((l + " invite large text", ["-crewInvite", "-AppleLanguages", "(\(l))"] + big)) }
+        for (name, args) in ways {
+            app.terminate()
+            app.launchArguments = ["-demo", "-onboarding"] + args
+            app.launch()
+            start.waitForIt()
+            sleep(2)
+            opening(name)
+        }
+        // A tap during the film goes straight to the end of it.
+        app.terminate()
+        app.launchArguments = ["-demo", "-onboarding", "-film"]
+        app.launch()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        start.waitThenTap()
+        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "The button didn't go anywhere after a skip")
+    }
+
+    /// Take a look: eight cards, each with its own words on the screen, by Next, a tap on the picture and a swipe, then into setup.
+    func testTakeALook() {
+        app.launch()
+        app.buttons["hook.look"].waitThenTap()
+        let next = app.buttons["how.next"]
+        next.waitForIt()
+        var seen: [String] = []
+        for i in 1...8 {
+            sleep(i == 2 ? 5 : 2)   // the slider shows its range once
+            look("how \(i)")
+            let t = title()
+            XCTAssertFalse(seen.contains(t), "\(t) came twice"); seen.append(t)
+            fits(i)
+            if i == 2 {
+                let slider = app.verdictSlider
+                XCTAssertTrue((slider?.value as? String ?? "").hasPrefix("Obsessed"), "It didn't get to Obsessed: \(slider?.value ?? "nothing")")
+                app.say("Meh"); sleep(1)
+                XCTAssertTrue((app.verdictSlider?.value as? String ?? "").hasPrefix("Meh"), "The slider can't be tried"); look("how 2 tried")
+                app.verdictSpot("Meh").press(forDuration: 0.1, thenDragTo: app.verdictSpot("Never again")); sleep(1)
+                XCTAssertEqual(title(), t, "Sliding the verdict turned the page")
+            }
+            if i == 5 { app.buttons["Year"].waitThenTap(); sleep(1); XCTAssertEqual(title(), t, "A tab turned the page"); look("how 5 year") }
+            switch i {
+            case 3: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+            case 4: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.6)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.6)))
+            case 8: break
+            default: next.tap()
+            }
+        }
+        // Back is the one before, and the last button leads into setup.
+        app.buttons["Back"].firstMatch.tap(); sleep(1)
+        XCTAssertEqual(title(), seen[6])
+        next.tap(); sleep(1)
+        XCTAssertEqual(next.label, "Log my first place")
+        next.tap()
+        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "The last card didn't lead into setup")
+    }
+
+    /// Out of the cards at any point, back out of the first one, and eight quick taps on Next.
+    func testLeavingTheCards() {
+        app.launchArguments = ["-demo", "-onboarding"]
+        app.launch()
+        app.buttons["hook.look"].waitThenTap()
+        let next = app.buttons["how.next"]
+        next.waitForIt(); sleep(1)
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["hook.look"].waitForExistence(timeout: 5)); sleep(1)
+        app.buttons["hook.look"].waitThenTap()
+        next.waitForIt(); sleep(1)
+        for _ in 0..<7 { next.tap() }
+        sleep(1)
+        XCTAssertEqual(title(), "Your Passport adds it up.")
+        app.buttons["how.leave"].tap()
+        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "Start logging didn't lead anywhere")
+    }
+
+    /// Sent by a friend: their button is still the first one, and Done on the cards comes back to it.
+    func testTheCardsKeepAnInvite() {
+        app.launchArguments = ["-demo", "-onboarding", "-crewInvite"]
+        app.launch()
+        app.buttons["hook.start"].waitForIt()
+        XCTAssertLessThan(app.buttons["hook.start"].frame.minY, app.buttons["hook.look"].frame.minY, "The invite isn't the first button")
+        app.buttons["hook.look"].waitThenTap()
+        app.buttons["how.leave"].waitForIt(); sleep(1); look("how from an invite")
+        XCTAssertEqual(app.buttons["how.leave"].label, "Done")
+        app.buttons["how.leave"].tap(); sleep(1)
+        XCTAssertTrue(app.buttons["hook.start"].isHittable, "Done lost the invite")
+    }
+
+    /// Every card in every language, and in the largest text: the words and both buttons stay on the screen.
+    func testTheCardsFit() {
+        let big = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        var ways: [(String, [String])] = [("large text", big)]   // they're night in both looks
+        for l in ["es", "pt-BR", "pl"] { ways.append((l, ["-AppleLanguages", "(\(l))"])) }
+        ways.append(("pl large text", ["-AppleLanguages", "(pl)"] + big))
+        for (name, args) in ways {
+            app.terminate()
+            app.launchArguments = ["-demo", "-onboarding", "-how", "1"] + args
+            app.launch()
+            app.buttons["how.next"].waitForIt()
+            for i in 1...8 { sleep(i == 2 ? 5 : 1); look("how \(name) \(i)"); fits(i, name); if i < 8 { app.buttons["how.next"].tap() } }
+        }
+    }
+
+    /// Again from Profile, and back to it.
+    func testTheCardsFromProfile() {
+        app.launchArguments = ["-demo", "-onboarded", "YES", "-profile"]
+        app.launch()
+        let row = app.buttons["profile.how"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        for _ in 0..<6 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        row.waitThenTap()
+        app.buttons["how.next"].waitForIt(); sleep(1); look("how from profile")
+        for _ in 0..<7 { app.buttons["how.next"].tap() }
+        sleep(1)
+        XCTAssertEqual(app.buttons["how.next"].label, "Done")
+        app.buttons["how.next"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5)); sleep(1); XCTAssertTrue(row.isHittable, "Not back on Profile")
+    }
+
+    /// The title of the card in front.
+    private func title() -> String {
+        app.staticTexts.matching(identifier: "how.title").allElementsBoundByIndex.first { $0.exists && $0.frame.midX > 0 && $0.frame.midX < app.frame.width }?.label ?? "none"
+    }
+
+    private func fits(_ i: Int, _ name: String = "") {
+        let next = app.buttons["how.next"], leave = app.buttons["how.leave"], screen = app.frame
+        XCTAssertTrue(next.isHittable && leave.isHittable, "\(name) \(i): a button is covered")
+        for e in [next, leave] { XCTAssertTrue(screen.contains(e.frame), "\(name) \(i): \(e.identifier) runs off the screen \(e.frame)") }
+        let words = app.staticTexts.matching(identifier: "how.title").allElementsBoundByIndex.first { $0.frame.midX > 0 && $0.frame.midX < screen.width }
+        XCTAssertNotNil(words, "\(name) \(i): no title")
+        if let f = words?.frame { XCTAssertTrue(f.minX >= 0 && f.maxX <= screen.width && f.minY >= leave.frame.maxY - 2, "\(name) \(i): the title is at \(f)") }
+    }
+
+    private func opening(_ name: String) {
+        look("opening " + name)
+        let line = app.descendants(matching: .any)["hook.line"].firstMatch, start = app.buttons["hook.start"], tour = app.buttons["hook.look"], signIn = app.buttons["hook.signIn"]
+        XCTAssertTrue(line.exists && start.isHittable && tour.isHittable && signIn.isHittable, "\(name): something is missing or covered")
+        let screen = app.frame
+        for e in [line, start, tour, signIn] { XCTAssertTrue(screen.contains(e.frame), "\(name): \(e.identifier) runs off the screen \(e.frame)") }
+        XCTAssertGreaterThan(line.frame.minY, signIn.frame.maxY, "\(name): the words reach Sign in")
+        XCTAssertGreaterThan(min(start.frame.minY, tour.frame.minY), line.frame.maxY, "\(name): the words reach the button")
+        XCTAssertGreaterThanOrEqual(signIn.frame.height, 44, "\(name): Sign in is too small to tap")
+    }
+
     /// Search: a pick empties the field and leaves the keyboard up for the next one.
     func testSearchStaysReadyForTheNextName() {
         app.launch()
-        app.buttons["Start my list"].waitThenTap()
+        app.buttons["Log my first place"].waitThenTap()
         let field = app.textFields["name"]
         field.waitThenTap()
         for (typed, wanted) in [("Zuma", "Zuma"), ("Dishoom Shoreditch", "Dishoom")] {
@@ -138,7 +298,7 @@ final class FirstOpenUITests: XCTestCase {
     /// logged once.
     func testKilledHalfwayComesBackToTheSameScreen() {
         app.launch()
-        app.buttons["Start my list"].waitThenTap()
+        app.buttons["Log my first place"].waitThenTap()
         XCTAssertTrue(app.staticTexts["One is enough to start."].waitForExistence(timeout: 8))
         for n in ["% Arabica", "Arabian Tea House"] { tapTile(n) }
         look("named two")
@@ -208,7 +368,7 @@ final class FirstOpenUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y)))
     }
 
-    private func finishSetup(_ names: [String], signedIn: Bool = false, offered: Bool = true, start: String = "Start my list") {
+    private func finishSetup(_ names: [String], signedIn: Bool = false, offered: Bool = true, start: String = "Log my first place") {
         app.buttons[start].waitThenTap()
         for n in names {
             let tile = app.buttons.matching(NSPredicate(format: "identifier == 'tile' AND label BEGINSWITH[c] %@", n)).firstMatch
@@ -258,7 +418,7 @@ final class FirstOpenUITests: XCTestCase {
     /// Here because of a friend's link: no offer.
     func testInviteLinkMeansNoOffer() {
         app.launch()
-        app.buttons["Start my list"].waitForIt()
+        app.buttons["Log my first place"].waitForIt()
         app.open(URL(string: "yournextspot://invite/TESTCODE")!)
         sleep(4)
         look("opened by a link")

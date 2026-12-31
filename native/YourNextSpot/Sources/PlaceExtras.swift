@@ -682,8 +682,8 @@ private final class Net: @unchecked Sendable {
     init() { monitor.start(queue: .global(qos: .utility)) }
 }
 
-/// A place's picture: its photo, or its kind's colour. Small ones carry the kind's mark; big ones (`hero`) are the light on
-/// its own, for a card that writes the name itself. A picture that carries the name too is a SpotHero.
+/// A place's picture: its photo, or where it is. Small ones carry its pin; big ones (`hero`) the street it's on, or its kind's
+/// light when the words leave too little room for a map, for a card that writes the name itself. A picture that carries the name too is a SpotHero.
 struct PlaceThumb: View {
     let place: Place
     var item: MKMapItem? = nil
@@ -692,16 +692,32 @@ struct PlaceThumb: View {
     var hero = false
     /// Words sit on this picture from here down (0 is the top, 1 the foot): a photo is shaded for them, and the light keeps clear.
     var words: CGFloat? = nil
+    /// Where the words really begin, when the caller has measured them: with no photo, the map of its street goes down to there.
+    var street: CGFloat? = nil
     /// The kind in a small badge on the corner of a photo. Without a photo the picture already says it.
     var badge = false
+    /// A big card: the photo on the spot's own website may show here, because this writes whose it is in its top corner.
+    var credited = false
     @State private var image: UIImage?
     /// We've looked on the phone. Until then the square is a breath of ink, so no colour flashes before a photo we already have.
     @State private var looked = false
+    @Environment(\.noStreet) private var noStreet
+    @Environment(\.colorScheme) private var scheme
 
-    init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 160, height: 160), corner: CGFloat = 14, hero: Bool = false, words: CGFloat? = nil, badge: Bool = false) {
-        self.place = place; self.item = item; self.size = size; self.corner = corner; self.hero = hero; self.words = words; self.badge = badge
-        let c = PlaceImages.shared.ready(place, size: size)
+    init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 160, height: 160), corner: CGFloat = 14, hero: Bool = false, words: CGFloat? = nil, street: CGFloat? = nil, badge: Bool = false, credited: Bool = false) {
+        self.place = place; self.item = item; self.size = size; self.corner = corner; self.hero = hero; self.words = words; self.street = street; self.badge = badge; self.credited = credited
+        let c = PlaceImages.shared.ready(place, size: size, credited: credited)
         _image = State(initialValue: c); _looked = State(initialValue: c != nil)
+    }
+
+    /// "Photo from pastadini.com", when the picture here is the spot's own.
+    private var whose: String? {
+        guard credited, image != nil else { return nil }
+        #if DEBUG
+        if Launch.has("-heroTheirs") { return String(localized: "Photo from \("example.com")") }
+        #endif
+        guard PlaceImages.shared.source(place, credited: true) == .website, let c = PlaceImages.shared.credit(place) else { return nil }
+        return String(localized: "Photo from \(c.by)")
     }
 
     var body: some View {
@@ -709,13 +725,31 @@ struct PlaceThumb: View {
             if let image {
                 Color.clear.overlay(Image(uiImage: image).resizable().scaledToFill())
                     .overlay { if let words { PhotoShade(from: words) } }
+                    .overlay(alignment: .top) {
+                        if let whose {
+                            Text(whose).scaledFont(13, .medium, cap: 1.35).foregroundStyle(Ember.paper).lineLimit(1).truncationMode(.middle)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 24)
+                                .background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom))
+                        }
+                    }
                     .transition(.opacity)
             } else if hero {
                 GeometryReader { g in
+                    let end = (g.size.height * (street ?? words ?? 1)).rounded()
+                    if !noStreet, place.hasStreet, end >= 68 {
+                        // Words in cream sit under it, so it's the street at night, whatever the mode.
+                        VStack(spacing: 0) {
+                            StreetMap(place: place).frame(height: end)
+                            if words != nil { Theme.card }   // a card's own ground: the page's would leave it without edges
+                        }
+                        .environment(\.colorScheme, words == nil ? scheme : .dark)
+                    } else {
                     KindLight(kind: place.experience, words: words.map { CGRect(x: 0, y: g.size.height * $0, width: g.size.width * 0.9, height: g.size.height * (1 - $0)) })
+                    }
                 }
             } else if looked {
-                KindFlat(kind: place.experience)
+                PinTile(kind: place.experience)
             } else {
                 Ember.wash
             }
@@ -731,9 +765,13 @@ struct PlaceThumb: View {
             }
         }
         .task(id: place.id) {
-            image = PlaceImages.shared.cached(place, size: size)
+            #if DEBUG
+            // -heroTheirs: a made-up photo stands in for the spot's own; no website is asked.
+            if credited, Launch.has("-heroTheirs"), PlaceImages.shared.source(place) != .own { image = HeroAlbum.madeUp(0); looked = true; return }
+            #endif
+            image = PlaceImages.shared.cached(place, size: size, credited: credited)
             looked = true
-            let img = await PlaceImages.shared.image(for: place, item: item, size: size)
+            let img = await PlaceImages.shared.image(for: place, item: item, size: size, credited: credited)
             guard img != nil, !Task.isCancelled else { return }
             withAnimation(Weight.fade) { image = img }
         }
@@ -741,7 +779,7 @@ struct PlaceThumb: View {
         .onReceive(PlaceImages.shared.changed) { id in
             guard id == place.id else { return }
             Task {
-                let img = await PlaceImages.shared.image(for: place, item: item, size: size)
+                let img = await PlaceImages.shared.image(for: place, item: item, size: size, credited: credited)
                 if img !== image { withAnimation(Weight.fade) { image = img } }
             }
         }
@@ -758,7 +796,7 @@ struct PhotoShade: View {
     }
 }
 
-/// A spot's big picture with its name at the foot: the name shows at once on the kind's light, and if there's a real photo
+/// A spot's big picture with its name at the foot: the name shows at once under the street it's on, and if there's a real photo
 /// it fades in with the name over it. The name is here, so it isn't written again under the picture.
 struct SpotHero: View {
     let place: Place
@@ -775,7 +813,6 @@ struct SpotHero: View {
     var photos: [String] = []
     /// Told whether there's a real photo behind the words.
     var hasPhoto: Binding<Bool>? = nil
-    var onAddPhoto: (() -> Void)? = nil
     /// The name's size, when the caller has a say, and room at its right.
     struct Steps { let photo: TypoStep, plain: TypoStep }
     var step: Steps? = nil
@@ -788,9 +825,9 @@ struct SpotHero: View {
     @State private var theirsInSight = false
 
     init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 900, height: 1000), detail: String? = nil, topInset: CGFloat = 0, bottomInset: CGFloat = 0,
-         own: UIImage? = nil, credited: Bool = false, photos: [String] = [], hasPhoto: Binding<Bool>? = nil, step: Steps? = nil, clearing: CGFloat = 0, onAddPhoto: (() -> Void)? = nil) {
+         own: UIImage? = nil, credited: Bool = false, photos: [String] = [], hasPhoto: Binding<Bool>? = nil, step: Steps? = nil, clearing: CGFloat = 0) {
         self.place = place; self.item = item; self.size = size; self.detail = detail; self.topInset = topInset; self.bottomInset = bottomInset
-        self.own = own; self.credited = credited; self.photos = photos; self.hasPhoto = hasPhoto; self.step = step; self.clearing = clearing; self.onAddPhoto = onAddPhoto
+        self.own = own; self.credited = credited; self.photos = photos; self.hasPhoto = hasPhoto; self.step = step; self.clearing = clearing
         _image = State(initialValue: PlaceImages.shared.ready(place, size: size, credited: credited))
     }
 
@@ -816,7 +853,7 @@ struct SpotHero: View {
                 KindLightArt(place: place, detail: detail, topInset: topInset, bottomInset: bottomInset, photo: shown, credit: own == nil && credited ? credit : nil, creditPage: own == nil && credited ? page : nil, step: step?.photo, clearing: clearing)
                     .transition(.opacity)
             } else {
-                KindLightArt(place: place, detail: detail, topInset: topInset, bottomInset: bottomInset, step: step?.plain, clearing: clearing, onAddPhoto: onAddPhoto).transition(.opacity)
+                KindLightArt(place: place, detail: detail, topInset: topInset, bottomInset: bottomInset, step: step?.plain, clearing: clearing).transition(.opacity)
             }
         }
         .onChange(of: own != nil || image != nil || !photos.isEmpty, initial: true) { _, on in withAnimation(Weight.fade) { hasPhoto?.wrappedValue = on } }

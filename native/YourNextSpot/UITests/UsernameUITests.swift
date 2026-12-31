@@ -53,7 +53,7 @@ final class UsernameUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-freshStart", "-localSignIn", "Cleo " + tag, "-api", Self.api, "-whatsnew.seen", "9"] + extra
         app.launch()
-        let start = app.buttons["Start my list"], skip = app.buttons["Skip for now"]
+        let start = app.buttons["Log my first place"], skip = app.buttons["Skip for now"]
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         for _ in 0..<8 where !skip.exists { if start.exists { start.tap() }; _ = skip.waitForExistence(timeout: 2) }
         skip.tapWhenReady()
@@ -159,7 +159,7 @@ final class UsernameUITests: XCTestCase {
     private func open(as p: Someone, _ more: String...) {
         app?.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token] + more + extra
+        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token] + more + extra
         app.launch()
     }
 

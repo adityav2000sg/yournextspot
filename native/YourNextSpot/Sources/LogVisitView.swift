@@ -1721,6 +1721,9 @@ struct LogVisitView: View {
             }
             Label {
                 Text(justMe == true ? "Private to you. Only you can see this visit."
+                     : Session.shared.user?.shareVisits == false ? "Private to you. Friends see photos only if you turn that on in Privacy."
+                     : Session.shared.user?.account == "public" ? "Anyone on Chili can see your photos. You can make your account private in Privacy."
+                     : Session.shared.user?.account == "private" ? "Your followers can see your photos."
                      : !withIds.isEmpty || isShared || sentLink ? "The friends you were with can see these photos."
                      : Session.shared.user?.photosShown == true ? "Friends can see your photos. You can turn that off in Privacy."
                      : "Private to you. Friends see photos only if you turn that on in Privacy.")
@@ -1742,7 +1745,11 @@ struct LogVisitView: View {
         guard splitting, !splitShown else { return }
         splitShown = true
         try? await Task.sleep(for: .milliseconds(350))   // the visit is on the form by then
+        let was = changed
         withAnimation(Weight.settle) { wholeTable(); proxy.scrollTo("bill", anchor: .top) }
+        // Opening the split isn't something you changed: Cancel straight after it asks nothing.
+        try? await Task.sleep(for: .milliseconds(50))
+        if !was, baseline != nil { baseline = fingerprint }
     }
 
     private func field<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {

@@ -193,7 +193,8 @@ struct PastPhotosView: View {
     @ViewBuilder private func under(_ f: PastFind) -> some View {
         Group {
             if let p = place {
-                TextLink(title: String(localized: "Rate it later"), chevron: false) { withAnimation(Weight.settle) { logged += 1; past.later(f, p) } }
+                // Later keeps the place and the day, not the photo. With the photo wanted on it, it waits for the verdict.
+                if !keepPhotos { TextLink(title: String(localized: "Rate it later"), chevron: false) { withAnimation(Weight.settle) { logged += 1; past.later(f, p) } } }
             } else {
                 TextLink(title: String(localized: "Skip this one"), chevron: false) { withAnimation(Weight.settle) { past.drop(f) } }.accessibilityIdentifier("pastSkip")
             }
@@ -204,6 +205,10 @@ struct PastPhotosView: View {
 
     private var photoLine: String {
         guard keepPhotos else { return String(localized: "Off, nothing leaves this phone but the visit.") }
+        if let a = Session.shared.user?.account, Session.shared.user?.shareVisits != false {
+            return a == "public" ? String(localized: "On, it's backed up to your account and anyone on Chili can see it on your visit.")
+                : String(localized: "On, it's backed up to your account and your followers can see it on your visit.")
+        }
         return Session.shared.user?.photosShown == true && Session.shared.user?.shareVisits != false
             ? String(localized: "On, it's backed up to your account and friends can see it on your visit.")
             : String(localized: "On, it's backed up to your account and only you can see it.")
@@ -283,7 +288,8 @@ private struct FindPhoto: View {
             .clipped()
             .accessibilityLabel("Your photo")
             .task(id: file) {
-                let i = PastFinds.image(file)
+                let i = await PastFinds.ready(file)
+                guard !Task.isCancelled else { return }
                 withAnimation(Weight.fade) { image = i }
             }
     }

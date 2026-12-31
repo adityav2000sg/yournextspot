@@ -69,12 +69,19 @@ final class FindFriendsModel: ObservableObject {
             return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         }.value
 
-        let hashes = Array(Set(contacts.flatMap(\.hashes)).prefix(3000))
+        // The server takes 3,000 at a time. In the order of the list, up to three goes: picked at random, a friend could be
+        // found one day and not the next.
+        var seen = Set<String>()
+        let hashes = Array(contacts.flatMap(\.hashes).filter { seen.insert($0).inserted }.prefix(9000))
         struct Body: Encodable { let hashes: [String] }
         struct R: Decodable { let people: [ContactMatch] }
-        let r: R? = hashes.isEmpty ? nil : try? await API.call("POST", "/friends/match", body: Body(hashes: hashes))
-        if r == nil && !hashes.isEmpty { state = .failed; return }
-        let people = r?.people ?? []
+        var people: [ContactMatch] = [], answered = false
+        for start in stride(from: 0, to: hashes.count, by: 3000) {
+            guard let r: R = try? await API.call("POST", "/friends/match", body: Body(hashes: Array(hashes[start..<min(start + 3000, hashes.count)]))) else { break }
+            answered = true
+            people += r.people.filter { new in !people.contains { $0.id == new.id } }
+        }
+        if !answered && !hashes.isEmpty { state = .failed; return }
         var matched = Set<String>()
         onChili = people.compactMap { m in
             guard let c = contacts.first(where: { $0.hashes.contains(m.emailHash ?? "") }) else { return (m.name, m) }
@@ -96,7 +103,7 @@ final class FindFriendsModel: ObservableObject {
         let before = onChili[i].match.status
         onChili[i].match.status = "requested"
         let sent = await Store.shared.saving {
-            let r: R = try await API.call("POST", "/friends/\(m.id)/request", body: [String: String]())
+            let r: R = try await API.call("POST", Follows.on && before != "incoming" ? "/follow/\(m.id)" : "/friends/\(m.id)/request", body: [String: String]())
             // Look it up again: the list may have changed while the request was out.
             if let j = self.onChili.firstIndex(where: { $0.match.id == m.id }) { self.onChili[j].match.status = r.status }
             if r.status == "requested" { Push.askForFriends() }
@@ -253,10 +260,12 @@ struct FindFriendsView: View {
         switch m.status {
         case "friends":
             Label("Friends", systemImage: "checkmark").scaledFont(15, .semibold).foregroundStyle(Ember.ink2)
+        case "following":
+            Label("Following", systemImage: "checkmark").scaledFont(15, .semibold).foregroundStyle(Ember.ink2)
         case "requested":
             RequestedButton(friend: m.friend) { model.cancelled(m) }
         default:
-            Button(m.status == "incoming" ? "Accept" : "Add") { Task { await model.add(m) } }
+            Button(m.status == "incoming" ? "Accept" : Follows.on ? "Follow" : "Add") { Task { await model.add(m) } }
                 .scaledFont(15, .semibold).foregroundStyle(Theme.onPrimary)
                 .padding(.horizontal, 16).padding(.vertical, 8).emberFill(Capsule())
                 .buttonStyle(.plain)

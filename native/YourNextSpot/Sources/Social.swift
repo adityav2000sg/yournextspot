@@ -159,6 +159,7 @@ struct SocialHooks: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task { await ChatCountry.follow() }
+            .task { await ChatCountry.followClock() }
             .task {
                 try? await Task.sleep(for: .seconds(2))   // after the first sync
                 WalkPast.shared.sync(store)
@@ -249,7 +250,7 @@ struct BothWantBand: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             ZoomLink(value: Route.place(match.place.place)) {
-                Color.clear.overlay(PlaceThumb(place: match.place.place, size: CGSize(width: 780, height: 640), corner: 0, hero: true, words: 0.45))
+                Color.clear.overlay(PlaceThumb(place: match.place.place, size: CGSize(width: 780, height: 640), corner: 0, hero: true, words: 0.45, credited: true))
                     .frame(height: 320).clipped()
             }
             .buttonStyle(.plain).accessibilityLabel(match.place.name)

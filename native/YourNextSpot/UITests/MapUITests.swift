@@ -49,7 +49,7 @@ final class MapUITests: XCTestCase {
     func testTheWholeOfTheUnitedStates() {
         log(me, "Cicheti", "restaurant", "Italian", "Singapore", "SG", 1.3010, 103.8590)
         var seen: [String] = []
-        for (at, want) in [("39.5,-98.3,17000", "United States"), ("39.5,-98.3,21000", "Americas"), ("40.72,-73.98,180", "New York"), ("40.72,-73.98,900", "New York"), ("40.678,-73.944,20", "Brooklyn")] {
+        for (at, want) in [("39.5,-98.3,17000", "United States"), ("39.5,-98.3,21000", "Americas"), ("40.72,-73.98,180", "New York"), ("40.72,-73.98,900", "New York"), ("40.678,-73.944,20", "Crown Heights")] {
             launch("home", also: ["-map", "-mapAt", at])
             let name = app.staticTexts["map.name"]
             XCTAssertTrue(name.waitForExistence(timeout: 40), "The full map never opened"); sleep(5)
@@ -57,13 +57,13 @@ final class MapUITests: XCTestCase {
             app.terminate()
         }
         print("NAMES", seen.joined(separator: " > "))
-        XCTAssertTrue(seen[0].hasSuffix("United States"), "\(seen)"); XCTAssertTrue(seen[1].hasSuffix("Americas"), "\(seen)"); XCTAssertTrue(seen[2].contains("New York"), "\(seen)"); XCTAssertTrue(seen[3].contains("New York"), "\(seen)"); XCTAssertTrue(seen[4].hasSuffix("Brooklyn"), "\(seen)")
+        XCTAssertTrue(seen[0].hasSuffix("United States"), "\(seen)"); XCTAssertTrue(seen[1].hasSuffix("Americas"), "\(seen)"); XCTAssertTrue(seen[2].contains("New York"), "\(seen)"); XCTAssertTrue(seen[3].contains("New York"), "\(seen)"); XCTAssertTrue(seen[4].hasSuffix("New York, Crown Heights"), "\(seen)")
     }
 
     // MARK: Steps
 
     private func launch(_ tab: String, also: [String] = []) {
-        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-askYes", "-tab", tab] + also
+        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-askYes", "-tab", tab] + also
             + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         app.launch()
     }

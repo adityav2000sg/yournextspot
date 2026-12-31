@@ -414,27 +414,30 @@ struct VerdictBar: View {
     var body: some View { RoundedRectangle(cornerRadius: empty ? 2 : 10, style: .continuous).fill(empty ? Ember.line : rating.color) }
 }
 
-/// Peak hunger: a poster line, then seven orbs, sized by visits. The busiest day is solid, the rest step back.
+/// Your busiest day: its name, seven orbs sized by visits, then how many. The day named is always the biggest orb, and the
+/// number is its visits. When no day stands out, the orbs stand alone and none is picked out.
 struct EmberHunger: View {
     let d: PassportData
     @State private var lit = false
     private var order: [Int] { let s = (Calendar.current.firstWeekday + 5) % 7; return (0..<7).map { (s + $0) % 7 } }
+    private func on(_ i: Int) -> Bool { d.peak?.weekdays.contains(i) == true }
     private func label(_ i: Int) -> String { Calendar.current.veryShortStandaloneWeekdaySymbols[(i + 1) % 7] }
     var body: some View {
         let maxD = max(1, d.days.max() ?? 1)
         let total = d.days.reduce(0, +)
         VStack(alignment: .leading, spacing: 16) {
-            if d.peak != nil { Poster(line: d.hungerMoment.prefix(1).uppercased() + d.hungerMoment.dropFirst() + ".") }
+            if let p = d.peak { Poster(line: p.label.prefix(1).uppercased() + p.label.dropFirst() + ".") }
+            else { EmberTitle(title: String(localized: "When you go")) }
             HStack(alignment: .center, spacing: 0) {
                 ForEach(Array(order.enumerated()), id: \.element) { n, i in
                     let share = Double(d.days[i]) / Double(maxD)
                     VStack(spacing: 12) {
-                        orb(share: share, peak: i == d.peak?.weekday, empty: d.days[i] == 0)
+                        orb(share: share, peak: on(i), empty: d.days[i] == 0)
                             .frame(width: 8 + 34 * (lit ? share : 0), height: 8 + 34 * (lit ? share : 0))
                             .frame(height: 46)
                             .animation(Weight.settle.delay(Double(n) * 0.05), value: lit)
-                        Text(label(i)).scaledFont(13, i == d.peak?.weekday ? .semibold : .regular, cap: 1.3)
-                            .foregroundStyle(i == d.peak?.weekday ? Ember.mark : Ember.ink2)
+                        Text(label(i)).scaledFont(13, on(i) ? .semibold : .regular, cap: 1.3)
+                            .foregroundStyle(on(i) ? Ember.mark : Ember.ink2)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -443,8 +446,8 @@ struct EmberHunger: View {
             .accessibilityLabel("Visits by day")
             .accessibilityValue(order.map { "\(Calendar.current.standaloneWeekdaySymbols[($0 + 1) % 7]), \(d.days[$0])" }.joined(separator: "; "))
             if let p = d.peak {
-                Text("That's \(p.visits) of your \(total) visits.")
-                    .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
+                Text(p.weekdays.count == 1 ? "Your busiest day, with \(p.visits) of your \(total) visits." : "Your busiest days, with \(p.visits) of your \(total) visits.")
+                    .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
         }
         .onAppear { lit = true }
@@ -530,7 +533,7 @@ private struct TrackRow: View {
     }
 }
 
-/// Your world: a poster, a dark globe with glowing cities, then city rows with a heat track.
+/// Your world: a poster, a map with a pin on each city, then city rows with a heat track.
 struct EmberCities: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
@@ -544,9 +547,8 @@ struct EmberCities: View {
         let most = max(1, rows.map(\.row.spots).max() ?? 1)
         VStack(alignment: .leading, spacing: 16) {
             Poster(line: [String(localized: "\(d.cityCount) cities"), countries > 1 ? String(localized: "\(countries) countries") : nil].compactMap { $0 }.joined(separator: ", ") + ".")
-            WorldGlobe(cities: rows.filter { !$0.city.id.isEmpty && $0.city.id != Facts.nowhere }.map { ($0.city, $0.row.spots) })
+            WorldMap(cities: rows.filter { !$0.city.id.isEmpty && $0.city.id != Facts.nowhere }.map { ($0.city, $0.row.spots) })
                 .frame(height: 300)
-                .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
             VStack(spacing: 0) {
                 ForEach(rows, id: \.row.id) { r in
                     ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter, city: r.row.id))) {
@@ -566,33 +568,92 @@ struct EmberCities: View {
     }
 }
 
-/// The globe: still, muted, with your cities glowing and labelled on glass.
-struct WorldGlobe: View {
+/// The cities you've been to on Apple's map, each the app's own pin with how many spots you have there. The same on Passport,
+/// on Trips before one is planned and in Hot Takes. No cities yet: the map alone.
+struct WorldMap: View {
+    /// Busiest first.
     let cities: [(City, Int)]
+    /// A pin's head stands above its city, its name below.
+    private static let above: CGFloat = 46, below: CGFloat = 28, side: CGFloat = 44
+    /// How wide Apple draws the whole world at its smallest. A small card can't hold London and Singapore at that, so the map
+    /// is laid out larger and shown smaller, as far as Apple's mark stays readable.
+    private static let world: CGFloat = 1024, most: CGFloat = 1.6
+
+    /// Everywhere you've logged, with your spots there.
+    @MainActor static func been(_ store: Store) -> [(City, Int)] {
+        let spots = Dictionary(grouping: store.visits, by: \.place.cityKey).mapValues { Facts.spots($0).count }
+        return store.cities.compactMap { c in spots[c.id].flatMap { $0 > 0 && !c.id.isEmpty && c.id != Facts.nowhere ? (c, $0) : nil } }
+    }
+
+    private struct Pin: Identifiable { let city: City, spots: Int, named: Bool; var id: String { city.id } }
+    private struct Frame { let rect: MKMapRect, k: CGFloat, pins: [Pin] }
+
     var body: some View {
-        let pts = cities.map { $0.0.center }
-        let lat = pts.isEmpty ? 15 : pts.map(\.latitude).reduce(0, +) / Double(pts.count)
-        let lng = pts.isEmpty ? 100 : pts.map(\.longitude).reduce(0, +) / Double(pts.count)
-        Map(initialPosition: .camera(MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: lat, longitude: lng), distance: 24_000_000)),
-            interactionModes: []) {
-            ForEach(cities, id: \.0.id) { c, n in
-                Annotation(c.name, coordinate: c.center, anchor: .center) {
-                    ZStack {
-                        Circle().fill(Ember.yes).frame(width: 10, height: 10).overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
-                        Text("\(c.name)  \(n)").scaledFont(13, .semibold, cap: 1.4).foregroundStyle(Ember.ink)
-                            .padding(.horizontal, 12).frame(height: 26)
-                            .glass(Capsule(), dark: true, shadow: false)
-                            .fixedSize()
-                            .offset(y: -24)
+        GeometryReader { g in
+            let f = frame(g.size)
+            Map(initialPosition: .rect(f.rect), interactionModes: []) {
+                // The busiest last, so it lies on top.
+                ForEach(f.pins.reversed()) { p in
+                    // The name is part of what stands on the map, not hung over it: Apple's own words then make way for it.
+                    let tall = StandingPin.height(30 * f.k), foot = p.named ? 18 * f.k : 0
+                    Annotation(locCity(p.city.name), coordinate: p.city.center, anchor: UnitPoint(x: 0.5, y: tall / (tall + foot))) {
+                        VStack(spacing: 0) {
+                            StandingPin(face: .count(p.spots), size: 30 * f.k)
+                            if p.named { name(p.city, f.k).frame(height: foot) }
+                        }
                     }
+                    .annotationTitles(.hidden)
                 }
-                .annotationTitles(.hidden)
             }
+            .mapStyle(.standard(pointsOfInterest: .excludingAll))
+            .mapControlVisibility(.hidden)
+            .frame(width: g.size.width * f.k, height: g.size.height * f.k)
+            .scaleEffect(1 / f.k)
+            .frame(width: g.size.width, height: g.size.height)
+            // Framed once it knows its size, and again when a city is added.
+            .id("\(Int(g.size.width)) \(Int(g.size.height)) \(cities.map(\.0.id).joined(separator: ","))")
         }
-        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
-        .mapControlVisibility(.hidden)
+        .clipShape(Corner.shape(Corner.card))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func name(_ c: City, _ k: CGFloat) -> some View {
+        Text(locCity(c.name)).font(.system(size: 13 * k, weight: .semibold)).foregroundStyle(Ember.ink)   // design-ok: part of the map's picture, drawn at the map's own scale
+            .shadow(color: Theme.ground, radius: 1.5 * k).shadow(color: Theme.ground, radius: 1.5 * k)
+            .fixedSize()
+    }
+
+    /// Everything that fits, the busiest first: a city too far round the world for the card is left to the list under it.
+    private func frame(_ size: CGSize) -> Frame {
+        let clear = CGRect(x: Self.side, y: Self.above, width: max(60, size.width - Self.side * 2), height: max(40, size.height - Self.above - Self.below))
+        let unit = MKMapSize.world.width / Self.world
+        func need(_ r: MKMapRect) -> CGFloat { max(r.width / clear.width, r.height / clear.height) / unit }
+        var box = MKMapRect.null, shown: [(city: City, spots: Int, at: MKMapPoint)] = []
+        for (c, n) in cities.prefix(30) {
+            let at = MKMapPoint(c.center), wider = box.union(MKMapRect(origin: at, size: MKMapSize(width: 0, height: 0)))
+            if need(wider) <= Self.most { box = wider; shown.append((c, n, at)) }
+        }
+        let middle = shown.isEmpty ? MKMapPoint(CLLocationCoordinate2D(latitude: 25, longitude: 40)) : MKMapPoint(x: box.midX, y: box.midY)
+        // Near neighbours still show the part of the world they're in.
+        let k = min(Self.most, max(1, need(box.isNull ? MKMapRect(origin: middle, size: MKMapSize(width: 0, height: 0)) : box) * 1.03))
+        let scale = unit * max(shown.isEmpty ? 1 : 0.4, shown.isEmpty ? 1 : need(box) * 1.03)
+        let rect = MKMapRect(x: middle.x - clear.midX * scale, y: middle.y - clear.midY * scale, width: size.width * scale, height: size.height * scale)
+        var named: [MKMapPoint] = []
+        let pins = shown.map { p in
+            let free = !named.contains { abs($0.x - p.at.x) < 76 * scale && abs($0.y - p.at.y) < 40 * scale }
+            if free { named.append(p.at) }
+            return Pin(city: p.city, spots: p.spots, named: free)
+        }
+        return Frame(rect: rect, k: k, pins: pins)
+    }
+}
+
+/// Every map on a page: one height, one corner, the streets and nothing else on them. Its pins are 30.
+extension View {
+    func mapOnPage() -> some View {
+        mapStyle(.standard(pointsOfInterest: .excludingAll)).safeAreaPadding(.top, 16)   // a pin's head stands above its place
+            .frame(height: 200).clipShape(Corner.shape(Corner.card))
     }
 }
 
@@ -607,8 +668,8 @@ struct EmberAreas: View {
         let stamps = store.stamps(filter)
         let ranked = Self.rank(stamps)
         VStack(alignment: .leading, spacing: 16) {
-            // Home is somewhere you keep going back to.
-            Poster(line: (ranked.first?.n ?? 0) >= 3 ? String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home.")
+            // Home is somewhere you keep going back to, more than anywhere else.
+            Poster(line: (ranked.first?.n ?? 0) >= 3 && (ranked.count < 2 || ranked[1].n < ranked[0].n) ? String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home.")
                    : ranked.count == 1 ? String(localized: "\(ranked[0].stamp.area) is on your map.") : String(localized: "\(ranked.count) areas on your map."))
             VStack(spacing: 0) {
                 ForEach(ranked.prefix(Self.shown), id: \.stamp.id) { a in

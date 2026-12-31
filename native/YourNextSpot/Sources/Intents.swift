@@ -122,6 +122,9 @@ final class AppRouter: ObservableObject {
     /// The 1 December notification: open Hot Takes itself.
     @Published var openRecap = false
     @Published var openTab = false
+    /// Someone who followed you, or said yes: their page.
+    @Published var openPerson: Friend?
+    @Published var openActivity = false
     /// "3 spots from your calendar": open the calendar list.
     @Published var openCalendar = false
     /// A friend logged somewhere with you: open their invite.

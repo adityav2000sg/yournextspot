@@ -11,9 +11,14 @@ struct TripMap: View {
     /// Where they've been on this trip, by place.
     var went: [String: Visit] = [:]
     var full = false
+    /// The day picked on the page around it. Full screen it has its own buttons.
+    var showing: Binding<TripDay?>? = nil
+    var start: TripDay? = nil
 
     fileprivate struct Stop: Identifiable {
         let spot: TripSpot, city: TripCity, day: TripDay, slot: TripSlot
+        /// What it's close to, when that's why it's there.
+        var why: String? = nil
         var id: String { "\(day)-\(slot.rawValue)-\(spot.id)" }
         /// "Monday, 4 January, Lunch"
         var when: String { String(localized: "\(day.heading), \(TripWords.slot(slot, spot.kind))") }
@@ -26,13 +31,22 @@ struct TripMap: View {
     @State private var seen = MKMapRect.null
     @State private var settled = false
     @State private var picked: String?
-    @State private var day: TripDay?
+    @State private var own: TripDay?
+    private var day: TripDay? { showing?.wrappedValue ?? own }
     @State private var opened = false
     @Environment(\.accessibilityReduceMotion) private var still
     @AccessibilityFocusState private var onLabel: Bool
     private let pin: CGFloat = 40
 
-    private var stops: [Stop] { trip.days.flatMap { d in d.meals.compactMap { m in m.spot.map { Stop(spot: $0, city: m.city, day: d.day, slot: m.slot) } } } }
+    private var stops: [Stop] { trip.days.flatMap { d in d.meals.compactMap { m in m.spot.map { Stop(spot: $0, city: m.city, day: d.day, slot: m.slot, why: TripWords.near(m.near, d.fixed)) } } } }
+    /// Their own plans that something was planned around: a dinner, a conference, the hotel.
+    private var events: [(e: TripFixed, day: TripDay)] {
+        var had = Set<String>()
+        return trip.days.filter { day == nil || $0.day == day }.flatMap { d in
+            let used = Set(d.meals.compactMap { $0.near?.event })
+            return (d.fixed ?? []).filter { $0.at != nil && ($0.table || used.contains($0.id)) && had.insert($0.id).inserted }.map { ($0, d.day) }
+        }
+    }
     private var days: [TripDay] { trip.days.filter { $0.meals.contains { $0.spot != nil } }.map(\.day) }
 
     var body: some View {
@@ -44,6 +58,7 @@ struct TripMap: View {
             // A city too small on the map for its pins is its name.
             let far = cities.count < 2 ? [] : cities.filter { width(of: $0, every) / k < 72 }
             let near = shown.filter { !far.contains($0.city) }, heads = pictured(near, k)
+            let mine = events.filter { x in !far.contains { c in c.lat.map { TripCalendar.km(x.e.at!.lat, x.e.at!.lng, $0, c.lng ?? 0) < 25 } ?? false } }
             let points = cities.compactMap { c in point(c, every).map { (c, $0) } }
             Map(position: $camera, interactionModes: full ? [.pan, .zoom] : .zoom) {
                 if !far.isEmpty {
@@ -60,6 +75,12 @@ struct TripMap: View {
                 ForEach(near.filter { !heads.contains($0.id) }) { s in
                     Annotation("", coordinate: s.spot.at, anchor: .center) {
                         mark(s) { Circle().fill(Ember.ember).overlay(Circle().strokeBorder(.white, lineWidth: 1.5)).frame(width: 12, height: 12).frame(width: 44, height: 44) }
+                    }
+                }
+                ForEach(mine, id: \.e.id) { x in
+                    Annotation("", coordinate: x.e.at!.at, anchor: .bottom) {
+                        Button { withAnimation(Weight.fade) { picked = picked == "e-" + x.e.id ? nil : "e-" + x.e.id } } label: { TripEventPin(event: x.e, size: 32).frame(minWidth: 44, minHeight: 44, alignment: .bottom).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).accessibilityLabel(x.e.name).accessibilityIdentifier("trip.map.event")
                     }
                 }
                 // Back to front, so a nearer head sits over a further one, and the tapped one over them all.
@@ -101,12 +122,19 @@ struct TripMap: View {
                     let low = seen.isNull || MKMapPoint(s.spot.at).y > seen.midY
                     label(s).frame(maxWidth: g.size.width - (low ? 80 : 24), alignment: .leading).padding(12).padding(.bottom, low ? 0 : 24)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: low ? .topLeading : .bottomLeading).transition(.opacity).id(s.id)
+                } else if let x = mine.first(where: { "e-" + $0.e.id == picked }) {
+                    let low = seen.isNull || MKMapPoint(x.e.at!.at).y > seen.midY
+                    words(x.e.name, x.e.stay ? String(localized: "Your hotel") : "\(x.day.heading), \(TripWords.span(x.e, trip.cities.first))", nil)
+                        .padding(.horizontal, 16).padding(.vertical, 12).background(Theme.ground, in: Corner.shape(Corner.tile)).accessibilityElement(children: .combine).accessibilityIdentifier("trip.map.event.label")
+                        .frame(maxWidth: g.size.width - (low ? 80 : 24), alignment: .leading).padding(12).padding(.bottom, low ? 0 : 24)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: low ? .topLeading : .bottomLeading).transition(.opacity)
                 }
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { if full, days.count > 1 { chips } }
         .accessibilityElement(children: .contain)
-        .fullScreenCover(isPresented: $opened) { TripMapPage(trip: trip, went: went) }
+        .fullScreenCover(isPresented: $opened) { TripMapPage(trip: trip, went: went, day: day) }
+        .onAppear { if own == nil, let start { own = start } }
     }
 
     // MARK: Parts
@@ -121,11 +149,7 @@ struct TripMap: View {
     private func label(_ s: Stop) -> some View {
         NavigationLink(value: Route.place(went[s.spot.id]?.place ?? s.spot.place(in: s.city))) {
             HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(s.spot.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
-                    Text(s.when).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
-                }
-                .multilineTextAlignment(.leading)
+                words(s.spot.name, s.when, s.why)
                 EmberChevron()
             }
             .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 48)
@@ -134,11 +158,19 @@ struct TripMap: View {
         .buttonStyle(.pressable)
         .accessibilityElement(children: .combine).accessibilityFocused($onLabel).accessibilityIdentifier("trip.map.label")
     }
+    private func words(_ name: String, _ when: String, _ why: String?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
+            Text(when).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
+            if let why { Text(why).font(Typo.secondary).foregroundStyle(Ember.ink).lineLimit(2) }
+        }
+        .multilineTextAlignment(.leading)
+    }
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button { day = nil } label: { Chip(text: String(localized: "All"), selected: day == nil) }
-                ForEach(days, id: \.self) { d in Button { day = d } label: { Chip(text: d.chip, selected: day == d) }.accessibilityLabel(d.heading).accessibilityIdentifier("trip.map.day") }
+                Button { own = nil } label: { Chip(text: String(localized: "All"), selected: day == nil) }
+                ForEach(days, id: \.self) { d in Button { own = d } label: { Chip(text: d.chip, selected: day == d) }.accessibilityLabel(d.heading).accessibilityIdentifier("trip.map.day") }
             }
             .buttonStyle(.plain)
             .padding(.horizontal, Theme.margin).padding(.vertical, 8)
@@ -162,7 +194,8 @@ struct TripMap: View {
     }
     private func frame(_ s: [Stop], _ centre: MKMapPoint?, _ size: CGSize) -> MKMapRect {
         let top = StandingPin.height(pin) + 12, side = pin / 2 + 16
-        let at = s.isEmpty ? centre.map { [$0.coordinate] } ?? [] : s.map(\.spot.at)
+        // With what they're close to, so the map shows why they're there.
+        let at = s.isEmpty ? centre.map { [$0.coordinate] } ?? [] : s.map(\.spot.at) + events.compactMap { x in x.e.at.flatMap { p in s.contains { TripCalendar.km(p.lat, p.lng, $0.spot.lat, $0.spot.lng) < 8 } ? p.at : nil } }
         return PinFrame.rect(at, in: size, clear: CGRect(x: side, y: top, width: max(40, size.width - side * 2), height: max(40, size.height - top - 32)))
     }
     private func box(_ c: TripCity, _ every: [Stop]) -> MKMapRect {
@@ -194,10 +227,11 @@ struct TripMap: View {
 private struct TripMapPage: View {
     let trip: BuiltTrip
     let went: [String: Visit]
+    var day: TripDay?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
-            TripMap(trip: trip, went: went, full: true)
+            TripMap(trip: trip, went: went, full: true, start: day)
                 .background(Theme.ground)
                 .navigationTitle(trip.title).navigationBarTitleDisplayMode(.inline)
                 .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)

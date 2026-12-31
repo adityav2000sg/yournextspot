@@ -359,7 +359,7 @@ final class AskUITests: XCTestCase {
     // MARK: Steps
 
     private func launch(_ more: [String], tab: String = "ask") {
-        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-tab", tab] + (unasked ? [] : ["-askYes"]) + size
+        app.launchArguments = ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-tab", tab] + (unasked ? [] : ["-askYes"]) + size
             // The free three are counted on the phone, so the tests before this one would have used them up.
             + (more.contains("-picks") || more.contains("-monthsOn") ? [] : ["-picks", "0"])
             // The month's booking too. The account keeps its own count, and every test has a new account.

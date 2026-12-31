@@ -13,6 +13,8 @@ struct FriendVisitDetail: Decodable {
         let place: PlaceDTO?
         let verdict: Int?
         let visitDate: Date?
+        /// In place of the date for anyone who isn't a friend.
+        var month: String? = nil
         let moment: String?
         let vibes: [String]?
         let dishes: [Dish]?
@@ -33,8 +35,13 @@ struct FriendVisitDetail: Decodable {
             chilis == nil && comments == nil ? nil : VisitSocial(chilis: chilis ?? 0, chilied: chilied ?? false, comments: comments ?? 0)
         }
     }
-    let friend: Who
     let visit: Body
+
+    /// A friend's from the friends' route, anyone else's from the one that says only the month.
+    @MainActor static func load(_ id: String, owner: String) async throws -> FriendVisitDetail {
+        let friend = !Follows.on || Store.shared.friends.contains { $0.id == owner }
+        return try await API.call("GET", "/\(friend ? "friends" : "people")/\(owner)/visits/\(id)")
+    }
 }
 
 extension FriendVisit: Hashable {
@@ -74,6 +81,8 @@ struct FriendVisitView: View {
     @State private var opening: Int?
     /// The place has a real photo at the top, when the visit has none.
     @State private var heroPhoto = false
+    /// No photo at all: the top of the page is the map of its street.
+    private var onStreet: Bool { media.isEmpty && !heroPhoto && visit.place.hasStreet }
     @State private var scrolled = false
     @Environment(\.dismiss) private var dismiss
     /// Bumped by the comment count up top: scrolls down to the conversation.
@@ -186,14 +195,14 @@ struct FriendVisitView: View {
         .toolbarBackground(scrolled ? .visible : .hidden, for: .navigationBar)
         .solidTopEdge(scrolled)
         // Over the picture the clock and the buttons are light on dark, whatever the mode, as on a place's page.
-        .toolbarColorScheme(scrolled ? nil : .dark, for: .navigationBar)
-        .lightClock(!scrolled && !inSheet, shade: !media.isEmpty || heroPhoto)
+        .toolbarColorScheme(scrolled || onStreet ? nil : .dark, for: .navigationBar)
+        .lightClock(!scrolled && !inSheet && !onStreet, shade: !media.isEmpty || heroPhoto)
         // The same back button as on a place's page: the system's was hard to see over a pale photo.
         .navigationBarBackButtonHidden(!inSheet)
         .background { if !inSheet { SwipeBack() } }
         .toolbar {
             HeroBarItem(placement: .topBarLeading) {
-                Button { dismiss() } label: { HeroBarLabel(icon: inSheet ? "xmark" : "chevron.left", quiet: media.isEmpty && !heroPhoto && !scrolled, past: scrolled) }
+                Button { dismiss() } label: { HeroBarLabel(icon: inSheet ? "xmark" : "chevron.left", quiet: media.isEmpty && !heroPhoto && !scrolled, past: scrolled, street: onStreet) }
                     .accessibilityLabel(inSheet ? Text("Close") : Text("Back"))
                     .offset(x: -HeroBarLabel.inset)
             }
@@ -219,7 +228,7 @@ struct FriendVisitView: View {
     private func load() async {
         if AppConfig.demo { detail = Self.demo(visit); return }
         do {
-            let d = try await API.call("GET", "/friends/\(visit.friend.id)/visits/\(visit.id)", as: FriendVisitDetail.self)
+            let d = try await FriendVisitDetail.load(visit.id, owner: visit.friend.id)
             if let s = d.visit.social { Reactions.shared.seed(visit.id, s) }
             withAnimation(Weight.fade) { detail = d.visit; failed = false }
         } catch {
@@ -335,6 +344,8 @@ struct FriendVisitView: View {
     private var togetherTitle: String {
         let n = others
         if n.count > 3 { return String(localized: "You and \(n.count) others") }
+        // "You, Hana and Owen", never "You and Hana and Owen".
+        if n.count > 1 { return Outing.list([String(localized: "You")] + n) }
         return String(localized: "You and \(Outing.list(n))")
     }
 
@@ -389,6 +400,10 @@ struct FriendVisitView: View {
     }
 
     private var dateLine: String {
+        if let m = detail?.month ?? visit.month, let t = VisitMonth.text(m) {
+            if let when = detail?.moment, !when.isEmpty { return "\(t), \(loc(when))" }
+            return t
+        }
         let sameYear = Calendar.current.isDate(date, equalTo: .now, toGranularity: .year)
         let d = sameYear ? date.formatted(.dateTime.weekday(.wide).day().month(.wide)) : date.formatted(.dateTime.day().month(.wide).year())
         if let m = detail?.moment, !m.isEmpty { return "\(d), \(loc(m))" }

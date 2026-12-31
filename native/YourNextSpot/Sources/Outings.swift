@@ -3,7 +3,8 @@ import SwiftUI
 // MARK: - Shared visits
 //
 // Log a spot with friends and they're tagged: each gets one notification, and it goes into their Passport once they
-// add their own rating. Shared by everyone who was there: the place, the day, who came, the photos and the bill.
+// add their own rating. Shared by everyone who was there: the place, the day, who came, the ratings and the bill. Photos
+// go only to whoever sees that person's photos anywhere else.
 // Each person's own: their rating, rank, vibes, what they had and their note. Deleting yours leaves theirs alone.
 // Server: server/src/routes/outings.ts.
 
@@ -269,7 +270,7 @@ extension Outing {
     }
 }
 
-/// "Is Meera Shah “Aunty”?": a name you typed on a visit, and the new friend it may be. Chili never guesses, because the
+/// "Is Meera Shah “mshah99”?": a name you typed on a visit, and the friend whose username it is (the server only asks then). Chili never guesses, because the
 /// bill and the photos are on that visit: only you can say.
 struct WhoQuestion: Decodable, Identifiable, Equatable {
     let clientKey: String
@@ -293,17 +294,19 @@ struct WhoQuestion: Decodable, Identifiable, Equatable {
 enum Pulse {
     private static var stamp: String?
     private static var whose: String?
-    /// Whether something changed since the last ask, and how long to wait before the next. The first answer is only
-    /// remembered: opening Chili fetches everything anyway.
-    static func beat() async -> (changed: Bool, wait: Double) {
-        guard !AppConfig.demo, API.token != nil, Connectivity.shared.online else { return (false, 6) }
+    /// Whether something changed since the last ask, whether this is the first answer for this person, and how long to
+    /// wait before the next. The first counts as a change: what happened while Chili was starting or you were signing in
+    /// is in the stamp already, and maybe in nothing that was fetched.
+    static func beat() async -> (changed: Bool, first: Bool, wait: Double) {
+        guard !AppConfig.demo, API.token != nil, Connectivity.shared.online else { return (false, false, 6) }
         struct R: Decodable { let stamp: String; let every: Double? }
         let who = Store.shared.owner
-        guard let r: R = try? await API.call("GET", "/pulse", timeout: 8) else { return (false, 8) }
-        guard Store.shared.owner == who else { return (false, 6) }
-        let changed = stamp != nil && whose == who && stamp != r.stamp
+        guard let r: R = try? await API.call("GET", "/pulse", timeout: 8) else { return (false, false, 8) }
+        guard Store.shared.owner == who else { return (false, false, 1) }   // signed in meanwhile: asked again as them
+        let first = stamp == nil || whose != who
+        let changed = first || stamp != r.stamp
         stamp = r.stamp; whose = who
-        return (changed, min(max(r.every ?? 6, 3), 120))
+        return (changed, first, min(max(r.every ?? 6, 3), 120))
     }
 }
 
@@ -741,7 +744,7 @@ struct OutingInviteSheet: View {
                 .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 48).buttonStyle(.pressable)
         }
         .disabled(picked != nil)
-        Text("Your rating, what you had and your notes stay yours. The day, the photos and the bill are shared with everyone who was there.")
+        Text("Everyone who was there sees the day, the bill and your rating. What you had and your notes stay yours, and your photos follow your Privacy settings.")
             .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
     }
 
@@ -1208,6 +1211,8 @@ struct BillSplitEditor: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Room for "100.00" and more, growing with the text: at a fixed width large text read "3…".
     @ScaledMetric(relativeTo: .body) private var box: CGFloat = 84
+    /// As wide as the longest share asks for ("1,250,000" in rupiah), the same on every line so the figures stay in one column.
+    private var wide: CGFloat { box * min(1.75, max(1, CGFloat(people.map { (values[$0.id] ?? "").count }.max() ?? 0) / 8)) }
 
     /// In the largest text each thing gets a line of its own.
     private func line(_ spacing: CGFloat) -> AnyLayout {
@@ -1248,7 +1253,7 @@ struct BillSplitEditor: View {
                                     .keyboardType(.decimalPad)
                                     .multilineTextAlignment(.trailing)
                                     .font(.system(.body, weight: .medium).monospacedDigit())
-                                    .frame(minWidth: typeSize.isAccessibilitySize ? 0 : box, maxWidth: typeSize.isAccessibilitySize ? .infinity : box)
+                                    .frame(minWidth: typeSize.isAccessibilitySize ? 0 : wide, maxWidth: typeSize.isAccessibilitySize ? .infinity : wide)
                                     .focused($typing, equals: p.id)
                                     .accessibilityIdentifier("share." + p.label)
                                 if mode == .percent { Text("%").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize() }

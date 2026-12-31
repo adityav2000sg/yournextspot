@@ -390,7 +390,10 @@ struct FriendVisit: Identifiable, Codable {
     var sealed: Bool? = nil
     /// Chilis and comments, as the feed last sent them (Reactions has anything newer from this phone).
     var social: VisitSocial? = nil
+    /// "2026-12": somebody who isn't a friend, so only the month is known. The dates above are then the middle of it.
+    var month: String? = nil
     var when: String {
+        if let month { return VisitMonth.text(month) ?? "" }
         let days = Calendar.current.dateComponents([.day], from: createdAt, to: .now).day ?? 0
         if days < 1 { return createdAt.formatted(.relative(presentation: .named, unitsStyle: .wide)) }
         if days < 7 { return createdAt.formatted(.dateTime.weekday(.abbreviated)) }
@@ -516,6 +519,8 @@ extension Place {
     /// field (often nothing, sometimes the neighbourhood).
     var cityName: String {
         if let state = Self.cityState(country: country, lat: lat, lng: lng) { return state }
+        // Indonesia's cities come with what kind they are: "Kota Bandung" is Bandung.
+        if country.uppercased() == "ID", let kind = ["Kabupaten ", "Kota "].first(where: city.hasPrefix), city.count > kind.count { return String(city.dropFirst(kind.count)) }
         return city
     }
 
@@ -537,6 +542,8 @@ extension Place {
     static func cityState(country: String, lat: Double, lng: Double) -> String? {
         let cc = country.uppercased()
         if let name = cityStates[cc] { return name }
+        // Nobody says they went to Kabupaten Badung. Seminyak, Ubud and the rest are Bali.
+        if cc == "ID", (-8.95 ... -8.05).contains(lat), (114.43...115.75).contains(lng) { return "Bali" }
         guard cc.isEmpty, lat != 0 || lng != 0 else { return nil }
         return cityStateBoxes.first { $0.lat.contains(lat) && $0.lng.contains(lng) }?.name
     }
@@ -974,6 +981,8 @@ final class Store: ObservableObject {
     }
 
     @Published private var pending: [PendingOp] = []
+    /// How often the server has tripped over each one since the app opened.
+    private var failures: [String: Int] = [:]
     /// Changes saved on this phone that the server hasn't got yet.
     var unsynced: Int { pending.count }
     /// Changes the server refused as they were. Kept on this phone (never wiped by a sync) and offered again next launch.
@@ -1687,13 +1696,20 @@ final class Store: ObservableObject {
     // Removing, blocking and unblocking go through the same queue as visits: done offline, they still reach the
     // server once you're back, and a refresh in the meantime can't quietly bring the person back.
     func removeFriend(_ f: Friend) async {
+        enqueue(.unfriend(f.id))
+        friendEnded(f)
+        Follows.shared.drop(f.id)
+    }
+
+    /// Not friends any more: what only friends share goes from this phone.
+    func friendEnded(_ f: Friend) {
         friends.removeAll { $0.id == f.id }
         friendVisits.removeAll { $0.friend.id == f.id }
-        enqueue(.unfriend(f.id))
         Leaderboards.shared.drop(f.id)
         Chats.shared.drop(f.id)
         Social.shared.drop(f.id)
     }
+    func outgoingEnded(_ f: Friend) { outgoing.removeAll { $0.id == f.id } }
 
     /// Blocked, or removed and the server hasn't heard yet: what it sends back may still have them.
     var hiddenPeople: Set<String> { Set(pending.compactMap(\.hidesFriend)).union(blocked.map(\.id)) }
@@ -1722,6 +1738,7 @@ final class Store: ObservableObject {
         if !blocked.contains(where: { $0.id == f.id }) { blocked.append(f) }
         enqueue(.block(f.id))
         FriendProfiles.shared.reset()
+        Follows.shared.drop(f.id)
         Leaderboards.shared.drop(f.id)
         Chats.shared.drop(f.id)
         Social.shared.drop(f.id)
@@ -1880,6 +1897,7 @@ final class Store: ObservableObject {
                 finished(op, sentAt: sentAt)
             } else {
                 // 5xx, 429, 408: busy or down. Keep it queued and try again after a pause.
+                if status == 500, passOver(op) { continue }
                 retryLater()
                 return
             }
@@ -1890,8 +1908,25 @@ final class Store: ObservableObject {
 
     /// Takes a sent change off the queue, unless it was changed again while it was sending (then the newer copy stays).
     private func finished(_ op: PendingOp, sentAt: Int) {
+        failures[op.target] = nil
         guard generation[op.target, default: 0] == sentAt else { return }
         pending.removeAll { $0.target == op.target }
+    }
+
+    /// One the server trips over every time (a note with a character it can't store, say) used to hold up everything saved
+    /// after it, for good. After three tries it goes to the back, with the tags that need its visit first, and the rest go on.
+    private func passOver(_ op: PendingOp) -> Bool {
+        failures[op.target, default: 0] += 1
+        guard failures[op.target, default: 0] >= 3 else { return false }
+        var own = [op]
+        if case .putVisit(let id) = op, pending.contains(.tagOuting(id)) { own.append(.tagOuting(id)) }
+        guard pending.contains(where: { !own.contains($0) && failures[$0.target, default: 0] < 3 && !($0.isDelete && heldDeletes.contains($0.target)) }) else {
+            Task { await PhotoSync.shared.run() }   // photos of the visits that did get there
+            return false
+        }
+        pending.removeAll { own.contains($0) }
+        pending += own
+        return true
     }
 
     private func retryLater(atMost longest: Double = 300) {
@@ -2276,6 +2311,7 @@ final class Store: ObservableObject {
             blocked = br.blocked.filter { !unblocking.contains($0.id) } + blocking
         }
         save()
+        await Follows.shared.loadRequests()
     }
 
     /// `rankings` is nil when the server has none yet.
@@ -2330,7 +2366,7 @@ final class Store: ObservableObject {
         Reactions.shared.reset()
         ClosedPlaces.shared.reset()
         bases = [:]; hitVersion = nil; hitBase = nil
-        rankings = [:]; pending = []; rejected = []; generation = [:]; cityID = ""; owner = nil
+        rankings = [:]; pending = []; rejected = []; generation = [:]; failures = [:]; cityID = ""; owner = nil
         loadBlocked = false
         try? FileManager.default.removeItem(at: Self.file)
     }
@@ -2555,9 +2591,12 @@ final class Store: ObservableObject {
     #if DEBUG
     /// `-wrongArea`: demo visits as they were saved before 30 Dec 2026, with the area Apple Maps led us to.
     func seedWrongArea() {
-        guard demo, visits.count > 1 else { return }
+        guard demo, visits.count > 3 else { return }
         visits[0].place = Place(id: "wrong-1", name: "Lune Lounge", experience: .coffee, cuisine: "Coffee", area: "Bur Dubai", lat: 25.2028826, lng: 55.2505697, city: "Dubai", country: "AE")
         visits[1].place = Place(id: "wrong-2", name: "The Bombay Canteen", experience: .restaurant, cuisine: "Indian", area: "Trade World, Kamla Mills Compound, Lower Parel", lat: 19.003119, lng: 72.828047, city: "Mumbai", country: "IN")
+        visits[2].place = Place(id: "wrong-3", name: "Dishoom Shoreditch", experience: .restaurant, cuisine: "Indian", area: "Hackney", lat: 51.5245995, lng: -0.0770893, city: "London", country: "GB")
+        // A new id each time: Hong Kong's are looked up once each.
+        visits[3].place = Place(id: "wrong-\(UUID().uuidString)", name: "Kam's Roast Goose", experience: .restaurant, cuisine: "Cantonese", area: "Po Wah Commercial Centre", lat: 22.2777, lng: 114.1753, city: "Hong Kong", country: "HK")
     }
 
     /// -seedVisits 5000: synthetic visits for scale testing, on this phone only. Never queued for sync, and only when
@@ -2804,8 +2843,10 @@ struct FeedItem: Decodable {
     let place: PlaceDTO
     let verdict: Int
     let note: String?
-    let visitDate: Date
-    let createdAt: Date
+    let visitDate: Date?
+    let createdAt: Date?
+    /// In place of both dates when you follow them and they don't follow you: "2026-12".
+    let month: String?
     let withYou: Bool?
     let outingId: String?
     /// You're tagged on it and haven't rated it yet: it stays out of the app until you have, so nothing gives it away.
@@ -2814,9 +2855,11 @@ struct FeedItem: Decodable {
     let chilied: Bool?
     let comments: Int?
     var friendVisit: FriendVisit {
-        FriendVisit(id: visitId, friend: friend, place: place.place, visitDate: visitDate, createdAt: createdAt,
+        let day = visitDate ?? month.flatMap(VisitMonth.date) ?? .now
+        return FriendVisit(id: visitId, friend: friend, place: place.place, visitDate: day, createdAt: createdAt ?? day,
                     rating: Rating(rawValue: verdict) ?? .solid, note: note ?? "", withYou: withYou, outingId: outingId,
-                    social: chilis == nil && comments == nil ? nil : VisitSocial(chilis: chilis ?? 0, chilied: chilied ?? false, comments: comments ?? 0))
+                    social: chilis == nil && comments == nil ? nil : VisitSocial(chilis: chilis ?? 0, chilied: chilied ?? false, comments: comments ?? 0),
+                    month: visitDate == nil ? month : nil)
     }
 }
 

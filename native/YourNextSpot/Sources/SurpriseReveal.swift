@@ -589,6 +589,11 @@ struct SurpriseReveal: View {
     private func start(length: Double) {
         run += 1
         let id = run
+        var length = length
+        #if DEBUG
+        // -surpriseHold 4: the door stays shut at least that long, for a look at it and for the tests.
+        if length > 0, let hold = Launch.value("-surpriseHold").flatMap(Double.init) { length = max(length, hold) }
+        #endif
         let d = reduceMotion ? min(length, 0.6) : length
         self.length = d
         started = .now
@@ -665,7 +670,7 @@ struct SurpriseReveal: View {
         guard Pro.shared.canPick else { offer { another(after: p) }; return }
         skipped.insert(p.place.id)
         snapshot = nil
-        start(length: 0.6)
+        start(length: 0.9)
     }
 
     private func go(_ p: Place) {

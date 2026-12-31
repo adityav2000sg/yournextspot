@@ -35,21 +35,27 @@ final class SurpriseDoorUITests: XCTestCase {
     }
     private func seesDoor(for seconds: Double) -> Bool {
         let end = Date.now + seconds
-        while Date.now < end { if door(XCUIScreen.main.screenshot().image) { return true } }
+        while Date.now < end {
+            let s = XCUIScreen.main.screenshot().image
+            if door(s) { return true }
+            let w = colour(s, 22, 0.515), b = colour(s, -52, 0.47)
+            print("STREET surprise no door yet, \(String(format: "%.1f", end.timeIntervalSinceNow)) s left: \(w.r),\(w.g),\(w.b) and \(b.r),\(b.g),\(b.b)")
+        }
         return false
     }
 
     func testTheDoorOpensOntoTheSpot() {
-        open()
+        // Shut for a few seconds: a busy test Mac takes a screenshot too rarely to catch it otherwise.
+        open(["-surpriseHold", "5"])
         app.buttons["Surprise"].tap()
         XCTAssertTrue(seesDoor(for: 8), "The door never showed")
-        XCTAssertTrue(another.waitForExistence(timeout: 15), "It never opened")
+        XCTAssertTrue(another.waitForExistence(timeout: 20), "It never opened")
         sleep(4); keep("page")
         XCTAssertFalse(door(app.screenshot().image), "The door is still there")
         page()
         another.tap()
-        XCTAssertTrue(seesDoor(for: 6), "Another has no door")
-        XCTAssertTrue(another.waitForExistence(timeout: 15)); sleep(3); keep("another")
+        XCTAssertTrue(seesDoor(for: 10), "Another has no door")
+        XCTAssertTrue(another.waitForExistence(timeout: 20)); sleep(3); keep("another")
         XCTAssertTrue(another.isHittable && app.buttons["surprise.go"].isHittable)
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 8))

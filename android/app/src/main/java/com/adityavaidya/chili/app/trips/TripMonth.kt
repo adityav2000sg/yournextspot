@@ -122,12 +122,13 @@ private class Item(val at: Instant, val over: String, val name: String, val icon
 private fun items(day: TripDay, trip: BuiltTrip?, r: TripCalendar.Read?): List<Item> {
     val out = mutableListOf<Item>(); val ids = HashSet<String>(); val home = ZoneId.systemDefault()
     val plan = trip?.days?.firstOrNull { it.day == day }; val city = plan?.cities?.lastOrNull(); val zone = city?.zone ?: home
-    for (m in plan?.meals ?: emptyList()) {
-        m.spot?.let { s -> out += Item(m.at ?: day.at(TripFit.window(m.slot).likes, zone), TripWords.`when`(m), s.name, spot = m to s) }
-        m.booked?.let { b -> ids += b.id; out += Item(b.at, L("Already booked, %@", TripWords.time(b.at, m.city)), b.name, "calendar") }
-    }
     // Booked through Chili. The same table in their calendar isn't a second one.
     val mine = Tables.all.filter { it.want.day == day }
+    for (m in plan?.meals ?: emptyList()) {
+        // That place is booked now, or that meal is somewhere else: the table takes the plan's row.
+        m.spot?.let { s -> val at = m.at ?: day.at(TripFit.window(m.slot).likes, zone); if (mine.none { AskDiary.sameName(it.place.name, s.name) || kotlin.math.abs(it.date.epochSecond - at.epochSecond) < 2 * 3600 }) out += Item(at, TripWords.`when`(m), s.name, spot = m to s) }
+        m.booked?.let { b -> ids += b.id; out += Item(b.at, L("Already booked, %@", TripWords.time(b.at, m.city)), b.name, "calendar") }
+    }
     for (t in mine) out += Item(t.date, "", t.place.name, table = t)
     if (r != null) {
         for (t in r.tables) if (mine.none { AskDiary.sameName(it.place.name, t.name) } && TripDay.of(t.start, t.city?.zone ?: zone) == day && ids.add(t.id)) out += Item(t.start, L("Already booked, %@", TripWords.time(t.start, t.city ?: city)), t.name, "calendar")

@@ -41,24 +41,24 @@ scrolled() {
     (cd shots && zip -q -u ../screens.zip "$mode-$screen-scrolled-$i.png") || true
   done
 }
+# The emulator itself can die on one screen (its software graphics, not the app). Start it again and carry on.
+alive() { [ "$(timeout 15 adb shell echo ok 2>/dev/null | tr -d '\r')" = ok ]; }
+revive() {
+  alive && return 0
+  echo "$(date +%T) the emulator died at $1" >> shots/progress.txt
+  pkill -9 -f qemu-system || true; sleep 3
+  ("$ANDROID_HOME/emulator/emulator" -port 5554 -avd test -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none > /dev/null 2>&1 < /dev/null 3<&- &)
+  for i in $(seq 1 60); do [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
+  sleep 5
+  timeout 90 adb install -r app/build/outputs/apk/release/app-release.apk || true
+  A shell settings put global hide_error_dialogs 1; A shell settings put secure anr_show_background 0
+  for k in window_animation_scale transition_animation_scale animator_duration_scale; do A shell settings put global $k 0; done
+  for k in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION READ_CALENDAR; do A shell pm grant $APP android.permission.$k; done
+}
 # One thread's own screens instead of all of them: shots-<thread>.txt, each line "<name> <dark|light> <tab> <open|-> [swipes] [small]".
 LIST=""
 [ "$GITHUB_REF_NAME" = claude/project-thread-m6ld3z ] && LIST=shots-friends.txt
 if [ -n "$LIST" ] && [ -f "$LIST" ]; then
-  # The emulator itself can die on one screen (its software graphics, not the app). Start it again and carry on.
-  alive() { [ "$(timeout 15 adb shell echo ok 2>/dev/null | tr -d '\r')" = ok ]; }
-  revive() {
-    alive && return 0
-    echo "$(date +%T) the emulator died at $1" >> shots/progress.txt
-    pkill -9 -f qemu-system || true; sleep 3
-    ("$ANDROID_HOME/emulator/emulator" -port 5554 -avd test -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none > /dev/null 2>&1 3<&- &)
-    for i in $(seq 1 60); do [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
-    sleep 5
-    timeout 90 adb install -r app/build/outputs/apk/release/app-release.apk || true
-    A shell settings put global hide_error_dialogs 1; A shell settings put secure anr_show_background 0
-    for k in window_animation_scale transition_animation_scale animator_duration_scale; do A shell settings put global $k 0; done
-    A shell pm grant $APP android.permission.ACCESS_COARSE_LOCATION; A shell pm grant $APP android.permission.ACCESS_FINE_LOCATION
-  }
   snap() { A exec-out screencap -p > "shots/$1.png"; [ -s "shots/$1.png" ] || rm -f "shots/$1.png"; }
   while read -r name look tab open swipes size <&3; do
     [ -z "$name" ] && continue
@@ -77,8 +77,10 @@ if [ -n "$LIST" ] && [ -f "$LIST" ]; then
   exit 0
 fi
 adb shell pm grant $APP android.permission.READ_CALENDAR || true
-# The pages of the 1.3.6 copy: one a line in screens.txt, as "mode size name seconds extras".
-if [ -s screens.txt ]; then
+# The pages of the 1.3.6 copy: one a line in screens.txt, as "mode size name seconds extras". A branch can ask for its own pages alone.
+PAGES=screens.txt
+[ "$GITHUB_REF_NAME" = claude/project-thread-xrrh8f ] && [ -s shots-passport.txt ] && PAGES=shots-passport.txt
+if [ -s "$PAGES" ]; then
   while read -r mode size name wait extras; do
     [ -z "$mode" ] || [ "${mode#\#}" != "$mode" ] && continue
     echo "$(date +%T) $mode $size $name" >> shots/progress.txt
@@ -90,8 +92,10 @@ if [ -s screens.txt ]; then
     A shell "am start -n $APP/com.adityavaidya.chili.MainActivity --ez demo true --ei appearance $([ "$mode" = dark ] && echo 2 || echo 1) $extras" < /dev/null
     sleep "$wait"; clear_dialogs < /dev/null; sleep 1
     A exec-out screencap -p < /dev/null > "shots/$mode-$size-$name.png"
-    (cd shots && zip -q -u ../screens.zip "$mode-$size-$name.png" progress.txt) || true
-  done < screens.txt
+    [ -s "shots/$mode-$size-$name.png" ] || rm -f "shots/$mode-$size-$name.png"
+    revive "$name" < /dev/null
+    (cd shots && zip -q -u ../screens.zip *.png progress.txt) || true
+  done < <(grep -v " play-" "$PAGES"; grep " play-" "$PAGES")
   A logcat -d '*:E' | tail -600 > shots/errors-log.txt || true
   exit 0
 fi

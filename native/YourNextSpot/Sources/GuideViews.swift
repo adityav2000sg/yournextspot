@@ -20,7 +20,7 @@ extension GuidePlace {
     var coordinate: CLLocationCoordinate2D? { lat.flatMap { a in lng.map { .init(latitude: a, longitude: $0) } } }
     /// "Italian, Soho"
     var whereLine: String { [cuisine.map(loc), area].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ").ifEmpty(loc(experience.single)) }
-    var getLine: String? { order.map { String(localized: "Get the \(GuideLayout.bare($0))") } }
+    var getLine: String? { order.map { String(localized: "Order: \($0)") } }
     func place(city: String, country: String?) -> Place {
         Place(id: key, name: name, experience: experience, cuisine: cuisine ?? experience.single, area: area ?? "", lat: lat ?? 0, lng: lng ?? 0, city: city, country: country ?? "")
     }

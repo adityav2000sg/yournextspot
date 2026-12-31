@@ -143,7 +143,4 @@ enum GuideLayout {
         let far = all.map { PastRules.metres(c, ($0.lat, $0.lng)) }, limit = max(15_000, middle(far) * 4)
         return all.indices.filter { far[$0] <= limit }
     }
-
-    /// "Get the Brown crab", and never "Get the The usual".
-    static func bare(_ order: String) -> String { order.replacingOccurrences(of: #"^the\s+"#, with: "", options: [.regularExpression, .caseInsensitive]) }
 }

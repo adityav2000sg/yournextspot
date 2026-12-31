@@ -83,7 +83,6 @@ final class GuideDraftTests: XCTestCase {
         let a = p("a"), b = p("b"), c = p("c", "Go at five"), d = p("d")
         XCTAssertEqual(GuideLayout.rows([a, b, c, d]), [.pair(a, b), .wide(c), .wide(d)])
         XCTAssertEqual(GuideLayout.rows([a, c, b, d]), [.wide(a), .wide(c), .pair(b, d)])
-        XCTAssertEqual(GuideLayout.bare("The usual"), "usual"); XCTAssertEqual(GuideLayout.bare("Thept crab"), "Thept crab")
     }
     /// A café an hour away doesn't shrink the city on the map.
     func testTheMapFramesTheCity() {

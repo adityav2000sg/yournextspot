@@ -10,6 +10,14 @@ enum OutNow {
     /// How close two finds of one place can be.
     private static let near: CLLocationDistance = 120
     private static let lasts: TimeInterval = 4 * 3600
+    /// Off in 1.3.6: it hasn't passed on both sizes. Its own tests (-outTable) still run it.
+    private static var on: Bool {
+        #if DEBUG
+        AppConfig.demo && Launch.has("-outTable")
+        #else
+        false
+        #endif
+    }
 
     /// At launch: verdicts from the Lock Screen log through the same one-tap path as Home's "Waiting on you".
     static func install() {
@@ -63,7 +71,7 @@ enum OutNow {
     /// The Lock Screen follows the bookings: a new one is set, one that moved or went is taken down. Safe to call any time;
     /// iOS only lets a new one be set while Chili is open.
     static func tables() {
-        let coming = next()
+        let coming = on ? next() : nil
         var standing = false
         for a in Activity<OutNowAttributes>.activities {
             // Once its time has come it's no longer about the booking: tidy() decides.

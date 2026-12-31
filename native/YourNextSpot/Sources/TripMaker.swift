@@ -157,6 +157,8 @@ final class TripMaker: ObservableObject {
     @Published private(set) var known: [TripCity] = []
     @Published private(set) var fromCalendar = false
     @Published private(set) var refused = false
+    /// Named, and not in this trip: another country. Where they live isn't somewhere they expect it to plan.
+    var leftOut: [TripCity] { ask.others.filter { $0.zone?.identifier != home.identifier } }
     @Published private(set) var trip: BuiltTrip?
     @Published private(set) var problem: String?
     /// Votes come from the account's friends and everyone on Chili: with no account it asks for one, and goes on by itself.
@@ -269,7 +271,7 @@ final class TripMaker: ObservableObject {
             if ask.around != nil, ask.first == nil { moving = was; ask.country = was.country; ask.length = ask.length ?? was.first.days(to: was.last) + 1 } else { carry(was) }
         }
         country = ask.country
-        if goes, let c = ask.country, around || TripRules.allows(c), ask.first != nil, ask.last != nil, ask.city != nil || carried?.gaps.isEmpty == true, CalendarWatch.tripAccess != .ask {
+        if goes, leftOut.isEmpty, let c = ask.country, around || TripRules.allows(c), ask.first != nil, ask.last != nil, ask.city != nil || carried?.gaps.isEmpty == true, CalendarWatch.tripAccess != .ask {
             early = true
             scene.begin(country: c, cities: (!ask.cities.isEmpty ? ask.cities : ask.city.map { [$0] } ?? was?.cities ?? []).filter { $0.lat != nil })
         }
@@ -436,7 +438,8 @@ final class TripMaker: ObservableObject {
         found!.placed.merge(TripPlaced.all) { a, _ in a }
         step = .ready
         // Said plainly, or answered just now: nothing to confirm. What the calendar said is shown first.
-        if goes, !fromCalendar, old != nil || found!.tables.isEmpty { build() } else { early = false }
+        // A city that isn't in it is said first, too.
+        if goes, leftOut.isEmpty, !fromCalendar, old != nil || found!.tables.isEmpty { build() } else { early = false }
     }
 
     /// A night from one city to the next, or back.

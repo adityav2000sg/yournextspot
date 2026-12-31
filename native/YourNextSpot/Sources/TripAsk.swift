@@ -24,6 +24,8 @@ struct TripAsk: Equatable {
     var nights: [Int] = []
     /// A word had to be guessed at ("Dheli"), or a number in it wasn't used: worth a second reading before it's believed.
     var unsure = false
+    /// Cities they named in another country. A trip is one country, so these aren't in it, and that's said before it's made.
+    var others: [TripCity] = []
     var hasPlace: Bool { country != nil }
     var hasDates: Bool { first != nil && last != nil }
 
@@ -46,6 +48,7 @@ struct TripAsk: Equatable {
         // One trip, one country: the first one they name.
         guard let country = s.stops.first?.country, country.count == 2 else { return self }
         var a = TripAsk(); a.country = country; a.instead = instead
+        a.others = s.stops.filter { $0.country != country && !$0.city.isEmpty }.map { x in TripCities.named(x.city) ?? TripCity(name: x.city, country: x.country) }
         let stops = s.stops.filter { $0.country == country && !$0.city.isEmpty }
         let cities = stops.map { x in TripCities.named(x.city).flatMap { $0.country == country ? $0 : nil } ?? TripCity(name: x.city, country: country) }
         a.city = cities.last
@@ -95,8 +98,20 @@ struct TripAsk: Equatable {
         a.instead = all.filter { $0.sure && isLeft(row, $0.range.lowerBound, from: false) }.map(\.city)
         dates(text, today, &a)
         if a.cities.count > 1 { legs(row, a.cities, today, &a) }
+        // "Rome from 3 to 6 March, then Paris till the 9th": the first country, on its own days.
+        let every = hits.filter { $0.sure || listed($0) }.map(\.city).reduce(into: [TripCity]()) { if !$0.contains($1) { $0.append($1) } }
+        if a.city != nil, every.contains(where: { $0.country != a.country }) {
+            var b = a; b.nights = []
+            legs(row, every, today, &b)
+            if countryIn(text) == nil, b.nights.count == every.count {
+                let mine = Array(every.prefix { $0.country == every[0].country }), n = Array(b.nights.prefix(mine.count))
+                a.country = every[0].country; a.city = mine.last; a.cities = mine.count > 1 ? mine : []; a.nights = mine.count > 1 ? n : []
+                a.first = b.first; a.last = b.first?.adding(n.reduce(0, +)); a.length = b.first == nil ? n.reduce(0, +) + 1 : nil; a.around = b.around
+            }
+            a.others = every.filter { $0.country != a.country }
+        }
         // Two dates are one stay. A third one, or a second that led nowhere, wasn't understood.
-        let days = dated(TripCities.fold(written(row)).split(separator: " ").map(String.init)).count
+        let days = !a.others.isEmpty && a.first != nil && a.last != nil ? 0 : dated(TripCities.fold(written(row)).split(separator: " ").map(String.init)).count
         if days > (a.nights.isEmpty ? 2 : 2 * a.cities.count) || (days == 2 && a.first != nil && a.last == nil) { a.unsure = true }
         return a
     }

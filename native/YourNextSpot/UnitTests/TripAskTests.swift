@@ -113,4 +113,17 @@ final class TripAskTests: XCTestCase {
         let b = TripAsk.read("somewhere in the boot", today: today).with(bare, today: today)
         XCTAssertEqual(b.country, "IT"); XCTAssertNil(b.city); XCTAssertNil(b.first)
     }
+    /// A trip is one country: the first, on its own days, and the other is named instead of quietly dropped.
+    func testTwoCountriesAreNeverDroppedQuietly() throws {
+        let today = TripDay(2026, 12, 31), a = TripAsk.read("Rome from 3 to 6 March, then Paris till the 9th", today: today)
+        XCTAssertEqual(a.city?.name, "Rome"); XCTAssertEqual(a.first, TripDay(2027, 3, 3)); XCTAssertEqual(a.last, TripDay(2027, 3, 6)); XCTAssertEqual(a.others.map(\.name), ["Paris"])
+        let b = TripAsk.read("Milan 3 to 6 March, Rome till the 9th, then Paris till the 12th", today: today)
+        XCTAssertEqual(b.cities.map(\.name), ["Milan", "Rome"]); XCTAssertEqual(b.nights, [3, 3]); XCTAssertEqual(b.last, TripDay(2027, 3, 9)); XCTAssertEqual(b.others.map(\.name), ["Paris"])
+        XCTAssertEqual(TripAsk.read("Rome and Paris, 3 to 9 March", today: today).others.count, 1)
+        XCTAssertEqual(TripAsk.read("from Dubai to Milan, 10 to 13 March", today: today).others, [])
+        XCTAssertEqual(TripAsk.read("Delhi 2nd to 14 then Bombay till the 18th", today: today).others, [])
+        let s = try JSONDecoder().decode(TripAsk.Said.self, from: Data(#"{"stops":[{"city":"Milan","country":"IT","from":"2027-02-10","to":"2027-02-14","nights":0},{"city":"London","country":"GB","from":"2027-02-15","to":"","nights":0}],"from":"2027-02-10","to":"","days":0,"month":""}"#.utf8))
+        let c = TripAsk.read("mlan 10 to 14 feb back london 15th", today: today).with(s, today: today)
+        XCTAssertEqual(c.city?.name, "Milan"); XCTAssertEqual(c.last, TripDay(2027, 2, 14)); XCTAssertEqual(c.others.map(\.name), ["London"])
+    }
 }

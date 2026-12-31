@@ -116,7 +116,9 @@ struct MoneyEntryCard: View {
         let d = MoneyData.make(store)
         if d.costed >= 3, let first = d.pots.first {
             let cal = Calendar.current
-            let year = Facts.thisYear
+            // January, before anything has a price: last year's, not a big zero.
+            let years = Set(d.pots.flatMap(\.spends).map(\.visit.year)), now = Facts.thisYear
+            let year = years.contains(now) ? now : years.filter { $0 < now }.max() ?? now
             let inYear: (MoneyData.Spend) -> Bool = { $0.visit.year == year }
             let yearCodes = Set(d.pots.filter { $0.spends.contains(where: inYear) && !$0.code.isEmpty }.map(\.code))
             let all = d.converted
@@ -135,7 +137,7 @@ struct MoneyEntryCard: View {
                     Text((approx ? "≈ " : "") + Money.format(sym, total)).typo(.poster).foregroundStyle(Ember.ember)
                         .lineLimit(1).minimumScaleFactor(0.4)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(total <= 0 ? "nothing yet" : all != nil && yearCodes.count > 1 ? "this year, \(yearCodes.count) currencies" : "this year")
+                        if year != now { Text("in \(String(year))") } else { Text(total <= 0 ? "nothing yet" : all != nil && yearCodes.count > 1 ? "this year, \(yearCodes.count) currencies" : "this year") }
                         if each > 0 { Text("\(Money.format(sym, each)) a go") }
                     }
                     .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize()

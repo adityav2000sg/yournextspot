@@ -250,7 +250,7 @@ struct WalkBackView: View {
             PlaceThumb(place: v.place, size: CGSize(width: 112, height: 112), corner: 14).frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 4) {
                 Text(v.place.name).typo(.group).foregroundStyle(Ember.ink)
-                Text(CalendarWatch.dayWords(v.visitDate)).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                Text(v.visitDate.dayWords).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)

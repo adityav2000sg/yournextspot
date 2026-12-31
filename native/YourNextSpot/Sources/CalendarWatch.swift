@@ -694,12 +694,6 @@ final class CalendarWatch: ObservableObject {
         persistAccount()
     }
 
-    /// "Thursday, 1 Jan", with the year when it isn't this one: last January read like tomorrow.
-    static func dayWords(_ d: Date) -> String {
-        let cal = Calendar.current, style = Date.FormatStyle.dateTime.weekday(.wide).day().month()
-        return d.formatted(cal.isDate(d, equalTo: .now, toGranularity: .year) ? style : style.year())
-    }
-
     private func notify(_ b: [Booking]) async {
         // Still in onboarding: the finds are on screen as they come, and notifications are asked after the first log.
         guard let first = b.first, NudgeBook.may(.howWasIt), UserDefaults.standard.bool(forKey: "onboarded") else { return }
@@ -708,7 +702,7 @@ final class CalendarWatch: ObservableObject {
         let c = UNMutableNotificationContent()
         c.title = b.count == 1 ? String(localized: "You went to \(first.place.name)") : String(localized: "\(b.count) spots from your calendar")
         let second = b[min(1, b.count - 1)].place.name
-        c.body = b.count == 1 ? String(localized: "On \(Self.dayWords(first.when)). How was it? Add it to your map.")
+        c.body = b.count == 1 ? String(localized: "On \(first.when.dayWords). How was it? Add it to your map.")
                               : b.count > 2 ? String(localized: "\(first.place.name) and \(second) and more are waiting to go on your map.")
                               : String(localized: "\(first.place.name) and \(second) are waiting to go on your map.")
         c.threadIdentifier = "calendar"
@@ -853,7 +847,7 @@ struct CalendarFindsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground.ignoresSafeArea())
-            .searchable(text: $query, prompt: "Search places, dates, event names")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search places, dates, event names")
             .navigationTitle("From your calendar")
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()

@@ -649,7 +649,7 @@ struct FriendProfileView: View {
             }
         }
         .mapOnPage()
-        .allowsHitTesting(false)
+        .opensWhole(String(localized: "Where \(first) goes"), all.map { WholePin(place: $0.place, line: [$0.rating.word, $0.when].filter { !$0.isEmpty }.joined(separator: ", "), route: .friendVisit($0)) }, framing(s))
     }
 
     private func citiesRow(_ s: FriendSummary) -> some View {
@@ -837,7 +837,7 @@ struct BothBeenList: View {
             .padding(.horizontal, Theme.margin).padding(.vertical, 12)
         }
         .background(Theme.ground)
-        .searchable(text: $query, prompt: "Search places")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search places")
         .navigationTitle("You've both been")
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()

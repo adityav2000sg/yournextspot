@@ -7,7 +7,9 @@ import UserNotifications
 struct ChatMessage: Decodable, Identifiable, Equatable {
     enum Kind: String { case text, place, want, day, vote, trip
         /// The trip changed; a place was added to it; one went on the crew's list; somebody came into the crew's chat.
-        case tripnew, stop, list, `in` }
+        case tripnew, stop, list, `in`
+        /// The day was taken off again: the plan is off, the place stays.
+        case off }
     let id: String
     let mine: Bool
     /// Who said it, by id. An older server leaves it out: with two of you, `mine` says enough.
@@ -109,6 +111,16 @@ enum ChatDay {
     }
 }
 
+/// A day agreed on in a chat: which chat, and the place in it.
+struct ChatPlan: Decodable, Identifiable, Equatable {
+    /// A friend's id, or "crew:<id>".
+    let chat: String
+    let card: ChatCard
+    var id: String { card.id }
+    /// Changes when anything shown about it does.
+    var key: String { [chat, card.id, card.day ?? "", card.time ?? ""].joined(separator: "|") }
+}
+
 /// Something you've said that the server hasn't answered yet. Kept on the phone, so closing Chili with no signal loses nothing.
 struct ChatOutgoing: Codable, Identifiable, Equatable {
     let id: String
@@ -207,6 +219,10 @@ final class Chats: ObservableObject {
     /// You both see when a message has been read. Off, and neither of you does.
     @Published private(set) var receipts = true
     @Published private(set) var failed: Set<String> = []
+    /// Days you've agreed on in any chat, still to come. The server lists them all, and a chat you've opened keeps its own up to date.
+    @Published private(set) var agreed: [ChatPlan] = []
+    /// Cards seen in each chat since Chili opened.
+    private var noted: [String: Set<String>] = [:]
     @Published private(set) var outbox: [ChatOutgoing] = []
     /// Words the server wouldn't take: they go back in the box, with why.
     @Published var refused: Refused?
@@ -214,12 +230,35 @@ final class Chats: ObservableObject {
 
     /// "Make a plan" was tapped: the place waits above the box in that chat, and goes when you send it.
     @Published var ready: [String: Place] = [:]
-    /// Opens the chat with a friend about a place. One they've already got in there isn't offered again.
+    /// Opens the chat with a friend about a place.
     func plan(_ p: Place, with f: Friend) {
-        let there = rooms[f.id]?.cards.values.contains { $0.place.id == p.id && !ChatDay.over($0) } ?? false
-        ready[f.id] = there ? nil : p
+        offer(p, to: f)
         AppRouter.shared.tab = "friends"
         AppRouter.shared.openChat = f
+    }
+    /// Soonest first, and gone once it's over.
+    var coming: [ChatPlan] {
+        agreed.filter { !ChatDay.over($0.card) }.sorted { ($0.card.day ?? "", $0.card.time ?? "", $0.id) < ($1.card.day ?? "", $1.card.time ?? "", $1.id) }
+    }
+    /// That chat's plans, as its room has them now.
+    private func keepPlans(in chat: String) {
+        let cards = rooms[chat]?.cards ?? [:]
+        let was = agreed.filter { $0.chat == chat }
+        // A long chat is read a part at a time: a plan further back stays, one that was here and has gone doesn't.
+        let now = cards.values.filter { $0.day != nil && $0.wants.contains(me) }.map { ChatPlan(chat: chat, card: $0) }
+            + was.filter { cards[$0.card.id] == nil && noted[chat]?.contains($0.card.id) != true }
+        noted[chat, default: []].formUnion(cards.keys)
+        if Set(now.map(\.key)) != Set(was.map(\.key)) { agreed = agreed.filter { $0.chat != chat } + now }
+    }
+    /// The place above the box in that chat. One they've already got in there isn't offered again.
+    func offer(_ p: Place, to f: Friend) {
+        let there = rooms[f.id]?.cards.values.contains { $0.place.id == p.id && !ChatDay.over($0) } ?? false
+        ready[f.id] = there ? nil : p
+    }
+    /// The plan you're in for this place, the soonest, and whose chat it's in.
+    func planned(_ p: Place) -> (card: ChatCard, chat: Friend)? {
+        for a in coming where a.card.place.id == p.id { if let chat = partner(a.chat) { return (card: a.card, chat: chat) } }
+        return nil
     }
 
     /// The friend whose chat is on screen: their alerts stay quiet, because you're reading them.
@@ -254,7 +293,7 @@ final class Chats: ObservableObject {
             if !mine.isEmpty { Parked.putBit(mine, "chat.outbox", for: id) }
             if !drafts.isEmpty { Parked.putBit(drafts, "chat.drafts", for: id) }
         }
-        rows = [:]; canChat = nil; ready = [:]; rooms = [:]; crews = [:]; failed = []; outbox = []; refused = nil; onScreen = nil; loadedAt = nil; sending = []
+        rows = [:]; canChat = nil; ready = [:]; rooms = [:]; agreed = []; noted = [:]; crews = [:]; failed = []; outbox = []; refused = nil; onScreen = nil; loadedAt = nil; sending = []
         seen = [:]; receipts = true; readUpTo = [:]; typedAt = [:]
         drafts = [:]
         UserDefaults.standard.removeObject(forKey: Self.boxKey)
@@ -276,7 +315,7 @@ final class Chats: ObservableObject {
 
     /// Blocked or removed: gone from here straight away. The server hides it from both sides too.
     func drop(_ id: String) {
-        rows[id] = nil; rooms[id] = nil; seen[id] = nil; crews[id] = nil; canChat?.remove(id)
+        rows[id] = nil; rooms[id] = nil; agreed.removeAll { $0.chat == id }; seen[id] = nil; crews[id] = nil; canChat?.remove(id)
         keepDraft("", for: id)
         keep(outbox.filter { $0.friendId != id })
         count()
@@ -337,7 +376,7 @@ final class Chats: ObservableObject {
             struct Named: Decodable { let id: String; let name: String }
             let crew: Named; let people: [ChatPerson]; let joined: Bool; let muted: Bool; let unread: Int; let last: Row.Last?
         }
-        struct R: Decodable { let chats: Lossy<Row>; let crews: Lossy<Crew>?; let canChat: [String]?; let receipts: Bool? }
+        struct R: Decodable { let chats: Lossy<Row>; let crews: Lossy<Crew>?; let canChat: [String]?; let receipts: Bool?; let plans: Lossy<ChatPlan>? }
         let who = Store.shared.owner
         guard let r: R = try? await API.call("GET", "/chats"), Store.shared.owner == who, API.token != nil else { return }
         loadedAt = .now
@@ -357,6 +396,8 @@ final class Chats: ObservableObject {
         if let on = onScreen { rows[on]?.unread = 0 }
         canChat = Set(r.canChat ?? [])
         if let on = r.receipts, on != receipts { receipts = on }
+        // An older server doesn't say: then only the chats you've opened are known.
+        if let p = r.plans?.items, Set(p.map(\.key)) != Set(agreed.map(\.key)) { agreed = p }
         count()
         #if !APPCLIP
         ShareCard.refresh()
@@ -417,7 +458,10 @@ final class Chats: ObservableObject {
             room.canChat = p.canChat ?? true
             room.messages = older + new
             p.add(to: &room, new: true)
+            // They called it off: nothing here asks how it was.
+            for c in rooms[friendId]?.cards.values.filter({ !ChatDay.over($0) }) ?? [] where room.cards[c.id]?.day == nil { ChatPlans.forget(c) }
             rooms[friendId] = room
+            keepPlans(in: friendId)
             #if !APPCLIP
             for t in room.trips.values { if t.mine, let id = t.tripId { ChatTrips.wasSent(id) } }
             #endif
@@ -677,19 +721,19 @@ final class Chats: ObservableObject {
         }
         let body = Body(day: new.day, time: new.time)
         ChatPlans.forget(card)
-        await change(card, to: new, friend: friend, note: at == nil ? nil : .day) { let _: API.Empty = try await API.call("PUT", "/chats/places/\(card.id)/day", body: body) }
+        await change(card, to: new, friend: friend, note: at != nil ? .day : ChatDay.over(card) ? nil : .off) { let _: API.Empty = try await API.call("PUT", "/chats/places/\(card.id)/day", body: body) }
         // What's kept, not what was asked for: if it didn't save, the old day stands.
         if let c = rooms[friend.id]?.cards[card.id] { ChatPlans.remind(c, in: friend.id) }
     }
 
     private func change(_ old: ChatCard, to new: ChatCard, friend: Friend, note: ChatMessage.Kind?, _ work: @escaping @MainActor () async throws -> Void) async {
-        withAnimation(Weight.fade) { rooms[friend.id]?.cards[old.id] = new }
+        withAnimation(Weight.fade) { rooms[friend.id]?.cards[old.id] = new; keepPlans(in: friend.id) }
         if AppConfig.demo {
             if let note { rooms[friend.id]?.messages.append(ChatMessage(id: UUID().uuidString, mine: true, kind: note.rawValue, text: nil, cardId: old.id, createdAt: .now)) }
             return
         }
         let kept = await Store.shared.saving { try await work() }
-        if !kept { withAnimation(Weight.fade) { rooms[friend.id]?.cards[old.id] = old } }
+        if !kept { withAnimation(Weight.fade) { rooms[friend.id]?.cards[old.id] = old; keepPlans(in: friend.id) } }
         await refresh(friend.id)
     }
 
@@ -779,6 +823,8 @@ final class Chats: ObservableObject {
         case (.want, false): String(localized: "Wants to go to \(at) too")
         case (.day, true): String(localized: "You picked a day for \(at)")
         case (.day, false): String(localized: "Picked a day for \(at)")
+        case (.off, true): String(localized: "You called off \(at)")
+        case (.off, false): String(localized: "Called off \(at)")
         case (.trip, true): String(localized: "You sent the trip to \(at)")
         case (.trip, false): String(localized: "Sent you a trip to \(at)")
         case (.tripnew, true): String(localized: "You changed the trip to \(at)")
@@ -801,6 +847,7 @@ final class Chats: ObservableObject {
         case .place: mine ? String(localized: "You sent \(at)") : String(localized: "\(who) sent \(at)")
         case .want: mine ? String(localized: "You want to go to \(at) too") : String(localized: "\(who) wants to go to \(at) too")
         case .day: mine ? String(localized: "You picked a day for \(at)") : String(localized: "\(who) picked a day for \(at)")
+        case .off: mine ? String(localized: "You called off \(at)") : String(localized: "\(who) called off \(at)")
         case .vote: mine ? String(localized: "You asked where to go") : String(localized: "\(who) asked where to go")
         case .trip: mine ? String(localized: "You sent the trip to \(at)") : String(localized: "\(who) sent a trip to \(at)")
         case .tripnew: mine ? String(localized: "You changed the trip to \(at)") : String(localized: "\(who) changed the trip to \(at)")
@@ -828,6 +875,7 @@ final class Chats: ObservableObject {
         var said = [m("d1", false, .place, nil, 50), m("d2", false, .text, "We're going. I'm not asking.", 49)]
         if planned { said += [m("d3", true, .want, nil, 40), m("d4", true, .text, "Only if you're buying the first round", 39), m("d5", false, .day, nil, 30)] }
         rooms = ["f-priya": Room(rev: 1, canChat: true, messages: said, cards: [card.id: card], more: false)]
+        keepPlans(in: "f-priya")
         // Nobody has written to these two yet: an empty chat, as the server would answer.
         for id in ["f-arjun", "f-mei"] { rooms[id] = Room(rev: 1, canChat: !(old && id == "f-mei"), messages: [], cards: [:], more: false) }
         let last = said.last!

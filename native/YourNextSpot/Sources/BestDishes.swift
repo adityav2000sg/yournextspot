@@ -227,7 +227,7 @@ struct DishesView: View {
             .padding(.bottom, Theme.clearTabBar)   // clear of the tab bar
         }
         .background(Theme.ground)
-        .searchable(text: $query, prompt: "Find a dish or drink")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a dish or drink")
         .task(id: "\(filter?.rawValue ?? "all")|\(store.visits.count)") { list = make() }
         .onChange(of: filter) { _, _ in list = nil }
         .navigationTitle("What you order")
@@ -264,8 +264,8 @@ struct BestDishPlacesView: View {
         .background(Theme.ground)
         .navigationTitle(dish.name)
         .navigationBarTitleDisplayMode(.inline)
-        // The name stands large right under the bar. The title stays for the back button and VoiceOver.
-        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+        // The name is right below, big: the bar doesn't say it again.
+        .toolbar { ToolbarItem(placement: .principal) { Text(dish.name).opacity(0).accessibilityHidden(true) } }
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .solidTopEdge()

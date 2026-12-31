@@ -7,6 +7,7 @@ struct TripMonth: View {
     @ObservedObject private var diary = TripDiary.shared
     @ObservedObject private var built = BuiltTrips.shared
     @ObservedObject private var tables = Tables.shared
+    @ObservedObject private var chats = Chats.shared
     /// The first day of the month on show, once they've turned the page.
     @State private var turned: TripDay?
     @State private var tapped: TripDay?
@@ -15,12 +16,12 @@ struct TripMonth: View {
 
     private var trips: [BuiltTrip] { built.all.filter { $0.cancelled == nil }.sorted { $0.first < $1.first } }
     /// Until a day is tapped: the next trip's first day with somewhere to go, or today.
-    private var picked: TripDay { tapped ?? built.next.map { $0.upNext?.day ?? max($0.first, today) } ?? tables.all.first { $0.ends > .now }?.want.day ?? today }
+    private var picked: TripDay { tapped ?? built.next.map { $0.upNext?.day ?? max($0.first, today) } ?? Ahead.coming.first?.day ?? today }
     private var month: TripDay { turned ?? TripDay(picked.y, picked.m, 1) }
 
     var body: some View {
         // Nothing to show in it: no page of empty days.
-        if !built.coming.isEmpty || diary.read != nil || !tables.all.isEmpty {
+        if !built.coming.isEmpty || diary.read != nil || !Ahead.coming.isEmpty {
             let trips = self.trips, marks = self.marks
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -57,7 +58,7 @@ struct TripMonth: View {
 
     /// Days with something booked, or most of the day taken.
     private var marks: Set<TripDay> {
-        var out = Set(tables.all.compactMap(\.want.day))
+        var out = Set(Ahead.all.map(\.day))
         if let r = diary.read {
             for t in r.tables { out.insert(TripDay(t.start, t.city?.zone ?? .current)) }
             // A conference or a workshop, but not every half-hour call.
@@ -93,25 +94,26 @@ private struct TripMonthDay: View {
     let trip: BuiltTrip?
     @ObservedObject private var diary = TripDiary.shared
     @ObservedObject private var tables = Tables.shared
+    @ObservedObject private var chats = Chats.shared
 
-    private enum What { case meal(TripMeal, TripSpot), event(String, String, String), table(BookedTable) }
+    private enum What { case meal(TripMeal, TripSpot), event(String, String, String), ahead(Ahead) }
     private struct Item: Identifiable { let id: String, at: Date, what: What }
     private var items: [Item] {
         var out: [Item] = [], ids = Set<String>()
         let plan = trip?.days.first { $0.day == day }, city = plan?.cities.last, zone = city?.zone ?? .current
-        // Booked through Chili. The same table in their calendar isn't a second one.
-        let mine = tables.all.filter { $0.want.day == day }
+        // Booked through Chili, or agreed in a chat. The same table in their calendar isn't a second one.
+        let mine = Ahead.on(day)
         for m in plan?.meals ?? [] {
             switch m.what {
             case .spot(let s):
                 // That place is booked now, or that meal is somewhere else: the table takes the plan's row.
                 let at = m.at ?? day.at(TripFit.window(m.slot).likes, zone)
-                if mine.contains(where: { AskDiary.sameName($0.place.name, s.name) || abs($0.date.timeIntervalSince(at)) < 2 * 3600 }) { continue }
+                if mine.contains(where: { $0.takes(s.name, at: at, zone) }) { continue }
                 out.append(Item(id: m.id, at: at, what: .meal(m, s)))
             case .booked(let id, let name, let at): ids.insert(id); out.append(Item(id: id, at: at, what: .event(name, String(localized: "Already booked, \(TripWords.time(at, m.city))"), "calendar")))
             }
         }
-        for t in mine { out.append(Item(id: "table-" + t.id.uuidString, at: t.date, what: .table(t))) }
+        for a in mine { out.append(Item(id: a.id, at: a.at(zone), what: .ahead(a))) }
         guard let r = diary.read else { return out.sorted { $0.at < $1.at } }
         for t in r.tables where TripDay(t.start, t.city?.zone ?? zone) == day && !mine.contains(where: { AskDiary.sameName($0.place.name, t.name) }) && ids.insert(t.id).inserted {
             out.append(Item(id: t.id, at: t.start, what: .event(t.name, String(localized: "Already booked, \(TripWords.time(t.start, t.city ?? city))"), "calendar")))
@@ -134,7 +136,7 @@ private struct TripMonthDay: View {
             ForEach(items) { i in
                 switch i.what {
                 case .meal(let m, let s): NavigationLink(value: Route.place(s.place(in: m.city))) { row(TripWords.when(m), s.name, more: true) { TripFace(spot: s) } }.buttonStyle(.plain)
-                case .table(let t): NavigationLink(value: Route.place(t.place)) { TableRow(table: t) }.buttonStyle(.plain)
+                case .ahead(let a): NavigationLink(value: a.route) { AheadRow(ahead: a) }.buttonStyle(.plain)
                 case .event(let name, let line, let icon):
                     row(line, name, more: false) { Image(systemName: icon).scaledFont(18, .semibold, cap: 1.2).foregroundStyle(Ember.ink).frame(width: 52, height: 52).background(Ember.deckB, in: Corner.shape(Corner.small)) }
                 }

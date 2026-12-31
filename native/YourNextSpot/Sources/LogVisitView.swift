@@ -213,6 +213,13 @@ struct LogVisitView: View {
     }
 
     /// What's saved with the bill.
+    /// Nobody else sees this visit's photos: the padlock is only for that.
+    private var photosStayMine: Bool {
+        let me = Session.shared.user
+        if justMe == true || me?.shareVisits == false { return true }
+        if me?.account == "public" || me?.account == "private" || !withIds.isEmpty || isShared || sentLink { return false }
+        return me?.photosShown != true
+    }
     private var payerToSave: String? { payer.map(payerKey) ?? (paidBy == "" ? "" : nil) }
 
     /// One more in the split: somebody on the visit the bill leaves out, or a row for a name.
@@ -979,7 +986,7 @@ struct LogVisitView: View {
 
     /// "You logged this today. Add to that visit?": in the bar where Log it was, not a pop-up.
     private func sameDayStep(_ v: Visit) -> some View {
-        let date = v.visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let date = v.visitDate.dayWords
         let ask = Calendar.current.isDateInToday(v.visitDate) ? String(localized: "You logged this today. Add to that visit?")
             : Calendar.current.isDateInYesterday(v.visitDate) ? String(localized: "You logged this yesterday. Add to that visit?")
             : String(localized: "You logged this on \(date). Add to that visit?")
@@ -1321,7 +1328,7 @@ struct LogVisitView: View {
                         .frame(width: 28)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(dayWord).font(Typo.caption).foregroundStyle(Ember.ink2)
-                        Text(visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(Typo.headline).foregroundStyle(Theme.ink)
+                        Text(visitDate.dayWords).font(Typo.headline).foregroundStyle(Theme.ink)
                     }
                     Spacer()
                     Image(systemName: "chevron.down").scaledFont(13, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
@@ -1883,7 +1890,7 @@ struct LogVisitView: View {
                      : !withIds.isEmpty || isShared || sentLink ? "The friends you were with can see these photos."
                      : Session.shared.user?.photosShown == true ? "Friends can see your photos. You can turn that off in Privacy."
                      : "Private to you. Friends see photos only if you turn that on in Privacy.")
-            } icon: { Image(systemName: "lock.fill") }
+            } icon: { Image(systemName: photosStayMine ? "lock.fill" : "person.2.fill") }
                 .font(Typo.caption).foregroundStyle(Ember.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }

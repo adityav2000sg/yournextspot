@@ -29,12 +29,86 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(send.waitForNonExistence(timeout: 5)); sleep(2); look(app, "sent")
     }
 
+    /// Any place's page starts a plan: you say who with, and the chat opens with the place ready. Back is the place again.
+    func testAPlaceStartsAPlan() {
+        let app = open("-place", "level33")
+        let row = app.buttons["place.plan"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 25), "No Make a plan on the place"); look(app, "place"); row.tap()
+        let who = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mei'")).firstMatch
+        XCTAssertTrue(who.waitForExistence(timeout: 8), "Mei isn't in the list"); look(app, "who with"); sleep(1); who.tap()
+        XCTAssertTrue(app.buttons["chat.ready.send"].waitForExistence(timeout: 10), "The place isn't in the chat"); look(app, "ready")
+    }
+
+    /// Calling a plan off asks first, and leaves the place in the chat with a line that says so.
+    func testCallingOffAsksFirst() {
+        let app = open("-city", "singapore", "-store", "SGP", "-tab", "friends", "-chat", "f-priya", "-chatPlan")
+        let change = app.descendants(matching: .any)["chat.plan.change"].firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout: 25), "No way to change the plan"); sleep(3); look(app, "a plan"); change.tap()
+        let off = app.buttons["Call it off"].firstMatch
+        XCTAssertTrue(off.waitForExistence(timeout: 5)); look(app, "change or call off"); off.tap()
+        XCTAssertTrue(app.staticTexts["Priya will be told."].waitForExistence(timeout: 5), "It didn't ask"); look(app, "asked")
+        XCTAssertTrue(app.buttons["Add to calendar"].exists, "Off before it was answered")
+        app.buttons["Call it off"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Pick a day"].waitForExistence(timeout: 8), "The place left the chat"); sleep(1); look(app, "off")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'You called off'")).firstMatch.exists, "No line in the chat")
+    }
+
+    /// A day agreed in a chat is on Trips too, and opens that chat.
+    func testAPlanIsOnTrips() {
+        let app = open("-city", "singapore", "-store", "SGP", "-tab", "trips", "-chatPlan")
+        let row = app.descendants(matching: .any)["trips.tables"].buttons.firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 25), "The plan isn't on Trips"); sleep(2); look(app, "plan on Trips")
+        XCTAssertTrue(row.label.contains("Your plan with Priya"), row.label)
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chat.plan.change"].firstMatch.waitForExistence(timeout: 10), "It didn't open the chat"); look(app, "its chat")
+    }
+
+    /// Added to a visit with a bill: after "I was there" it says what your part is and who paid.
+    func testAnInviteSaysWhatYouOwe() {
+        let app = open("-invite", "-inviteBill")
+        let yes = app.buttons["I was there"].firstMatch
+        XCTAssertTrue(yes.waitForExistence(timeout: 30))
+        XCTAssertFalse(app.staticTexts["invite.owed"].exists, "The bill shows before the answer"); look(app, "asked"); yes.tap()
+        let owed = app.staticTexts["invite.owed"]
+        XCTAssertTrue(owed.waitForExistence(timeout: 8), "It doesn't say what's owed"); look(app, "owed")
+        XCTAssertTrue(owed.label.contains("Arjun paid the bill") && owed.label.contains("45"), owed.label)
+    }
+
+    /// Passport's numbers open what they count: every visit, and the visits on your busiest day.
+    func testPassportsNumbersOpen() {
+        let app = open("-tab", "passport")
+        let visits = app.descendants(matching: .any)["passport.visits"].firstMatch
+        XCTAssertTrue(visits.waitForExistence(timeout: 30)); sleep(2)
+        for _ in 0..<4 where !(visits.isHittable && visits.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: .slow) }
+        look(app, "numbers"); visits.tap()
+        XCTAssertTrue(visits.waitForNonExistence(timeout: 8), "Visits didn't open"); sleep(2); look(app, "every visit")
+        app.navigationBars.buttons.firstMatch.tap()
+        let day = app.descendants(matching: .any)["passport.busiest"].firstMatch
+        for _ in 0..<8 where !(day.exists && day.isHittable && day.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: .slow) }
+        guard day.exists else { return XCTFail("The demo has no busiest day") }
+        look(app, "busiest day"); day.tap()
+        XCTAssertTrue(day.waitForNonExistence(timeout: 8), "The day didn't open"); sleep(2); look(app, "that day's visits")
+    }
+
     /// A table booked in Chili is at the top of Trips, and opens its place.
     func testATableIsOnTrips() {
         let app = open("-tab", "trips", "-outBooked", "-outTable", "7200")
         let row = app.descendants(matching: .any)["trips.tables"].buttons.firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), "The table isn't on Trips"); look(app, "trips"); row.tap()
         XCTAssertTrue(app.buttons["place.table"].waitForExistence(timeout: 10) || app.descendants(matching: .any)["place.table"].exists, "It didn't open its place"); look(app, "its place")
+    }
+
+    /// The trip they're on shows it too, in the list and by the hour, and it opens its place.
+    func testATableIsOnTheTripsPage() {
+        let app = open("-tab", "trips", "-tripsMade", "now", "-outBooked", "-outTable", "5400")
+        XCTAssertTrue(app.descendants(matching: .any)["trips.tables"].waitForExistence(timeout: 20), "The table isn't on Trips")
+        let trip = app.descendants(matching: .any)["trips.next"].firstMatch
+        for _ in 0..<4 where !(trip.exists && trip.isHittable) { app.swipeUp(velocity: .slow) }
+        trip.tap()
+        let table = app.buttons["trip.table"].firstMatch
+        for _ in 0..<10 where !(table.exists && table.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(table.exists, "The table isn't on the trip"); look(app, "table on the trip"); table.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["place.table"].waitForExistence(timeout: 10), "It didn't open its place")
     }
 
     /// Passport's one row for the past opens Your years, and a year opens its visits.

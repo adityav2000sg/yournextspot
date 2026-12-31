@@ -60,7 +60,11 @@ final class TripUITests: XCTestCase {
     func testTheCalendarsOwnTripIsOffered() {
         open("invite", nil)
         XCTAssertTrue(id("trips.offer").waitForExistence(timeout: 25), "The flight to Delhi isn't offered"); shot("t70 offered")
-        XCTAssertTrue(id("tripSentence").isHittable, "The field is behind the tab bar")
+        XCTAssertTrue(id("trips.another").isHittable, "No way to say another trip")
+        XCTAssertFalse(app.buttons["Plan my trip"].exists, "Two red buttons beside each other")
+        id("trips.another").tap(); XCTAssertTrue(id("tripSentence").waitForExistence(timeout: 5)); sleep(1); shot("t70b another")
+        XCTAssertTrue(app.buttons["Plan my trip"].isHittable, "The button is behind the keyboard")
+        app.swipeDown(); sleep(1); scrollTo(id("trips.offer.plan"))
         XCTAssertTrue(id("trips.offer").label.contains("Delhi"), id("trips.offer").label)
         id("trips.offer.plan").tap()
         XCTAssertTrue(app.staticTexts["When do you leave?"].waitForExistence(timeout: 25)); shot("t71 leaves")
@@ -281,7 +285,7 @@ final class TripUITests: XCTestCase {
     func testACityWithoutAnOutline() {
         build("Jaipur, 10 to 12 January")
         let until = Date.now.addingTimeInterval(60); while Date.now < until, !id("trip.more").exists { XCTAssertFalse(outline.exists, "Jaipur has an outline"); usleep(200_000) }
-        XCTAssertTrue(id("trip.more").exists || app.staticTexts["There aren't enough places with a vote behind them there yet."].exists, "It never finished"); shot("t71 jaipur")
+        XCTAssertTrue(id("trip.more").exists || app.staticTexts["There aren't enough recommended places there yet."].exists, "It never finished"); shot("t71 jaipur")
     }
     /// The places lie elsewhere: the outline goes, for good, and the trip is made all the same.
     func testPlacesOutsideTheOutline() {

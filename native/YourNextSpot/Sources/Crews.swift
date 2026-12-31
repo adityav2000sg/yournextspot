@@ -760,7 +760,7 @@ struct CrewView: View {
                 ForEach(PinBunch.make(all.map(\.place), scale: mapScale) { _ in 32 }) { b in
                     Annotation(b.only?.name ?? "", coordinate: b.centre, anchor: .bottom) {
                         if let p = b.only, let who = all.first(where: { $0.id == p.id })?.who {
-                            StandingPin(face: .paper, size: 32).overlay(alignment: .top) { Avatar(friend: who, size: 28).padding(.top, 2) }   // design-ok: a ring round a face
+                            FacePin(who: who)
                         } else { StandingPin(face: .count(b.places.count)) }
                     }
                     .annotationTitles(.hidden)
@@ -769,8 +769,8 @@ struct CrewView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { mapWidth = $0 }
             .onMapCameraChange { c in if mapWidth > 0 { mapScale = c.rect.width / mapWidth } }
             .mapOnPage()
-            .allowsHitTesting(false)
             .accessibilityLabel("Map of \(all.count) places the crew has been")
+            .opensWhole(String(localized: "Where you've been"), all.map { WholePin(place: $0.place, line: $0.who.name, route: .place($0.place), who: $0.who) }, framing(all))
             Text("Each face is who went. Only people who share their spots show up here.")
                 .font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
@@ -994,5 +994,13 @@ struct CrewAddPeopleSheet: View {
             }
         }
         .presentationBackground(Theme.ground)
+    }
+}
+
+/// Who went, on a crew's map.
+struct FacePin: View {
+    let who: Friend
+    var body: some View {
+        StandingPin(face: .paper, size: 32).overlay(alignment: .top) { Avatar(friend: who, size: 28).padding(.top, 2) }   // design-ok: a ring round a face
     }
 }

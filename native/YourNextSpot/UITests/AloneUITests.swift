@@ -183,7 +183,7 @@ final class AloneUITests: XCTestCase {
     func testSurpriseAndActivityOnDayOne() {
         launch(["-dayOne", "-surpriseResult"])
         sleep(12); shot("surprise-day-one")
-        XCTAssertFalse(text("Nothing new with a vote").exists, "Surprise me is a dead end for somebody new")
+        XCTAssertFalse(text("Nothing new").exists, "Surprise me is a dead end for somebody new")
         app.terminate()
         launch(["-dayOne", "-tab", "friends"])
         XCTAssertTrue(text("Compare your ratings with the critics.").waitForExistence(timeout: 20)); XCTAssertFalse(text("Arjun").exists, "Somebody's friend on an empty account")

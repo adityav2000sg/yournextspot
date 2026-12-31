@@ -253,7 +253,7 @@ struct FindFriendsView: View {
         .listSectionSpacing(24)
         .listRowSeparatorTint(Ember.line)
         .scrollContentBackground(.hidden)
-        .searchable(text: $search, prompt: "Search contacts")
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search contacts")
     }
 
     @ViewBuilder private func statusButton(_ m: ContactMatch) -> some View {

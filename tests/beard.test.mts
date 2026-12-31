@@ -2,12 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BEARD_GOAL, beardDay, beardPhotoPath, beardPicture, beardShare, say } from "../server/src/lib/beard.ts";
 
-test("the day turns over at midnight in Dubai, and day 1 is the start day", () => {
-  assert.equal(beardDay(new Date("2026-12-31T05:00:00Z")), 1);
-  assert.equal(beardDay(new Date("2026-12-31T19:59:00Z")), 1);
-  assert.equal(beardDay(new Date("2026-12-31T20:00:00Z")), 2, "midnight in Dubai");
-  assert.equal(beardDay(new Date("2027-01-10T12:00:00Z")), 11);
-  assert.equal(beardDay(new Date("2026-12-01T00:00:00Z")), 1, "never before day 1");
+test("the day turns over at midnight in Dubai, and the start day is day 0", () => {
+  assert.equal(beardDay(new Date("2026-12-31T05:00:00Z")), 0);
+  assert.equal(beardDay(new Date("2026-12-31T19:59:00Z")), 0);
+  assert.equal(beardDay(new Date("2026-12-31T20:00:00Z")), 1, "midnight in Dubai");
+  assert.equal(beardDay(new Date("2027-01-10T12:00:00Z")), 10);
+  assert.equal(beardDay(new Date("2026-12-01T00:00:00Z")), 0, "never before day 0");
 });
 
 test("the bar never runs past the end, and the count reads with commas", () => {

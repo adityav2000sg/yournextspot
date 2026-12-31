@@ -7,19 +7,19 @@ import { prisma } from "../prisma.js";
 import { DEMO_EMAIL } from "./demoFriend.js";
 
 /**
- * "Not shaving until 50,000 people have logged a place on Chili": the founder's public count (the /beard page).
+ * "Not shaving until 50,000 people use our app": the founder's public count (the /beard page).
  * The number is everyone who has logged at least one place, the founders included, without the demo friend.
  * The videos say the same number, so change the rule here and there together.
  */
 export const BEARD_GOAL = 50_000;
-/** Day 1, in Dubai, where the count started. BEARD_START=YYYY-MM-DD moves it. */
+/** Day 0, in Dubai: the day of the last shave. Day 1 is the day after. BEARD_START=YYYY-MM-DD moves it. */
 const START = /^\d{4}-\d{2}-\d{2}$/.test(process.env.BEARD_START ?? "") ? process.env.BEARD_START! : "2026-12-31";
 
-/** Which day of the count it is, in Dubai (UTC+4, no summer time). Day 1 is the start day, and never less. */
+/** Which day of the count it is, in Dubai (UTC+4, no summer time). Never less than 0. */
 export function beardDay(now = new Date()): number {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours() + 4);
   const days = Math.floor((Math.floor(today / 86_400_000) * 86_400_000 - Date.parse(`${START}T00:00:00Z`)) / 86_400_000);
-  return Math.max(1, days + 1);
+  return Math.max(0, days);
 }
 
 let counted: { at: number; people: number } | null = null;
@@ -65,7 +65,7 @@ export function beardPicture(day: number, people: number): Buffer {
 <rect width="${W}" height="${H}" fill="url(#g)"/>
 <text x="56" y="84" font-family="Bricolage Grotesque" font-weight="600" font-size="30" fill="#FF9A6E">Day ${day} of not shaving</text>
 <text x="56" y="196" font-family="Bricolage Grotesque" font-weight="600" font-size="104" fill="#F7EEE6">${say(people)}</text>
-<text x="56" y="250" font-family="Bricolage Grotesque" font-weight="600" font-size="34" fill="#F7EEE6">of ${say(BEARD_GOAL)} people logging on Chili</text>
+<text x="56" y="250" font-family="Bricolage Grotesque" font-weight="600" font-size="30" fill="#F7EEE6">of ${say(BEARD_GOAL)} people have logged a place on Chili</text>
 <rect x="56" y="292" width="${bar}" height="14" rx="7" fill="#F7EEE6" fill-opacity=".14"/>
 <rect x="56" y="292" width="${done}" height="14" rx="7" fill="url(#e)"/>
 <text x="56" y="366" font-family="Bricolage Grotesque" font-weight="600" font-size="26" fill="#F7EEE6" fill-opacity=".6">I shave when it gets there.</text>

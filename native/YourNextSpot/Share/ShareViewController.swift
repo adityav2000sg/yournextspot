@@ -86,6 +86,10 @@ final class HandOver: ObservableObject {
 
     private func say(_ p: Phase, _ seconds: Double) async {
         phase = p
+        #if DEBUG
+        // The demo leaves it up longer: a busy Mac's test can take more than two seconds to look.
+        let seconds = feed?.demo == true ? max(seconds, 10) : seconds
+        #endif
         try? await Task.sleep(for: .seconds(seconds))
         close()
     }

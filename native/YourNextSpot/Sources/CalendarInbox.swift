@@ -101,10 +101,12 @@ struct WalkBackView: View {
         let b = f.latest
         return VStack(alignment: .leading, spacing: 12) {
             Text(b.when.formatted(.dateTime.month(.wide).year())).typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-            MonthPage(day: b.when, kind: f.place.experience, short: short)
+            // Once they say yes, the verdict has to be on the screen without scrolling: the month makes room for it.
+            if !(yes && short) { MonthPage(day: b.when, kind: f.place.experience, short: short || yes) }
             if let t = b.title?.trimmingCharacters(in: .whitespaces), !t.isEmpty { Entry(title: t, booking: b) }
+            if yes && short { verdict(String(localized: "How was it?")).padding(.bottom, 12) }
             tile(f)
-            if yes { verdict(String(localized: "How was it?")) }
+            if yes && !short { verdict(String(localized: "How was it?")) }
         }
     }
 

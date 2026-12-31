@@ -102,7 +102,7 @@ struct SetupPage: View {
         .onAppear { calendarStatus = EKEventStore.authorizationStatus(for: .event) }
         .sheet(item: $sheet) { which in
             switch which {
-            case .notes: ImportHistoryView(from: .notes)
+            case .notes: ImportHistoryView()
             case .screenshots: ImportHistoryView(from: .screenshots)
             case .file: ImportHistoryView(from: .file)
             case .phone: PhoneVerifyView()

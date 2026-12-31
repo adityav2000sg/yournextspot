@@ -154,9 +154,9 @@ struct GoingProView: View {
             // The name stays on one line, in every language.
             return String(localized: "Your First Edition card, and a year of Chili Pro on us.").replacingOccurrences(of: "Chili Pro", with: "Chili\u{A0}Pro")
         }
-        let all = String(localized: "Every trip, pick and answer is yours.")
+        let all = String(localized: "You can plan trips, get picks and ask Chili as much as you like.")
         guard let c = pro.current else { return all }
-        if c.lifetime { return String(localized: "Every trip, pick and answer is yours, for good.") }
+        if c.lifetime { return String(localized: "You can plan trips, get picks and ask Chili as much as you like, for good.") }
         if c.trial, let d = c.expires { return all + " " + String(localized: "Free until \(d.formatted(.dateTime.day().month(.wide))).") }
         return all
     }
@@ -286,7 +286,7 @@ struct GoingProView: View {
         let gone = 1 - Ease.part(c.t, 0, 0.3)
         if kind == .gift, gone > 0 {
             VStack(spacing: 12) {
-                Text(first.isEmpty ? String(localized: "This is yours.") : String(localized: "\(first), this is yours."))
+                Text(first.isEmpty ? String(localized: "You have a gift") : String(localized: "\(first), you have a gift"))
                     .goingProHeadline().modifier(Arrive(q: Ease.out(c.pre, 2.0, 2.8)))
                 Text("Press and hold to open it").font(Typo.body).foregroundStyle(Ember.ink2).opacity(Ease.out(c.pre, 2.4, 3.0) * (1 - 0.7 * c.held))
             }

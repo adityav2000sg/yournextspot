@@ -72,19 +72,19 @@ final class WeatherPicks: ObservableObject {
         // Each line is written for the kind of place it lands on, so iced coffee never sells a dumpling house.
         if w.raining {
             place = pool.first
-            line = String(localized: "Stay dry somewhere good.")
+            line = String(localized: "Somewhere to go while it's raining")
         } else if w.hot && evening {
             place = pool.first { $0.experience == .bar } ?? pool.first
-            line = place?.experience == .bar ? String(localized: "Too hot to cook. Cold drinks, then.") : String(localized: "Too hot to cook. Let them do it.")
+            line = place?.experience == .bar ? String(localized: "A bar for a hot evening") : String(localized: "A place for dinner on a hot evening")
         } else if w.hot {
             place = pool.first { $0.experience == .coffee } ?? pool.first
-            line = place?.experience == .coffee ? String(localized: "Iced drink weather.") : String(localized: "Too hot out. Somewhere with proper aircon.")
+            line = place?.experience == .coffee ? String(localized: "A café for a hot day") : String(localized: "Somewhere to go on a hot day")
         } else if w.cold {
             place = pool.first { $0.experience == .restaurant } ?? pool.first
-            line = place?.experience == .restaurant ? String(localized: "Something warm and very carby.") : String(localized: "Cold out. Somewhere cosy, then.")
+            line = place?.experience == .restaurant ? String(localized: "Somewhere to eat on a cold day") : String(localized: "Somewhere to go on a cold day")
         } else if evening {
             place = pool.first { !vibes($0).isDisjoint(with: ["Rooftop", "Outdoor seats"]) } ?? pool.first { $0.experience == .bar } ?? pool.first
-            line = String(localized: "Lovely out. Sit outside while you can.")
+            line = String(localized: "Somewhere to go on a nice evening")
         } else {
             place = pool.first
             line = String(localized: "Nice day for it.")

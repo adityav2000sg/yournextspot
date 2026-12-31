@@ -198,7 +198,7 @@ final class FirstOpenUITests: XCTestCase {
         next.waitForIt(); sleep(1)
         for _ in 0..<7 { next.tap() }
         sleep(1)
-        XCTAssertEqual(title(), "Your Passport adds it up.")
+        XCTAssertEqual(title(), "Your Passport shows everywhere you've been.")
         app.buttons["how.leave"].tap()
         XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "Start logging didn't lead anywhere")
     }
@@ -410,7 +410,7 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["goingPro.go"].waitForExistence(timeout: 40), "Bought, and nothing happened")
         look("bought after setup"); sleep(1)
         app.buttons["goingPro.go"].tap()
-        XCTAssertTrue(app.staticTexts["Make it yours."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Choose your app icon"].waitForExistence(timeout: 10))
         app.buttons["Close"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 10))
     }

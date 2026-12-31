@@ -43,21 +43,21 @@ struct CardFinish: Equatable {
     /// (server/src/lib/archetype.ts): the strongest fit wins, and every type but the Newcomer needs 4+ visits.
     struct TypeInfo { let title: String; let finish: String; let earns: String }
     static let types: [String: TypeInfo] = [
-        "newcomer": .init(title: String(localized: "The Newcomer"), finish: String(localized: "Spark"), earns: String(localized: "Your first few spots. Everyone starts here.")),
+        "newcomer": .init(title: String(localized: "The Newcomer"), finish: String(localized: "Spark"), earns: String(localized: "Fewer than 4 visits.")),
         "night": .init(title: String(localized: "The Night Owl"), finish: String(localized: "Neon Noir"), earns: String(localized: "4 in 10 of your visits are late nights or evening drinks.")),
         "brunch": .init(title: String(localized: "The Brunch Romantic"), finish: String(localized: "Mimosa"), earns: String(localized: "4 in 10 visits are breakfast or brunch, mostly food.")),
         "ritual": .init(title: String(localized: "The Morning Ritualist"), finish: String(localized: "Crema"), earns: String(localized: "4 in 10 visits are mornings, mostly for coffee.")),
-        "cafe": .init(title: String(localized: "The Café Hopper"), finish: String(localized: "Honey"), earns: String(localized: "Half your visits are cafés, at three or more of them.")),
-        "cocktail": .init(title: String(localized: "The Cocktail Scout"), finish: String(localized: "Negroni"), earns: String(localized: "4 in 10 of your visits are bars.")),
-        "aesthete": .init(title: String(localized: "The Aesthete"), finish: String(localized: "Opal"), earns: String(localized: "The rooms you log are the beautiful ones.")),
-        "connoisseur": .init(title: String(localized: "The Connoisseur"), finish: String(localized: "Black Gold"), earns: String(localized: "Your spots sit at the top of the price range.")),
-        "street": .init(title: String(localized: "The Street Food Purist"), finish: String(localized: "Chili"), earns: String(localized: "3 in 10 visits are hawker stalls and street food.")),
+        "cafe": .init(title: String(localized: "The Café Hopper"), finish: String(localized: "Honey"), earns: String(localized: "Half your visits are to cafés, and you've been to at least 3.")),
+        "cocktail": .init(title: String(localized: "The Cocktail Scout"), finish: String(localized: "Negroni"), earns: String(localized: "4 in 10 of your visits are to bars.")),
+        "aesthete": .init(title: String(localized: "The Aesthete"), finish: String(localized: "Opal"), earns: String(localized: "The places you log are known for how they look.")),
+        "connoisseur": .init(title: String(localized: "The Connoisseur"), finish: String(localized: "Black Gold"), earns: String(localized: "Most of your spots are expensive.")),
+        "street": .init(title: String(localized: "The Street Food Purist"), finish: String(localized: "Chili"), earns: String(localized: "3 in 10 visits are to hawker stalls and street food.")),
         "gem": .init(title: String(localized: "The Gem Hunter"), finish: String(localized: "Emerald"), earns: String(localized: "3 in 10 of your spots are hidden gems.")),
-        "explorer": .init(title: String(localized: "The Explorer"), finish: String(localized: "Volt"), earns: String(localized: "8+ spots, hardly ever the same one twice, across 8 areas.")),
-        "globetrotter": .init(title: String(localized: "The Globetrotter"), finish: String(localized: "Sunset"), earns: String(localized: "Spots logged in 4 or more cities.")),
-        "loyalist": .init(title: String(localized: "The Loyalist"), finish: String(localized: "Wine and Rose Gold"), earns: String(localized: "You go back to your favourites, again and again.")),
-        "critic": .init(title: String(localized: "The Tough Critic"), finish: String(localized: "Titanium"), earns: String(localized: "8+ ratings, and your average is a hard one to please.")),
-        "enthusiast": .init(title: String(localized: "The Enthusiast"), finish: String(localized: "Flare"), earns: String(localized: "8+ ratings, and half of them are Obsessed.")),
+        "explorer": .init(title: String(localized: "The Explorer"), finish: String(localized: "Volt"), earns: String(localized: "At least 8 spots in 8 areas, with few repeat visits.")),
+        "globetrotter": .init(title: String(localized: "The Globetrotter"), finish: String(localized: "Sunset"), earns: String(localized: "Spots in at least 4 cities.")),
+        "loyalist": .init(title: String(localized: "The Loyalist"), finish: String(localized: "Wine and Rose Gold"), earns: String(localized: "You go to each place nearly twice on average.")),
+        "critic": .init(title: String(localized: "The Tough Critic"), finish: String(localized: "Titanium"), earns: String(localized: "At least 8 ratings, with an average of 3 or lower.")),
+        "enthusiast": .init(title: String(localized: "The Enthusiast"), finish: String(localized: "Flare"), earns: String(localized: "At least 8 ratings, and half of them are Obsessed.")),
     ]
 
     /// A type's card colour as hex, from our copy of the palette.

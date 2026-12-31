@@ -546,6 +546,10 @@ struct ImportHistoryView: View {
     @ObservedObject private var queue = RateQueue.shared
     /// A Timeline, Swarm or list file shared to Chili or opened in it: straight into matching.
     var file: URL? = nil
+    /// From Get set up: what they said they have, so the page opens on it.
+    var from: Start? = nil
+    enum Start { case screenshots, file }
+    @State private var picking = false
     @State private var beliHelp = false
     #if !APPCLIP
     @ObservedObject private var past = PastFinds.shared
@@ -641,7 +645,16 @@ struct ImportHistoryView: View {
                 load(url)
             }
             // Shared from Files, Mail or Google Maps, or opened in Chili.
-            .task { if let file { load(file) } }
+            .task {
+                if let file { load(file) }
+                guard let from, step == .source, text.isEmpty else { return }
+                try? await Task.sleep(for: .milliseconds(500))   // once the page is up
+                switch from {
+                case .screenshots: picking = true
+                case .file: importingFile = true
+                }
+            }
+            .photosPicker(isPresented: $picking, selection: $pickerItems, maxSelectionCount: 20, matching: .screenshots)
             .onChange(of: beliItems) { _, items in
                 guard !items.isEmpty else { return }
                 fromBeli = true
@@ -779,7 +792,7 @@ struct ImportHistoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Your whole map, on day one.").typo(.title).foregroundStyle(Theme.ink)
+                    Text("Bring in the places you've already saved").typo(.title).foregroundStyle(Theme.ink)
                     Text("Paste the list you keep in Notes or links from Apple Maps, or screenshot your Google or Apple Maps lists. We find every place on the map, you tick the right ones.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
                 }
@@ -1493,7 +1506,7 @@ struct ImportSuggestion: View {
                     Image(systemName: "square.and.arrow.down.on.square").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
                         .frame(width: 38, height: 38).emberFill(Circle())
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Bring your history in 30 seconds").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
+                        Text("Bring in your old visits").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
                         Text("Paste a Notes list, or screenshot your Google or Apple Maps lists").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)

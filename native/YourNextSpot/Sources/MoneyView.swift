@@ -267,8 +267,8 @@ struct MoneyView: View {
         guard let x = parts.first(where: { $0.part.id == (bar ?? peak) }) else { return "" }
         let name = PeriodWords.full(x.part, in: p), much = Money.format(pot.symbol, x.value)
         if bar != nil { return "\(name): \(much)" }
-        if x.part.days.by == .month { return String(localized: "\(name) did the damage: \(much).") }
-        return String(localized: "money.peak", defaultValue: "\(name) did the damage: \(much).", comment: "The dearest day or week: “Tuesday did the damage: S$88.”")
+        if x.part.days.by == .month { return String(localized: "You spent the most in \(name): \(much).") }
+        return String(localized: "money.peak", defaultValue: "Most spent: \(name), \(much).", comment: "The dearest day or week: “Most spent: Tuesday, S$88.”")
     }
 
     /// Against the one before it, over the same number of days while this one is still running.
@@ -429,7 +429,7 @@ struct MoneyView: View {
         // One spot isn't a comparison.
         if best.count > 1 {
             section(String(localized: "Best value")) {
-                Text("Obsessed, and the least it cost you.").font(.system(.subheadline)).foregroundStyle(Ember.ink2).padding(.top, 4).fixedSize(horizontal: false, vertical: true)
+                Text("The cheapest place you rated Obsessed.").font(.system(.subheadline)).foregroundStyle(Ember.ink2).padding(.top, 4).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 0) {
                     ForEach(Array(best.enumerated()), id: \.element.id) { i, r in
                         row(r.place, nil, Money.format(pot.symbol, r.each)).lineBelow(i < best.count - 1)

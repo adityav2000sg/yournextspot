@@ -33,8 +33,8 @@ struct MomentHeadline: Equatable {
     }
 
     static func make(_ f: Facts) -> MomentHeadline {
-        if f.rating == .never { return .init(kind: .low, title: String(localized: "One and done."), sub: f.rating.line) }
-        if f.rating == .meh { return .init(kind: .low, title: String(localized: "Can't win them all."), sub: f.rating.line) }
+        if f.rating == .never { return .init(kind: .low, title: String(localized: "Logged."), sub: f.rating.line) }
+        if f.rating == .meh { return .init(kind: .low, title: String(localized: "Logged."), sub: f.rating.line) }
 
         if f.firstTime, let m = milestone(f.spotNumber) { return .init(kind: .milestone, title: m.0, sub: m.1) }
 
@@ -43,27 +43,27 @@ struct MomentHeadline: Equatable {
             return .init(kind: .favourite, title: favourite(f.experience), sub: top(f.rankedCount, f.experience))
         }
         if f.firstTime, !f.newOutlet, f.spotsInCity == 1, !f.city.isEmpty {
-            return .init(kind: .city, title: String(localized: "Hello, \(locCity(f.city))."), sub: String(localized: "Your first spot here. Plenty more where that came from."))
+            return .init(kind: .city, title: String(localized: "Your first spot in \(locCity(f.city))."), sub: String(localized: "It's on your map now."))
         }
         if f.newArea, !f.area.isEmpty {
-            return .init(kind: .area, title: String(localized: "\(f.area), unlocked."), sub: String(localized: "Your first spot in the area."))
+            return .init(kind: .area, title: String(localized: "Your first spot in \(f.area)."), sub: String(localized: "It's on your map now."))
         }
         if f.firstTime, let p = f.rankPos, p > 0 || f.rankedIn != nil, p < 3, f.rankedCount >= 4 {
-            return .init(kind: .topThree, title: String(localized: "Straight in at #\(p + 1)."), sub: outOf(f.rankedCount, f.experience).sentenceInCountry(f.rankedIn))
+            return .init(kind: .topThree, title: String(localized: "It's number \(p + 1) on your list."), sub: outOf(f.rankedCount, f.experience).sentenceInCountry(f.rankedIn))
         }
         if f.here >= 3 {
-            return .init(kind: .regular, title: round(f.here), sub: String(localized: "Officially a regular."))
+            return .init(kind: .regular, title: round(f.here), sub: String(localized: "You come here a lot."))
         }
         return .init(kind: .night, title: night(f), sub: f.rating.line)
     }
 
     private static func milestone(_ n: Int) -> (String, String)? {
         switch n {
-        case 10: (String(localized: "Double digits."), String(localized: "You're getting good at this."))
-        case 25: (String(localized: "25 spots deep."), String(localized: "Friends should be asking you by now."))
-        case 50: (String(localized: "Fifty spots."), String(localized: "You're officially the friend people ask."))
-        case 100: (String(localized: "A hundred spots."), String(localized: "Certified local legend."))
-        case 250: (String(localized: "250 spots."), String(localized: "Should we be paying you?"))
+        case 10: (String(localized: "That's 10 spots."), String(localized: "They're all on your map."))
+        case 25: (String(localized: "That's 25 spots."), String(localized: "They're all on your map."))
+        case 50: (String(localized: "That's 50 spots."), String(localized: "They're all on your map."))
+        case 100: (String(localized: "That's 100 spots."), String(localized: "They're all on your map."))
+        case 250: (String(localized: "That's 250 spots."), String(localized: "They're all on your map."))
         default: nil
         }
     }
@@ -93,19 +93,19 @@ struct MomentHeadline: Equatable {
     /// "Round three." From the third visit on.
     private static func round(_ n: Int) -> String {
         switch n {
-        case 3: String(localized: "Round three.")
-        case 4: String(localized: "Round four.")
-        case 5: String(localized: "Round five.")
-        case 6: String(localized: "Round six.")
-        case 7: String(localized: "Round seven.")
-        case 8: String(localized: "Round eight.")
-        case 9: String(localized: "Round nine.")
-        case 10: String(localized: "Round ten.")
-        default: String(localized: "Round \(n).")
+        case 3: String(localized: "Your third visit.")
+        case 4: String(localized: "Your fourth visit.")
+        case 5: String(localized: "Your fifth visit.")
+        case 6: String(localized: "Your sixth visit.")
+        case 7: String(localized: "Your seventh visit.")
+        case 8: String(localized: "Your eighth visit.")
+        case 9: String(localized: "Your ninth visit.")
+        case 10: String(localized: "Your tenth visit.")
+        default: String(localized: "Visit number \(n).")
         }
     }
 
-    /// "A late one with Anousha.", "Dinner with Maya and Dev.", "Morning coffee, well spent."
+    /// "A late one with Anousha.", "Dinner with Maya and Dev.", or "Your visit is logged."
     static func night(_ f: Facts) -> String {
         let phrase: String = {
             switch (f.moment, f.experience) {
@@ -128,9 +128,9 @@ struct MomentHeadline: Equatable {
         let names = f.with.map { FirstName.of($0) }.filter { !$0.isEmpty }
         switch names.count {
         case 0:
-            if f.vibes.contains("Date night") { return String(localized: "Date night, sorted.") }
-            if f.vibes.contains("Celebration") { return String(localized: "\(phrase), celebrated.") }
-            return String(localized: "\(phrase), well spent.")
+            if f.vibes.contains("Date night") { return String(localized: "Your date night is logged.") }
+            if f.vibes.contains("Celebration") { return String(localized: "Your visit is logged.") }
+            return String(localized: "Your visit is logged.")
         case 1: return String(localized: "\(phrase) with \(names[0]).")
         case 2: return String(localized: "\(phrase) with \(names[0]) and \(names[1]).")
         default: return String(localized: "\(phrase) with \(names[0]) and \(names.count - 1) others.")

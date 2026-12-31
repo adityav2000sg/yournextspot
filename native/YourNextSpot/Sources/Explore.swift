@@ -1119,7 +1119,7 @@ struct ExploreView: View {
                     } else if finder.loading {
                         ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
                     } else if finder.items.isEmpty {
-                        suggestionRow(icon: "fork.knife", title: String(localized: "Nothing called that. Yet."), subtitle: "")
+                        suggestionRow(icon: "fork.knife", title: String(localized: "We couldn't find a place with that name."), subtitle: "")
                     } else {
                         ForEach(finder.items.prefix(8), id: \.self) { i in
                             let p = Place(item: i)

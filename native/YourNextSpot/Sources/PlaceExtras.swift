@@ -737,7 +737,7 @@ struct PlaceThumb: View {
             } else if hero {
                 GeometryReader { g in
                     let end = (g.size.height * (street ?? words ?? 1)).rounded()
-                    if !noStreet, place.hasStreet, end >= 68 {
+                    if !noStreet, place.hasStreet, g.size.width >= 160, end >= 68 {   // on a narrow tile the pin, Apple's name and friends' faces would be on top of each other
                         // Words in cream sit under it, so it's the street at night, whatever the mode.
                         VStack(spacing: 0) {
                             StreetMap(place: place).frame(height: end)

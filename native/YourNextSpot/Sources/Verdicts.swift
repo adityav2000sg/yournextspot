@@ -285,7 +285,7 @@ struct VerdictsView: View {
                 .frame(height: 160)
                 if let first = points.first, let last = points.last {
                     let delta = last.1 - first.1
-                    Text(abs(delta) < 0.25 ? "Steady. You know what you like." : delta > 0 ? "Getting kinder. Or eating better." : "Getting pickier. Standards rising.")
+                    Text(abs(delta) < 0.25 ? "Your ratings have stayed about the same." : delta > 0 ? "Your ratings have gone up." : "Your ratings have gone down.")
                         .font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
             }
@@ -308,7 +308,7 @@ struct VerdictsView: View {
                     Text("of first visits were a Go back or Obsessed").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(share >= 0.5 ? "You pick well before you even sit down." : "Plenty of maybes. That's what second visits are for.")
+                Text(share >= 0.5 ? "You'd go back to at least half of the places you tried." : "You'd go back to fewer than half of the places you tried.")
                     .font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             .padding(.top, 4)

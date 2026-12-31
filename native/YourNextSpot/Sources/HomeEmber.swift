@@ -200,7 +200,10 @@ private struct ListCover: View {
         .onReceive(PlaceImages.shared.changed) { id in
             if places.contains(where: { $0.id == id }) { withAnimation(Weight.fade) { pictured = found } }
         }
-        .task(id: places.prefix(4).map(\.id)) { for p in places.prefix(4) { _ = await PlaceImages.shared.image(for: p, size: CGSize(width: 120, height: 120)) } }
+        .task(id: places.prefix(4).map(\.id)) {
+            for p in places.prefix(4) { _ = await PlaceImages.shared.image(for: p, size: CGSize(width: 120, height: 120)) }
+            if pictured != found { pictured = found }   // a photo of yours that's gone since: its spot's name again, not an empty square
+        }
     }
 
     private func thumb(_ i: Int, _ w: CGFloat, _ h: CGFloat) -> some View {
@@ -271,7 +274,7 @@ struct MakeItYoursPills: View {
         let alerts = notifications == .notDetermined || notifications == .denied
         let wallet = !walletAdded && session.user != nil && card.pass != nil && card.canAdd && !card.inWallet && !card.otherInWallet
         VStack(alignment: .leading, spacing: 8) {
-            EmberTitle(title: String(localized: "Make it yours"))
+            EmberTitle(title: String(localized: "Choose your card and icon"))
             EmberRowGroup {
                 if importing {
                     Button { onImport() } label: {

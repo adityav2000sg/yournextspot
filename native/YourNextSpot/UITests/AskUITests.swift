@@ -1,4 +1,5 @@
 import XCTest
+import StoreKitTest
 
 /// Ask Chili, on a Chili server running on this Mac that understands these questions. Never the real server.
 final class AskUITests: XCTestCase {
@@ -40,7 +41,7 @@ final class AskUITests: XCTestCase {
     }
     func testADishNeverWrittenDown() {
         diary(); open(); ask("That falafel I had last year"); found(); sleep(2); shot("a9 one of these")
-        id("ask.neither").tap(); XCTAssertTrue(has("Then I don't have it.")); shot("a10 neither")
+        id("ask.neither").tap(); XCTAssertTrue(has("I couldn't find that visit.")); shot("a10 neither")
         XCTAssertTrue(id("ask.action").waitForExistence(timeout: 5)); id("ask.action").tap(); XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 8)); sleep(1); shot("a11 logging it")
     }
     func testNothingFound() { diary(); open(); ask("That paella I had"); found(); XCTAssertTrue(has("No paella in your")); sleep(1); shot("a12 not there") }
@@ -145,7 +146,7 @@ final class AskUITests: XCTestCase {
     func testWhatItWontAnswer() {
         diary(); open()
         ask("What's safe for a nut allergy?"); found(); XCTAssertTrue(has("Please ask them, not me.")); XCTAssertFalse(id("ask.pick.0").exists); sleep(1); shot("a28 allergy")
-        ask("Will it rain tomorrow?"); found(); XCTAssertTrue(has("Not my table.")); sleep(1); shot("a29 not food")
+        ask("Will it rain tomorrow?"); found(); XCTAssertTrue(has("I can't help with that.")); sleep(1); shot("a29 not food")
         ask("Something nice"); found(); XCTAssertTrue(has("Say a little more?")); sleep(1); shot("a30 vague")
         ask("🍜🍜🍜"); found(); sleep(1); shot("a31 only emoji")
         ask(String(repeating: "that place with the red door ", count: 14)); found(); sleep(1); shot("a32 very long")
@@ -180,7 +181,7 @@ final class AskUITests: XCTestCase {
         XCTAssertFalse(has("booked"), "It said booked before anybody confirmed")
         // Any line opens to pick something else.
         id("table.party").tap(); sleep(1); shot("t2 how many"); app.buttons["5"].firstMatch.tap(); sleep(1); XCTAssertTrue(has("table for five."))
-        theirPage(); sleep(1); shot("t3 did you get it"); id("table.yes").tap(); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 6)); XCTAssertTrue(has("sorted.")); sleep(1); shot("t4 booked")
+        theirPage(); sleep(1); shot("t3 did you get it"); id("table.yes").tap(); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 6)); XCTAssertTrue(has("You have a table")); sleep(1); shot("t4 booked")
         scrollTo(id("table.calendar")); id("table.calendar").tap(); XCTAssertTrue(app.navigationBars.buttons["Add"].waitForExistence(timeout: 12) || has("New Event")); shot("t5 the calendar"); app.navigationBars.buttons["Cancel"].firstMatch.tap(); sleep(1)
         if app.buttons["Discard Changes"].waitForExistence(timeout: 2) { app.buttons["Discard Changes"].tap() }
         app.terminate(); open(page); ask("What have I booked?"); found(for: 40); XCTAssertTrue(id("table.tell").waitForExistence(timeout: 8), "The table was lost"); XCTAssertTrue(has("Odette"))
@@ -201,7 +202,7 @@ final class AskUITests: XCTestCase {
     }
     func testTheyAreFull() {
         diary(); company(); open(page); sleep(4); ask("Book Odette for 2 tomorrow at 7"); ready(); theirPage(); id("table.full").tap()
-        XCTAssertTrue(id("table.option.0").waitForExistence(timeout: 8)); XCTAssertTrue(has("Dinner isn't.")); sleep(1); shot("t12 full")
+        XCTAssertTrue(id("table.option.0").waitForExistence(timeout: 8)); XCTAssertTrue(has("There's no table at")); sleep(1); shot("t12 full")
         id("table.option.0").tap(); XCTAssertTrue(id("table.go").waitForExistence(timeout: 20)); XCTAssertTrue(id("table.go").isEnabled); shot("t13 another time")
     }
     func testWhatsAppAndTheMessage() {
@@ -295,6 +296,16 @@ final class AskUITests: XCTestCase {
         ask("Odette"); found(); XCTAssertTrue(has("Odette")); XCTAssertFalse(id("ask.held").exists)
         ask("That tiramisu I had"); found(); XCTAssertFalse(id("ask.held").exists, "The same question the same day counted twice")
         ask("That paella I had"); found(); XCTAssertFalse(id("ask.held").exists, "Finding nothing was held back")
+    }
+    /// Held, then paid for with Apple's test store: the answer that was waiting is there.
+    func testAHeldAnswerThenPro() throws {
+        let store = try SKTestSession(configurationFileNamed: "ChiliPro"); store.resetToDefaultState(); store.clearTransactions(); store.disableDialogs = true
+        defer { store.clearTransactions() }
+        diary(); open(["-picks", "3"]); sleep(3)
+        ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12)); id("ask.pro").tap()
+        XCTAssertTrue(id("pro.buy").waitForExistence(timeout: 20), "No plans"); sleep(1); id("pro.buy").tap()
+        XCTAssertTrue(id("goingPro.go").waitForExistence(timeout: 40), "Bought, and nothing happened"); sleep(1); id("goingPro.go").tap(); sleep(3); shot("a37 paid for")
+        XCTAssertFalse(id("ask.held").exists, "Still held after paying"); XCTAssertTrue(id("ask.choice.0").waitForExistence(timeout: 8) || has("Atlas"), "The answer didn't come")
     }
     /// Three used, and the month after they're back. A clock moved to the month before gives nothing.
     func testNextMonthAskingWorksAgain() {

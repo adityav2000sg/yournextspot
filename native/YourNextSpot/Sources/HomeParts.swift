@@ -24,12 +24,14 @@ struct HomeHero: View {
     @State private var picked = false
     /// What the map is showing, by name. Not observed here: a new name must never draw the map again.
     @State private var named = MapName()
-    /// The name's line over the search bar, and what it adds to the top of the map: the map is that much taller, so the pins keep
-    /// the room they had.
-    static let nameHeight: CGFloat = 28
-    static var nameLine: CGFloat { short ? 32 : 40 }
+    /// Between the heading, the search bar and the filters: one gap for all three.
+    static var gap: CGFloat { short ? 8 : 12 }
+    /// The heading over the search bar, and the room it takes with the gap under it. `foot` is what its font keeps free under the
+    /// letters: taken off, so the gap is from the letters to the bar.
+    static let nameHeight: CGFloat = 28, foot: CGFloat = 6
+    static var nameLine: CGFloat { nameHeight - foot + gap }
     /// Shorter on a small phone, so Log it and its neighbours clear the tab bar.
-    static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) + nameLine }
+    static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) + (short ? 24 : nameLine) }
 
     static var short: Bool { UIScreen.main.bounds.height < 700 }
 
@@ -84,15 +86,20 @@ struct HomeHero: View {
     /// What the camera was last set for, as one word to compare.
     private func seen(_ few: [Place], _ city: String, _ fitted: Bool, _ width: CGFloat, _ top: CGFloat) -> String {
         let on = fitted ? few.map(\.id).joined(separator: "|") : city + "|" + String(where_.nearby == true) + "|" + String(few.count)
-        return on + "|" + String(Int(width)) + "|" + String(Int(top))
+        // Moved about half a kilometre: the map comes along.
+        let me = where_.nearby == true ? where_.here.map { "\(Int(($0.latitude * 200).rounded()))," + "\(Int(($0.longitude * 200).rounded()))" } ?? "" : ""
+        return me + "|" + on + "|" + String(Int(width)) + "|" + String(Int(top))
     }
+
+    /// Where the map is going, as one word to compare: about a tenth of a kilometre, and whether we've looked for you.
+    private func aim(_ r: MKMapRect) -> String { "\(where_.looked)|\(Int(r.midX / 1000))|\(Int(r.midY / 1000))|\(Int(r.width / 1000))|\(store.city.id)" }
 
     /// Many spots, all in one part of a city: framed on them (and on you, when you're there), or they'd sit in a corner
     /// under the buttons. Spread wider than the city's own frame, it's the city.
     private static func many(_ spots: [CLLocationCoordinate2D], _ city: MKCoordinateRegion, _ size: CGSize, _ clear: CGRect) -> MKMapRect {
-        // The city's frame in the map's own shape, as the map would show it.
+        // The city's frame in the map's own shape, its middle in the middle of the clear part and not under the filters.
         let r = PinFrame.rect(city), scale = max(r.width / max(1, size.width), r.height / max(1, size.height))
-        let whole = MKMapRect(x: r.midX - size.width * scale / 2, y: r.midY - size.height * scale / 2, width: size.width * scale, height: size.height * scale)
+        let whole = MKMapRect(x: r.midX - clear.midX * scale, y: r.midY - clear.midY * scale, width: size.width * scale, height: size.height * scale)
         let close = PinFrame.rect(spots, in: size, clear: clear)
         return close.width < whole.width ? close : whole
     }
@@ -110,19 +117,19 @@ struct HomeHero: View {
             .prefix(3))
         let starIDs = Set(stars.map(\.id))
         let kinds = Experience.allCases.filter { e in pins.visited.contains { $0.experience == e } }
-        // Framed on you when you're in this city; on the city when you're not. Every pin is drawn either way.
-        let centre = where_.nearby == true ? (where_.here ?? city.center) : city.center
         // A few spots: the map frames exactly those, clear of the search bar, and re-frames as you add more.
         let few = (pins.visited + pins.wants).filter { $0.cityKey == city.id }
         let fitted = few.count <= 12 && !few.isEmpty
-        let region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: centre.latitude - city.span * 0.12, longitude: centre.longitude),
+        let region = MKCoordinateRegion(center: city.center,
                                         span: .init(latitudeDelta: city.span * 1.25, longitudeDelta: city.span))
         GeometryReader { g in
         let clear = PinFrame.home(g.size, top: top, card: picked)
         // The map runs on under the page's edge, and frames what's in sight above it.
         let open = CGSize(width: g.size.width, height: g.size.height - 12)
-        let rect = fitted ? PinFrame.rect(few.map(\.coordinate), in: open, clear: clear)
-            : Self.many(few.map(\.coordinate) + (where_.nearby == true ? [centre] : []), region, open, clear)
+        // In this city: the streets around you, with the nearest of your spots, never all of the city at once.
+        let me: CLLocationCoordinate2D? = where_.nearby == true ? where_.here : nil
+        let rect: MKMapRect = me.map { PinFrame.around($0, few.map(\.coordinate), in: open, clear: clear) } ?? (fitted ? PinFrame.rect(few.map(\.coordinate), in: open, clear: clear)
+            : Self.many(few.map(\.coordinate), region, open, clear))
         let across: Double = rect.width / Double(max(1, g.size.width)), down: Double = rect.height / Double(max(1, g.size.height))
         let others: [Place] = (visited + wants).filter { !starIDs.contains($0.id) }
         let bunches: [PinBunch] = PinBunch.make(stars + others, scale: max(across, down)) { (p: Place) -> CGFloat in
@@ -138,11 +145,11 @@ struct HomeHero: View {
         ZStack(alignment: .top) {
             // The map opens the full map (with its heat mode).
             ZoomLink(value: Route.map) {
-                Map(position: $camera) { pinned(wants: soloWants, visited: soloVisited, crowds: crowds, stars: soloStars, fitted: fitted) }
+                Map(position: $camera) { if me != nil { UserAnnotation() }; pinned(wants: soloWants, visited: soloVisited, crowds: crowds, stars: soloStars, fitted: fitted) }
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))
                 .safeAreaPadding(.bottom, Self.lip)   // Apple's mark stays in sight above the page
                 .allowsHitTesting(false)
-                .onMapCameraChange(frequency: .onEnd) { ctx in named.rest(ctx.camera); place(bunches, proxy, g.size) }
+                .onMapCameraChange(frequency: .onEnd) { ctx in named.rest(ctx, lower: Double((clear.midY - g.size.height / 2) / max(1, g.size.height))); place(bunches, proxy, g.size) }
                 // Another kind picked, or a spot logged: the camera may not move, but the pins do.
                 .onChange(of: bunches.map(\.id)) { place(bunches, proxy, g.size) }
                 // The size is part of it: the first pass can come before there is one.
@@ -150,13 +157,10 @@ struct HomeHero: View {
                     guard g.size.width > 0 else { return }
                     camera = .rect(rect)
                 }
+                // The name waits for the map to get there.
+                .onChange(of: aim(rect), initial: true) { named.aim(where_.looked && g.size.width > 0 ? rect : nil, city: city.id) }
                 // The pick arrived: the pins make room for it.
                 .onChange(of: picked) { withAnimation(.smooth(duration: 0.7)) { camera = .rect(rect) } }
-                // Night only: a little darkness under the status bar. By day the map runs clean to the top.
-                .overlay(alignment: .top) {
-                    LinearGradient(colors: [Ember.mapTop, .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 90)
-                        .allowsHitTesting(false)
-                }
                 .frame(height: Self.height + Self.lip - 12)
                 // The page lies over the map: its rounded top edge, and the soft shadow it throws.
                 .overlay(alignment: .bottom) {
@@ -195,8 +199,12 @@ struct HomeHero: View {
                 }
             }
 
-            VStack(spacing: Self.short ? 8 : 12) {
-                HomePlaceName(named: named, before: city.id.isEmpty ? "" : locCity(city.name))
+            VStack(spacing: Self.gap) {
+                // A heading, on the same left edge as the bar and the filters. Nothing to tap: a touch goes through to the map.
+                MapTitle(named: named, id: "home.place", step: .section)
+                    .frame(maxWidth: .infinity, minHeight: Self.nameHeight, alignment: .leading)
+                    .padding(.bottom, -Self.foot)
+                    .allowsHitTesting(false)
                 HStack(spacing: 12) {
                     Button { showSearch = true } label: {
                         HStack(spacing: 12) {
@@ -245,7 +253,10 @@ struct HomeHero: View {
         }
         }
         .frame(height: Self.height)
+        .onAppear { named.opens(city: store.city.id, fallback: store.city.id.isEmpty ? "" : locCity(store.city.name)) }
         .task { await locate() }
+        // Spots that came from another phone, or with a first sign-in: Home goes to where you are, as it does on opening.
+        .onChange(of: store.visits.count + store.wantToGo.count) { Task { await Whereabouts.shared.update(store: store, arrived: true) } }
         .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
         .onChange(of: store.city.id) { kind = nil }
     }
@@ -282,6 +293,22 @@ enum PinFrame {
         // On a small iPhone the lowest pin may stand behind the pick's glass: any less room and the whole country is in view.
         let end = max(start + 90, HomeHero.height - (card ? 154 : 72))   // 72: a name on two lines stays clear of Apple's mark
         return CGRect(x: 48, y: start, width: max(80, size.width - 96), height: end - start)
+    }
+
+    /// The streets around you, with you in the middle of the clear part: 2.5 km from side to side, or up to 4.6 to have three of your
+    /// spots in sight. Under 5 the map is a neighbourhood and says so (MapSense.nearTo). Never wider, not even for the nearest spot:
+    /// at home in Tampines, with every spot in town, it says "Tampines, Singapore" and not the whole island.
+    static func around(_ me: CLLocationCoordinate2D, _ spots: [CLLocationCoordinate2D], in size: CGSize, clear: CGRect) -> MKMapRect {
+        let at = MKMapPoint(me), metre = MKMapPointsPerMeterAtLatitude(me.latitude)
+        /// Map points to a point of screen that just bring this one in.
+        let needs = spots.map { s -> Double in
+            let p = MKMapPoint(s)
+            return max(abs(p.x - at.x) / Double(clear.width / 2), abs(p.y - at.y) / Double(clear.height / 2))
+        }.sorted()
+        let wide = metre / Double(max(1, size.width)), least = 2_500 * wide, most = 4_600 * wide
+        var scale = least
+        if let third = needs.prefix(3).last { scale = min(most, max(least, third * 1.08)) }
+        return MKMapRect(x: at.x - Double(clear.midX) * scale, y: at.y - Double(clear.midY) * scale, width: Double(size.width) * scale, height: Double(size.height) * scale)
     }
 
     static func rect(_ spots: [CLLocationCoordinate2D], in size: CGSize, clear: CGRect) -> MKMapRect {
@@ -448,27 +475,27 @@ enum RightNow {
         if case .opensAt(let m) = t {
             let at = OpeningHours.clock(m)
             switch p.experience {
-            case .coffee: return String(localized: "Opens at \(at). Café run, sorted.")
-            case .bar: return String(localized: "Opens at \(at). First round, sorted.")
-            case .restaurant: return m < 15 * 60 ? String(localized: "Opens at \(at). Lunch, sorted.") : String(localized: "Opens at \(at). Dinner, sorted.")
+            case .coffee: return String(localized: "A café that opens at \(at)")
+            case .bar: return String(localized: "A bar that opens at \(at)")
+            case .restaurant: return m < 15 * 60 ? String(localized: "Opens at \(at) for lunch") : String(localized: "Opens at \(at) for dinner")
             }
         }
-        if w?.raining == true { return String(localized: "Raining out. Stay dry somewhere good.") }
-        if w?.cold == true, p.experience != .bar { return String(localized: "Cold out. Something warm, then.") }
+        if w?.raining == true { return String(localized: "Somewhere to go while it's raining") }
+        if w?.cold == true, p.experience != .bar { return String(localized: "Somewhere to go on a cold day") }
         switch (slot(h), p.experience) {
-        case (.morning, .coffee): return String(localized: "Good morning. Café first.")
-        case (.morning, .restaurant): return t == .open ? String(localized: "Morning. Breakfast's on.") : String(localized: "Lunch plans, sorted early.")
-        case (.lunch, .coffee): return String(localized: "Café after lunch?")
-        case (.lunch, _): return String(localized: "Lunch plans?")
-        case (.afternoon, .coffee): return String(localized: "Afternoon slump? Fix it.")
-        case (.afternoon, .bar): return String(localized: "Early drinks? Go on.")
-        case (.afternoon, _): return String(localized: "Dinner, sorted early.")
-        case (.evening, .bar): return String(localized: "One drink. Maybe two.")
+        case (.morning, .coffee): return String(localized: "A café for this morning")
+        case (.morning, .restaurant): return t == .open ? String(localized: "A place for breakfast") : String(localized: "A place for lunch today")
+        case (.lunch, .coffee): return String(localized: "A café for after lunch")
+        case (.lunch, _): return String(localized: "A place for lunch today")
+        case (.afternoon, .coffee): return String(localized: "A café for this afternoon")
+        case (.afternoon, .bar): return String(localized: "A bar for this afternoon")
+        case (.afternoon, _): return String(localized: "A place for dinner tonight")
+        case (.evening, .bar): return String(localized: "A bar for tonight")
         case (.evening, .restaurant): return String(localized: "Where's dinner tonight?")
-        case (.late, .bar): return String(localized: "Still up? So are they.")
-        case (.late, .restaurant): return t == .open ? String(localized: "Still open. Late bite?") : String(localized: "Tomorrow's lunch, sorted.")
-        case (_, .coffee): return String(localized: "Tomorrow's café run, sorted.")
-        case (_, .bar): return String(localized: "Tonight, sorted early.")
+        case (.late, .bar): return String(localized: "A bar that's still open")
+        case (.late, .restaurant): return t == .open ? String(localized: "Still open now") : String(localized: "A place for lunch tomorrow")
+        case (_, .coffee): return String(localized: "A café for tomorrow morning")
+        case (_, .bar): return String(localized: "A bar for tonight")
         }
     }
 }

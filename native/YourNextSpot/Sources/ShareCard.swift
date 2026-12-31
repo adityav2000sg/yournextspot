@@ -1,6 +1,7 @@
 import SwiftUI
 import StoreKit
 import CoreImage.CIFilterBuiltins
+import Photos
 
 // MARK: - Share cards: a story-sized poster of a spot, coloured by how much you loved it
 
@@ -74,10 +75,10 @@ struct ShareCardContent: Identifiable {
 
     var kicker: String {
         switch rating {
-        case .obsessed: String(localized: "Officially obsessed with")
+        case .obsessed: String(localized: "I love")
         case .goBack: String(localized: "Would go back to")
-        case .solid: String(localized: "Solid spot alert")
-        case .meh: String(localized: "Honest review: meh")
+        case .solid: String(localized: "A good spot")
+        case .meh: String(localized: "I thought it was okay")
         case .never: String(localized: "Never again")
         case nil: String(localized: "Next on my list")
         }
@@ -329,6 +330,8 @@ struct ShareComposer: View {
     @State private var rendered: UIImage?
     @State private var appear = false
     @State private var saved = false
+    @State private var photosOff = false
+    @State private var notSaved = false
     @State private var copied = false
 
     /// `paint` picks the colour it opens on (the colour reward opens on Ember).
@@ -420,7 +423,7 @@ struct ShareComposer: View {
                 .padding(.vertical, 12)
             }
             .background(Theme.ground.ignoresSafeArea())
-            .navigationTitle("Show it off")
+            .navigationTitle("Share your card")
             .ownClock()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
@@ -437,9 +440,15 @@ struct ShareComposer: View {
                         .buttonStyle(.pressable)
                         HStack(spacing: 10) {
                             QuickAction(icon: saved ? "checkmark" : "square.and.arrow.down", title: saved ? String(localized: "Saved") : String(localized: "Save image")) {
-                                UIImageWriteToSavedPhotosAlbum(rendered, nil, nil, nil)
-                                if !saved { ShareSeen.count(.visit, .saved, alert: alert) }
-                                withAnimation(Weight.settle) { saved = true }
+                                Task {
+                                    switch await PhotoSaver.save(rendered) {
+                                    case .saved:
+                                        if !saved { ShareSeen.count(.visit, .saved, alert: alert) }
+                                        withAnimation(Weight.settle) { saved = true }
+                                    case .notAllowed: photosOff = true
+                                    case .failed: notSaved = true
+                                    }
+                                }
                             }
                             QuickAction(icon: copied ? "checkmark" : "link", title: copied ? String(localized: "Copied") : String(localized: "Copy link")) {
                                 UIPasteboard.general.string = message
@@ -457,6 +466,11 @@ struct ShareComposer: View {
                         .padding(.top, -20).ignoresSafeArea()
                 }
             }
+            .alert("Photos is off for Chili. Turn it on in Settings to save the picture.", isPresented: $photosOff) {
+                Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+                Button("Not now", role: .cancel) {}
+            }
+            .alert("The picture couldn't be saved. Check that your iPhone has room.", isPresented: $notSaved) { Button("OK", role: .cancel) {} }
             .task {
                 withAnimation { appear = true }
                 if content.photo == nil {
@@ -475,6 +489,7 @@ struct ShareComposer: View {
     @State private var renderTask: Task<Void, Never>?
     private func render() {
         renderTask?.cancel()
+        saved = false   // it's another picture now
         renderTask = Task {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
@@ -489,6 +504,20 @@ struct ShareComposer: View {
             r.scale = 3
             rendered = r.uiImage
         }
+    }
+}
+
+/// A picture into Photos, and whether it got there: the button said "Saved" after a "Don't Allow" too.
+enum PhotoSaver {
+    enum End { case saved, notAllowed, failed }
+
+    nonisolated static func save(_ image: UIImage) async -> End {
+        let may = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard may == .authorized || may == .limited else { return .notAllowed }
+        do {
+            try await PHPhotoLibrary.shared().performChanges { @Sendable in _ = PHAssetCreationRequest.creationRequestForAsset(from: image) }
+            return .saved
+        } catch { return .failed }
     }
 }
 

@@ -66,6 +66,7 @@ struct NextUpCard: View {
     /// The card above already offers to bring your list in: not asked twice.
     var listsAsked = false
     @State private var sheet: Sheet?
+    @State private var locationOff = false
     enum Sheet: String, Identifiable { case friend, diet, phone; var id: String { rawValue } }
 
     var body: some View {
@@ -94,6 +95,10 @@ struct NextUpCard: View {
             }
             .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .transition(.opacity)
+            .alert("Location is off for Chili. Turn it on in Settings and Chili can ask how it was.", isPresented: $locationOff) {
+                Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+                Button("Not now", role: .cancel) {}
+            }
             .sheet(item: $sheet) { what in
                 switch what {
                 case .friend: AddFriendsSheet()
@@ -118,7 +123,9 @@ struct NextUpCard: View {
 
     private func act(_ s: NextUp.Step) {
         switch s {
-        case .howWasIt: WalkPast.shared.setEnabled(true); next.rest()
+        case .howWasIt:
+            // Refused earlier: it went on without a word and never asked about anything.
+            if WalkPast.shared.refused { locationOff = true } else { WalkPast.shared.setEnabled(true); next.rest() }
         case .signIn: onSignIn()
         case .lists: onImport()
         case .friend: sheet = .friend

@@ -483,6 +483,9 @@ struct SurpriseReveal: View {
     @State private var door = true
     /// The page is taking over from the door, so its picture starts as big as the screen.
     @State private var through = false
+    /// The page is being made ready behind the shut door, and whether it is.
+    @State private var behind = false
+    @State private var ready = false
     @State private var exitStart: Date?
     @State private var exitLength = DoorMoment.natural
     @State private var snapshot: UIImage?
@@ -503,6 +506,13 @@ struct SurpriseReveal: View {
     var body: some View {
         ZStack {
             Self.coal.ignoresSafeArea()
+            if stage == .result || behind, let pick {
+                SurprisePage(pick: pick, through: through, open: stage == .result, onReady: { ready = true },
+                             onGo: { go(pick.place) }, onOpen: { open(pick.place) }, onAnother: { another(after: pick) })
+                    .id(pick.place.id)
+                    .allowsHitTesting(stage == .result).accessibilityHidden(stage != .result)
+                    .transition(.asymmetric(insertion: behind ? .identity : .opacity, removal: .opacity))
+            }
             // Tap anywhere during the reveal to skip to the spot. A layer of its own: on the whole page, VoiceOver took the X
             // to be as big as the screen.
             if stage == .shut {
@@ -510,21 +520,14 @@ struct SurpriseReveal: View {
                     .accessibilityElement().accessibilityLabel("Skip").accessibilityAddTraits(.isButton)
                     .accessibilityAction { skip() }
             }
-            if stage == .result, let pick {
-                SurprisePage(pick: pick, through: through, onGo: { go(pick.place) }, onOpen: { open(pick.place) },
-                             onAnother: { another(after: pick) })
-                    .id(pick.place.id)
-                    .transition(.asymmetric(insertion: through ? .identity : .opacity, removal: .opacity))
-            }
             if stage == .nothing { nothing.transition(.opacity) }
             if door, !reduceMotion, length > 0 {
-                SurpriseDoor(start: started, exitStart: exitStart, exitLength: exitLength, snapshot: snapshot,
-                             place: stage == .shut ? nil : pick?.place, leaving: stage == .result)
+                SurpriseDoor(start: started, exitStart: exitStart, exitLength: exitLength, snapshot: snapshot)
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
         }
-        .overlay(alignment: .topLeading) {
+        .overlay { GeometryReader { g in
             Button { close() } label: {
                 Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Self.cream)
                     .frame(width: 44, height: 44)
@@ -533,7 +536,9 @@ struct SurpriseReveal: View {
             .buttonStyle(HeavyPressStyle())
             .accessibilityLabel("Close")
             .padding(.horizontal, Theme.margin).padding(.top, 8)
-        }
+            // The clock is away while the door is up. On an iPhone with a flat top that frees its 20 points: the X stays where it is.
+            .offset(y: max(0, 20 - g.safeAreaInsets.top))
+        } }
         .opacity(shown ? 1 : 0)
         .presentationBackground(.clear)
         .alwaysDarkScreen()
@@ -574,7 +579,6 @@ struct SurpriseReveal: View {
     /// On screen, with its vote: that's a pick.
     private func landed(_ p: Surprise.Pick) {
         Pro.shared.usedPick(p.place)
-        through = !reduceMotion && length > 0 && stage == .opening
         withAnimation(settle) { stage = .result }
         // The open door fades off the page a moment later.
         let id = run
@@ -585,6 +589,9 @@ struct SurpriseReveal: View {
     }
 
     // MARK: Running the reveal
+
+    /// Whether the spot has a photo: nil until it's been looked for. Never waited on, so a slow one can't hold the door.
+    @MainActor private final class Looked { var found: Bool? }
 
     private func start(length: Double) {
         run += 1
@@ -610,9 +617,20 @@ struct SurpriseReveal: View {
             guard id == run else { return }
             // The spot's picture, for the door to open onto: a moment for it at most, then it fades in when it comes.
             if case .found(let p, _) = o {
-                let picture = Task { await PlaceImages.shared.image(for: p.place, size: RoomPicture.size, open: true, credited: true) }
-                _ = await TotalSurprise.capped(1) { await picture.value }
+                let picture = Looked()
+                Task { picture.found = await PlaceImages.shared.image(for: p.place, size: RoomPicture.size, open: true, credited: true) != nil }
+                let photoBy = Date.now + 1
+                while picture.found == nil, Date.now < photoBy { try? await Task.sleep(for: .milliseconds(30)) }
                 guard id == run else { return }
+                if d > 0, !reduceMotion {
+                    // On Another the last spot stays up until the door has covered it.
+                    try? await Task.sleep(for: .seconds(max(0, 0.7 - Date.now.timeIntervalSince(started))))
+                    guard id == run else { return }
+                    ready = false; through = picture.found == true; behind = true; pick = p
+                    // The page is finished behind the door before it opens. Not in time, and it opens on the calm ground the map fades in on.
+                    let by = Date.now + 1.8
+                    while !ready, Date.now < by { try? await Task.sleep(for: .milliseconds(50)); guard id == run else { return } }
+                } else { through = false; behind = false }
             }
             outcome = o
             land(id)
@@ -656,7 +674,7 @@ struct SurpriseReveal: View {
             nearest = n
             haptics.stop()
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
-            withAnimation(settle) { stage = .nothing; door = false }
+            withAnimation(settle) { stage = .nothing; door = false; behind = false }
         }
     }
 
@@ -703,7 +721,7 @@ struct SurpriseReveal: View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
             // Seen some already: they can come round again. Never a dead end.
-            Text(skipped.isEmpty ? "Nothing new with a vote behind it near you yet" : "You've seen every spot with a vote around here")
+            Text(skipped.isEmpty ? "Nothing new near you right now" : "You've seen every spot with a vote around here")
                 .typo(.title).foregroundStyle(Self.cream)
                 .fixedSize(horizontal: false, vertical: true)
             if let n = nearest {

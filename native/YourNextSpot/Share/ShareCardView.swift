@@ -71,7 +71,7 @@ struct HandOverSheet: View {
         case .saved:
             news(String(localized: "Sent to Chili."), model.friend.map { String(localized: "Open Chili to send it to \($0).") } ?? String(localized: "Open Chili to keep it, log it or send it to a friend."))
         case .nothing:
-            news(String(localized: "Nothing to read in that."), String(localized: "Share a link, a caption or a screenshot of the place."))
+            news(String(localized: "We couldn't find a place in that."), String(localized: "Share a link, a caption or a screenshot of the place."))
         }
     }
 

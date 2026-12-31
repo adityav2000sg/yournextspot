@@ -14,6 +14,12 @@ struct LogVisitView: View {
     var joining: Outing? = nil
     /// Opened to split the bill: the whole table's is picked, and in view.
     var splitting = false
+    /// The verdict saved it a moment ago (QuickLogView), and this is the rest of it: nothing here has to be filled in, Undo
+    /// takes the whole visit back, and Done ends on the card to share.
+    struct Fresh { let result: LogResult?; let undo: () -> Void }
+    var fresh: Fresh? = nil
+    /// Undone, or ended on the card: closing it has nothing more to offer.
+    @State private var over = false
     @State private var splitShown = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -114,15 +120,15 @@ struct LogVisitView: View {
     @State private var pickingDate = false
     @State private var tableSize = 2
     @State private var costSymbol: String?
-    /// Set when a receipt has already worked out your share, so saving doesn't split it again.
+    /// The table's total as a receipt had it, once one was scanned: "Just mine" then starts from your part of the bill.
     @State private var receiptTable: String?
-    /// How many were splitting when the receipt worked out your share; a different table size at save splits it again.
-    @State private var receiptPeople = 1
-    /// Whether the receipt split the bill evenly (rather than you picking what you had), so a new table size can re-split it.
-    @State private var receiptEven = false
     /// What the form looked like once filled in, so Cancel can tell whether anything changed.
     @State private var baseline: String?
     @State private var confirmDiscard = false
+    /// A dish is still in its field: closing would lose that too.
+    @State private var typingDish = false
+    /// Closed with "Keep": saved, and no card to share.
+    @State private var quietly = false
     /// Keeps what's on the form while it isn't saved (FormDraft).
     @State private var keeper = DraftKeeper()
     /// It came back from the last time.
@@ -139,7 +145,7 @@ struct LogVisitView: View {
     }
 
     private var fingerprint: String {
-        [String(visitDate.timeIntervalSince1970.rounded()), String(rating?.rawValue ?? 0), String(rank ?? -1), moment, vibes.sorted().joined(separator: ","),
+        [String(visitDate.timeIntervalSince1970.rounded()), String(rating?.rawValue ?? 0), String(compared ? rank ?? -1 : -1), moment, vibes.sorted().joined(separator: ","),
          answers.joined(separator: "\u{1}"), OrderItem.text(dishes), dishes.map { $0.star ? "1" : "0" }.joined(), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
          (keptVideos + videos).joined(separator: ",") + "/\(loadingVideos)",
          String(costIsTable), String(tableSize), splitMode.rawValue, splitValues.sorted { $0.key < $1.key }.map { $0.key + "=" + $0.value }.joined(separator: ","), kind?.rawValue ?? "", justMe == true ? "me" : ""].joined(separator: "\u{2}")
@@ -224,10 +230,10 @@ struct LogVisitView: View {
         return out
     }
 
-    /// What the whole table paid: the receipt's total, or what's typed in "What did it cost?".
+    /// What the whole table paid: what "What did it cost?" says, typed or put there by the receipt. A scanned total was kept
+    /// beside it once, and a total put right by hand afterwards was ignored: 1000 in the field, 1,225 saved.
     private var tableTotal: (symbol: String, value: Double)? {
         guard costIsTable else { return nil }
-        if let t = receiptTable, let m = Money.parse(t) { return m }
         guard let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count else { return nil }
         return Money.parse(answers[i])
     }
@@ -253,7 +259,10 @@ struct LogVisitView: View {
             if totalLeads, total == nil { return nil }
             values = typed.map { $0 ?? 0 }
             let sum = values.compactMap { $0 }.reduce(0, +)
-            if sum > 0 {
+            // A total typed under what somebody's share already is stays as typed, and the split says it doesn't add up. The
+            // shares' own sum was saved over it without a word: 120.50 typed, and Owen still owed 852.17.
+            let near = splitDigits == 0 ? 1.0 : 0.01 * Double(max(1, values.count))
+            if sum > 0, !totalLeads || total.map({ abs($0.value - sum) <= near }) ?? true {
                 total = (billSymbol, (sum * 100).rounded() / 100)
             }
         case .percent:
@@ -276,17 +285,14 @@ struct LogVisitView: View {
         return OutingBill(currency: t.symbol, total: t.value, mode: splitMode, parts: parts)
     }
 
-    /// By amount, the table's total is the shares added up: written back into "What did it cost?" (or the receipt's
-    /// total) as you type, so nobody has to redo the sum to the cent.
+    /// By amount, the table's total is the shares added up: written back into "What did it cost?" as you type, so nobody has to redo the sum to the cent.
     private func totalFollowsShares() {
         // A total being typed is ahead of the shares fitted to it: they never put an earlier one back.
         guard costIsTable, splitMode == .amount, !totalLeads, let b = currentBill else { return }
         // Already that number: leave it as it was typed.
         if let t = tableTotal?.value, Self.sameMoney(t, b.total) { return }
         let text = Money.precise(b.currency, b.total)
-        if receiptTable != nil {
-            if receiptTable != text { receiptTable = text }
-        } else if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count, answers[i] != text {
+        if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count, answers[i] != text {
             answers[i] = text
         }
     }
@@ -521,192 +527,11 @@ struct LogVisitView: View {
         NavigationStack { ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: UIScreen.main.bounds.height < 700 ? 16 : 24) {
-                    header.staggerIn(0)
-                    if restored {
-                        Text("Picked up where you left off.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let joining, !changingWho, !joining.names.isEmpty {
-                        field(String(localized: "Who came")) { alreadyThere(joining) }.staggerIn(1)
-                    } else {
-                        field(String(localized: "Who came along?")) { withRow }.staggerIn(1)
-                    }
-                    scoreCard.staggerIn(2).id("verdict")
-                        .onChange(of: asked) { _, _ in withAnimation(Weight.settle) { proxy.scrollTo("verdict", anchor: .center) } }
-                    field(String(localized: "When'd you go?")) {
-                        // The day is enough; the meal below says when in the day. A proper field, opening a calendar.
-                        Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "calendar").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(spot.experience.textColor)
-                                    .frame(width: 28)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(dayWord).font(Typo.caption).foregroundStyle(Ember.ink2)
-                                    Text(visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(Typo.headline).foregroundStyle(Theme.ink)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.down").scaledFont(13, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
-                                    .rotationEffect(.degrees(pickingDate ? 180 : 0))
-                            }
-                            .padding(12)
-                            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                        }
-                        .buttonStyle(.pressable)
-                        if pickingDate {
-                            DatePicker("Date", selection: $visitDate, in: ...Date.now, displayedComponents: [.date])
-                                .datePickerStyle(.graphical).tint(tint)
-                                .padding(8)
-                                .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                                .transition(.opacity)
-                                .onChange(of: visitDate) { _, _ in withAnimation(Weight.settle) { pickingDate = false } }
-                        }
-                        FlowLayout(spacing: 8) {
-                            ForEach(spot.experience.moments, id: \.self) { m in
-                                Button { momentTouched = true; moment = m } label: { TagChip(text: loc(m), color: tint, selected: moment == m) }
-                                    .buttonStyle(.pressable)
-                            }
-                        }
-                    }
-                    .staggerIn(2)
-                    // What kind of outing: every kind of spot asks, so a date night at a bar counts as one too.
-                    field(String(localized: "What was it?")) {
-                        FlowLayout(spacing: 8) {
-                            ForEach(VibeWords.occasions(spot.experience), id: \.self) { v in vibeChip(v) }
-                            ForEach(vibes.sorted().filter { VibeWords.isOccasion($0) && !VibeWords.occasions(spot.experience).contains($0) }, id: \.self) { v in vibeChip(v) }
-                            // The pills are suggestions: your own words become a chip of their own.
-                            AddOwnChip { w in OwnWords.addOccasion(w); withAnimation(Weight.settle) { _ = vibes.insert(w) } }
-                        }
-                    }
-                    .staggerIn(3)
-                    // The words follow the score: a meh visit gets what let it down, not "Hidden gem".
-                    field(VibeWords.low(rating) ? String(localized: "What let it down?") : String(localized: "The vibe")) {
-                        FlowLayout(spacing: 8) {
-                            ForEach(VibeWords.vibes(spot.experience, rating: rating), id: \.self) { v in vibeChip(v) }
-                            // Words this visit was saved with that aren't offered any more still show, so nothing vanishes.
-                            ForEach(vibes.sorted().filter { !VibeWords.isOccasion($0) && !VibeWords.vibes(spot.experience, rating: rating).contains($0) }, id: \.self) { v in vibeChip(v) }
-                            AddOwnChip { w in withAnimation(Weight.settle) { _ = vibes.insert(w) } }
-                        }
-                    }
-                    .onChange(of: rating) { _, r in
-                        // Praise on a bad score (or gripes on a good one) no longer fits, so it comes off.
-                        let fits = Set(VibeWords.vibes(spot.experience, rating: r))
-                        // Words you typed yourself stay: only our suggestions that no longer fit come off.
-                        let ours = Set(VibeWords.allSuggested(spot.experience))
-                        withAnimation(Weight.settle) { vibes = vibes.filter { VibeWords.isOccasion($0) || fits.contains($0) || !ours.contains($0) } }
-                    }
-                    field(String(localized: "The bill")) {
-                        // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
-                        HStack(spacing: 12) {
-                            billOption(String(localized: "Just mine"), "person.fill", on: !costIsTable) { justMine() }
-                            billOption(String(localized: "Whole table"), "person.3.fill", on: costIsTable) { wholeTable() }
-                        }
-                        if billStays {
-                            Text("Only what you spent changes. The bill stays for everyone else.")
-                                .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                        }
-                        if costIsTable {
-                            Stepper(value: Binding(get: { people }, set: { if $0 > people { addToSplit() } else if $0 < people { takeFromSplit() } }), in: fewest...20) {
-                                Text("Split between \(people) people").font(Typo.body)
-                            }
-                            .padding(.horizontal, 16).padding(.vertical, 8)
-                            .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
-                        }
-                        ReceiptButton(tint: spot.experience.textColor, country: spot.country, people: people, shared: costIsTable) { r in
-                            withAnimation(Weight.settle) {
-                                // Fill in what you had only if you haven't typed it yourself.
-                                if !r.items.isEmpty, dishes.isEmpty { dishes = r.items.map { OrderItem(name: $0) } }
-                                // In the currency's own decimals: a third of ¥1,000 is ¥333.
-                                let unit = Currency.digits(r.currency, country: spot.country) == 0 ? 1.0 : 100
-                                let yours = (r.yourCost * unit).rounded() / unit
-                                if answers.count > 1 { answers[1] = Money.precise(r.currency, yours) }
-                                receiptTable = r.tableTotal.map { Money.precise(r.currency, $0) }
-                                receiptPeople = people
-                                receiptEven = r.tableTotal.map { abs($0 / Double(max(1, people)) - r.yourCost) < 0.01 } ?? false
-                                // What you picked goes on the shared bill too, or everyone else (and the tab) saw an even split.
-                                if let t = r.tableTotal, costIsTable, splitPeople.contains(where: { $0.id == "me" }) {
-                                    if receiptEven { if splitMode != .even { setSplitMode(.even) } }
-                                    else { setSplitMode(.amount); splitWhole = t; editShare("me", String(format: unit == 1 ? "%.0f" : "%.2f", yours)) }
-                                }
-                            }
-                        }
-                        // What it cost sits with the bill and the receipt, not further down the page.
-                        if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
-                            Text(spot.experience.questions[i].label).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2).padding(.top, 4)
-                            CostField(text: $answers[i], country: spot.country, tint: tint, onCurrency: { costSymbol = $0 })
-                            if costIsTable {
-                                // Evenly, by % or by amount: a row per person, and whether it adds up. Your share is what you paid.
-                                BillSplitEditor(people: splitPeople, currency: billSymbol,
-                                                country: spot.country, total: tableTotal?.value, mode: splitMode, values: splitValues, problem: splitProblem,
-                                                invite: guestInvite,
-                                                onMode: setSplitMode,
-                                                onEdit: editShare,
-                                                onDone: { tidySplit() },
-                                                onName: nameInSplit,
-                                                onAdd: addToSplit,
-                                                names: $splitNames,
-                                                onSeen: { sumSeen = $0 })
-                                    .padding(.top, 4)
-                                    .onChange(of: splitPeople.map(\.id)) { _, _ in splitPeopleChanged() }
-                                    .onChange(of: tableTotal?.value) { _, t in totalChanged(t) }
-                                    .onChange(of: splitValues) { _, _ in totalFollowsShares() }
-                            }
-                        }
-                    }
-                    .id("bill").task { await showSplit(proxy) }
-                    ForEach(Array(spot.experience.questions.enumerated()).filter { $0.element.key != "cost" && $0.offset < answers.count }, id: \.offset) { i, q in
-                        field(q.label) {
-                            if q.key == "cost" {
-                                CostField(text: $answers[i], country: spot.country, tint: tint)
-                            } else if q.key == "order" {
-                                PickFromMenu(place: spot, dishes: $dishes) { sum, code in
-                                    if let c = costRow { answers[c] = Money.precise(Currency.symbol(code), sum) }
-                                }
-                                DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, tint: Ember.ember,
-                                               onNext: { withAnimation(Weight.settle) { proxy.scrollTo(DishListEditor.nextField, anchor: UnitPoint(x: 0.5, y: 0.8)) } },
-                                               onTyping: { keeper.typing = $0; keeper.soon(draftKey, snap) })
-                            } else {
-                                TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, text: $answers[i])
-                                    .font(Typo.body)
-                                    .padding(16)
-                                    .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
-                            }
-                        }
-                    }
-                    field(String(localized: "Pics or it didn't happen")) { photoRow }
-                    field(String(localized: "Notes to future you")) {
-                        TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
-                            .lineLimit(3...6)
-                            .font(Typo.body)
-                            .padding(16)
-                            .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
-                    }
-                    // Only worth asking when friends could see it at all (or it's already yours alone).
-                    // Not while adding your rating to a friend's shared visit: that one is for the people who came.
-                    if joining == nil, Session.shared.user?.shareVisits == true || justMe == true {
-                        field(String(localized: "Who can see this?")) {
-                            HStack(spacing: 12) {
-                                option(String(localized: "Friends"), "person.2.fill", on: justMe != true) { setJustMe(false) }
-                                option(String(localized: "Just me"), "lock.fill", on: justMe == true) { setJustMe(true) }
-                            }
-                            if justMe == true {
-                                Text(isShared ? "Your side comes off the shared visit and friends stop seeing it. Everyone else who came keeps theirs."
-                                              : "It's on your map and in your Passport, and nowhere your friends can see. Nobody who came is told.")
-                                    .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                                    .transition(.opacity)
-                            }
-                        }
-                    }
-                    if isEdit {
-                        Button("Delete this visit", role: .destructive) { confirmDelete = true }
-                            .font(Typo.body).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 44)
-                            // On the button, so the question opens from it (on the whole sheet it floated mid-screen).
-                            .confirmationDialog(editing.map(Outing.deleteQuestion) ?? String(localized: "Delete this visit and its photos?"), isPresented: $confirmDelete, titleVisibility: .visible) {
-                                Button("Delete", role: .destructive) {
-                                    if let editing { withAnimation { store.undoable(String(localized: "Deleted your visit to \(editing.place.name)")) { store.deleteVisit(editing) } } }
-                                    keeper.finish(draftKey, saved: true)
-                                    dismiss()
-                                }
-                            }
-                    }
+                    opening(proxy)
+                    dayAndKind
+                    billFields(proxy)
+                    questionFields(proxy)
+                    closing
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin)
@@ -715,7 +540,7 @@ struct LogVisitView: View {
             }
             .background(Theme.ground)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(isEdit ? "Edit visit" : joining != nil ? "Your rating" : "How'd it go?")
+            .navigationTitle(fresh != nil ? "Logged" : isEdit ? "Edit visit" : joining != nil ? "Your rating" : "How'd it go?")
             .navigationBarTitleDisplayMode(.inline)
             // A solid bar: nothing on the form shows through the title as it scrolls under.
             .toolbarBackground(Theme.ground, for: .navigationBar)
@@ -723,51 +548,32 @@ struct LogVisitView: View {
             .solidTopEdge()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if changed { confirmDiscard = true } else { keeper.finish(draftKey, saved: false); dismiss() } }
-                        .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                            Button("Discard changes", role: .destructive) { keeper.finish(draftKey, saved: false); dismiss() }
+                    Group {
+                        if fresh != nil { CloseButton { leave() } } else { Button("Cancel") { leave() } }
+                    }
+                        .confirmationDialog(fresh != nil ? "Keep what you added?" : "Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                            // A split that doesn't add up can't be saved yet.
+                            if fresh != nil, splitProblem == nil { Button("Keep") { quietly = true; save() } }
+                            Button(fresh != nil ? "Discard" : "Discard changes", role: .destructive) { keeper.finish(draftKey, saved: false); dismiss() }
                             Button("Keep editing", role: .cancel) {}
+                        } message: {
+                            if fresh != nil { Text("Your visit is already saved.") }
                         }
+                }
+                if let fresh {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Undo") {
+                            guard !saving, !over else { return }
+                            over = true
+                            keeper.finish(draftKey, saved: false)
+                            fresh.undo()
+                        }
+                    }
                 }
             }
             .onPreferenceChange(NumberPadUp.self) { up in Task { @MainActor in numberPad = up } }
             .safeAreaInset(edge: .bottom) {
-                if !numberPad {
-                VStack(spacing: 8) {
-                    // Says why Save waits: a split that doesn't add up.
-                    // Not when the split is on screen saying the same.
-                    if let splitProblem, !sumSeen {
-                        Text(splitProblem).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ember)
-                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                            .transition(.opacity)
-                    }
-                    if asked > 0, rating == nil {
-                        Text("Say how it was first.").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.mark)
-                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                            .transition(.opacity)
-                    }
-                    if let sameDay {
-                        sameDayStep(sameDay)
-                    } else {
-                        PrimaryButton(title: saving ? String(localized: "Saving…") : (isEdit ? String(localized: "Save changes") : String(localized: "Log it"))) { save() }
-                            .disabled(saving || splitProblem != nil)
-                    }
-                }
-                .animation(Weight.settle, value: splitProblem)
-                .animation(Weight.settle, value: sumSeen)
-                .animation(Weight.fade, value: sameDay?.id)
-                .animation(Weight.settle, value: asked > 0 && rating == nil)
-                .padding(.horizontal, Theme.margin).padding(.vertical, 12)
-                .bottomGround()
-                } else {
-                    HStack {
-                        Spacer()
-                        Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
-                            .font(Typo.headline).buttonStyle(.textLink).frame(minWidth: 60, minHeight: 44).contentShape(Rectangle())
-                    }
-                    .padding(.horizontal, Theme.margin)
-                    .background(Theme.ground)
-                }
+                saveBar
             }
             .onChange(of: with) { _, names in
                 // A friend taken off "who came" is untagged too.
@@ -776,7 +582,8 @@ struct LogVisitView: View {
             }
             .sheet(isPresented: $picking) {
                 WhoWasThereSheet(selected: Binding(get: { with }, set: { with = stays($0) }),
-                                 friendIds: Binding(get: { withIds }, set: { ids in withIds = ids + withIds.filter { hasItToo.contains($0) && !ids.contains($0) } })).environmentObject(store)
+                                 friendIds: Binding(get: { withIds }, set: { ids in withIds = ids + withIds.filter { hasItToo.contains($0) && !ids.contains($0) } }),
+                                 invite: guestInvite, onVisit: { member(named: $0) != nil }).environmentObject(store)
             }
             .onChange(of: photoItems) { _, items in
                 // Each pick adds to what's there, then the picker starts empty again, so opening it twice never
@@ -832,7 +639,11 @@ struct LogVisitView: View {
                 Task { await keeper.now(draftKey, snap); more() }
             }
             .onChange(of: changed || savedVisit != nil, initial: true) { _, open in OpenLog.unfinished = open }
-            .onDisappear { OpenLog.unfinished = false }
+            .onDisappear {
+                OpenLog.unfinished = false
+                // Closed without Done: it's saved all the same, and the way back is offered on the page behind.
+                if fresh != nil, !over, savedVisit == nil { store.releaseUndo(); PastVisits.shared.logScreenClosed() }
+            }
             .task { await refreshShared() }
             #if !APPCLIP
             // Asked now, shown only after the verdict is in.
@@ -840,6 +651,7 @@ struct LogVisitView: View {
             #endif
             .onAppear {
                 late.cancelled = false
+                if fresh != nil { store.holdUndo() }
                 OpenLog.unfinished = changed || savedVisit != nil
                 prefill()
                 // After the form settles (a moment picked from the date and so on), that's the starting point.
@@ -851,11 +663,13 @@ struct LogVisitView: View {
                       matching: videoRoom > 0 ? .any(of: [.images, .videos]) : .images)
         .fullScreenCover(item: $savedVisit) { v in
             MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1), coming: loadingPhotos) {
-                savedVisit = nil; dismiss()
+                over = true; savedVisit = nil; dismiss()
                 PastVisits.shared.logScreenClosed()
             }
         }
-        .interactiveDismissDisabled(changed && savedVisit == nil)
+        .interactiveDismissDisabled((changed || typingDish) && savedVisit == nil)
+        // Pulled down with something on it: the same question as the X.
+        .background { if fresh != nil { PulledDown { if !saving, savedVisit == nil { confirmDiscard = true } } } }
         .sessionErrors()
     }
 
@@ -882,9 +696,9 @@ struct LogVisitView: View {
         d.with = with; d.withIds = withIds; d.justMe = justMe; d.left = left; d.changingWho = changingWho
         d.shownIds = Array(shownIds); d.shownNames = Array(shownNames); d.linked = Array(linked)
         d.costIsTable = costIsTable; d.tableSize = tableSize; d.costSymbol = costSymbol
-        d.receiptTable = receiptTable; d.receiptPeople = receiptPeople; d.receiptEven = receiptEven
+        d.receiptTable = receiptTable
         d.splitMode = splitMode; d.splitValues = splitValues; d.splitTyped = splitTyped; d.gaveWay = Array(gaveWay)
-        d.splitWhole = splitWhole; d.splitNames = splitNames; d.notInBill = notInBill; d.putIn = putIn
+        d.splitWhole = splitWhole; d.totalLeads = totalLeads; d.splitNames = splitNames; d.notInBill = notInBill; d.putIn = putIn
         d.openedBill = openedBill; d.tableBill = tableBill; d.tableCost = tableCost; d.ownCost = ownCost
         d.shareShown = shareShown; d.hadBill = hadBill
         return (d, photos)
@@ -931,7 +745,7 @@ struct LogVisitView: View {
             justMe = d.justMe; left = d.left; changingWho = d.changingWho
             shownIds.formUnion(d.shownIds); shownNames.formUnion(d.shownNames); linked = Set(d.linked)
             with = d.with; withIds = d.withIds
-            costSymbol = d.costSymbol; receiptTable = d.receiptTable; receiptPeople = d.receiptPeople; receiptEven = d.receiptEven
+            costSymbol = d.costSymbol; receiptTable = d.receiptTable
             notInBill = d.notInBill; putIn = d.putIn; hadBill = d.hadBill
             openedBill = d.openedBill; tableBill = d.tableBill; tableCost = d.tableCost; ownCost = d.ownCost; shareShown = d.shareShown
             costIsTable = d.costIsTable; tableSize = d.tableSize; splitNames = d.splitNames
@@ -946,7 +760,7 @@ struct LogVisitView: View {
     }
 
     private func putSplit(_ d: FormDraft) {
-        splitMode = d.splitMode; splitWhole = d.splitWhole
+        splitMode = d.splitMode; splitWhole = d.splitWhole; totalLeads = d.totalLeads ?? false
         splitTyped = d.splitTyped; gaveWay = Set(d.gaveWay); splitValues = d.splitValues
     }
 
@@ -957,7 +771,7 @@ struct LogVisitView: View {
         let booked = date ?? CalendarWatch.shared.checkingDate(for: spot)
         if editing == nil, let booked {
             visitDate = min(booked, .now)
-            moment = spot.experience.moment(at: booked)
+            moment = CalendarWatch.shared.moment(for: spot, on: booked) ?? spot.experience.moment(at: booked)
         }
         if let v = editing {
             visitDate = v.visitDate
@@ -1052,7 +866,8 @@ struct LogVisitView: View {
     /// and saving it said you'd paid for everyone.
     private func justMine() {
         guard costIsTable else { return }
-        if let i = costRow, let was = openedBill, let t = tableTotal, t.symbol == was.currency, Self.sameMoney(t.value, was.total) {
+        let asOpened = openedBill.flatMap { was in tableTotal.map { $0.symbol == was.currency && Self.sameMoney($0.value, was.total) } } ?? false
+        if let i = costRow, receiptTable != nil || asOpened {
             tableCost = answers[i]
             let share = costAnswers()["cost"] ?? ""
             shareShown = ownCost == nil ? share : nil
@@ -1209,11 +1024,7 @@ struct LogVisitView: View {
             let typed = answers[i].trimmingCharacters(in: .whitespaces)
             guard !typed.isEmpty else { return [:] }
             a["cost"] = typed
-            if let t = receiptTable {
-                a["costTable"] = t          // the receipt sheet already worked out your share
-                // ...unless the table size changed after scanning: split the total again for the new number.
-                if costIsTable, receiptEven, people != receiptPeople, let m = Money.parse(t) { a["cost"] = Money.precise(m.symbol, evenShare(m)) }
-            } else if costIsTable, let m = Money.parse(typed) {
+            if costIsTable, let m = Money.parse(typed) {
                 // A bill for the whole table is kept as the table total, and your cost becomes your fair share.
                 a["costTable"] = typed
                 a["cost"] = Money.precise(m.symbol, evenShare(m))
@@ -1319,6 +1130,15 @@ struct LogVisitView: View {
         Task {
             // The fields that hand theirs over once they've lost the keyboard get their turn.
             try? await Task.sleep(for: .milliseconds(80))
+            // Nothing added since the verdict: there's nothing to save again.
+            if let fresh, let editing, !changed {
+                keeper.finish(draftKey, saved: false)
+                result = fresh.result
+                clipsSaved = true; saving = false
+                if quietly { dismiss(); return }
+                savedVisit = store.visits.first { $0.id == editing.id } ?? editing
+                return
+            }
             let written = await Task.detached(priority: .userInitiated) { picked.compactMap(Photos.save) }.value
             finishSave(files: keptPhotos + written)
         }
@@ -1386,10 +1206,17 @@ struct LogVisitView: View {
         }
         let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag || sentLink || unsent
         clipsSaved = true
-        result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)"), held: !isEdit) {
+        let write: () -> LogResult = {
             // You changed the kind here: every visit and list with this place follows.
             if let kind { store.setExperience(kind, forPlace: place.id); KindRepair.picked(place.id) }
             return store.log(visit, rankPosition: rank, from: editing)
+        }
+        if let fresh {
+            // Part of the same log: Undo still takes the whole visit back, and the news is what the verdict made.
+            let now = write()
+            result = fresh.result ?? now
+        } else {
+            result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)"), held: !isEdit, write)
         }
         late.saved(visit.id, store, change: store.newestChange)
         keeper.finish(draftKey, saved: true)
@@ -1404,12 +1231,12 @@ struct LogVisitView: View {
         // Logged somewhere today in another city: you're there, so Home follows you.
         if !isEdit, Calendar.current.isDateInToday(visitDate), store.city.id != spot.cityKey { store.cityID = spot.cityKey }
         saving = false
-        if isEdit {
+        if isEdit, fresh == nil {
             Haptics.verdictSaved()
             dismiss()
             PastVisits.shared.logScreenClosed()
         } else {
-            savedVisit = visit
+            if quietly { Haptics.verdictSaved(); dismiss() } else { savedVisit = visit }
         }
     }
 
@@ -1431,6 +1258,270 @@ struct LogVisitView: View {
                 }
             }
         }
+    }
+
+    /// The top of the form: the place, who came, the verdict. In pieces, because the compiler gives up on the whole form as one.
+    @ViewBuilder private func opening(_ proxy: ScrollViewProxy) -> some View {
+        header.staggerIn(0)
+        if fresh != nil {
+            Text("Saved. Add anything you like, or just tap Done.").font(.system(.body)).foregroundStyle(Ember.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if restored {
+            Text("Picked up where you left off.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        // The verdict was the last thing you did, so it's still where you left it.
+        if fresh != nil { verdictCard(proxy) }
+        if let joining, !changingWho, !joining.names.isEmpty {
+            field(String(localized: "Who came")) { alreadyThere(joining) }.staggerIn(1)
+        } else {
+            field(String(localized: "Who came along?")) { withRow }.staggerIn(1)
+        }
+        if fresh == nil { verdictCard(proxy) } else { field(String(localized: "Add photos")) { photoRow } }
+    }
+
+    /// When, what kind of outing, and the vibe.
+    @ViewBuilder private var dayAndKind: some View {
+        field(String(localized: "When'd you go?")) {
+            // The day is enough; the meal below says when in the day. A proper field, opening a calendar.
+            Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "calendar").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(spot.experience.textColor)
+                        .frame(width: 28)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(dayWord).font(Typo.caption).foregroundStyle(Ember.ink2)
+                        Text(visitDate.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(Typo.headline).foregroundStyle(Theme.ink)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.down").scaledFont(13, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
+                        .rotationEffect(.degrees(pickingDate ? 180 : 0))
+                }
+                .padding(12)
+                .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+            }
+            .buttonStyle(.pressable)
+            if pickingDate {
+                DatePicker("Date", selection: $visitDate, in: ...Date.now, displayedComponents: [.date])
+                    .datePickerStyle(.graphical).tint(tint)
+                    .padding(8)
+                    .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                    .transition(.opacity)
+                    .onChange(of: visitDate) { _, _ in withAnimation(Weight.settle) { pickingDate = false } }
+            }
+            FlowLayout(spacing: 8) {
+                ForEach(spot.experience.moments, id: \.self) { m in
+                    Button { momentTouched = true; moment = m } label: { TagChip(text: loc(m), color: tint, selected: moment == m) }
+                        .buttonStyle(.pressable)
+                }
+            }
+        }
+        .staggerIn(2)
+        // What kind of outing: every kind of spot asks, so a date night at a bar counts as one too.
+        field(String(localized: "What was it?")) {
+            FlowLayout(spacing: 8) {
+                ForEach(VibeWords.occasions(spot.experience), id: \.self) { v in vibeChip(v) }
+                ForEach(vibes.sorted().filter { VibeWords.isOccasion($0) && !VibeWords.occasions(spot.experience).contains($0) }, id: \.self) { v in vibeChip(v) }
+                // The pills are suggestions: your own words become a chip of their own.
+                AddOwnChip { w in OwnWords.addOccasion(w); withAnimation(Weight.settle) { _ = vibes.insert(w) } }
+            }
+        }
+        .staggerIn(3)
+        // The words follow the score: a meh visit gets what let it down, not "Hidden gem".
+        field(VibeWords.low(rating) ? String(localized: "What wasn't good?") : String(localized: "The vibe")) {
+            FlowLayout(spacing: 8) {
+                ForEach(VibeWords.vibes(spot.experience, rating: rating), id: \.self) { v in vibeChip(v) }
+                // Words this visit was saved with that aren't offered any more still show, so nothing vanishes.
+                ForEach(vibes.sorted().filter { !VibeWords.isOccasion($0) && !VibeWords.vibes(spot.experience, rating: rating).contains($0) }, id: \.self) { v in vibeChip(v) }
+                AddOwnChip { w in withAnimation(Weight.settle) { _ = vibes.insert(w) } }
+            }
+        }
+        .onChange(of: rating) { _, r in
+            // Praise on a bad score (or gripes on a good one) no longer fits, so it comes off.
+            let fits = Set(VibeWords.vibes(spot.experience, rating: r))
+            // Words you typed yourself stay: only our suggestions that no longer fit come off.
+            let ours = Set(VibeWords.allSuggested(spot.experience))
+            withAnimation(Weight.settle) { vibes = vibes.filter { VibeWords.isOccasion($0) || fits.contains($0) || !ours.contains($0) } }
+        }
+    }
+
+    /// What it cost and who pays what.
+    @ViewBuilder private func billFields(_ proxy: ScrollViewProxy) -> some View {
+        field(String(localized: "The bill")) {
+            // Decide first: is this your bill or the whole table's? The receipt and the split follow from it.
+            HStack(spacing: 12) {
+                billOption(String(localized: "Just mine"), "person.fill", on: !costIsTable) { justMine() }
+                billOption(String(localized: "Whole table"), "person.3.fill", on: costIsTable) { wholeTable() }
+            }
+            if billStays {
+                Text("Only what you spent changes. The bill stays for everyone else.")
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            if costIsTable {
+                Stepper(value: Binding(get: { people }, set: { if $0 > people { addToSplit() } else if $0 < people { takeFromSplit() } }), in: fewest...20) {
+                    Text("Split between \(people) people").font(Typo.body)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+            }
+            ReceiptButton(tint: spot.experience.textColor, country: spot.country, people: people, shared: costIsTable) { r in
+                withAnimation(Weight.settle) {
+                    // Fill in what you had only if you haven't typed it yourself.
+                    if !r.items.isEmpty, dishes.isEmpty { dishes = r.items.map { OrderItem(name: $0) } }
+                    // In the currency's own decimals: a third of ¥1,000 is ¥333.
+                    let unit = Currency.digits(r.currency, country: spot.country) == 0 ? 1.0 : 100
+                    let yours = (r.yourCost * unit).rounded() / unit
+                    // The whole table's bill, when that's what's being filled in: your part of it is in the split below.
+                    if let i = costRow { answers[i] = Money.precise(r.currency, r.tableTotal ?? yours) }
+                    receiptTable = r.tableTotal.map { Money.precise(r.currency, $0) }
+                    let even = r.tableTotal.map { abs($0 / Double(max(1, people)) - r.yourCost) < 0.01 } ?? false
+                    // What you picked goes on the shared bill too, or everyone else (and the tab) saw an even split.
+                    if let t = r.tableTotal, costIsTable, splitPeople.contains(where: { $0.id == "me" }) {
+                        if even { if splitMode != .even { setSplitMode(.even) } }
+                        else { setSplitMode(.amount); splitWhole = t; editShare("me", String(format: unit == 1 ? "%.0f" : "%.2f", yours)) }
+                    }
+                }
+            }
+            // What it cost sits with the bill and the receipt, not further down the page.
+            if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
+                Text(spot.experience.questions[i].label).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2).padding(.top, 4)
+                CostField(text: $answers[i], country: spot.country, tint: tint, onCurrency: { costSymbol = $0 })
+                if costIsTable {
+                    // Evenly, by % or by amount: a row per person, and whether it adds up. Your share is what you paid.
+                    BillSplitEditor(people: splitPeople, currency: billSymbol,
+                                    country: spot.country, total: tableTotal?.value, mode: splitMode, values: splitValues, problem: splitProblem,
+                                    invite: guestInvite,
+                                    onMode: setSplitMode,
+                                    onEdit: editShare,
+                                    onDone: { tidySplit() },
+                                    onName: nameInSplit,
+                                    onAdd: addToSplit,
+                                    names: $splitNames,
+                                    onSeen: { sumSeen = $0 })
+                        .padding(.top, 4)
+                        .onChange(of: splitPeople.map(\.id)) { _, _ in splitPeopleChanged() }
+                        .onChange(of: tableTotal?.value) { _, t in totalChanged(t) }
+                        .onChange(of: splitValues) { _, _ in totalFollowsShares() }
+                }
+            }
+        }
+        .id("bill").task { await showSplit(proxy) }
+    }
+
+    /// What you had, and the rest this kind of place asks.
+    @ViewBuilder private func questionFields(_ proxy: ScrollViewProxy) -> some View {
+        ForEach(Array(spot.experience.questions.enumerated()).filter { $0.element.key != "cost" && $0.offset < answers.count }, id: \.offset) { i, q in
+            field(q.label) {
+                if q.key == "cost" {
+                    CostField(text: $answers[i], country: spot.country, tint: tint)
+                } else if q.key == "order" {
+                    PickFromMenu(place: spot, dishes: $dishes) { sum, code in
+                        if let c = costRow { answers[c] = Money.precise(Currency.symbol(code), sum) }
+                    }
+                    DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "What you wouldn't order again") : q.placeholder, tint: Ember.ember,
+                                   onNext: { withAnimation(Weight.settle) { proxy.scrollTo(DishListEditor.nextField, anchor: UnitPoint(x: 0.5, y: 0.8)) } },
+                                   onTyping: {
+                                                   keeper.typing = $0; keeper.soon(draftKey, snap)
+                                                   let some = !$0.trimmingCharacters(in: .whitespaces).isEmpty
+                                                   if typingDish != some { typingDish = some }
+                                               })
+                } else {
+                    TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "What you wouldn't order again") : q.placeholder, text: $answers[i])
+                        .font(Typo.body)
+                        .padding(16)
+                        .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+                }
+            }
+        }
+    }
+
+    /// Photos, notes, who can see it, and the way to delete it.
+    @ViewBuilder private var closing: some View {
+        if fresh == nil { field(String(localized: "Add photos")) { photoRow } }
+        field(String(localized: "Your notes")) {
+            TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
+                .lineLimit(3...6)
+                .font(Typo.body)
+                .padding(16)
+                .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+        }
+        // Only worth asking when friends could see it at all (or it's already yours alone).
+        // Not while adding your rating to a friend's shared visit: that one is for the people who came.
+        if joining == nil, Session.shared.user?.shareVisits == true || justMe == true {
+            field(String(localized: "Who can see this?")) {
+                HStack(spacing: 12) {
+                    option(String(localized: "Friends"), "person.2.fill", on: justMe != true) { setJustMe(false) }
+                    option(String(localized: "Just me"), "lock.fill", on: justMe == true) { setJustMe(true) }
+                }
+                if justMe == true {
+                    Text(isShared ? "Your side comes off the shared visit and friends stop seeing it. Everyone else who came keeps theirs."
+                                  : "It's on your map and in your Passport, and nowhere your friends can see. Nobody who came is told.")
+                        .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                        .transition(.opacity)
+                }
+            }
+        }
+        if isEdit, fresh == nil {
+            Button("Delete this visit", role: .destructive) { confirmDelete = true }
+                .font(Typo.body).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 44)
+                // On the button, so the question opens from it (on the whole sheet it floated mid-screen).
+                .confirmationDialog(editing.map(Outing.deleteQuestion) ?? String(localized: "Delete this visit and its photos?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button("Delete", role: .destructive) {
+                        if let editing { withAnimation { store.undoable(String(localized: "Deleted your visit to \(editing.place.name)")) { store.deleteVisit(editing) } } }
+                        keeper.finish(draftKey, saved: true)
+                        dismiss()
+                    }
+                }
+        }
+    }
+
+    /// Save at the foot, or Done over a number pad.
+    @ViewBuilder private var saveBar: some View {
+        if !numberPad {
+        VStack(spacing: 8) {
+            // Says why Save waits: a split that doesn't add up.
+            // Not when the split is on screen saying the same.
+            if let splitProblem, !sumSeen {
+                Text(splitProblem).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ember)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            }
+            if asked > 0, rating == nil {
+                Text("Say how it was first.").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.mark)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            }
+            if let sameDay {
+                sameDayStep(sameDay)
+            } else {
+                PrimaryButton(title: saving ? String(localized: "Saving…") : (fresh != nil ? String(localized: "Done") : isEdit ? String(localized: "Save changes") : String(localized: "Log it"))) { save() }
+                    .disabled(saving || splitProblem != nil)
+            }
+        }
+        .animation(Weight.settle, value: splitProblem)
+        .animation(Weight.settle, value: sumSeen)
+        .animation(Weight.fade, value: sameDay?.id)
+        .animation(Weight.settle, value: asked > 0 && rating == nil)
+        .padding(.horizontal, Theme.margin).padding(.vertical, 12)
+        .bottomGround()
+        } else {
+            HStack {
+                Spacer()
+                Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+                    .font(Typo.headline).buttonStyle(.textLink).frame(minWidth: 60, minHeight: 44).contentShape(Rectangle())
+            }
+            .padding(.horizontal, Theme.margin)
+            .background(Theme.ground)
+        }
+    }
+
+    private func verdictCard(_ proxy: ScrollViewProxy) -> some View {
+        scoreCard.staggerIn(2).id("verdict")
+            .onChange(of: asked) { _, _ in withAnimation(Weight.settle) { proxy.scrollTo("verdict", anchor: .center) } }
+    }
+
+    private func leave() {
+        if changed || typingDish { confirmDiscard = true } else { keeper.finish(draftKey, saved: false); dismiss() }
     }
 
     private var scoreCard: some View {
@@ -1485,11 +1576,25 @@ struct LogVisitView: View {
     }
 
     /// Everyone who came, as faces: friends on Chili first (tap to add, tap again to remove; they stay put with a
-    /// tick), then people from Contacts, then the + to add more. Avatars are ready for profile photos and Memoji.
+    /// tick), then people from Contacts. The + to add anyone else comes before them all. Avatars are ready for profile photos and Memoji.
     private var withRow: some View {
         VStack(alignment: .leading, spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 16) {
+                    Button { picking = true } label: {
+                        VStack(spacing: 8) {
+                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
+                                .frame(width: 52, height: 52)
+                                .quiet(Circle())
+                            Text("Add a friend").font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
+                                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: true)   // on two lines, never cut to "Add a fri…"
+                                // Room for the longest word ("znajomego"), a little past the column on either side.
+                                .frame(width: typeSize.isAccessibilitySize ? nil : 72)
+                        }
+                        .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Add a friend")
                     ForEach(rowFriends) { f in
                         let on = withIds.contains(f.id) || with.contains(f.name)
                         Button {
@@ -1522,18 +1627,6 @@ struct LogVisitView: View {
                         .accessibilityAddTraits(.isSelected)
                         .accessibilityHint("Takes them off")
                     }
-                    Button { picking = true } label: {
-                        VStack(spacing: 8) {
-                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
-                                .frame(width: 52, height: 52)
-                                .quiet(Circle())
-                            Text("Add").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)
-                        }
-                        .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Add someone who came")
                 }
                 .padding(.vertical, 4)
                 // Each column is 5 wider than its face on either side: the first face starts at the page's margin.
@@ -1594,7 +1687,7 @@ struct LogVisitView: View {
     }
 
     private func billOption(_ title: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
-        option(title, icon, on: on) { tap(); receiptTable = nil }
+        option(title, icon, on: on, tap)
     }
 
     /// A shared visit: one you're adding your rating to, or one friends are already on.
@@ -1721,9 +1814,10 @@ struct LogVisitView: View {
             }
             Label {
                 Text(justMe == true ? "Private to you. Only you can see this visit."
-                     : !withIds.isEmpty || isShared || sentLink ? "The friends you were with can see these photos."
+                     : Session.shared.user?.shareVisits == false ? "Private to you. Friends see photos only if you turn that on in Privacy."
                      : Session.shared.user?.account == "public" ? "Anyone on Chili can see your photos. You can make your account private in Privacy."
                      : Session.shared.user?.account == "private" ? "Your followers can see your photos."
+                     : !withIds.isEmpty || isShared || sentLink ? "The friends you were with can see these photos."
                      : Session.shared.user?.photosShown == true ? "Friends can see your photos. You can turn that off in Privacy."
                      : "Private to you. Friends see photos only if you turn that on in Privacy.")
             } icon: { Image(systemName: "lock.fill") }
@@ -1945,5 +2039,39 @@ enum VibeWords {
         guard unfinished else { return }
         while unfinished { try? await Task.sleep(for: .milliseconds(300)) }
         try? await Task.sleep(for: .milliseconds(700))   // the sheet slides away first
+    }
+}
+
+/// Says when a sheet that can't be pulled away is pulled down. SwiftUI keeps its own delegate on the sheet: everything else goes on to that.
+private struct PulledDown: UIViewControllerRepresentable {
+    var tried: () -> Void
+    func makeUIViewController(context: Context) -> Watcher { Watcher() }
+    func updateUIViewController(_ v: Watcher, context: Context) { v.ear.tried = tried; v.listen() }
+    static func dismantleUIViewController(_ v: Watcher, coordinator: ()) { v.stop() }
+
+    final class Watcher: UIViewController {
+        let ear = Ear()
+        private weak var sheet: UIPresentationController?
+        override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); listen() }
+        func listen() {
+            var top: UIViewController = self
+            while let p = top.parent { top = p }
+            guard view.window != nil, let s = top.presentationController, top.presentingViewController != nil, s.delegate !== ear else { return }
+            ear.first = s.delegate as? NSObject
+            s.delegate = ear
+            sheet = s
+        }
+        func stop() { if let sheet, sheet.delegate === ear { sheet.delegate = ear.first as? UIAdaptivePresentationControllerDelegate } }
+    }
+
+    final class Ear: NSObject, UIAdaptivePresentationControllerDelegate {
+        nonisolated(unsafe) weak var first: NSObject?
+        var tried: () -> Void = {}
+        func presentationControllerDidAttemptToDismiss(_ c: UIPresentationController) {
+            (first as? UIAdaptivePresentationControllerDelegate)?.presentationControllerDidAttemptToDismiss?(c)
+            tried()
+        }
+        override func responds(to s: Selector!) -> Bool { super.responds(to: s) || first?.responds(to: s) == true }
+        override func forwardingTarget(for s: Selector!) -> Any? { first?.responds(to: s) == true ? first : super.forwardingTarget(for: s) }
     }
 }

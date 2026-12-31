@@ -13,7 +13,7 @@ struct ShowdownView: View {
             Group {
                 switch sd.room?.phase {
                 case nil:
-                    if sd.opening { SDLoading(text: String(localized: "Shuffling the deck…")) } else { SDStartScreen() }
+                    if sd.opening { SDLoading(text: String(localized: "Getting the places ready…")) } else { SDStartScreen() }
                 case .lobby?: SDLobbyScreen()
                 case .swipe?:
                     if sd.me?.swiped == true || (sd.room.map { sd.swipedIDs.count >= $0.deck.count } ?? false) { SDWaitingScreen() }
@@ -66,7 +66,7 @@ struct SDStartScreen: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Can't decide where to go?").typo(.large).fixedSize(horizontal: false, vertical: true)
-                    Text("Everyone swipes, the top four fight it out, and Chili names a winner. About two minutes, no arguments.")
+                    Text("Everyone votes on places, and Chili picks the winner. It takes about two minutes.")
                         .font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 .staggerIn(0)
@@ -76,7 +76,7 @@ struct SDStartScreen: View {
                 VStack(spacing: 0) {
                     SDStep(n: 1, title: String(localized: "Drop in your spots"), text: String(localized: "Your hit list goes in, plus places nearby that fit the mood."))
                     SDStep(n: 2, title: String(localized: "Swipe for 15 seconds"), text: String(localized: "Everyone at once. Right if you'd go, left if not."))
-                    SDStep(n: 3, title: String(localized: "Vote in the face-offs"), text: String(localized: "Top four, head to head, live. Ties go to a coin flip."))
+                    SDStep(n: 3, title: String(localized: "Vote in the face-offs"), text: String(localized: "Vote between the top four. If there's a tie, we flip a coin."))
                 }
                 .padding(.vertical, 8)
                 .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -105,7 +105,7 @@ struct SDStartScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) { SDBar() }
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: sd.busy ? String(localized: "Shuffling the deck…") : String(localized: "Start a game"), icon: "flame.fill") { Task { await sd.create() } }
+            PrimaryButton(title: sd.busy ? String(localized: "Getting the places ready…") : String(localized: "Start a game"), icon: "flame.fill") { Task { await sd.create() } }
                 .disabled(sd.busy)
                 .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 8)
                 .bottomGround()
@@ -301,7 +301,7 @@ struct SDLobbyScreen: View {
             .animation(.easeInOut(duration: 0.25), value: room.players.count == 1)
             .animation(.easeInOut(duration: 0.25), value: nearby.games)
         } else {
-            SDLoading(text: String(localized: "Shuffling the deck…"))
+            SDLoading(text: String(localized: "Getting the places ready…"))
         }
     }
 
@@ -503,17 +503,17 @@ struct SDLobbyScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Stack the deck").typo(.section)
+                    Text("Add places from your list").typo(.section)
                     Spacer()
                     if !sd.pickable.isEmpty { Text("\(sd.myPicks.count) of 8 in").font(Typo.secondary).foregroundStyle(Ember.ink2) }
                 }
                 if !sd.pickable.isEmpty {
-                    Text("Tick spots from your list to sneak them into the game. Everyone still swipes, so no promises.")
+                    Text("Tick places from your list to add them. Everyone still votes.")
                         .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if sd.pickable.isEmpty {
-                Text("Nothing on your list to sneak in yet. Save spots you want to try and you can stack the deck next time.")
+                Text("Your hit list is empty. Save places you want to try and you can add them next time.")
                     .font(Typo.secondary).foregroundStyle(Ember.ink2)
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                     .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
@@ -558,7 +558,7 @@ struct SDLobbyScreen: View {
                         Button("Change city") { pickingCity = true }
                     }
                 if room.players.count == 1 {
-                    Text("Works solo too, but it's better with company.").font(Typo.caption).foregroundStyle(Ember.ink2)
+                    Text("You can play on your own or with friends.").font(Typo.caption).foregroundStyle(Ember.ink2)
                 }
             } else {
                 HStack(spacing: 12) {
@@ -785,7 +785,7 @@ struct SDWaitingScreen: View {
             VStack(spacing: 24) {
                 Spacer()
                 Text("Votes are in.").typo(.large)
-                Text(room.players.count <= 1 ? "Tallying your picks." : "Waiting on the slowpokes.").font(Typo.body).foregroundStyle(Ember.ink2)
+                Text(room.players.count <= 1 ? "Tallying your picks." : "Waiting for everyone to finish.").font(Typo.body).foregroundStyle(Ember.ink2)
                 // Scrolls sideways when the group is big, so six faces never push past a small phone's edge.
                 ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 16) {
@@ -894,7 +894,7 @@ struct SDLeaderboard: View {
             }
             let cut = room.deck.count - room.finalists.count
             if cut > 0 {
-                Text("\(cut) spots didn't make it. Brutal.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 8)
+                Text("\(cut) spots are out.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 8)
             }
             Spacer()
         }
@@ -913,7 +913,7 @@ struct SDMatchResult: View {
                     .frame(width: 250, height: 290)
                     .clipShape(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
                     .shadow(color: Ember.shadow.opacity(0.15), radius: 18, y: 10)
-                Text(match.coinFlip ? "Dead heat. The coin flip says this one goes through." : "Goes through, \(max(match.votesA, match.votesB)) to \(min(match.votesA, match.votesB)).")
+                Text(match.coinFlip ? "It was a tie, so we flipped a coin. This one goes through." : "Goes through, \(max(match.votesA, match.votesB)) to \(min(match.votesA, match.votesB)).")
                     .font(Typo.body).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
             }
             Spacer(); Spacer()
@@ -1059,7 +1059,7 @@ struct SDWinnerScreen: View {
             ZStack {
                 Ember.char.ignoresSafeArea()
                 VStack(spacing: 16) {
-                    Text("That's a wrap").typo(.large).foregroundStyle(Ember.ink)
+                    Text("Showdown finished").typo(.large).foregroundStyle(Ember.ink)
                     Text("We couldn't load the winner. Everyone's phone has it too.").font(Typo.body).foregroundStyle(Ember.ink2)
                         .multilineTextAlignment(.center)
                     GlassButton(title: String(localized: "Done")) { sd.close() }.frame(width: 160)
@@ -1078,11 +1078,11 @@ struct SDWinnerScreen: View {
     private func subline(_ room: SDRoom, _ w: SDCard) -> String {
         let final = room.matches.last
         let score = final.map { String(localized: "\(max($0.votesA, $0.votesB)) to \(min($0.votesA, $0.votesB))") } ?? ""
-        if final?.coinFlip == true { return String(localized: "Won the final on a coin flip. Fate has spoken.") }
+        if final?.coinFlip == true { return String(localized: "The final was a tie, so we flipped a coin.") }
         // One voter: no score to speak of.
-        if room.players.count <= 1 || (final.map { $0.votesA + $0.votesB <= 1 } ?? true) { return String(localized: "Your call. No take-backs.") }
+        if room.players.count <= 1 || (final.map { $0.votesA + $0.votesB <= 1 } ?? true) { return String(localized: "You chose this one.") }
         if let r = w.verdict, r.rawValue >= Rating.goBack.rawValue { return String(localized: "Won the final \(score). Someone here already rates it \(r.word.lowercased()).") }
-        return String(localized: "Won the final \(score). No take-backs.")
+        return String(localized: "Won the final \(score).")
     }
 
     #if APPCLIP

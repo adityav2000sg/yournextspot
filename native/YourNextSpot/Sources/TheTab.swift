@@ -200,7 +200,7 @@ struct TabRow: View {
         }
     }
     private var line: String {
-        guard let s = tab.sums.first else { return tab.unsettled.isEmpty ? String(localized: "Everyone's square") : String(localized: "What's left from shared bills") }
+        guard let s = tab.sums.first else { return tab.unsettled.isEmpty ? String(localized: "Everyone is settled up") : String(localized: "What's left from shared bills") }
         return s.amount > 0 ? String(localized: "\(s.words) is coming back to you") : String(localized: "You owe \(s.words)")
     }
 }
@@ -224,7 +224,7 @@ struct TabPage: View {
                     head
                     group(nil, tab.unsettled.filter { !$0.youOwe })
                     group(String(localized: "You owe"), tab.unsettled.filter(\.youOwe))
-                    group(String(localized: "All square"), tab.people.filter(\.square))
+                    group(String(localized: "Settled up"), tab.people.filter(\.square))
                     Text("Pay each other however you usually do. Chili only keeps the sums.")
                         .font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
@@ -247,7 +247,7 @@ struct TabPage: View {
         let sums = tab.sums
         VStack(alignment: .leading, spacing: 4) {
             if sums.isEmpty {
-                Text(tab.unsettled.isEmpty ? "Everyone's square." : "It evens out.").typo(.title).foregroundStyle(Ember.ink)
+                Text(tab.unsettled.isEmpty ? "Everyone is settled up." : "Nobody owes anything overall.").typo(.title).foregroundStyle(Ember.ink)
             }
             ForEach(Array(sums.enumerated()), id: \.offset) { _, s in
                 Text(s.words).typo(.hero).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).monospacedDigit()
@@ -408,7 +408,7 @@ struct TabPersonView: View {
                         .buttonStyle(EmberButtonStyle(height: 52)).accessibilityIdentifier("tab.send")
                         .simultaneousGesture(TapGesture().onEnded { tab.used(key) })
                 }
-                Button(p.owesYou ? String(localized: "\(p.first) has paid") : String(localized: "We're square")) { settle(p) }.buttonStyle(QuietButtonStyle(height: 52)).accessibilityIdentifier("tab.settle")
+                Button(p.owesYou ? String(localized: "\(p.first) has paid") : String(localized: "Mark as settled")) { settle(p) }.buttonStyle(QuietButtonStyle(height: 52)).accessibilityIdentifier("tab.settle")
             }
         }
         .disabled(busy)
@@ -485,7 +485,7 @@ struct BillTabRows: View {
                     HStack(spacing: 12) {
                         Text("Your tab with \(p.first)").font(.system(.body)).foregroundStyle(Ember.ink)
                         Spacer(minLength: 8)
-                        Text(p.totals.first?.words ?? String(localized: "All square")).font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink).lineLimit(1)
+                        Text(p.totals.first?.words ?? String(localized: "Settled up")).font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink).lineLimit(1)
                         EmberChevron()
                     }
                     .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 48).contentShape(Rectangle())
@@ -583,7 +583,7 @@ struct TripTabView: View {
             VStack(alignment: .leading, spacing: 24) {
                 if let r = got {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(r.payments.isEmpty ? "Everyone's square." : r.payments.count == 1 ? "One payment and it's settled." : "\(r.payments.count) payments and it's settled.")
+                        Text(r.payments.isEmpty ? "Everyone is settled up." : r.payments.count == 1 ? "One payment and it's settled." : "\(r.payments.count) payments and it's settled.")
                             .typo(.title).foregroundStyle(Ember.ink).accessibilityIdentifier("trip.payments")
                         if r.bills < ids.count { Text("Bills that don't say who paid aren't in it.").font(.system(.body)).foregroundStyle(Ember.ink2) }
                     }

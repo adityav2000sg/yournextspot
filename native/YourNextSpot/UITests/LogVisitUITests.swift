@@ -1,7 +1,7 @@
 import XCTest
 
 /// A visit logged by hand, start to finish: Save asks for a verdict, the verdict you tap is the one saved, and a photo added
-/// from the finished card is on the visit afterwards. Runs on the demo's spots; nothing reaches the server.
+/// on the form is on the visit afterwards. Runs on the demo's spots; nothing reaches the server.
 ///
 ///     TEST_RUNNER_LOG_OUT=/some/folder keeps a picture of every step.
 final class LogVisitUITests: XCTestCase {
@@ -33,12 +33,9 @@ final class LogVisitUITests: XCTestCase {
         sleep(1); shot("3-verdict")
 
         // Which one wins? Ours, as often as it asks.
-        for _ in 0..<4 where app.staticTexts["Which one wins?"].exists { app.buttons["Too close to call"].tap(); sleep(1) }
-        save.tap()
-        let add = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add one'")).firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 12), "No finished card")
-        sleep(3); shot("4-done")
-
+        for _ in 0..<4 where app.staticTexts["Which one wins?"].exists { app.buttons["It's a tie"].tap(); sleep(1) }
+        let add = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add photos or videos'")).firstMatch
+        for _ in 0..<12 where !(add.exists && add.isHittable) { app.swipeUp(velocity: .slow) }
         add.tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,' OR identifier == 'PXGGridLayout-Info'")).firstMatch
         if !photo.waitForExistence(timeout: 20) {
@@ -47,10 +44,15 @@ final class LogVisitUITests: XCTestCase {
             return XCTFail("No photos to pick from")
         }
         // Apple's picker runs in a process of its own, so its pictures never count as hittable: tap the spot instead.
-        sleep(2)
-        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(add.waitForNonExistence(timeout: 20), "The photo didn't land on the card")
-        sleep(2); shot("5-photo")
+        sleep(2); shot("4-picker")
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1)
+        let level = app.buttons["Collections"].firstMatch
+        XCTAssertTrue(level.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.9, dy: level.frame.midY)).tap()
+        XCTAssertTrue(app.buttons["Remove photo"].firstMatch.waitForExistence(timeout: 20), "The photo never came in")
+        save.tap()
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No finished card")
+        sleep(4); shot("5-photo")
 
         XCTAssertFalse(app.buttons["Undo"].exists, "Undo sits over the headline")
         app.buttons["Done"].tap()

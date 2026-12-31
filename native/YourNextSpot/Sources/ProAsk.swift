@@ -22,7 +22,7 @@ struct ProAsk: Identifiable, Equatable {
               free: String(localized: "Five receipts a month are free."), other: String(localized: "Type it in"), from: .receipt)
     }
     static func list(_ other: String?) -> ProAsk {
-        .init(id: "list", photo: "yakitori", up: 40, big: String(localized: "Another list."), line: String(localized: "Make as many as you like with Pro. The ones you have stay yours to change and share."),
+        .init(id: "list", photo: "yakitori", up: 40, big: String(localized: "Make more lists"), line: String(localized: "Make as many as you like with Pro. The ones you have stay yours to change and share."),
               free: String(localized: "Three lists of your own are free."), other: other, from: .list)
     }
     static func hotTakes(_ what: String) -> ProAsk {
@@ -30,13 +30,13 @@ struct ProAsk: Identifiable, Equatable {
               free: String(localized: "Your year in December is free."), from: .hottakes)
     }
     static func past(_ where_: String?) -> ProAsk {
-        .init(id: "past", photo: "old-fashioned", up: 40, big: where_.map { String(localized: "That place in \($0).") } ?? String(localized: "That place you went to once."),
+        .init(id: "past", photo: "old-fashioned", up: 40, big: where_.map { String(localized: "Find the places you went to in \($0)") } ?? String(localized: "Find places you went to over a year ago"),
               line: PastFinds.on ? String(localized: "Chili looks through your older plans and photos for where you ate and drank. Adding a place by hand is free, however long ago it was.")
                 : String(localized: "Chili looks through your older plans for where you ate and drank. Adding a place by hand is free, however long ago it was."),
               free: String(localized: "The last 12 months are free."), from: .past)
     }
     static func tab(_ first: String?) -> ProAsk {
-        .init(id: "tab", photo: "oyster", up: 60, big: String(localized: "A tab with everyone."), line: first.map { String(localized: "Yours with \($0) stays free. With Pro there's one for every friend, and a whole trip settles in as few payments as possible.") }
+        .init(id: "tab", photo: "oyster", up: 60, big: String(localized: "Split bills with all your friends"), line: first.map { String(localized: "Yours with \($0) stays free. With Pro there's one for every friend, and a whole trip settles in as few payments as possible.") }
                 ?? String(localized: "One for every friend, and a whole trip settles in as few payments as possible."),
               free: String(localized: "A tab with one friend is free."), from: .tab)
     }

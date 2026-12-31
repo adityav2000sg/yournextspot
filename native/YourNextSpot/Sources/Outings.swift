@@ -3,7 +3,8 @@ import SwiftUI
 // MARK: - Shared visits
 //
 // Log a spot with friends and they're tagged: each gets one notification, and it goes into their Passport once they
-// add their own rating. Shared by everyone who was there: the place, the day, who came, the photos and the bill.
+// add their own rating. Shared by everyone who was there: the place, the day, who came, the ratings and the bill. Photos
+// go only to whoever sees that person's photos anywhere else.
 // Each person's own: their rating, rank, vibes, what they had and their note. Deleting yours leaves theirs alone.
 // Server: server/src/routes/outings.ts.
 
@@ -560,8 +561,10 @@ final class OutingStore: ObservableObject {
         let two = ISO8601DateFormatter().string(from: Calendar.current.date(byAdding: .day, value: -2, to: .now)!)
         func place(_ id: String) -> String {
             let p = DemoSpots.place(id)
+            // A name with the tallest and deepest Arabic letters in it, to see that it keeps to its line.
+            let name = Launch.has("-arabicName") ? "محمخة شاي" : p.name
             return """
-            {"key":"\(p.id)","name":"\(p.name)","experience":"\(p.experience.rawValue)","cuisine":"\(p.cuisine)","area":"\(p.area)","city":"\(p.city)","country":"\(p.country)","lat":\(p.lat),"lng":\(p.lng)}
+            {"key":"\(p.id)","name":"\(name)","experience":"\(p.experience.rawValue)","cuisine":"\(p.cuisine)","area":"\(p.area)","city":"\(p.city)","country":"\(p.country)","lat":\(p.lat),"lng":\(p.lng)}
             """
         }
         let invite = """
@@ -743,7 +746,7 @@ struct OutingInviteSheet: View {
                 .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 48).buttonStyle(.pressable)
         }
         .disabled(picked != nil)
-        Text("Your rating, what you had and your notes stay yours. The day, the photos and the bill are shared with everyone who was there.")
+        Text("Everyone who was there sees the day, the bill and your rating. What you had and your notes stay yours, and your photos follow your Privacy settings.")
             .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
     }
 
@@ -789,7 +792,7 @@ struct TableTake: Identifiable {
         let rated = all.compactMap(\.rating)
         guard rated.count >= 2, let first = rated.first, all.contains(where: { $0.isMe && $0.rating != nil }) else { return nil }
         if rated.allSatisfy({ $0 == first }) { return rated.count == 2 ? String(localized: "You both said \(first.word).") : String(localized: "You all said \(first.word).") }
-        return String(localized: "Split decision.")
+        return String(localized: "You rated it differently.")
     }
 }
 
@@ -971,15 +974,18 @@ struct TogetherSection: View {
             MediaViewer(items: media(outing), start: o.index)
         }
         .confirmationDialog("Report this photo?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
-            Button("Report", role: .destructive) {
-                if let m = reporting, let o = outing, let who = o.people.first(where: { $0.id == m.userId }), let vid = who.visitId {
-                    let fv = FriendVisit(id: vid, friend: who.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
-                                         rating: who.rating ?? .solid, note: "")
-                    Task { await store.report(visit: fv, user: nil, reason: "inappropriate") }
-                }
-            }
+            Button("Shows me without my permission") { report(ReportReason.showsMe) }
+            Button("Report", role: .destructive) { report("inappropriate") }
         }
         .sensoryFeedback(.selection, trigger: opening)
+    }
+
+    private func report(_ reason: String) {
+        if let m = reporting, let o = outing, let who = o.people.first(where: { $0.id == m.userId }), let vid = who.visitId {
+            let fv = FriendVisit(id: vid, friend: who.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
+                                 rating: who.rating ?? .solid, note: "")
+            Task { await store.report(visit: fv, user: nil, reason: reason) }
+        }
     }
 
     private struct Opening: Identifiable { let index: Int; var id: Int { index } }

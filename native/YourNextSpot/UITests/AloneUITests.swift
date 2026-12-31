@@ -28,7 +28,7 @@ final class AloneUITests: XCTestCase {
     /// Nothing logged, nobody added: three places, each with who vouches for it, and one opens.
     func testDayOneGivesSomethingBack() {
         launch(["-dayOne"])
-        XCTAssertTrue(text("Your map's looking hungry.").waitForExistence(timeout: 20)); sleep(2); shot("day-one")
+        XCTAssertTrue(text("Log your first place").waitForExistence(timeout: 20)); sleep(2); shot("day-one")
         reach(id("first.pick.0"), "No first picks on day one"); shot("day-one-picks")
         XCTAssertTrue(id("first.pick.0").label.contains("Odette") && id("first.pick.0").label.contains("50 Best"), "No vote behind it: \(id("first.pick.0").label)")
         reach(id("first.pick.2"), "Not one of each kind")
@@ -39,7 +39,7 @@ final class AloneUITests: XCTestCase {
     /// Friends with nobody on it: a line that asks for a first log, the invitation, and nothing made up.
     func testFriendsBeforeYouHaveAny() {
         launch(["-dayOne", "-tab", "friends"])
-        XCTAssertTrue(text("Take on the critics.").waitForExistence(timeout: 20)); sleep(1); shot("friends-none")
+        XCTAssertTrue(text("Compare your ratings with the critics.").waitForExistence(timeout: 20)); sleep(1); shot("friends-none")
         XCTAssertFalse(id("critics.title").exists)
         reach(app.buttons["Send your invite"], "No way to invite anyone"); shot("friends-none-invite")
     }
@@ -65,7 +65,7 @@ final class AloneUITests: XCTestCase {
         verdict.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.76)).tap(); shot("critics-verdict")
         save.tap()
         let done = app.buttons["Done"]
-        for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["Too close to call"].tap(); sleep(1) }
+        for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["It's a tie"].tap(); sleep(1) }
         XCTAssertTrue(done.waitForExistence(timeout: 12), "No finished card"); sleep(3); shot("critics-moment")
         reach(id("moment.critics"), "The guides aren't on the card")
         id("moment.critics").tap()
@@ -90,7 +90,7 @@ final class AloneUITests: XCTestCase {
         verdict.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.76)).tap(); sleep(1); shot("log-said")
         save.tap()
         let done = app.buttons["Done"], share = app.buttons["Share it"]
-        for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["Too close to call"].tap(); sleep(1) }
+        for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["It's a tie"].tap(); sleep(1) }
         XCTAssertTrue(done.waitForExistence(timeout: 12), "No finished card"); sleep(4); shot("log-numbers")
         let count = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'spots so far'")).firstMatch
         XCTAssertTrue(count.exists); XCTAssertLessThanOrEqual(count.frame.maxY, share.frame.minY - 8, "The numbers are cut off from their words")
@@ -157,7 +157,8 @@ final class AloneUITests: XCTestCase {
         XCTAssertTrue(app.asksHowItWas(12)); sleep(1); shot("first-verdict")
         app.say("Would go back")
         let done = app.buttons["Done"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 12), "No finished card"); sleep(6); shot("first-done")
+        XCTAssertTrue(done.waitForExistence(timeout: 12), "The verdict didn't save it"); sleep(1); shot("first-form"); done.tap()
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No finished card"); sleep(6); shot("first-done")
         XCTAssertTrue(done.exists && done.isHittable, "The finished card left by itself")
         done.tap(); sleep(2); shot("first-after")
         for _ in 0..<3 where app.buttons["Close"].firstMatch.exists { app.buttons["Close"].firstMatch.tap(); sleep(1) }
@@ -185,7 +186,7 @@ final class AloneUITests: XCTestCase {
         XCTAssertFalse(text("Nothing new with a vote").exists, "Surprise me is a dead end for somebody new")
         app.terminate()
         launch(["-dayOne", "-tab", "friends"])
-        XCTAssertTrue(text("Take on the critics.").waitForExistence(timeout: 20)); XCTAssertFalse(text("Arjun").exists, "Somebody's friend on an empty account")
+        XCTAssertTrue(text("Compare your ratings with the critics.").waitForExistence(timeout: 20)); XCTAssertFalse(text("Arjun").exists, "Somebody's friend on an empty account")
     }
 
     /// The weekly note, tapped: the card of the newest place they loved, ready to send.

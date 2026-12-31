@@ -183,7 +183,7 @@ final class Reactions: ObservableObject {
         guard ok else { return }
         withAnimation(Weight.fade) { comments[visitId]?.removeAll { $0.id == c.id } }
         if var s = counts[visitId] { s.comments = max(0, s.comments - 1); counts[visitId] = s }
-        Store.shared.banner = String(localized: "Thanks. We'll look at it within 24 to 48 hours.")
+        Store.shared.banner = ReportReason.thanks(reason)
     }
 
     // MARK: Demo (-demo): believable chilis and a short back-and-forth
@@ -278,7 +278,9 @@ struct VisitConversation: View {
     private var people: [Friend] { reactions.chiliPeople[visitId] ?? [] }
 
     var body: some View {
-        Group {
+        // A stack, not a Group: with nothing in it yet a Group isn't there at all, so its task never ran and the comments on
+        // your own visits were never asked for.
+        VStack(alignment: .leading, spacing: 0) {
             if !own || !list.isEmpty || social.chilis > 0 {
                 VStack(alignment: .leading, spacing: 12) {
                     chiliLine

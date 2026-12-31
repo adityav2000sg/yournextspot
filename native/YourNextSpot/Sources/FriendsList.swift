@@ -348,6 +348,8 @@ struct RequestsCard: View {
         .padding(.horizontal, 16).padding(.vertical, n > 0 ? 16 : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        .onAppear { follows.opened("card") }
+        .onDisappear { follows.left("card") }
     }
 }
 
@@ -413,7 +415,7 @@ struct RequestsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     EmberTitle(title: Follows.on && store.incoming.isEmpty ? String(localized: "Want to follow you") : String(localized: "Want to be friends"), count: store.incoming.isEmpty ? nil : "\(store.incoming.count)")
                     if store.incoming.isEmpty {
-                        Text("Nobody's waiting on you.").font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 8)
+                        Text("You have no requests.").font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 8)
                     }
                     ForEach(Array(store.incoming.enumerated()), id: \.element.id) { i, f in
                         RequestRow(friend: f, onAccepted: onAccepted).lineAbove(i > 0)
@@ -454,6 +456,8 @@ struct RequestsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
         .pullToRefresh { await store.pullFriends() }
+        .onAppear { follows.opened("page") }
+        .onDisappear { follows.left("page") }
         .task { await store.pullFriends() }
         .sheet(isPresented: $adding) { AddFriendsSheet() }
     }

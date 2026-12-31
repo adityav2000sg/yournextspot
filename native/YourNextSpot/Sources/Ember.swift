@@ -65,8 +65,8 @@ enum Ember {
     static let deckA = d(u(0x2A1A17), u(0xEADBD0)), deckB = d(u(0x3A2420), u(0xDCC6B8))
     /// The pressed highlight across a row.
     static let press = d(u(0xFFFFFF, 0.06), u(inkL, 0.05))
-    /// Under the status bar on the Home map: dark at night, a cream veil by day.
-    static let mapTop = d(u(0x000000, 0.5), u(0xFFF5EA, 0))
+    /// The hard edge round a name on a map, near the map's own land colour, as Apple sets its place names.
+    static let mapEdge = d(u(0x35475C), u(0xFFFFFF))
     /// Behind the clock on a spot's photo: dark at night, a cream veil by day, so the clock reads on any photo.
     static let clockVeil = d(u(0x000000, 0.45), u(0xFFF5EA, 0.78))
     static let spectrum: [Color] = [0xFFF1E2, 0xFFC46B, 0xFF6A3D, 0xE5303F, 0x8E0F1E, 0x3A0710].map(c)
@@ -658,6 +658,11 @@ struct SnugSheet<Content: View>: View {
         .presentationDetents([.height(height), .large])
         .presentationBackground(Theme.ground)
     }
+}
+
+extension View {
+    /// The same for a sheet with a title bar and a main button at the bottom: `content` is the height of what scrolls between them.
+    func asTallAs(_ content: CGFloat) -> some View { presentationDetents([.height(content + 148), .large]) }
 }
 
 // MARK: - Fingers and first-time hints

@@ -247,7 +247,8 @@ struct UsernamePage: View {
                         } else {
                             Text("You only pick once, so choose one you'll keep.").fontWeight(.semibold)
                         }
-                        Text("3 to 20 letters, numbers, dots or underscores. Once you pick one, anyone on Chili can find you by it or your name. They still have to ask, and you say yes.")
+                        Text(Follows.on ? "3 to 20 letters, numbers, dots or underscores. Once you pick one, anyone on Chili can find you by it or your name."
+                             : "3 to 20 letters, numbers, dots or underscores. Once you pick one, anyone on Chili can find you by it or your name. They still have to ask, and you say yes.")
                     }
                 }
             }
@@ -426,8 +427,13 @@ struct PeopleSearch: View {
             } else {
                 EmberRowGroup {
                     ForEach(people) { p in
-                        FriendOfFriendRow(person: p) { s in
-                            if let i = self.people?.firstIndex(where: { $0.id == p.id }) { self.people?[i].status = s }
+                        if Follows.on, p.relation != nil {
+                            // Anyone's page opens, and one button follows them.
+                            PersonRow(card: PersonCard(p)) { FollowButton(person: p.person, chosen: p.account != nil, last: p.relation) }
+                        } else {
+                            FriendOfFriendRow(person: p) { s in
+                                if let i = self.people?.firstIndex(where: { $0.id == p.id }) { self.people?[i].status = s }
+                            }
                         }
                     }
                 }
@@ -449,6 +455,7 @@ struct PeopleSearch: View {
             guard asked == q, !Task.isCancelled else { return }
             let blocked = Set(Store.shared.blocked.map(\.id))
             people = r.people.items.filter { !blocked.contains($0.id) }
+            for p in r.people.items { Follows.shared.learn(p.id, p.relation) }
             failed = false
         } catch {
             if asked == q, !Task.isCancelled { failed = true }

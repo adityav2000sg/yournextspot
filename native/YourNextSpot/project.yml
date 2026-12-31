@@ -214,7 +214,7 @@ targets:
     platform: iOS
     # WatchBridge.swift is wrapped in #if !APPCLIP: an App Clip doesn't talk to a watch.
     # Without the trip maps and the Pro cards: an App Clip has little room, plans no trips and sells nothing.
-    sources: [Sources, {path: Resources, excludes: [outlines.json, city-outlines.json, ProCards.xcassets, going-pro.m4a]}, Shared, Clip, L10n/App]
+    sources: [Sources, {path: Resources, excludes: [outlines.json, city-outlines.json, map-towns.json, ProCards.xcassets, going-pro.m4a]}, Shared, Clip, L10n/App]
     dependencies:
       - package: Vortex
       - package: Firebase

@@ -67,6 +67,10 @@ struct PassportView: View {
                         topBar.padding(.top, topInset + 8)
                     }
 
+                    if Follows.on, filter == nil, let me = session.user, let a = me.followerCount, let b = me.followingCount {
+                        FollowNumbers(followers: a, following: b).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 12 : 24)
+                    }
+
                     let d = data.flatMap { $0.key == dataKey ? $0.d : nil } ?? PassportData.make(filter, store: store)
                     if d.visits == 0 {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }.padding(.horizontal, Theme.margin).gapAbove(24)
@@ -82,7 +86,7 @@ struct PassportView: View {
                             // Three spots don't make anyone a kind of person yet.
                             if d.spots >= 5 { EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             // Dots with nothing to say about them wait at the foot, with what brings them.
-                            if d.peak != nil { EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            if d.peak != nil || (d.days.max() ?? 0) > 2 { EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if !d.orders.isEmpty { EmberCrave(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             let best = dishes.flatMap { $0.key == dataKey ? $0.list : nil }
                                 ?? BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store)
@@ -94,7 +98,7 @@ struct PassportView: View {
                             if d.bests.count > 1 { EmberBests(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             // "Just you" says nothing until there's something to compare it with.
                             if d.crewFriend != nil || !d.crewTied.isEmpty || d.visits >= 5 { EmberCrew(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
-                            if d.spots < 5 || d.peak == nil { ComingPages(d: d, filter: filter, accent: accent).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            if d.spots < 5 || (d.days.max() ?? 0) < 3 { ComingPages(d: d, filter: filter, accent: accent).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                         }
                         .id(filter?.rawValue ?? "all")
                         // About all of you, not one kind of spot: shown on Everything only.
@@ -279,7 +283,6 @@ struct PassportData {
     var craveFoot: String?
     var dishes: [Dish]
     var hungerTitle: String
-    var hungerMoment: String
     /// When you're out the most. Nil until there's a habit to name.
     var peak: Facts.Peak?
     var days: [Int]              // Mon … Sun
@@ -355,14 +358,16 @@ struct PassportData {
         // Spots per city in one pass, not a scan of every visit for each city.
         var spotsIn: [String: Set<String>] = [:]
         for v in vs { spotsIn[v.place.cityKey, default: []].insert(Outlet.key(v.place)) }
-        let cities = store.cities.filter { !$0.id.isEmpty }.map { c in
+        let been = store.cities.filter { !$0.id.isEmpty }.map { c in
             (id: c.id, spots: spotsIn[c.id]?.count ?? 0, index: store.indexes[c.id]?.count(e) ?? 0)
         }.filter { $0.spots > 0 }
+        // By the spots their bars and pins show; level, the order Home has them in.
+        let cities = been.indices.sorted { a, b in been[a].spots != been[b].spots ? been[a].spots > been[b].spots : a < b }.map { been[$0] }
 
         // Personal bests
         var bests: [(String, String, String)] = []
         if let m = Facts.busiestMonth(vs), m.visits > 1 {
-            bests.append((String(localized: "Busiest month"), m.month.date.formatted(.dateTime.month(.wide)), e == .coffee ? String(localized: "\(m.visits) cups. Legend.")
+            bests.append((String(localized: "Busiest month"), m.month.date.formatted(.dateTime.month(.wide).year()), e == .coffee ? String(localized: "\(m.visits) cups. Legend.")
                           : e == .bar ? String(localized: "\(m.visits) rounds. Legend.") : String(localized: "\(m.visits) visits. Legend.")))
         }
         if let r = Facts.regular(vs) { bests.append((String(localized: "Your regular"), r.place.name, String(localized: "\(r.visits) visits"))) }
@@ -409,7 +414,8 @@ struct PassportData {
         var crewFriend = crew.first.map(friend)
         var crewDetail = crew.first.map { together($0.n) } ?? alone(solo)
         var crewFoot: String = {
-            if crew.count > 1 { return String(localized: "\(crew[1].name) is close behind on \(crew[1].n).") }
+            // Close is three quarters of the way there. Two against twenty isn't.
+            if crew.count > 1 { return crew[1].n * 4 >= crew[0].n * 3 ? String(localized: "\(crew[1].name) is close behind on \(crew[1].n).") : String(localized: "Next is \(crew[1].name), on \(crew[1].n).") }
             if crew.isEmpty { return vs.isEmpty ? String(localized: "Add who came along when you log a spot.") : String(localized: "Your me time. Respect.") }
             return String(localized: "You flew solo \(solo) times.")
         }()
@@ -440,7 +446,7 @@ struct PassportData {
             spots: Set(vs.map { Outlet.key($0.place) }).count, visits: vs.count,
             areas: Facts.areas(vs).count,
             critic: critic, craveTitle: craveTitle, crave: crave, craveFoot: craveFoot, dishes: dishes,
-            hungerTitle: hungerTitle, hungerMoment: peak?.label ?? String(localized: "Not sure yet"), peak: peak,
+            hungerTitle: hungerTitle, peak: peak,
             days: days, citiesTitle: "How much of each city you've \(verb)", cities: cities, cityCount: Facts.cities(vs).count, bests: bests,
             crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot, crewTied: crewTied,
             orders: Experience.allCases.compactMap { x in
@@ -478,7 +484,7 @@ struct EmptyPassport: View {
             }
             
             LockedBlock(fill: Theme.card, ink: Ember.ink, title: filter == .coffee ? String(localized: "Peak caffeine") : filter == .bar ? String(localized: "Peak thirst") : String(localized: "Peak hunger"), unlock: String(localized: "Unlocks after 3")) {
-                Text("Friday dinner").typo(.title)
+                Text(Facts.dayName(4)).typo(.title)
                 FakeBars(count: 7, color: accent, height: 60)
             }
             
@@ -506,10 +512,10 @@ struct ComingPages: View {
                     FakeBars(count: 5, color: Theme.primary, height: 70)
                 }
             }
-            if d.peak == nil {
+            if (d.days.max() ?? 0) < 3 {
                 LockedBlock(fill: Theme.card, ink: Ember.ink, title: filter == .coffee ? String(localized: "Peak caffeine") : filter == .bar ? String(localized: "Peak thirst") : String(localized: "Peak hunger"),
                             unlock: String(localized: "When one day takes the lead")) {
-                    Text("Friday dinner").typo(.title)
+                    Text(Facts.dayName(4)).typo(.title)
                     FakeBars(count: 7, color: accent, height: 60)
                 }
             }

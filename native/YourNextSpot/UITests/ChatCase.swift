@@ -23,13 +23,13 @@ class ChatCase: XCTestCase {
     }
     func open(_ p: Someone, _ args: String...) { open(p, args: args) }
     func open(_ p: Someone, args: [String]) {
-        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token, "-tab", "friends"] + there(args) + extra
+        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token, "-tab", "friends"] + there(args) + extra
         app.launch()
     }
     /// Closed and opened again, still signed in, with everything it had.
     func again(_ p: Someone, _ args: String...) {
         app.terminate()
-        app.launchArguments = ["-onboarded", "YES", "-asked.sharePhotos", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-tab", "friends"] + there(args) + extra
+        app.launchArguments = ["-onboarded", "YES", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-tab", "friends"] + there(args) + extra
         app.launch()
     }
     /// Ben has sent Ana a place, so the two can talk.
@@ -62,9 +62,28 @@ class ChatCase: XCTestCase {
     func until(_ what: String, _ t: TimeInterval = 20, line: UInt = #line, _ ok: () -> Bool) {
         let end = Date.now + t
         while Date.now < end { if ok() { return }; usleep(400_000) }
-        // What the page says, in the log: the demo's or made-up people's words, never a real person's.
-        for e in app.buttons.allElementsBoundByIndex.prefix(40) where e.exists { print("SEEN", e.label.prefix(60), "|", (e.value as? String ?? "").prefix(60), "|", e.identifier, e.frame.integral, e.isHittable) }
-        XCTFail("Waited \(Int(t)) seconds for \(what)", line: line)
+        XCTFail("Waited \(Int(t)) seconds for \(what). \(buttons)", line: line)
+    }
+    /// What can be tapped and where, for when a test fails: the demo's or made-up people's words, never a real person's.
+    var buttons: String {
+        app.buttons.allElementsBoundByIndex.suffix(24).filter(\.exists).map { e in
+            let f = e.frame.integral
+            return "[\(e.label.prefix(30))|\((e.value as? String ?? "").prefix(30))|\(e.identifier)|\(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height)) \(e.isHittable ? "ok" : "no")]"
+        }.joined(separator: " ")
+    }
+    /// Drags the chat, without a flick, until this is clear of the bar above and the box below.
+    func bring(_ e: XCUIElement, line: UInt = #line) {
+        XCTAssertTrue(e.waitForExistence(timeout: 20), "\(e) never came", line: line)
+        let h = app.windows.firstMatch.frame.height, mid = h * 0.42
+        for _ in 0..<8 {
+            let off = mid - e.frame.midY
+            if abs(off) < h * 0.15 { break }
+            let step = max(-h * 0.3, min(h * 0.3, off))
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.45))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: step)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        sleep(1)
+        XCTAssertTrue(e.isHittable, "Can't be tapped. \(buttons)", line: line)
     }
     func shot(_ name: String) {
         guard let out = ProcessInfo.processInfo.environment["LOG_OUT"] else { return }

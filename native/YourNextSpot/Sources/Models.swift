@@ -390,7 +390,10 @@ struct FriendVisit: Identifiable, Codable {
     var sealed: Bool? = nil
     /// Chilis and comments, as the feed last sent them (Reactions has anything newer from this phone).
     var social: VisitSocial? = nil
+    /// "2026-12": somebody who isn't a friend, so only the month is known. The dates above are then the middle of it.
+    var month: String? = nil
     var when: String {
+        if let month { return VisitMonth.text(month) ?? "" }
         let days = Calendar.current.dateComponents([.day], from: createdAt, to: .now).day ?? 0
         if days < 1 { return createdAt.formatted(.relative(presentation: .named, unitsStyle: .wide)) }
         if days < 7 { return createdAt.formatted(.dateTime.weekday(.abbreviated)) }
@@ -1693,13 +1696,20 @@ final class Store: ObservableObject {
     // Removing, blocking and unblocking go through the same queue as visits: done offline, they still reach the
     // server once you're back, and a refresh in the meantime can't quietly bring the person back.
     func removeFriend(_ f: Friend) async {
+        enqueue(.unfriend(f.id))
+        friendEnded(f)
+        Follows.shared.drop(f.id)
+    }
+
+    /// Not friends any more: what only friends share goes from this phone.
+    func friendEnded(_ f: Friend) {
         friends.removeAll { $0.id == f.id }
         friendVisits.removeAll { $0.friend.id == f.id }
-        enqueue(.unfriend(f.id))
         Leaderboards.shared.drop(f.id)
         Chats.shared.drop(f.id)
         Social.shared.drop(f.id)
     }
+    func outgoingEnded(_ f: Friend) { outgoing.removeAll { $0.id == f.id } }
 
     /// Blocked, or removed and the server hasn't heard yet: what it sends back may still have them.
     var hiddenPeople: Set<String> { Set(pending.compactMap(\.hidesFriend)).union(blocked.map(\.id)) }
@@ -1728,6 +1738,7 @@ final class Store: ObservableObject {
         if !blocked.contains(where: { $0.id == f.id }) { blocked.append(f) }
         enqueue(.block(f.id))
         FriendProfiles.shared.reset()
+        Follows.shared.drop(f.id)
         Leaderboards.shared.drop(f.id)
         Chats.shared.drop(f.id)
         Social.shared.drop(f.id)
@@ -2300,6 +2311,7 @@ final class Store: ObservableObject {
             blocked = br.blocked.filter { !unblocking.contains($0.id) } + blocking
         }
         save()
+        await Follows.shared.loadRequests()
     }
 
     /// `rankings` is nil when the server has none yet.
@@ -2832,8 +2844,10 @@ struct FeedItem: Decodable {
     let place: PlaceDTO
     let verdict: Int
     let note: String?
-    let visitDate: Date
-    let createdAt: Date
+    let visitDate: Date?
+    let createdAt: Date?
+    /// In place of both dates when you follow them and they don't follow you: "2026-12".
+    let month: String?
     let withYou: Bool?
     let outingId: String?
     /// You're tagged on it and haven't rated it yet: it stays out of the app until you have, so nothing gives it away.
@@ -2842,9 +2856,11 @@ struct FeedItem: Decodable {
     let chilied: Bool?
     let comments: Int?
     var friendVisit: FriendVisit {
-        FriendVisit(id: visitId, friend: friend, place: place.place, visitDate: visitDate, createdAt: createdAt,
+        let day = visitDate ?? month.flatMap(VisitMonth.date) ?? .now
+        return FriendVisit(id: visitId, friend: friend, place: place.place, visitDate: day, createdAt: createdAt ?? day,
                     rating: Rating(rawValue: verdict) ?? .solid, note: note ?? "", withYou: withYou, outingId: outingId,
-                    social: chilis == nil && comments == nil ? nil : VisitSocial(chilis: chilis ?? 0, chilied: chilied ?? false, comments: comments ?? 0))
+                    social: chilis == nil && comments == nil ? nil : VisitSocial(chilis: chilis ?? 0, chilied: chilied ?? false, comments: comments ?? 0),
+                    month: visitDate == nil ? month : nil)
     }
 }
 

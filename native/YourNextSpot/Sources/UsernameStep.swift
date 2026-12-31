@@ -16,6 +16,12 @@ struct UsernameStep: View {
     @State private var saving = false
     @State private var leaving = false
     @FocusState private var typing: Bool
+    /// Off, as on Instagram, so a new account starts public and this says so. On for anyone Apple says is under 18.
+    @State private var hidden = AgeBand.isMinor
+    @State private var chose = false
+    /// Somebody who saved a username in an older version was promised that only friends see their visits: they're asked
+    /// separately (AccountChoice), not switched here.
+    @State private var choosesAccount = false
 
     private var name: String { Username.clean(text) }
     private var ready: Bool {
@@ -43,6 +49,7 @@ struct UsernameStep: View {
                             .padding(.horizontal, 16).padding(.top, -8)
                             .accessibilityIdentifier("usernameLine")
                     }
+                    if choosesAccount { accountSwitch.padding(.top, 8) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 16)
@@ -60,6 +67,7 @@ struct UsernameStep: View {
             .padding(.horizontal, Theme.margin).padding(.bottom, 8)
         }
         .animation(Weight.fade, value: line?.text)
+        .onAppear { choosesAccount = session.user.map { $0.follows == true && $0.account == nil && $0.username == nil } ?? false }
         .task { await suggest() }
         // Asked after a pause in the typing; a newer letter drops the older question.
         .task(id: name) {
@@ -71,6 +79,23 @@ struct UsernameStep: View {
             guard !Task.isCancelled, asked == name else { return }
             if a == .locked { leave() } else { answer = a }
         }
+    }
+
+    /// What people can see from now on, in a line, and the way to change it right beside it.
+    private var accountSwitch: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Private account", isOn: $hidden).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).tint(Ember.ember)
+                .disabled(saving || leaving)
+                .accessibilityIdentifier("privateAccount")
+            Text(hidden ? AccountWords.isPrivate : AccountWords.isPublic)
+                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("accountLine")
+        }
+        .padding(16)
+        .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        .animation(Weight.fade, value: hidden)
+        .onChange(of: hidden) { chose = true }
+        .sensoryFeedback(.selection, trigger: hidden)
     }
 
     private var field: some View {
@@ -130,7 +155,14 @@ struct UsernameStep: View {
         guard !leaving else { return }
         leaving = true
         typing = false
-        done()
+        guard choosesAccount else { done(); return }
+        // Later is about the name: the account is what the switch says, and it was on screen. If it doesn't get through,
+        // nothing is open and AccountChoice asks another day.
+        Task {
+            // Apple's answer on their age can come after this page opened. Unless they moved the switch themselves, it decides.
+            await session.update(account: hidden || (AgeBand.isMinor && !chose) ? "private" : "public")
+            done()
+        }
     }
 }
 #endif

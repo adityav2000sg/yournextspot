@@ -483,9 +483,16 @@ struct BillTabRows: View {
                     if tab.opens(other) { showing = s } else { asked = s; ask = .tab(tab.freeName) }
                 } label: {
                     HStack(spacing: 12) {
-                        Text("Your tab with \(p.first)").font(.system(.body)).foregroundStyle(Ember.ink)
-                        Spacer(minLength: 8)
-                        Text(p.totals.first?.words ?? String(localized: "Settled up")).font(.system(.body, weight: .semibold).monospacedDigit()).foregroundStyle(Ember.ink).lineLimit(1)
+                        // Who owes whom, over everything between you: under one bill, a bare amount read as that bill's.
+                        if p.totals.count == 1, let t = p.totals.first {
+                            Text(t.amount > 0 ? "\(p.first) owes you \(t.words)" : "You owe \(p.first) \(t.words)").font(.system(.body)).monospacedDigit().foregroundStyle(Ember.ink)
+                                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 8)
+                        } else {
+                            Text("Your tab with \(p.first)").font(.system(.body)).foregroundStyle(Ember.ink)
+                            Spacer(minLength: 8)
+                            if p.totals.isEmpty { Text("Settled up").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1) }
+                        }
                         EmberChevron()
                     }
                     .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 48).contentShape(Rectangle())

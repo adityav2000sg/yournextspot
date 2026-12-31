@@ -1,0 +1,35 @@
+# name | launch arguments | seconds | most pictures | taps
+home | -whatsnew.seen 9 | 6 | 7
+home-new | -whatsnew.seen 9 -dayOne | 6 | 4
+home-two | -whatsnew.seen 9 -dayTwo | 6 | 5
+ask | -whatsnew.seen 9 -tab ask | 5 | 1
+trips | -whatsnew.seen 9 -tab trips -tripsMade many | 5 | 3
+trips-none | -whatsnew.seen 9 -tab trips -dayOne | 5 | 2
+friends | -whatsnew.seen 9 -tab friends | 5 | 4
+friends-none | -whatsnew.seen 9 -tab friends -dayOne | 5 | 3
+passport | -whatsnew.seen 9 -tab passport | 6 | 8
+passport-new | -whatsnew.seen 9 -tab passport -dayOne | 5 | 3
+spot | -whatsnew.seen 9 -place cicheti | 6 | 5
+visit | -whatsnew.seen 9 -place cicheti -visit | 6 | 4
+logging | -whatsnew.seen 9 -place cicheti -log | 6 | 5
+search | -whatsnew.seen 9 -search | 5 | 2
+import | -whatsnew.seen 9 -import | 5 | 3
+hitlist | -whatsnew.seen 9 -hitlist | 5 | 2
+hitlist-none | -whatsnew.seen 9 -hitlist -dayOne | 5 | 1
+spots | -whatsnew.seen 9 -spotsList | 5 | 2
+visits | -whatsnew.seen 9 -visits | 5 | 2
+profile | -whatsnew.seen 9 -profile | 5 | 4
+requests | -whatsnew.seen 9 -tab friends -requestsPage | 5 | 2
+crew | -whatsnew.seen 9 -crew | 6 | 3
+chat | -whatsnew.seen 9 -tab friends -chat f-priya | 6 | 2
+friend | -whatsnew.seen 9 -tab friends -friend f-priya | 6 | 4
+habits | -whatsnew.seen 9 -tab passport -habits | 6 | 3
+goal | -whatsnew.seen 9 -goalPage | 6 | 3
+surprise | -whatsnew.seen 9 -surpriseResult | 6 | 2
+showdown | -whatsnew.seen 9 -showdown start | 6 | 2
+pro-promo | -whatsnew.seen 9 -proNudge offer -proPromo 0 | 6 | 1
+pro-plans | -whatsnew.seen 9 -profile -paywall | 6 | 2
+opening | -freshStart -noDemo -onboarding | 12 | 1
+# From 77 on:
+trip | -whatsnew.seen 9 -tab trips -tripsMade one | 6 | 4 | trips.next
+trip-map | -whatsnew.seen 9 -tab trips -tripsMade one | 6 | 1 | trips.next; trip.map.full

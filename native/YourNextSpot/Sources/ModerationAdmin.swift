@@ -148,8 +148,8 @@ struct ModerationAdminView: View {
                 Text(u.free ? u.name : "\(u.name) · @\(u.to) has been taken since").font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             FlowLayout(spacing: 8) {
-                if u.free { Button("Change it") { asking = .rename(u) }.buttonStyle(.glass(height: 38)) }
-                Button("Say no") { answer(u, yes: false) }.buttonStyle(.glass(height: 38))
+                if u.free { Button("Change it") { asking = .rename(u) }.buttonStyle(.glass(height: 44)) }
+                Button("Say no") { answer(u, yes: false) }.buttonStyle(.glass(height: 44))
                 if working == u.id { ProgressView() }
             }
             .disabled(working != nil)
@@ -177,16 +177,16 @@ struct ModerationAdminView: View {
                 if let t = r.commentText, !t.isEmpty { Text("\u{201C}\(t)\u{201D}").font(Typo.body).foregroundStyle(Ember.ink) }
                 Text([Self.words(r.reason), r.details].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ": ")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                 Text(["\(r.reporters) \(r.reporters == 1 ? "person" : "people") reported it", r.date?.formatted(.relative(presentation: .named))].compactMap { $0 }.joined(separator: " · "))
-                    .font(Typo.caption).foregroundStyle(Ember.ink2)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             FlowLayout(spacing: 8) {
                 // A report about a person has nothing to delete: dismiss it or ban them.
-                if r.kind != "user" { Button("Delete") { asking = .remove(r) }.buttonStyle(.glass(height: 38)) }
-                if ["child", "illegal"].contains(r.reason) { Button("Keep for the police") { asking = .police(r) }.buttonStyle(.glass(height: 38)) }
-                Button("Dismiss") { act(r, "POST", "/admin/reports/\(r.id)/dismiss") }.buttonStyle(.glass(height: 38))
+                if r.kind != "user" { Button("Delete") { asking = .remove(r) }.buttonStyle(.glass(height: 44)) }
+                if ["child", "illegal"].contains(r.reason) { Button("Keep for the police") { asking = .police(r) }.buttonStyle(.glass(height: 44)) }
+                Button("Dismiss") { act(r, "POST", "/admin/reports/\(r.id)/dismiss") }.buttonStyle(.glass(height: 44))
                 if let u = r.reportedUser {
-                    if u.banned == true { Button("Lift ban") { act(r, "DELETE", "/admin/users/\(u.id)/ban", keep: true) }.buttonStyle(.glass(height: 38)) }
-                    else { Button("Ban") { asking = .ban(r) }.buttonStyle(.glass(height: 38)) }
+                    if u.banned == true { Button("Lift ban") { act(r, "DELETE", "/admin/users/\(u.id)/ban", keep: true) }.buttonStyle(.glass(height: 44)) }
+                    else { Button("Ban") { asking = .ban(r) }.buttonStyle(.glass(height: 44)) }
                 }
                 if working == r.id { ProgressView() }
             }
@@ -218,8 +218,8 @@ struct ModerationAdminView: View {
                                 .compactMap { $0 }.joined(separator: " · ")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                         }
                         FlowLayout(spacing: 8) {
-                            if k.police { Button("Stop keeping") { asking = .release(k) }.buttonStyle(.glass(height: 38)) }
-                            else if !k.gone { Button("Put back") { asking = .back(k) }.buttonStyle(.glass(height: 38)) }
+                            if k.police { Button("Stop keeping") { asking = .release(k) }.buttonStyle(.glass(height: 44)) }
+                            else if !k.gone { Button("Put back") { asking = .back(k) }.buttonStyle(.glass(height: 44)) }
                             if working == k.id { ProgressView() }
                         }
                         .disabled(working != nil)

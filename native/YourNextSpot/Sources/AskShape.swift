@@ -340,7 +340,7 @@ struct AskShapeLab: View {
                 Text(verbatim: String(format: "%.1f ms a frame, worst %.1f. Sharpness %.2f of %.0f. Heat %d. Battery %@ in %d min.",
                                       stats.milliseconds, worst, stats.sharpness, stats.screen, ProcessInfo.processInfo.thermalState.rawValue,
                                       used, Int(Date.now.timeIntervalSince(started) / 60)))
-                    .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("askshape.cost")
+                    .font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("askshape.cost")
                 TextField(text: $text, prompt: Text(verbatim: "Type coffee, pizza, ramen")) { Text(verbatim: "Ask") }
                     .textFieldStyle(.roundedBorder).accessibilityIdentifier("askshape.field")
                     .onChange(of: text) { typed += 1; pose = text.isEmpty ? .resting : .typing(AskWords.form(text)) }

@@ -26,7 +26,7 @@ final class SafetyUITests: XCTestCase {
         app.buttons["Continue with Google"].tapWhenReady()
         XCTAssertTrue(app.staticTexts.matching(Self.too).firstMatch.waitForExistence(timeout: 12), "Nothing says why")
         shot("1 no new account")
-        XCTAssertFalse(app.buttons["Continue with Google"].exists)
+        XCTAssertTrue(app.buttons["Continue with Google"].exists, "Theirs may be with the other button")
         app.terminate()
         // The same person with an account gets in.
         let r = raw("POST", "/auth/dev", nil, ["name": name, "age": ["over16": false, "how": "apple"]])

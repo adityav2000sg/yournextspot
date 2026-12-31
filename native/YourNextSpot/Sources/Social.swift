@@ -324,7 +324,7 @@ struct TripListView: View {
                         Text("Been").font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2)
                     }
                 }
-                Text(p.place.place.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
+                Text(p.place.place.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1)
                 HStack(spacing: 8) {
                     FaceStack(people: p.friends.map(\.friend), size: 20)
                     Text(lovedBy(p)).font(Typo.caption.weight(.medium)).foregroundStyle(Theme.primaryText).lineLimit(1)

@@ -134,6 +134,17 @@ struct API {
     /// The language Chili is showing, which isn't always the phone's: the server writes vote lines in it.
     private static let language = Bundle.main.preferredLocalizations.first ?? "en"
 
+    #if DEBUG
+    private static let started = Date.now
+    /// Testing: `-noSignal 20` is a phone that reaches nobody for its first 20 seconds.
+    private static var noSignal: Bool {
+        let s = UserDefaults.standard.double(forKey: "noSignal")
+        return s > 0 && Date.now.timeIntervalSince(started) < s
+    }
+    #else
+    private static let noSignal = false
+    #endif
+
     /// The request, sent. Anything that isn't our server answering counts as offline: no connection, a timeout,
     /// a failed secure connection, or a hotel or airport wifi sign-in page that grabbed the request. So nothing
     /// that page says is ever taken as the server saving a change.
@@ -151,6 +162,7 @@ struct API {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONEncoder.api.encode(AnyEncodable(body))
         }
+        if noSignal { throw APIError.offline }
         let data: Data, resp: URLResponse
         do { (data, resp) = try await URLSession.shared.data(for: req) } catch { throw APIError.offline }
         guard let http = resp as? HTTPURLResponse, http.url?.host == AppConfig.apiBase.host else { throw APIError.offline }
@@ -508,7 +520,7 @@ final class Session: NSObject, ObservableObject {
     }
 
     private func run(_ call: () async throws -> AuthResponse) async {
-        busy = true; error = nil
+        busy = true; error = nil; tooYoung = false
         defer { busy = false }
         do { await adopt(try await call()) } catch {
             // Said where the buttons are: a sign-in sheet can be over the page that shows errors.
@@ -567,6 +579,8 @@ final class Session: NSObject, ObservableObject {
         let id = user?.id ?? Store.shared.owner
         if cancel, let t = API.token { SignOutQueue.add(t) }
         Push.stopped()
+        // A visit's link this person opened with no signal is theirs, not the next account's.
+        UserDefaults.standard.removeObject(forKey: "outing.waiting")
         Keychain.set(nil, for: "token")
         save(nil)
         Dietary.shared.forget()

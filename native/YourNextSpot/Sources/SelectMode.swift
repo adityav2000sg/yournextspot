@@ -53,7 +53,7 @@ struct SelectBar: View {
                 Button(action: onMove) {
                     Label(moveTitle, systemImage: "folder.badge.plus").labelStyle(TightLabel()).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glass(height: 50, wide: true))
+                .buttonStyle(.glass(height: 52, wide: true))
                 Button(action: onDelete) {
                     Label("Delete", systemImage: "trash").labelStyle(TightLabel()).frame(maxWidth: .infinity)
                 }
@@ -107,7 +107,7 @@ struct ListPickerSheet: View {
                     Button { if FreeRules.canMakeList(store.lists) { naming = true } else { ask = .list(String(localized: "Use a list I have")) } } label: {
                         HStack(spacing: 12) {
                             IconTile(icon: "plus", side: 40)
-                            Text("New list").font(Typo.headline).foregroundStyle(Theme.primaryText).words()
+                            Text("New list").font(Typo.headline).foregroundStyle(Ember.link).words()
                             Spacer()
                         }
                         .padding(.vertical, 12)

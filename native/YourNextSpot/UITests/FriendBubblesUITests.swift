@@ -21,7 +21,7 @@ final class FriendBubblesUITests: XCTestCase {
     /// Ten people with a K: the row slides, a tap finishes the name, and the keyboard stays.
     func testAskOffersFriends() {
         launch(["-tab", "ask"])
-        let field = app.textFields["ask.field"]
+        let field = app.descendants(matching: .any)["ask.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 20)); field.tap()
         app.typeText("The bar with "); sleep(2); shot("ask-no-row")
         app.typeText("K")

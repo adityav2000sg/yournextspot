@@ -671,7 +671,7 @@ struct BlockedView: View {
                     Avatar(friend: f, size: 32)
                     Text(f.name)
                     Spacer()
-                    Button("Unblock") { Task { await store.unblock(f) } }.foregroundStyle(Theme.primaryText)
+                    Button("Unblock") { Task { await store.unblock(f) } }.foregroundStyle(Ember.link)
                 }
                 .listRowBackground(emberRow)
             }
@@ -698,17 +698,21 @@ struct SignInButtons: View {
     var body: some View {
         #if !APPCLIP
         // An account is for 16 and over. Known when their Apple Account shares it; everyone is told below the buttons.
-        if session.tooYoung || AgeBand.stopsNewAccount(returning: returning) {
-            Text("Accounts are for people aged 16 and over. What you log stays on this phone.")
-                .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading).id(band)
-        } else {
+        if AgeBand.stopsNewAccount(returning: returning) { tooYoung.id(band) }
+        else {
+            // The server found no account. The buttons stay: theirs may be with the other one, Apple or Google.
+            if session.tooYoung { tooYoung.padding(.bottom, 8) }
             // Everybody new, once. Not somebody who says they already have an account.
             buttons.asksAge(!returning && session.user == nil, everyone: true)
         }
         #else
         buttons
         #endif
+    }
+    private var tooYoung: some View {
+        Text("Accounts are for people aged 16 and over. What you log stays on this phone.")
+            .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
     /// Said before anyone signs in, with the terms one tap away.
     private var agreement: AttributedString {
@@ -742,7 +746,7 @@ struct SignInButtons: View {
                 }
                 .buttonStyle(.plain)
             }
-            Text(agreement).font(.system(.footnote)).foregroundStyle(Ember.ink2).tint(Theme.primaryText).multilineTextAlignment(.center)
+            Text(agreement).font(.system(.footnote)).foregroundStyle(Ember.ink2).tint(Ember.link).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
             if session.busy { ProgressView().padding(.top, 4) }
         }

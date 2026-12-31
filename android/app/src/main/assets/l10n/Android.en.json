@@ -5,5 +5,7 @@
 "We sent a 6-digit code to %@. It lasts 10 minutes.": "We sent a 6-digit code to %s. It lasts 10 minutes.",
 "6-digit code": "6-digit code",
 "Use a different email": "Use a different email",
-"Leave a review on Google Play": "Leave a review on Google Play"
+"Leave a review on Google Play": "Leave a review on Google Play",
+"Google Play isn't answering, so there's no price to show.": "Google Play isn't answering, so there's no price to show.",
+"Since %@, on this phone.": "Since %s, on this phone."
 }

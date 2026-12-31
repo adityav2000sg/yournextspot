@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.adityavaidya.chili.app.passport.ArchetypeStore
 import com.adityavaidya.chili.app.pro.*
+import com.adityavaidya.chili.app.log.LogDoors
+import com.adityavaidya.chili.app.log.QuickLogStart
 import com.adityavaidya.chili.app.trips.TripParts
 import com.adityavaidya.chili.kit.LocalDark
 import com.adityavaidya.chili.kit.LocalDismiss
@@ -49,6 +51,7 @@ object MineSetup {
         Slots.profile = { ProfileView() }
         Slots.pro = { from -> LocalDismiss.current?.let { close -> CompositionLocalProvider(LocalDark provides true) { ChiliProView(ProFrom.entries.firstOrNull { it.name == from } ?: ProFrom.other, close = close) } } }
         Slots.friendsOffer = { FriendsOfferRow() }
+        TripParts.log = { LogDoors.open(QuickLogStart(it)) }
         TripParts.pro = { close -> CompositionLocalProvider(LocalDark provides true) { ChiliProView(ProFrom.trip, carriesOn = true, close = close) } }
         Slots.finishPicker = { androidx.compose.foundation.layout.Column { FinishPicker() } }
         Account.onWipe { ArchetypeStore.reset() }

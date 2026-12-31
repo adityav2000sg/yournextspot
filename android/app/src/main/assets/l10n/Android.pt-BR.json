@@ -5,5 +5,7 @@
 "We sent a 6-digit code to %@. It lasts 10 minutes.": "Enviamos um código de 6 dígitos para %s. Ele vale por 10 minutos.",
 "6-digit code": "Código de 6 dígitos",
 "Use a different email": "Usar outro e-mail",
-"Leave a review on Google Play": "Deixe uma avaliação no Google Play"
+"Leave a review on Google Play": "Deixe uma avaliação no Google Play",
+"Google Play isn't answering, so there's no price to show.": "O Google Play não está respondendo, então não há preço para mostrar.",
+"Since %@, on this phone.": "Desde %s, neste celular."
 }

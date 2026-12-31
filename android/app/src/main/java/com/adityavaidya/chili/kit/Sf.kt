@@ -32,6 +32,10 @@ import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Contrast
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.NearMe
@@ -226,6 +230,10 @@ object Sf {
         "book.closed.fill" to Icons.Filled.Book,
         "bell" to Icons.Outlined.Notifications,
         "tram.fill" to Icons.Filled.Tram,
+        "bell.fill" to Icons.Filled.Notifications,
+        "circle.lefthalf.filled" to Icons.Filled.Contrast,
+        "key.fill" to Icons.Filled.Key,
+        "moon.fill" to Icons.Filled.DarkMode,
         "bell.slash" to Icons.Outlined.NotificationsOff,
         "bookmark.slash" to Icons.Outlined.BookmarkRemove,
         "wineglass.fill" to Icons.Filled.WineBar,

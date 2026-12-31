@@ -49,6 +49,8 @@ if [ -s screens.txt ]; then
     echo "$(date +%T) $mode $size $name" >> shots/progress.txt
     adb shell cmd uimode night $([ "$mode" = dark ] && echo yes || echo no) < /dev/null
     if [ "$size" = small ]; then adb shell wm size 1080x1920 < /dev/null; adb shell wm density 480 < /dev/null; else adb shell wm size reset < /dev/null; adb shell wm density reset < /dev/null; fi
+    # "play-..." is something that moves: the rest is photographed standing still.
+    adb shell settings put global animator_duration_scale $([ "${name#play-}" != "$name" ] && echo 1 || echo 0) < /dev/null
     A shell am force-stop $APP < /dev/null
     A shell "am start -n $APP/com.adityavaidya.chili.MainActivity --ez demo true --ei appearance $([ "$mode" = dark ] && echo 2 || echo 1) $extras" < /dev/null
     sleep "$wait"; clear_dialogs < /dev/null; sleep 1

@@ -16,3 +16,16 @@ light big appearance 6 --es page appearance --ez proDemo true
 dark big finish 8 --es page finish --ez proDemo true
 light big data 6 --es page data
 dark big about 6 --es page about
+dark big offer 8 --es page offer --ez proDemo true
+light small offer 8 --es page offer --ez proDemo true
+dark big ask-receipt 7 --es page ask-receipt --ez proDemo true
+dark big pro 7 --es page pro --ez proDemo true
+light big banner 6 --es page banner --ez proDemo true --ei friendsOffer 2
+dark big bought 7 --es page bought --ez proDemo true
+dark big film 6 --es page film --ez proDemo true
+dark big play-film 6 --es page film --ez proDemo true
+dark big play-bought-1 6 --es page bought --ez proDemo true
+dark big play-bought-2 9 --es page bought --ez proDemo true
+dark big play-bought-3 13 --es page bought --ez proDemo true
+dark big play-bought-4 30 --es page bought --ez proDemo true
+light big play-gift 9 --es page gift --ez proDemo true

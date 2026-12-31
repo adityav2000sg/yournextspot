@@ -582,7 +582,8 @@ struct VisitDishes: View {
                 }
             }
         }
-        .task(id: store.visits.count) { had = Dictionary(BestDish.make(store.visits, store: store).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
+        // Its own dishes too: one added in Edit opens straight away.
+        .task(id: "\(store.visits.count)|" + items.map(\.name).joined(separator: "|")) { had = Dictionary(BestDish.make(store.visits, store: store).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
     }
 
     private func row(_ d: OrderItem, _ mine: BestDish?) -> some View {

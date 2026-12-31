@@ -204,10 +204,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         if let a = Launch.value("-exploreArea"), !a.hasPrefix("-"), await preselect(area: a) { return }
         #endif
         framing += 1
-        // Something may have been chosen already, while this waited for your location.
-        let before = chose
         reload()
-        chose = before
     }
 
     /// Without a location: the city in `-city` (demo screenshots), else the city Home shows.
@@ -400,7 +397,6 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     // MARK: Loading
 
     func reload() {
-        chose = true
         task?.cancel()
         generation += 1
         let gen = generation
@@ -719,10 +715,6 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     }
 
     // MARK: Pick for me
-
-    /// A kind, an area, a distance, a search or who's coming was picked here, not only what the page opens with.
-    private var chose = false
-    var narrowed: Bool { chose || openNow || hitListOnly || friendsOnly || maxPrice != nil }
 
     /// Pick for me, out of what this page shows: any of its best five you haven't been to, with a vote or on your hit list.
     func pick(skipping: Set<String>, from shown: () -> [ExploreSpot]) async -> TotalSurprise.Outcome {
@@ -1322,10 +1314,10 @@ struct ExploreView: View {
 
     private struct PickSeen: Equatable { let id: String?; let look: Int; let seen: Bool }
     private func pickSeen(_ top: ExploreSpot?) -> PickSeen { PickSeen(id: m.loading ? nil : top?.id, look: m.look, seen: seen == top?.id) }
-    /// Pick for me, out of what was chosen here. Nil: nothing was, so from everywhere near you.
-    private var among: (@MainActor (Set<String>) async -> TotalSurprise.Outcome)? {
-        guard m.narrowed else { return nil }
-        return { @MainActor (out: Set<String>) async -> TotalSurprise.Outcome in await m.pick(skipping: out, from: { shownSpots }) }
+    /// Pick for me, out of what this page says it's showing, whether you chose it or it opened that way: "Restaurants,
+    /// within 1.5 km" never gives a bar across town.
+    private var among: @MainActor (Set<String>) async -> TotalSurprise.Outcome {
+        { @MainActor (out: Set<String>) async -> TotalSurprise.Outcome in await m.pick(skipping: out, from: { shownSpots }) }
     }
 
     private func resultsPanel(list: [ExploreSpot], top: ExploreSpot?, locked: Bool, full: CGFloat, bottom: CGFloat) -> some View {

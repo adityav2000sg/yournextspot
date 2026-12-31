@@ -315,13 +315,13 @@ fun AllTypesView() {
         } }
         if (near.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { EmberTitle(L("Closest to you")); Text(L("The line on each bar is what that type needs."), style = Typo.subheadline, color = Ember.ink2) }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { TitleLine(L("Closest to you")); Text(L("The line on each bar is what that type needs."), style = Typo.subheadline, color = Ember.ink2) }
                 Column(verticalArrangement = Arrangement.spacedBy(24.dp)) { near.forEach { FitRow(it) } }
             }
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                EmberTitle(L("Other types"))
+                TitleLine(L("Other types"))
                 Column(verticalArrangement = Arrangement.spacedBy(24.dp)) { rest.chunked(if (large) 1 else 2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { k -> Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp)) { TypeCardTile(k); Text(eatingTypes[k]?.earns ?: "", style = Typo.subheadline, color = Ember.ink2) } }
                     if (row.size == 1 && !large) Spacer(Modifier.weight(1f))

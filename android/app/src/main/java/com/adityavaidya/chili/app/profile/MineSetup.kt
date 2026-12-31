@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.adityavaidya.chili.app.passport.ArchetypeStore
 import com.adityavaidya.chili.app.pro.*
+import com.adityavaidya.chili.app.passport.*
 import com.adityavaidya.chili.app.log.LogDoors
 import com.adityavaidya.chili.app.log.QuickLogStart
 import com.adityavaidya.chili.app.trips.TripParts
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 import com.adityavaidya.chili.core.Account
+import com.adityavaidya.chili.core.ProGate
+import androidx.compose.foundation.layout.Box
 import com.adityavaidya.chili.core.Connectivity
 import com.adityavaidya.chili.kit.Theme
 import com.adityavaidya.chili.kit.nav.Slots
@@ -48,6 +51,9 @@ object MineSetup {
         Destinations.show<Route.Built> { r -> BuiltTrips.all.firstOrNull { it.id == r.id }?.let { TripDaysView(it) } }
         Destinations.show<Route.Trip> { TripPlanView(it.id) }
         Destinations.show<Sub> { it.screen() }
+        Destinations.show<Route.TypePage> { TypePageView() }
+        Destinations.show<AllTypes> { AllTypesView() }
+        ProGate.active = { Pro.works }; ProGate.canBuy = { Pro.canBuy }; ProGate.canScan = { FreeRules.canScan }; ProGate.scanned = { FreeRules.scanned() }
         Slots.profile = { ProfileView() }
         Slots.pro = { from -> LocalDismiss.current?.let { close -> CompositionLocalProvider(LocalDark provides true) { ChiliProView(ProFrom.entries.firstOrNull { it.name == from } ?: ProFrom.other, close = close) } } }
         Slots.friendsOffer = { FriendsOfferRow() }
@@ -77,6 +83,7 @@ object MineSetup {
         i.getStringExtra("goingPro")?.let { GoingPro.test(it) }
         FriendsOffer.test = i.getIntExtra("friendsOffer", -1); ProPromo.test = i.getIntExtra("proPromo", -1)
         i.getStringExtra("make")?.let { TripDesk.order = TripOrder(it, null, goes = false) }
+        i.getIntExtra("down", -1).let { if (it >= 0) test = PassportTest(it, com.adityavaidya.chili.core.Experience.entries.firstOrNull { e -> e.name.equals(i.getStringExtra("only"), true) }) }
         i.getStringExtra("typeKey")?.let { ArchetypeStore.testKey = it }
         when (val p = i.getStringExtra("page")) {
             null -> {}
@@ -86,11 +93,11 @@ object MineSetup {
     }
     /** `--es page <name>`: a page straight on Home, for pictures of it. */
     private val pages: Map<String, @Composable () -> Unit> = mapOf(
-        "you" to { ProfileView() }, "privacy" to { PrivacyPage() }, "appearance" to { AppearancePage() }, "data" to { DataPage() }, "about" to { AboutPage {} }, "account" to { AccountPage({}) {} },
+        "you" to { Box(Modifier.background(Theme.ground).statusBarsPadding()) { ProfileView() } }, "privacy" to { PrivacyPage() }, "appearance" to { AppearancePage() }, "data" to { DataPage() }, "about" to { AboutPage {} }, "account" to { AccountPage({}) {} },
         "pro" to { ProPage() }, "offer" to { val pages = LocalPages.current; Dark { ChiliProView(ProFrom.settings) { pages.pop() } } }, "film" to { Dark { ProFilm(null) {} } },
         "bought" to { GoingProView(GoingPro.Kind.bought, "Carry on") {} }, "gift" to { GoingProView(GoingPro.Kind.gift, "Open Chili") {} },
         "ask-receipt" to { ProAsking(ProAsk.receipt, {}) }, "banner" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding().padding(20.dp)) { ProBanner(); FriendsOfferRow() } },
-        "diet" to { DietarySettingsView() }, "finish" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding()) { FinishPicker() } },
+        "type" to { TypePageView() }, "types" to { AllTypesView() }, "diet" to { DietarySettingsView() }, "finish" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding()) { FinishPicker() } },
     )
     @Composable private fun Dark(content: @Composable () -> Unit) = CompositionLocalProvider(LocalDark provides true, content = content)
 }

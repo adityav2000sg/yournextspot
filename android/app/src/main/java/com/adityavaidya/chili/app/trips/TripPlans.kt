@@ -42,7 +42,7 @@ import com.adityavaidya.chili.core.metres
 import com.adityavaidya.chili.core.of
 import com.adityavaidya.chili.kit.Ember
 import com.adityavaidya.chili.kit.EmberChevron
-import com.adityavaidya.chili.kit.EmberTitle
+import com.adityavaidya.chili.kit.TitleLine
 import com.adityavaidya.chili.kit.FaceStack
 import com.adityavaidya.chili.kit.GlassButton
 import com.adityavaidya.chili.kit.IconCircle
@@ -182,7 +182,7 @@ fun TripPlanView(id: String) {
                 if (p.guides.isNotEmpty()) AppleMap(emptyList(), com.adityavaidya.chili.kit.LocalDark.current, Modifier.size(1.dp), map, still = true)
                 if (id in TripPlans.loading && p.fetched == null) Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), Alignment.Center) { Spinner() }
                 if (p.friends.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    EmberTitle(L("Friends love"), "${p.friends.size}")
+                    TitleLine(L("Friends love"), "${p.friends.size}")
                     RowsOf(p.friends.take(if (allFriends) p.friends.size else 6)) { c ->
                         PlaceRow(c.place.place, c.place.place.subtitle) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -194,9 +194,9 @@ fun TripPlanView(id: String) {
                     if (p.friends.size > 6 && !allFriends) SeeAll(p.friends.size) { allFriends = true }
                     GlassButton(L("Save them as a list"), Modifier.padding(top = 12.dp), icon = "bookmark", height = 52.dp, wide = true) { TripPlans.saveAsList(p) }
                 }
-                if (hits.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { EmberTitle(L("On your hit list"), "${hits.size}"); RowsOf(hits) { PlaceRow(it, it.subtitle) } }
+                if (hits.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { TitleLine(L("On your hit list"), "${hits.size}"); RowsOf(hits) { PlaceRow(it, it.subtitle) } }
                 if (p.guides.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    EmberTitle(L("From the big lists"), "${p.guides.size}")
+                    TitleLine(L("From the big lists"), "${p.guides.size}")
                     RowsOf(p.guides.take(if (allGuides) p.guides.size else 8)) { g ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                             Box(Modifier.weight(1f).rowPress { find(g, p.city) }) { TwoLines(g.name, listOfNotNull(g.source, g.line).joinToString(", ")) }

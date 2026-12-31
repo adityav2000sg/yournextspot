@@ -164,6 +164,7 @@ private fun Tabs(startTab: String?, router: Router) {
         }
     }
 
+    com.adityavaidya.chili.app.outings.OutingsHost(resumed)
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
             // Each tab keeps its place when you come back to it, as on the iPhone.

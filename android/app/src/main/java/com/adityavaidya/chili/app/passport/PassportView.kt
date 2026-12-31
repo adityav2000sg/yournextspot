@@ -174,7 +174,7 @@ private fun PassportShare(a: Archetype, cities: List<String>, share: () -> Unit,
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            EmberTitle(L("Your city guides"))
+            TitleLine(L("Your city guides"))
             Pairs(cities) { c, m -> MapTile(Store.visits.filter { it.place.cityKey == c }.points, L10n.city(c), m.pressable { guide(c) }, step = TypoStep.Group, map = 112.dp, city = true) { Icon(sf("chevron.right"), null, Modifier.size(18.dp), tint = Ember.paper) } }
         }
     }
@@ -276,7 +276,7 @@ private fun Hunger(d: PassportData, modifier: Modifier) = Column(modifier.fillMa
     val start = java.time.temporal.WeekFields.of(Days.locale).firstDayOfWeek.value - 1; val order = (0..6).map { (start + it) % 7 }; val p = d.peak
     if (p != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(L("You go out most on %@", p.often), Modifier.semantics { heading() }, style = TypoStep.Title.style, color = Ember.ink); Text(L("%lld of your %lld visits", p.visits, d.days.sum()), style = Typo.body, color = Ember.ink2)
-    } else EmberTitle(L("Visits by day"))
+    } else TitleLine(L("Visits by day"))
     CountBars(order.map { d.days[it] }, order.map { shortDay(it) }, L("Visits by day"), full = order.map { Facts.dayName(it) }, on = { p?.weekdays?.contains(order[it]) == true })
 }
 /** "Mon". 0 is Monday. */
@@ -342,7 +342,7 @@ private fun AllAreas(stamps: List<AreaStamp>, filter: Experience?, close: () -> 
 /** Personal bests: a 2×2 grid split by hairlines, no boxes. */
 @Composable
 private fun Bests(d: PassportData, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
-    EmberTitle(L("Personal bests")); val line = Ember.line
+    TitleLine(L("Personal bests")); val line = Ember.line
     Column { d.bests.take(4).chunked(2).forEachIndexed { i, row ->
         if (i > 0) Hairline()
         Row(Modifier.fillMaxWidth()) {
@@ -359,7 +359,7 @@ private fun Bests(d: PassportData, modifier: Modifier) = Column(modifier.fillMax
 /** Who you go with most: a big face in a chili ring, the name big, and the lines under it. */
 @Composable
 private fun CrewPart(c: PassportData.Crew, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
-    EmberTitle(c.title)
+    TitleLine(c.title)
     Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Box(Modifier.border(2.5.dp, Ember.yes, CircleShape).padding(8.dp).size(92.dp), Alignment.Center) { if (c.tied.isNotEmpty()) FaceStack(c.tied, 52.dp) else if (c.friend != null) Avatar(c.friend, 92.dp) else MyFace(92.dp) }
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { FullName(c.name, step = TypoStep.Title); Text(c.detail, style = scaled(15f, cap = 1.8f), color = Ember.ink2) }
@@ -370,7 +370,7 @@ private fun CrewPart(c: PassportData.Crew, modifier: Modifier) = Column(modifier
 /** How often a friend loved a spot they first saw on yours. Only on Passport once it's happened. */
 @Composable
 private fun LedToLine(times: Int, modifier: Modifier) = Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp)) {
-    EmberTitle(L("Friends liked your spots")); Text(L("Friends have loved spots they first saw on yours %lld times.", times), style = Typo.body, color = Ember.ink2)
+    TitleLine(L("Friends liked your spots")); Text(L("Friends have loved spots they first saw on yours %lld times.", times), style = Typo.body, color = Ember.ink2)
 }
 
 /** The ways to look back, one under the other: a line between them and none round them. */

@@ -80,5 +80,8 @@ dependencies {
     implementation("dev.chrisbanes.haze:haze:1.6.10")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
+    // Reading a receipt: Google's free text reader and paper scanner, both on the phone (Vision and VisionKit on the iPhone).
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
     implementation("org.maplibre.gl:android-sdk:11.13.5")
 }

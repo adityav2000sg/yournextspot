@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 
 /** A section title in Ember: Bricolage, with an optional count beside it (HomeEmber.swift). */
 @Composable
-fun EmberTitle(title: String, count: String? = null, modifier: Modifier = Modifier) = Row(modifier.semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(8.dp)) {
+fun TitleLine(title: String, count: String? = null, modifier: Modifier = Modifier) = Row(modifier.semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(8.dp)) {
     Text(title, Modifier.weight(1f, fill = false).alignByBaseline(), style = TypoStep.Section.style, color = Ember.ink)
     if (count != null) Text(count, Modifier.alignByBaseline(), style = Typo.subheadline, color = Ember.ink2)
 }

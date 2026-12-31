@@ -29,3 +29,16 @@ dark big play-bought-2 9 --es page bought --ez proDemo true
 dark big play-bought-3 13 --es page bought --ez proDemo true
 dark big play-bought-4 30 --es page bought --ez proDemo true
 light big play-gift 9 --es page gift --ez proDemo true
+dark big passport 12 --es tab passport --ei down 0
+light big passport 12 --es tab passport --ei down 0
+dark small passport 12 --es tab passport --ei down 0
+dark big passport-1 12 --es tab passport --ei down 700
+light small passport-1 12 --es tab passport --ei down 700
+dark big passport-2 12 --es tab passport --ei down 1500
+light big passport-3 12 --es tab passport --ei down 2300
+dark big passport-4 12 --es tab passport --ei down 3200
+light big passport-5 12 --es tab passport --ei down 4200
+dark big passport-bars 12 --es tab passport --ei down 0 --es only bar
+dark big type 9 --es page type
+light small type 9 --es page type
+light big types 8 --es page types

@@ -41,6 +41,23 @@ scrolled() {
     (cd shots && zip -q -u ../screens.zip "$mode-$screen-scrolled-$i.png") || true
   done
 }
+# One thread's own screens instead of all of them: shots-<thread>.txt, each line "<name> <dark|light> <tab> <open|-> [swipes] [small]".
+LIST=""
+[ "$GITHUB_REF_NAME" = claude/project-thread-m6ld3z ] && LIST=shots-friends.txt
+if [ -n "$LIST" ] && [ -f "$LIST" ]; then
+  while read -r name look tab open swipes size <&3; do
+    [ -z "$name" ] && continue
+    if [ "$size" = small ]; then A shell wm size 1080x1920; A shell wm density 480; else A shell wm size reset; A shell wm density reset; fi
+    A shell am force-stop $APP
+    A shell am start -n $APP/com.adityavaidya.chili.MainActivity --ez demo true --es tab "$tab" --es look "$look" --es open "$open"
+    sleep 9; clear_dialogs
+    A exec-out screencap -p > "shots/$name.png"
+    read W H < <(adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /')
+    for i in $(seq 1 ${swipes:-0}); do A shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 600; sleep 2; A exec-out screencap -p > "shots/$name-$i.png"; done
+  done 3< "$LIST"
+  A logcat -d '*:E' | tail -400 > shots/errors-log.txt || true
+  exit 0
+fi
 adb shell pm grant $APP android.permission.READ_CALENDAR || true
 # The pages of the 1.3.6 copy: one a line in screens.txt, as "mode size name seconds extras".
 if [ -s screens.txt ]; then

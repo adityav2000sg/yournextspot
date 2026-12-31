@@ -58,7 +58,7 @@ import com.adityavaidya.chili.kit.Corner
 import com.adityavaidya.chili.kit.Ember
 import com.adityavaidya.chili.kit.EmberButton
 import com.adityavaidya.chili.kit.EmberChevron
-import com.adityavaidya.chili.kit.EmberTitle
+import com.adityavaidya.chili.kit.TitleLine
 import com.adityavaidya.chili.kit.Hairline
 import com.adityavaidya.chili.kit.HoldMenu
 import com.adityavaidya.chili.kit.L
@@ -165,7 +165,7 @@ private fun TripsView() {
                     TripMonth(Modifier.gapAbove(32.dp))
                     TripConnectCard()
                     Column(Modifier.gapAbove(24.dp), Arrangement.spacedBy(12.dp)) {
-                        EmberTitle(if (works) L("Going somewhere?") else L("Change of plan?"))
+                        TitleLine(if (works) L("Going somewhere?") else L("Change of plan?"))
                         say(if (works) L("I'm going to Italy next week. Make me a food trip.") else L("Make it five days, or start a day later."), if (works) L("Plan my trip") else L("Change my trip"))
                     }
                 } else {
@@ -181,13 +181,13 @@ private fun TripsView() {
             TripSection(L("Finished"), BuiltTrips.finished, 3, allFinished, { allFinished = true }) { t -> val n = TripFacts.went(t, Store.visits).size; if (n == 0) t.dates else L("%@. You went to %lld of %lld.", t.dates, n, TripFacts.planned(t)) }
             TripSection(L("Cancelled"), BuiltTrips.cancelled, 3, true, {}) { it.dates }
             if (TripPlans.plans.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                EmberTitle(L("Cities you saved"))
+                TitleLine(L("Cities you saved"))
                 for (p in TripPlans.plans) HoldMenu(listOf(MenuItem(L("Remove city"), "trash", destructive = true) { TripPlans.remove(p.id) })) { TripLink(p.city.label, p.line) { pages.push(Route.Trip(p.id)) } }
             }
             // With nothing planned, the cities they've eaten in the most, each a tap from their spots there.
             val been = if (next == null) beenCities() else emptyList()
             if (been.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                EmberTitle(L("Your cities"))
+                TitleLine(L("Your cities"))
                 for ((c, n) in been.take(5)) TripLink(L10n.city(c.name), L("%lld spots", n)) { TripParts.openCity?.invoke(c.id) ?: pages.push(Route.Spots) }
             }
         }
@@ -198,7 +198,7 @@ private fun TripSection(title: String, ts: List<BuiltTrip>, first: Int, all: Boo
     if (ts.isEmpty()) return
     val pages = LocalPages.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        EmberTitle(title, if (ts.size > 1) "${ts.size}" else null)
+        TitleLine(title, if (ts.size > 1) "${ts.size}" else null)
         for (t in if (all || ts.size <= first + 1) ts else ts.take(first)) HoldMenu(tripActions(t)) { TripLink(t.title, line(t)) { pages.push(Route.Built(t.id)) } }
         if (!all && ts.size > first + 1) SeeAll(ts.size, go = more)
     }
@@ -241,7 +241,7 @@ fun ColumnScope.TripChangeSheet(done: (String) -> Unit) {
 /** On Passport, once a trip has sent them somewhere. */
 @Composable
 fun SentLine(places: Int) = Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, Arrangement.spacedBy(8.dp)) {
-    EmberTitle(L("Good trips"))
+    TitleLine(L("Good trips"))
     Text(if (places == 1) L("Your trips have sent you to one place.") else L("Your trips have sent you to %lld places.", places), style = Typo.body, color = Ember.ink2)
 }
 

@@ -73,9 +73,13 @@ final class MoneyUITests: XCTestCase {
         XCTAssertTrue(pick.exists, "Home doesn't ask"); shot("goal ask"); pick.tap()
         let field = app.textFields["Your number"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5)); shot("goal sheet")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'One a week'")).firstMatch.tap()
-        XCTAssertEqual(field.value as? String, "52")
-        app.buttons["One fewer"].tap(); XCTAssertEqual(field.value as? String, "51")
+        // Which paces are offered depends on last year's count, so it goes by whatever number is there.
+        let n = Int(field.value as? String ?? "") ?? 0
+        XCTAssertGreaterThan(n, 0); XCTAssertNotEqual(n, 27, "The year's own number again")
+        app.buttons["One more"].tap(); XCTAssertEqual(field.value as? String, "\(n + 1)")
+        app.buttons["One fewer"].tap(); XCTAssertEqual(field.value as? String, "\(n)")
+        field.tap(); field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "51")
+        XCTAssertEqual(field.value as? String, "51")
         app.buttons["Go for 51"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'of 51'")).firstMatch.waitForExistence(timeout: 5), "Home doesn't show 51"); shot("goal set")
     }

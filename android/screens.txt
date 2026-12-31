@@ -9,3 +9,10 @@ dark small trip 8 --es tab trips --es tripsMade done --es page trip
 dark big make 8 --es tab trips --es make Italy
 light small make 8 --es tab trips --es make Milan
 dark big make-gap 8 --es tab trips --es tripAccess yes --es tripCalendar gap --es make Italy
+dark big you 8 --es page you
+light small you 8 --es page you
+dark big appearance 8 --es page appearance
+light big appearance 6 --es page appearance --ez proDemo true
+dark big finish 8 --es page finish --ez proDemo true
+light big data 6 --es page data
+dark big about 6 --es page about

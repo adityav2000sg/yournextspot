@@ -1,6 +1,18 @@
 package com.adityavaidya.chili.app.profile
 
 import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.adityavaidya.chili.app.passport.ArchetypeStore
+import com.adityavaidya.chili.app.pro.FinishPicker
+import com.adityavaidya.chili.core.Account
+import com.adityavaidya.chili.core.Connectivity
+import com.adityavaidya.chili.kit.Theme
+import com.adityavaidya.chili.kit.nav.Slots
 import com.adityavaidya.chili.ChiliApp
 import com.adityavaidya.chili.app.pro.FreeRules
 import com.adityavaidya.chili.app.pro.Pro
@@ -28,6 +40,11 @@ object MineSetup {
         Destinations.show<Making> { MakingPage(it) }
         Destinations.show<Route.Built> { r -> BuiltTrips.all.firstOrNull { it.id == r.id }?.let { TripDaysView(it) } }
         Destinations.show<Route.Trip> { TripPlanView(it.id) }
+        Destinations.show<Sub> { it.screen() }
+        Slots.profile = { ProfileView() }
+        Slots.finishPicker = { androidx.compose.foundation.layout.Column { FinishPicker() } }
+        Account.onWipe { ArchetypeStore.reset() }
+        Connectivity.start()
         Links.cachedCuisine = { PlaceInfoStore.cached(it)?.cuisineName }
         Dietary.start(); Pro.start(); FreeRules.start(); BuiltTrips.start(); TripPlans.start()
     }
@@ -44,6 +61,16 @@ object MineSetup {
         i.getStringExtra("tripsMade")?.let { BuiltTrips.pretend(TripMadeUp.trips(it)) }
         if (i.getBooleanExtra("proDemo", false)) Pro.demoShop = true
         i.getStringExtra("make")?.let { TripDesk.order = TripOrder(it, null, goes = false) }
-        if (i.getStringExtra("page") == "trip") BuiltTrips.all.firstOrNull()?.let { AppRouter.open(Route.Built(it.id), "trips") }
+        i.getStringExtra("typeKey")?.let { ArchetypeStore.testKey = it }
+        when (val p = i.getStringExtra("page")) {
+            null -> {}
+            "trip" -> BuiltTrips.all.firstOrNull()?.let { AppRouter.open(Route.Built(it.id), "trips") }
+            else -> pages[p]?.let { AppRouter.open(Sub(p, it), "home") }
+        }
     }
+    /** `--es page <name>`: a page straight on Home, for pictures of it. */
+    private val pages: Map<String, @Composable () -> Unit> = mapOf(
+        "you" to { ProfileView() }, "privacy" to { PrivacyPage() }, "appearance" to { AppearancePage() }, "data" to { DataPage() }, "about" to { AboutPage {} }, "account" to { AccountPage({}) {} },
+        "diet" to { DietarySettingsView() }, "finish" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding()) { FinishPicker() } },
+    )
 }

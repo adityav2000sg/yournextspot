@@ -127,6 +127,8 @@ struct FriendsView: View {
             .task {
                 guard let id = Launch.value("-chat"), Launch.once("-chat") else { return }
                 if let crew = Chats.crewId(id) {
+                    // Signed out, a chat closes itself, so not before we know who this is.
+                    for _ in 0..<80 where Session.shared.user == nil && !AppConfig.demo { try? await Task.sleep(for: .milliseconds(250)) }
                     try? await Task.sleep(for: .seconds(1)); path.append(Route.chat(Friend.crew(crew, Chats.shared.crews[id]?.name ?? ""))); return
                 }
                 // The list may still be on its way.

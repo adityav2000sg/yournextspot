@@ -90,3 +90,6 @@ object L10n {
 
 /** `L("How was it?")`, `L("%lld spots", n)`: the iPhone's words. */
 fun L(key: String, vararg args: Any?): String = L10n.get(key, *args)
+
+/** A city as it's shown: its name in your language ("Singapur"), or "Elsewhere". */
+fun locCity(name: String): String = if (name == "Elsewhere") L(name) else L10n.city(name)

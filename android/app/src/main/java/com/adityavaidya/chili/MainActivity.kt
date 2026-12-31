@@ -97,6 +97,16 @@ class MainActivity : ComponentActivity() {
             // "onboard-<step>": the onboarding at that step, with what the earlier steps would have brought in.
             if (startScreen?.startsWith("onboard") == true) ChiliApp.store.demoOnboarding()
         }
+        // 1.3.6, the copy of the iPhone app, unless asked for the 1.3.1 screens (`--ez legacy true`) while they're replaced.
+        if (!intent.getBooleanExtra("legacy", false)) {
+            if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
+                com.adityavaidya.chili.core.AppConfig.demo = true
+                com.adityavaidya.chili.core.Links.seedDemo()
+            }
+            val tab = intent.getStringExtra("tab")
+            setContent { com.adityavaidya.chili.app.shell.ChiliRoot(startTab = tab) }
+            return
+        }
         val prefs = getSharedPreferences("chili.settings", MODE_PRIVATE)
         setContent {
             var appearance by remember { mutableStateOf(Appearance.valueOf(prefs.getString("appearance", Appearance.System.name)!!)) }

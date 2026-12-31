@@ -315,8 +315,6 @@ private struct HookStep: View {
     @State private var way = false
     /// The globe has turned to a stop.
     @State private var done = false
-    /// The film is over and the screen takes the look chosen in Profile. Until then it's night.
-    @State private var lights = HookStep.noFilm
     /// Where the logo rests, beside Sign in.
     @State private var corner: CGRect?
     /// Where the words begin, so the logo can keep clear of them.
@@ -343,14 +341,15 @@ private struct HookStep: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             FirstOpenFilm(still: still, started: began, done: done, day: day, markY: size >= .xxLarge ? 0.24 : 0.33, corner: corner, wordsTop: wordsTop)
+                .environment(\.colorScheme, .dark)   // the film is night in both modes; it brings up the day's ground itself
             VStack(alignment: .leading, spacing: 16) {
                 if invite != nil {
                     // Someone sent you: their face first.
                     HStack(spacing: 12) {
-                        InviterFace(name: inviter, size: 44)
+                        InviterFace(name: inviter, size: 40)
                         Text(inviter.map { String(localized: "\($0) saved you a seat") } ?? String(localized: "A friend saved you a seat")).font(.system(.headline)).foregroundStyle(Ember.ink)
                     }
-                    .padding(.leading, 8).padding(.trailing, 16).frame(minHeight: 56)
+                    .padding(.vertical, 8).padding(.leading, 8).padding(.trailing, 16)   // two lines, in a longer language, keep off the edge
                     .glass(Capsule())
                     .transition(.opacity)
                     .opacity(way ? 1 : 0)
@@ -457,9 +456,10 @@ private struct HookStep: View {
                     .transition(.identity)   // gone at once: fading out, it ate the first tap on the button under it
             }
         }
-        // The film is night in both modes (and the status bar with it). The screen it ends on wears the look you chose.
-        .environment(\.colorScheme, lights && day ? .light : .dark)
-        .preference(key: PosterUp.self, value: !(lights && day))
+        // The look you chose, from the first frame. Turning the whole app from night to day as the film ended stopped the film
+        // for a fifth of a second.
+        .environment(\.colorScheme, day ? .light : .dark)
+        .preference(key: PosterUp.self, value: !day)
         .task(id: invite) {
             crew = nil
             guard let invite else { return }
@@ -488,7 +488,6 @@ private struct HookStep: View {
         guard rolling == nil else { return }
         if HookStep.noFilm || reduce {
             seen = true
-            lights = true
             done = true
             withAnimation(.easeOut(duration: 0.6)) { words = true; way = true }
             return
@@ -502,8 +501,6 @@ private struct HookStep: View {
                 try? await Task.sleep(for: .seconds(max(0, t - Date.now.timeIntervalSince(began))))
                 return !Task.isCancelled
             }
-            guard await wait(until: FilmBeat.line - 0.05) else { return }
-            lights = true
             guard await wait(until: FilmBeat.line) else { return }
             withAnimation(Weight.settle) { words = true }
             guard await wait(until: FilmBeat.button) else { return }
@@ -520,7 +517,6 @@ private struct HookStep: View {
         score.stop()
         Haptics.verdictSaved()
         seen = true
-        lights = true
         withAnimation(.easeOut(duration: 0.3)) { still = true; words = true; way = true }
     }
 }

@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import com.adityavaidya.chili.app.pro.ProAsk
+import com.adityavaidya.chili.app.pro.ProAsking
 import com.adityavaidya.chili.core.*
 import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.art.*
@@ -89,7 +91,7 @@ private class ReceiptDraft(val read: ReceiptRead) {
 fun ReceiptButton(country: String, people: Int, shared: Boolean, modifier: Modifier = Modifier, tint: Color = Ember.ember, onDone: (ReceiptResult) -> Unit) {
     val c = LocalContext.current; val scope = rememberCoroutineScope()
     var choosing by remember { mutableStateOf(false) }; var reading by remember { mutableStateOf(false) }; var failed by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf<ReceiptDraft?>(null) }; var ask by remember { mutableStateOf<String?>(null) }; var result by remember { mutableStateOf<String?>(null) }
+    var draft by remember { mutableStateOf<ReceiptDraft?>(null) }; var ask by remember { mutableStateOf<ProAsk?>(null) }; var result by remember { mutableStateOf<String?>(null) }
     fun read(p: List<Uri>) {
         if (p.isEmpty()) return
         reading = true
@@ -112,14 +114,14 @@ fun ReceiptButton(country: String, people: Int, shared: Boolean, modifier: Modif
         else ReceiptRead(listOf(ReceiptItem("Cacio e pepe", 28.0), ReceiptItem("Burrata", 22.0), ReceiptItem("Negroni", 18.0, true), ReceiptItem("Tiramisu", 14.0)), 89.28, "$", 82.0, listOf(ReceiptItem("Sales tax 8.875%", 7.28))))
     }
     val type = { draft = ReceiptDraft(ReceiptRead.typed(country)) }
-    Row(modifier.pressable(enabled = !reading) { if (ProGate.canScan()) snap() else { ProGate.other = { ask = null; type() }; ask = "receipt" } }.fillMaxWidth().emberSurface(corner(Corner.tile)).padding(12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Row(modifier.pressable(enabled = !reading) { if (ProGate.canScan()) snap() else ask = ProAsk.receipt }.fillMaxWidth().emberSurface(corner(Corner.tile)).padding(12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).quiet(CircleShape), Alignment.Center) { Icon(sf("doc.text.viewfinder"), null, Modifier.size(24.dp), tint = tint) }
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(if (reading) L("Reading it…") else L("Snap the receipt"), style = Typo.headline, color = Ember.ink); Text(result ?: L("Scan it, or pick a photo you took earlier."), style = Typo.secondary, color = Ember.ink2) }
         if (reading) Spinner()
     }
     Choice(choosing, { choosing = false }, L("Add the receipt"), L("Scanning flattens it best. A photo you took earlier, or a screenshot, works too."),
         listOf(DialogButton(L("Scan it now")) { scan() }, DialogButton(L("Choose from Photos")) { pick() }, DialogButton(L("Cancel"), ButtonKind.Cancel)))
-    Choice(failed, { failed = false }, L("We couldn't read that one"), L("Curled paper and flash glare are the usual culprits. Lay it flat on the table, turn the flash off and fill the frame."),
+    Choice(failed, { failed = false }, L("We couldn't read that one"), L("Lay the receipt flat, turn the flash off and fill the frame."),
         listOf(DialogButton(L("Try again")) { choosing = true }, DialogButton(L("Just enter the total")) { type() }, DialogButton(L("Cancel"), ButtonKind.Cancel)))
     val d = draft; var last by remember { mutableStateOf(d) }; if (d != null) last = d
     Sheet(d != null, { draft = null }, hold = d != null && (d.changed || !d.read.typed)) { last?.let { box -> ReceiptSheet(box, people, shared, tint) { res ->
@@ -127,7 +129,7 @@ fun ReceiptButton(country: String, people: Int, shared: Boolean, modifier: Modif
         result = if (res.items.isEmpty()) L("Added %@ for you.", Money.exact(res.currency, res.yourCost)) else L("Added %lld items, %@ for you.", res.items.size, Money.exact(res.currency, res.yourCost))
         onDone(res)
     } } }
-    ProFor(ask) { val on = ask != null; ask = null; ProGate.other = null; if (on && ProGate.active()) snap() }
+    ProAsking(ask, { ask = null }, { type() }) { snap() }
 }
 
 private sealed interface Check { object Good : Check; object None : Check; class Short(val have: Double, val want: Double) : Check; class Over(val have: Double, val want: Double) : Check }
@@ -184,7 +186,7 @@ private fun ColumnScope.ReceiptSheet(d: ReceiptDraft, people: Int, shared: Boole
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(sf("exclamationmark.triangle.fill"), null, Modifier.size(20.dp), tint = Theme.amberText); Text(t, style = Typo.headline, color = Theme.amberText) }
                 Text(s, style = Typo.secondary, color = Ember.ink2); if (fix) Text(L("Add what's missing"), Modifier.pressable(action = add).padding(vertical = 4.dp), style = Typo.headline, color = tint) } }
             when {
-                check is Check.Good && unsure == 0 -> note("checkmark.seal.fill", L("Adds up. Nice clean receipt."), Theme.green)
+                check is Check.Good && unsure == 0 -> note("checkmark.seal.fill", L("The receipt adds up."), Theme.green)
                 check is Check.Short -> wrong(L("Something's missing"), L("The lines add up to %@, the receipt says %@. A line may be bent out of view or faded.", Money.exact(cur, check.have), Money.exact(cur, check.want)), true)
                 check is Check.Over -> wrong(L("Doesn't add up"), L("The lines come to %@, more than the %@ printed. A price was probably misread. Check the highlighted ones.", Money.exact(cur, check.have), Money.exact(cur, check.want)), false)
                 unsure > 0 -> note("eye.fill", L("%lld lines were hard to read. Give them a quick look.", unsure), Theme.amberText)

@@ -23,6 +23,8 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import com.adityavaidya.chili.app.passport.noHeight
 import androidx.compose.ui.graphics.graphicsLayer
 import com.adityavaidya.chili.core.*
 import com.adityavaidya.chili.kit.*
@@ -52,7 +54,8 @@ fun FriendProfileView(friend: Friend) {
     val page = if (Follows.on) FriendProfiles.pages[friend.id] else null
     val first = FirstName.of(friend.name); val s = FriendProfiles.summary(friend)
     val list = rememberLazyListState()
-    val pastName by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 150 } }
+    // Their big name has gone under the bar: the bar says it from there.
+    val pastName by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 340 } }
     suspend fun load(force: Boolean = false) { if (Follows.on && !AppConfig.demo) failed = !FriendProfiles.loadPage(friend) else FriendProfiles.load(friend, force) }
     val again: () -> Unit = { Store.scope.launch { load() } }
     LaunchedEffect(FriendProfiles.news) { load() }
@@ -68,37 +71,27 @@ fun FriendProfileView(friend: Friend) {
             shoot()?.let { Leave.share(c, it, words, "taste-match") } ?: Leave.share(c, words)
         }
     }
+    // Why you match, then where they go. Somebody you're only looking at: where they go first, and the match once there is one.
+    val matchPart: LazyListScope.() -> Unit = { if (match != null) item(key = "match") { TasteMatchPart(friend, match, s.bothBeen, Modifier.padding(top = 8.dp), shareMatch) } }
     val passport: LazyListScope.() -> Unit = {
-        if (isFriend && match != null) item { TasteMatchHero(friend, match, shareMatch) }
-        item { Stats(s) }
-        // What they've been up to comes first; their map, what you share and their type follow.
-        if (s.cityRows.size > 1) item { CitiesRow(s, city) { city = it; showAll = false } }
-        item { Recent(s, city, showAll) { showAll = true } }
-        // Somebody you're only looking at: Follow is the one red thing up there, and a match shows once there is one.
-        if (!isFriend && match != null && agreed != null) item { TasteMatchHero(friend, match, shareMatch) }
-        if (s.visits.isNotEmpty()) item { TheirMap(s, city) }
-        if (s.bothBeen.isNotEmpty()) item { BothBeen(friend, s) }
-        item { TypeSlot(s) }
+        if (isFriend) matchPart()
+        // Their numbers, their cities, the map and their latest, as one part.
+        item(key = "places") { Column(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(16.dp)) {
+            Text(L("Where %@ goes", first), Modifier.semantics { heading() }, style = TypoStep.Section.style, color = Ember.ink)
+            if (s.visits.isEmpty()) Text(L("Nothing logged yet."), style = Typo.body, color = Ember.ink2)
+            else { Stats(s); TheirMap(s, city); if (s.cityRows.size > 1) CitiesRow(s, city) { city = it; showAll = false }; Recent(s, city, showAll) { showAll = true } }
+        } }
+        if (!isFriend && agreed != null) matchPart()
     }
-    val hidden: LazyListScope.() -> Unit = { item { TypeSlot(s) }; item { ProfileNote(L("Keeps their visits to themselves.")) } }
+    val hidden: LazyListScope.() -> Unit = { item { ProfileNote(L("Keeps their visits to themselves.")) } }
 
-    ListPage(friend.name, state = list, refresh = { load(force = true) }, bottom = 32.dp, spacing = 20.dp, bar = {
-        PageBar(if (pastName) friend.name else "") {
-            if (isFriend && Chats.isOn) IconCircle("bubble.left", L("Message %@", first), size = 44.dp) { pages.push(Route.Chat(friend)) }
-            if (isFriend || page != null) {
-                Spacer(Modifier.width(8.dp))
-                TapMenu(buildList {
-                    if (page != null && !isFriend) {
-                        if (page.relation.youFollow == Relation.Step.Following) add(MenuItem(if (page.muted == true) L("Unmute") else L("Mute"), if (page.muted == true) "bell" else "bell.slash") { Store.scope.launch { Store.setMuted(friend, page.muted != true); load() } })
-                    } else add(muteItem(friend))
-                    if (Follows.on && Follows.relation(friend.id)?.followsYou == Relation.Step.Following) add(MenuItem(L("Remove follower"), "person.badge.minus") { removing = true })
-                    add(MenuItem(L("Report"), "flag") { reporting = true })
-                    add(MenuItem(L("Block"), "hand.raised", destructive = true) { blocking = true })
-                }, L("More for %@", friend.name)) { IconCircleLabel("ellipsis", 44.dp) }
-            }
-        }
-    }) {
-        item { Header(friend, s, page, isFriend) }
+    HideTabBar()
+    // The type's art runs from behind the status bar, so the bar lies over the page and gets its ground once the name has gone.
+    val over = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 52.dp; val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val solid by androidx.compose.animation.core.animateFloatAsState(if (pastName) 1f else 0f, Weight.fade(), label = "bar")
+    Box(Modifier.fillMaxSize().background(Theme.ground)) {
+    PullToRefresh({ load(force = true) }, Modifier.fillMaxSize(), over) { LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(Theme.margin.dp, over, Theme.margin.dp, 32.dp + foot), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        item { Header(friend, s, page, isFriend, over) }
         if (Follows.on) when {
             // Everything under their name, for anyone at all: friend, follower, or somebody you've just found.
             friend.id in FriendProfiles.gone -> item { ProfileNote(L("This person isn't on Chili any more.")) }
@@ -108,22 +101,24 @@ fun FriendProfileView(friend: Friend) {
                 if (page.account != null && a != null && b != null) item { FollowNumbers(friend, a, b, if (page.open) null else page.spots, page.listsOpen) }
                 if (now.followsYou == Relation.Step.Requested) item {
                     // The same cross and tick as in Requests, right where you decide who they are.
-                    Row(Modifier.fillMaxWidth().emberSurface(corner(Corner.card)).padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                         Text(L("%@ wants to follow you", first), Modifier.weight(1f), style = Typo.headline, color = Ember.ink)
                         fun answer(yes: Boolean) { Store.scope.launch { Follows.answer(friend, yes); load() } }
                         YesNoButton(false, L("Not now, %@", friend.name)) { answer(false) }
                         YesNoButton(true, L("Accept %@", friend.name)) { answer(true) }
                     }
                 }
-                item { FollowButton(friend, chosen = page.account != null, last = page.relation, wide = true, changed = again) }
+                item { Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                    if (isFriend && Chats.isOn) com.adityavaidya.chili.app.chats.MessageButton(friend, Modifier.weight(1f))
+                    FollowButton(friend, Modifier.weight(1f), chosen = page.account != null, last = page.relation, height = 52.dp, wide = true, changed = again)
+                } }
                 if (isFriend || page.open) { if (s.sharing) passport() else hidden() } else item { Locked(page, now) }
             }
             // Friends are kept on this phone, so there's something to show while it loads, or with no connection.
-            isFriend -> if (s.sharing) passport() else hidden()
+            isFriend -> { if (Chats.isOn) item { com.adityavaidya.chili.app.chats.MessageButton(friend) }; if (s.sharing) passport() else hidden() }
             failed -> item { LoadFailedRow { load() } }
             else -> item { WaitingHere(Modifier.padding(top = 48.dp)) }
         } else if (!isFriend && (Store.friends.isNotEmpty() || Store.friendsLoaded)) {
-            item { TypeSlot(s) }
             if (Store.incoming.any { it.id == friend.id }) {
                 item { ProfileNote(L("%@ wants to be friends. Say yes and you'll see each other's spots.", first)) }
                 item { EmberButton(L("Accept"), icon = "checkmark") { Store.scope.launch { Store.acceptRequest(friend) } } }
@@ -132,6 +127,17 @@ fun FriendProfileView(friend: Friend) {
                 item { RequestedButton(friend) }
             } else item { ProfileNote(L("You're not friends any more, so their spots are hidden.")) }
         } else if (!s.sharing) hidden() else passport()
+    } }
+    PageBar(if (pastName) friend.name else "", Modifier.background(Theme.ground.copy(alpha = solid)), ground = false) {
+        if (isFriend || page != null) TapMenu(buildList {
+            if (page != null && !isFriend) {
+                if (page.relation.youFollow == Relation.Step.Following) add(MenuItem(if (page.muted == true) L("Unmute") else L("Mute"), if (page.muted == true) "bell" else "bell.slash") { Store.scope.launch { Store.setMuted(friend, page.muted != true); load() } })
+            } else add(muteItem(friend))
+            if (Follows.on && Follows.relation(friend.id)?.followsYou == Relation.Step.Following) add(MenuItem(L("Remove follower"), "person.badge.minus") { removing = true })
+            add(MenuItem(L("Report"), "flag") { reporting = true })
+            add(MenuItem(L("Block"), "hand.raised", destructive = true) { blocking = true })
+        }, L("More for %@", friend.name)) { IconCircleLabel("ellipsis", 44.dp) }
+    }
     }
     Choice(reporting, { reporting = false }, L("What's wrong with %@'s account?", friend.name), buttons = reportButtons { r -> Store.scope.launch { Store.report(null, friend, r) } })
     Choice(blocking, { blocking = false }, if (isFriend) L("Block %@? You'll stop being friends and won't see each other's visits.", friend.name) else L("Block %@? You won't see each other on Chili.", friend.name),
@@ -140,11 +146,7 @@ fun FriendProfileView(friend: Friend) {
         listOf(DialogButton(L("Remove"), ButtonKind.Destructive) { Store.scope.launch { Follows.remove(friend, page?.account); load() } }))
 }
 
-@Composable internal fun ProfileNote(t: String) { Text(t, Modifier.fillMaxWidth().emberSurface().padding(16.dp), style = Typo.body, color = Ember.ink2) }
-
-/** Their type the way yours leads your Passport: its art in its own colour, fading into the page, edge to edge. */
-@Composable
-private fun TypeSlot(s: FriendSummary) { val t = s.type; val hero = Slots.typeHero; if (t != null && hero != null) Box(Modifier.fillBleed()) { hero(t, s.friend) } }
+@Composable internal fun ProfileNote(t: String) { Text(t, Modifier.fillMaxWidth(), style = Typo.body, color = Ember.ink2) }
 
 /** Out over the page's own margins to both edges of the screen. */
 internal fun Modifier.fillBleed(margin: Dp = Theme.margin.dp) = layout { m, c ->
@@ -160,19 +162,30 @@ private fun followedBy(k: PersonPage.Known): String? {
     return if (more > 0) L("Followed by %@, %@ and %lld more", a, n[1], more) else L("Followed by %@ and %@", a, n[1])
 }
 
+/** Who they are: their face, their name, and their eating type with its own art behind it, as on your Passport. `over`: how far under the top of the screen this starts. */
 @Composable
-private fun Header(friend: Friend, s: FriendSummary, page: PersonPage?, isFriend: Boolean) {
-    val pages = LocalPages.current
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        Avatar(friend, 72.dp)
-        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-            FitText(friend.name, TypoStep.Title.style, Modifier.semantics { heading() }, Ember.ink, maxLines = 2)
-            (page?.person?.username ?: friend.username)?.let { Text("@$it", style = Typo.secondary, color = Ember.ink2) }
-            if (s.since != null && !s.partial) Text(L("On Chili since %@", monthYear(s.since)), style = Typo.secondary, color = Ember.ink2)
-            page?.followedBy?.let(::followedBy)?.let { Text(it, style = Typo.secondary, color = Ember.ink2) }
+private fun Header(friend: Friend, s: FriendSummary, page: PersonPage?, isFriend: Boolean, over: Dp) {
+    val pages = LocalPages.current; val t = s.type; val card = remember(t) { t?.card.read<com.adityavaidya.chili.app.passport.Archetype.Card>() }
+    Box(Modifier.fillMaxWidth()) {
+        // From behind the status bar, edge to edge: nothing cuts the art but the screen.
+        if (t != null) com.adityavaidya.chili.app.passport.TypeBackdrop(t.key, card, 460.dp, Modifier.noHeight(maxOf(over, 122.dp)).fillBleed())
+        CompositionLocalProvider(LocalDark provides if (t == null) LocalDark.current else com.adityavaidya.chili.app.passport.typeArtDark(card)) { Column(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(16.dp)) {
+            Avatar(friend, 88.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FullName(friend.name, Modifier.semantics { heading() }, step = TypoStep.Large)
+                (page?.person?.username ?: friend.username)?.let { Text("@$it", style = Typo.body, color = Ember.ink2) }
+            }
+            if (t != null) Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
+                Text(loc(t.name), style = TypoStep.Group.style, color = Ember.ink)
+                // Their top cred, the same quiet way as yours.
+                Text(com.adityavaidya.chili.app.passport.Cred.also(remember(t) { t.creds.read<List<com.adityavaidya.chili.app.passport.Cred>>() }, 1) ?: L("%@'s eating type", FirstName.of(friend.name)), style = Typo.subheadline, color = Ember.ink2)
+            }
+            val since = s.since?.takeIf { !s.partial }; val by = page?.followedBy?.let(::followedBy); val n = s.friendCount.takeIf { page?.account == null && isFriend }
+            if (since != null || by != null || n != null) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                since?.let { Text(L("On Chili since %@", monthYear(it)), style = Typo.subheadline, color = Ember.ink2) }
+                by?.let { Text(it, style = Typo.subheadline, color = Ember.ink2) }
             // "12 friends": opens their list when their account is public. Private: the number, and a lock saying why not.
-            val n = s.friendCount
-            if (page?.account == null && n != null && isFriend) {
+            if (n != null) {
                 if (s.publicProfile) Row(Modifier.heightIn(min = 44.dp).pressable(feel = null) { pages.push(Route.FriendsOf(friend)) }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                     Text(L("%lld friends", n), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.link)
                     Icon(sf("chevron.right"), null, Modifier.size(15.dp), tint = Ember.link)
@@ -181,9 +194,11 @@ private fun Header(friend: Friend, s: FriendSummary, page: PersonPage?, isFriend
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { Icon(sf("lock.fill"), null, Modifier.size(14.dp), tint = Ember.ink2); Text(L("Private account"), style = Typo.footnote, color = Ember.ink2) }
                 }
             }
-        }
+            }
+        } }
     }
 }
+private inline fun <reified T> JsonElement?.read(): T? = this?.let { runCatching { Api.json.decodeFromJsonElement<T>(it) }.getOrNull() }
 
 /** Nothing to see until they say yes: what's closed, and what opens it. */
 @Composable
@@ -197,35 +212,28 @@ private fun Locked(p: PersonPage, now: Relation) {
 
 @Composable
 private fun Stats(s: FriendSummary) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth().emberSurface().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             listOf(s.spots to countLabel(L("%lld spots", s.spots)), s.cities to countLabel(L("%lld cities", s.cities)), s.monthSpots to L("this month")).forEachIndexed { i, (n, label) ->
-                if (i > 0) Box(Modifier.size(1.dp, 34.dp).background(Ember.line))
-                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-                    Text(whole(n), style = TypoStep.Section.style, color = Theme.ink)
-                    Text(label, style = Typo.secondary, color = Ember.ink2, textAlign = TextAlign.Center)
-                }
+                if (i > 0) Box(Modifier.size(1.dp, 40.dp).background(Ember.line))
+                Column(Modifier.weight(1f).padding(start = if (i > 0) 16.dp else 0.dp).semantics(mergeDescendants = true) {}) { Text(whole(n), style = TypoStep.Title.style, color = Ember.ink); Text(label, style = Typo.subheadline, color = Ember.ink2) }
             }
         }
-        if (s.partial) Text(L("From their latest posts"), Modifier.padding(bottom = 12.dp), style = Typo.footnote, color = Ember.ink2)
+        if (s.partial) Text(L("From their latest posts"), style = Typo.footnote, color = Ember.ink2)
     }
 }
 
 @Composable
 private fun CitiesRow(s: FriendSummary, city: String?, pick: (String?) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Theme.inside.dp)) {
-        SectionHeader(L("Cities"))
         LazyRow(Modifier.fillBleed(), contentPadding = PaddingValues(horizontal = Theme.margin.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(s.cityRows, key = { it.name }) { c ->
-                val on = city == c.name; val ink = if (on) Ember.selectedText else Theme.ink; val flag = City.flag(c.country ?: "")
-                Row(Modifier.pressable { pick(if (on) null else c.name) }.semantics { selected = on }.heightIn(min = 36.dp).background(if (on) Ember.selectedFill else Ember.solidGlass, Capsule).padding(horizontal = 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-                    if (flag.isNotEmpty()) Text(flag, style = Typo.subheadline)
+                val on = city == c.name; val ink = if (on) Ember.selectedText else Theme.ink;
+                Row(Modifier.pressable { pick(if (on) null else c.name) }.semantics { selected = on }.heightIn(min = 44.dp).background(if (on) Ember.selectedFill else Ember.wash, Capsule).padding(horizontal = 16.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                     Text(locCity(c.name), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = ink)
                     Text(whole(c.spots), style = Typo.footnote.copy(fontWeight = FontWeight.Medium), color = if (on) ink.copy(alpha = 0.8f) else Ember.ink2)
                 }
             }
         }
-    }
 }
 private fun inCity(p: Place, city: String?) = city == null || p.cityKey == city || p.city == city
 
@@ -233,10 +241,10 @@ private fun inCity(p: Place, city: String?) = city == null || p.cityKey == city 
 private fun Recent(s: FriendSummary, city: String?, showAll: Boolean, more: () -> Unit) {
     val pages = LocalPages.current; val visits = s.visits.filter { inCity(it.place, city) }
     Column(verticalArrangement = Arrangement.spacedBy(Theme.inside.dp)) {
-        SectionHeader(city?.let { L("Recent in %@", locCity(it)) } ?: L("Recent spots"))
+        Text(city?.let { L("Recent in %@", locCity(it)) } ?: L("Recent spots"), Modifier.semantics { heading() }, style = TypoStep.Group.style, color = Ember.ink)
         if (visits.isEmpty()) Text(if (city == null) L("Nothing logged yet.") else L("Nothing in %@ yet.", locCity(city)), style = Typo.secondary, color = Ember.ink2)
         else {
-            Column(Modifier.fillMaxWidth().emberSurface().clip(corner(Theme.radius))) {
+            Column(Modifier.fillMaxWidth()) {
                 (if (showAll) visits else visits.take(8)).forEachIndexed { i, v -> key(v.id) {
                     Lined(above = i > 0) { SwipeRow("profile-${v.id}", if (Store.visited(v.place)) emptyList() else listOf(iWantToGo(v))) { Box(Modifier.rowPress { pages.push(Route.TheirVisit(v)) }) { CompactVisitRow(v) } } }
                 } }
@@ -271,28 +279,15 @@ private fun TheirMap(s: FriendSummary, city: String?) {
     }
 }
 
-@Composable
-private fun BothBeen(friend: Friend, s: FriendSummary) {
-    val pages = LocalPages.current; val total = maxOf(s.bothBeen.size, FriendProfiles.bothCount(friend) ?: 0)
-    Column(verticalArrangement = Arrangement.spacedBy(Theme.inside.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { SectionHeader(L("You've both been")) }
-            if (total > 3) Box(Modifier.heightIn(min = 44.dp).pressable(feel = null) { pages.push(BothBeenPage(friend, s.bothBeen)) }, Alignment.Center) { Text(L("See all %lld", total), style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.link) }
-        }
-        Column(Modifier.fillMaxWidth().emberSurface()) { s.bothBeen.take(3).forEachIndexed { i, b -> if (i > 0) Hairline(Modifier.padding(start = 16.dp)); BothBeenRow(friend, b) } }
-    }
-}
-
-/** One place you've both been: both verdicts, and how often when it's more than once. */
+/** One place you've both been: whose verdict is which, each beside its mark, and how often when it's more than once. */
 @Composable
 private fun BothBeenRow(friend: Friend, both: FriendProfile.Both) {
-    val pages = LocalPages.current
-    fun part(who: String, v: Int?, n: Int?): String? { val r = v?.let { x -> Rating.entries.firstOrNull { it.raw == x } } ?: return null; return "$who: ${r.word}" + if ((n ?: 0) > 1) " ×$n" else "" }
-    val line = listOfNotNull(part(L("You"), both.mine, both.myVisits), part(FirstName.of(friend.name), both.theirs, both.theirVisits)).joinToString(", ")
-    val place = remember(both) { both.place.place }
-    Row(Modifier.fillMaxWidth().rowPress { pages.push(Route.Place(place)) }.padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        PlaceThumb(place, Modifier.size(44.dp), side = 44.dp, cornerRadius = 12f)
-        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(place.name, style = Typo.headline, color = Theme.ink, maxLines = 4); Text(line, style = Typo.secondary, color = Ember.ink2) }
+    val pages = LocalPages.current; val place = remember(both) { both.place.place }
+    @Composable fun verdict(who: String, v: Int?, n: Int?) { val r = v?.let { x -> Rating.entries.firstOrNull { it.raw == x } } ?: return
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { RatingMark(r, 18.dp); Text("$who: ${r.word}" + if ((n ?: 0) > 1) " ×$n" else "", style = Typo.subheadline, color = Ember.ink2) } }
+    Row(Modifier.fillMaxWidth().rowPress { pages.push(Route.Place(place)) }.padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        PlaceThumb(place, Modifier.size(56.dp), side = 56.dp, cornerRadius = 16f)
+        Column(Modifier.weight(1f).words(), Arrangement.spacedBy(4.dp)) { Text(place.name, style = Typo.headline, color = Theme.ink); verdict(L("You"), both.mine, both.myVisits); verdict(FirstName.of(friend.name), both.theirs, both.theirVisits) }
         EmberChevron()
     }
 }
@@ -302,19 +297,24 @@ private fun BothBeenRow(friend: Friend, both: FriendProfile.Both) {
 fun BothBeenList(friend: Friend, rows: List<FriendProfile.Both>) {
     var query by rememberSaveable { mutableStateOf("") }; val q = query.trim()
     val shown = if (q.isEmpty()) rows else rows.filter { b -> listOf(b.place.name, b.place.area, b.place.city, b.place.cuisine).any { it?.contains(q, true) == true } }
-    ListPage(L("You've both been"), side = 16.dp, top = 16.dp, hidesTabBar = false, under = { SearchField(query, { query = it }, L("Search places"), Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) }) {
+    ListPage(L("You've both been"), top = 12.dp, hidesTabBar = false, under = { SearchField(query, { query = it }, L("Search places"), Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) }) {
         // Words or rows, never an empty card with the words under it.
         if (shown.isEmpty()) item { Text(L("No matches."), Modifier.fillMaxWidth().padding(top = 32.dp), style = Typo.secondary, color = Ember.ink2, textAlign = TextAlign.Center) }
-        else item { Column(Modifier.fillMaxWidth().emberSurface()) { shown.forEachIndexed { i, b -> if (i > 0) Hairline(Modifier.padding(start = 16.dp)); BothBeenRow(friend, b) } } }
+        else itemsIndexed(shown) { i, b -> Lined(above = i > 0) { BothBeenRow(friend, b) } }
     }
 }
 
 // MARK: Taste match
 
-/** A short chili band: both of you, the match counting up, a named verdict and a share button. */
+/**
+ * Why you match, straight on the page: the number, what it counts, the places you both love, where you disagree, and at most two things the
+ * count shows about the two of you. Under three places in common, the ones there are and how many it takes. `both`: loved first.
+ */
 @Composable
-fun TasteMatchHero(friend: Friend, taste: FriendProfile.Taste, onShare: () -> Unit) {
-    val a = if (taste.shared >= TasteMatch.threshold) taste.agreement else null
+fun TasteMatchPart(friend: Friend, taste: FriendProfile.Taste, both: List<FriendProfile.Both>, modifier: Modifier = Modifier, onShare: () -> Unit) {
+    // The number and the lines under it always count the same places, or the lines stay away.
+    val rated = remember(both, taste.shared) { both.filter { it.mine != null && it.theirs != null }.let { if (it.size == taste.shared) it else emptyList() } }
+    val a = taste.agreement.takeIf { taste.shared >= TasteMatch.threshold }; val them = FirstName.of(friend.name); val pages = LocalPages.current
     val still = LocalReduceMotion.current; val feel = rememberFeel()
     var shown by remember(friend.id) { mutableIntStateOf(if (still || TasteMatch.hasCounted(friend.id)) a ?: 0 else 0) }
     LaunchedEffect(a) {
@@ -324,32 +324,62 @@ fun TasteMatchHero(friend: Friend, taste: FriendProfile.Taste, onShare: () -> Un
         try { for (i in 1..40) { delay(28); val t = i / 40.0; shown = Math.round(a * (1 - Math.pow(1 - t, 3.0))).toInt() } } finally { shown = a }
         feel(Feel.Medium)
     }
-    val cream = Ember.cream
-    val faces: @Composable () -> Unit = { OverlapRow(12.dp) { Box(Modifier.ringed(cream)) { MyFace(38.dp) }; Box(Modifier.ringed(cream)) { Avatar(friend, 38.dp) } } }
-    Column(Modifier.fillMaxWidth().background(Color(0xFFB3202F), corner(Theme.radius)).padding(16.dp), Arrangement.spacedBy(12.dp)) {
-        if (a == null) Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            faces()
-            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                Text(L("Taste match"), style = Typo.headline, color = cream)
-                Text(L("%lld more places in common unlocks it", maxOf(1, TasteMatch.threshold - taste.shared)), style = Typo.subheadline, color = Color.White.copy(alpha = 0.82f))
-            }
-        } else {
-            val v = TasteMatch.verdict(a)
+    if (a == null) { Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        Text(L("You and %@", them), Modifier.semantics { heading() }, style = TypoStep.Section.style, color = Ember.ink)
+        if (taste.shared == 0) Text(L("No places in common yet."), style = Typo.body, color = Ember.ink)
+        if (rated.isNotEmpty()) Column { rated.forEachIndexed { i, b -> Lined(below = i < rated.size - 1) { BothBeenRow(friend, b) } } }
+        Text(L("After %lld places in common, you see how alike your taste is.", TasteMatch.threshold), style = Typo.subheadline, color = Ember.ink2)
+    }; return }
+    val v = TasteMatch.verdict(a)
+    val t = remember(rated) { TasteTalk(rated.map { TasteTalk.Row(it.place.name, it.place.experience.raw, it.mine ?: 0, it.theirs ?: 0, it.myVisits ?: 1, it.theirVisits ?: 1) }) }
+    val loved = t.loved.take(4); val apart = t.apart.take(3)
+    @Composable fun title(s: String) = Text(s, Modifier.semantics { heading() }, style = TypoStep.Group.style, color = Ember.ink)
+    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                faces()
-                Text(L("You and %@", FirstName.of(friend.name)), Modifier.weight(1f), style = Typo.headline, color = cream, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                SameInBothModes { IconCircle("square.and.arrow.up", L("Share your match"), size = 38.dp) { onShare() } }
+                Text(L("You and %@", them), Modifier.weight(1f).semantics { heading() }, style = TypoStep.Section.style, color = Ember.ink)
+                IconCircle("square.and.arrow.up", L("Share your match"), size = 44.dp) { onShare() }
             }
             Row(Modifier.clearAndSetSemantics { contentDescription = L("Taste match %lld percent. %@. From %lld places you've both been", a, v.name, taste.shared) }, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 // The final width holds the space, so the line doesn't jump while it counts.
-                Box { Text("$a%", Modifier.alpha(0f), style = TypoStep.Hero.style, maxLines = 1); Text("$shown%", style = TypoStep.Hero.style, color = cream, maxLines = 1) }
+                val d = LocalDensity.current; val big = TypoStep.Poster.style.copy(fontFeatureSettings = "tnum")
+                CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, 1.1f))) { Box { Text("$a%", Modifier.alpha(0f), style = big, maxLines = 1, softWrap = false); Text("$shown%", style = big, color = Ember.ember, maxLines = 1, softWrap = false) } }
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                    Text(v.name, style = TypoStep.Group.style, color = cream)
-                    Text(L("Taste match, from %lld places you've both been", taste.shared), style = Typo.secondary, color = Color.White.copy(alpha = 0.78f))
+                    Text(v.name, style = TypoStep.Group.style, color = Ember.ink)
+                    Text(if (rated.isEmpty()) L("Taste match, from %lld places you've both been", taste.shared) else if (t.same == taste.shared) L("Same verdict at all %lld places you've both been", taste.shared) else L("Same verdict at %lld of the %lld places you've both been", t.same, taste.shared),
+                        style = Typo.subheadline, color = Ember.ink2)
                 }
             }
         }
+        if (loved.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { title(if (t.bothObsessed) L("You both love") else L("You'd both go back to"))
+            Pairs(loved) { i, tall, m -> val p = remember(rated[i]) { rated[i].place.place }
+                com.adityavaidya.chili.app.passport.SpotTile(p, m.pressable { pages.push(Route.Place(p)) }, line = rated[i].place.city?.let(::locCity), height = maxOf(180.dp, tall), step = TypoStep.Group) } }
+        if (apart.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { title(L("Where you disagree"))
+            Column { apart.forEach { i -> key(i) { Lined(below = i != apart.last()) { BothBeenRow(friend, rated[i]) } } } } }
+        t.lines.forEach { l -> val (big, small) = tasteWords(l, them)
+            Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) { Text(big, style = TypoStep.Group.style, color = Ember.ink); Text(small, style = Typo.subheadline, color = Ember.ink2) } }
+        if (rated.size > loved.size + apart.size) TextLink(L("All %lld places you've both been", rated.size)) { pages.push(BothBeenPage(friend, rated)) }
     }
+}
+
+private fun tasteWords(l: TasteTalk.Line, them: String): Pair<String, String> = when (l) {
+    is TasteTalk.Line.Harder -> (if (l.me) L("You're harder to please") else L("%@ is harder to please", them)) to
+        (if (l.times == l.of) (if (l.me) L("Every time your verdicts differ, yours is the lower one.") else L("Every time your verdicts differ, %@'s is the lower one.", them))
+        else if (l.me) L("Your verdict is the lower one at %lld of the %lld places where they differ.", l.times, l.of) else L("%@'s verdict is the lower one at %lld of the %lld places where they differ.", them, l.times, l.of))
+    is TasteTalk.Line.Kinds -> { val a = Experience.of(l.best); val b = Experience.of(l.worst)
+        when (a) { Experience.Restaurant -> L("You agree most on restaurants"); Experience.Coffee -> L("You agree most on cafés"); Experience.Bar -> L("You agree most on bars") } to
+            L("%@: same verdict at %lld of %lld. %@: %lld of %lld.", a.title, l.same, l.of, b.title, l.worstSame, l.worstOf) }
+    is TasteTalk.Line.Regular -> L("%@ goes to %@ a lot", them, l.name) to L("%lld visits to your %lld.", l.theirs, l.mine)
+}
+
+/** Two by two, each pair as tall as the taller one, and one left over takes the whole width. One above the other at the largest text sizes. */
+@Composable
+private fun <T> Pairs(items: List<T>, tile: @Composable (T, tall: Dp, Modifier) -> Unit) {
+    val d = LocalDensity.current; val across = if (d.fontScale >= 1.6f) 1 else 2
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { items.chunked(across).forEach { two -> key(two.first()) {
+        var tall by remember(two) { mutableIntStateOf(0) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { two.forEach { i -> key(i) { tile(i, with(d) { tall.toDp() }, Modifier.weight(1f).onSizeChanged { if (it.height > tall) tall = it.height }) } } }
+    } } }
 }
 
 /** The story card: 9:16, ember, initials only (never a photo of a person). */

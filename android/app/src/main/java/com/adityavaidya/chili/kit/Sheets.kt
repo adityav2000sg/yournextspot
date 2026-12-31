@@ -285,7 +285,7 @@ val systemRed: Color @Composable get() = if (LocalDark.current) Color(0xFFFF4245
 
 // MARK: - Menus
 
-class MenuItem(val title: String, val icon: String? = null, val destructive: Boolean = false, val checked: Boolean = false, val action: () -> Unit)
+class MenuItem(val title: String, val icon: String? = null, val destructive: Boolean = false, val checked: Boolean = false, /** A menu of its own: a tap opens these in its place. */ val more: List<MenuItem> = emptyList(), val action: () -> Unit = {})
 
 /** `.contextMenu`: hold the content for its menu. A tap still does what the content does. `top`: something over its rows (the marks on a message). */
 @Composable
@@ -332,18 +332,20 @@ fun TapMenu(items: List<MenuItem>, label: String, modifier: Modifier = Modifier,
 fun MenuCard(open: Boolean, close: () -> Unit, items: List<MenuItem>, top: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null) {
     DropdownMenu(open, close, shape = corner(26f), containerColor = Ember.solidGlass, tonalElevation = 0.dp, shadowElevation = 12.dp) {
         top?.invoke(this, close)
-        for (m in items) {
+        var inside by remember(open) { mutableStateOf<MenuItem?>(null) }
+        for (m in inside?.more ?: items) androidx.compose.runtime.key(m.title) {
             val press = rememberPress()
             val pressed by press.collectIsPressedAsState()
             val c = if (m.destructive) systemRed else Ember.ink
             Row(
                 Modifier.widthIn(min = 220.dp, max = 300.dp).background(if (pressed) Ember.press else Color.Transparent)
-                    .clickable(press, null, role = Role.Button) { close(); m.action() }.padding(horizontal = 20.dp, vertical = 11.dp),
+                    .clickable(press, null, role = Role.Button) { if (m.more.isNotEmpty()) inside = m else { close(); m.action() } }.padding(horizontal = 20.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (m.icon != null) Icon(sf(m.icon), null, tint = c, modifier = Modifier.size(20.dp))
                 Text(m.title, style = Typo.body, color = c, modifier = Modifier.weight(1f))
                 if (m.checked) Icon(sf("checkmark"), null, tint = c, modifier = Modifier.size(18.dp))
+                else if (m.more.isNotEmpty()) Icon(sf("chevron.right"), null, tint = Ember.ink3, modifier = Modifier.size(16.dp))
             }
         }
     }

@@ -131,7 +131,7 @@ fun CompactVisitRow(v: FriendVisit) {
     val s = (System.currentTimeMillis() - v.createdAt.toEpochMilli()) / 1000
     val short = when { v.month != null -> v.`when`; s < 60 -> L("Now"); s < 3600 -> L("%lldm", (s / 60).toInt()); s < 86400 -> L("%lldh", (s / 3600).toInt()); else -> v.`when` }
     val line = if (v.withYou == true) L("%@, with you", v.rating.word) else listOf(v.rating.word, v.place.city.ifEmpty { v.place.area }).filter { it.isNotEmpty() }.joinToString(", ")
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         PlaceThumb(v.place, Modifier.size(56.dp), side = 56.dp, cornerRadius = 16f)
         Column(Modifier.weight(1f).words(), Arrangement.spacedBy(4.dp)) {
             Text(v.place.name, style = Typo.headline, color = Ember.ink)
@@ -196,6 +196,9 @@ fun FriendFeedView() {
         } catch (e: CancellationException) { throw e } catch (_: Exception) { failed = true } finally { loading = false }
     }
     LaunchedEffect(Unit) { if (cursor == null) more() }
+    // Somebody left or joined your friends while this is open: the server knows who's in it now.
+    val circle = Store.friends.map { it.id }.toSet(); val first = remember { mutableStateOf(circle) }
+    LaunchedEffect(circle) { if (first.value != circle) { first.value = circle; if (Follows.on) more(fresh = true) } }
     ListPage(if (Follows.on) L("People you follow") else L("From your friends"), refresh = { Store.pullFriends(); if (Follows.on) more(fresh = true) }) {
         itemsIndexed(rows, key = { _, v -> v.id }) { i, v ->
             val been = Store.visited(v.place); val on = v.place in Store.wantToGo; val name = FirstName.of(v.friend.name)

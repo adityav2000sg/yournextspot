@@ -36,12 +36,12 @@ import androidx.compose.ui.layout.onSizeChanged
 /** One person's verdict on a shared visit. `isIn`: they've rated it, and you'll see it once you have. */
 class TableTake(val friend: Friend, val name: String, val rating: Rating?, val isMe: Boolean = false, val isIn: Boolean = false) {
     companion object {
-        /** "You both said Would go back." / "Split decision." Nothing until you and somebody else have rated. */
+        /** "You both said Would go back." / "You rated it differently." Nothing until you and somebody else have rated. */
         fun agreement(all: List<TableTake>): String? {
             val rated = all.mapNotNull { it.rating }; val first = rated.firstOrNull() ?: return null
             if (rated.size < 2 || all.none { it.isMe && it.rating != null }) return null
             if (rated.all { it == first }) return if (rated.size == 2) L("You both said %@.", first.word) else L("You all said %@.", first.word)
-            return L("Split decision.")
+            return L("You rated it differently.")
         }
     }
 }

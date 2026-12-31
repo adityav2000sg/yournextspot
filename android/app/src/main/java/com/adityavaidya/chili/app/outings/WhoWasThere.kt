@@ -58,13 +58,13 @@ object WhoNames {
     }
 }
 
-/** `onChange`: the names, and the Chili friends among them by id so they can be tagged. Names typed or from Contacts stay names. */
+/** `invite`: makes a link to this visit for anyone here who isn't a friend yet; null when there are no links from here (a visit that's just yours). `onVisit`: already on the shared visit, so there's nobody to invite. `onChange`: the names, and the Chili friends among them by id so they can be tagged. Names typed or from Contacts stay names. */
 @Composable
-fun WhoWasThereSheet(show: Boolean, onDismiss: () -> Unit, selected: List<String>, friendIds: List<String> = emptyList(), onChange: (names: List<String>, ids: List<String>) -> Unit) =
-    Sheet(show, onDismiss) { WhoWasThere(selected, friendIds, onChange) }
+fun WhoWasThereSheet(show: Boolean, onDismiss: () -> Unit, selected: List<String>, friendIds: List<String> = emptyList(), invite: GuestInvite? = null, onVisit: (String) -> Boolean = { false }, onChange: (names: List<String>, ids: List<String>) -> Unit) =
+    Sheet(show, onDismiss) { WhoWasThere(selected, friendIds, invite, onVisit, onChange) }
 
 @Composable
-private fun ColumnScope.WhoWasThere(selected: List<String>, ids: List<String>, onChange: (List<String>, List<String>) -> Unit) {
+private fun ColumnScope.WhoWasThere(selected: List<String>, ids: List<String>, invite: GuestInvite?, onIt: (String) -> Boolean, onChange: (List<String>, List<String>) -> Unit) {
     val c = LocalContext.current; val scope = rememberCoroutineScope(); val feel = rememberFeel()
     var query by remember { mutableStateOf("") }; var contacts by remember { mutableStateOf(listOf<Contact>()) }
     var allowed by remember { mutableStateOf(PhoneContacts.allowed(c)) }
@@ -146,6 +146,13 @@ private fun ColumnScope.WhoWasThere(selected: List<String>, ids: List<String>, o
             Row(Modifier.pressable { onChange(selected - n, friends.firstOrNull { it.name == n }?.let { ids - it.id } ?: ids) }.glass(Capsule, shadow = false).padding(horizontal = 12.dp, vertical = 8.dp).clearAndSetSemantics { contentDescription = L("Remove %@", n) }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                 Text(n, style = Typo.subheadline.copy(fontWeight = FontWeight.Medium), color = Ember.link); Icon(sf("xmark"), null, Modifier.size(14.dp), tint = Ember.link) }
         } } }
+        // Picked, but not a friend: the ones a link is for.
+        val strangers = if (invite == null) emptyList() else Store.guestNames(selected, ids).filter { !onIt(it) }
+        if (invite != null && strangers.isNotEmpty()) {
+            item(key = "links") { head(L("Not in your friends yet")) }
+            itemsIndexed(strangers, key = { _, n -> "g$n" }) { i, n -> GuestSendRow(n, invite, i == 0, i == strangers.size - 1) }
+            item(key = "linksfoot") { Text(L("The link adds them to this visit."), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = Typo.footnote, color = Ember.ink2) }
+        }
         if (typed != null) item(key = "typed") {
             // A friend's first name adds that friend, and says so.
             val name = Store.friend(typed)?.name ?: typed
@@ -169,5 +176,25 @@ private fun ColumnScope.WhoWasThere(selected: List<String>, ids: List<String>, o
             if (!asked) { link("magnifyingglass", L("Search your contacts here")) { askContacts.launch(PhoneContacts.permission) }; Text(L("Names stay on your phone. The visit keeps the first name, and an initial if it needs one."), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = Typo.footnote, color = Ember.ink2) }
             else link("person.crop.circle.badge.plus", L("Choose from Contacts")) { runCatching { pickOne.launch(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)) } }
         } }
+    }
+}
+
+/** Somebody who isn't in your friends yet, with their link one tap away. */
+@Composable
+private fun GuestSendRow(name: String, invite: GuestInvite, first: Boolean, last: Boolean) {
+    var busy by remember { mutableStateOf(false) }; val c = LocalContext.current; val r = Corner.small.dp
+    fun send() {
+        if (busy) return
+        busy = true
+        Store.scope.launch { val l = OutingStore.guestLink(invite.visitID, name, invite.place); busy = false
+            if (l.error != null) { Store.fail(l.error); return@launch }
+            invite.onMade(name); Leave.share(c, l.text ?: l.url ?: "", L("Add your rating on Chili")) }
+    }
+    Column(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(if (first) r else 0.dp, if (first) r else 0.dp, if (last) r else 0.dp, if (last) r else 0.dp)).background(Theme.card)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            GuestFace(name); Text(name, Modifier.weight(1f), style = Typo.headline, color = Ember.ink)
+            CreamButton(L("Send link"), Modifier.semantics { contentDescription = L("Send %@ a link", name) }, icon = "paperplane.fill", height = 44.dp, enabled = !busy) { send() }
+        }
+        if (!last) Hairline(Modifier.padding(start = 16.dp))
     }
 }

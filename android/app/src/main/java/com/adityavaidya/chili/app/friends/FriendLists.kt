@@ -215,6 +215,7 @@ fun RequestRow(friend: Friend, onAccepted: (Friend) -> Unit) {
 @Composable
 fun RequestsCard(modifier: Modifier = Modifier, onAccepted: (Friend) -> Unit) {
     val pages = LocalPages.current
+    androidx.compose.runtime.DisposableEffect(Unit) { Follows.opened("card"); onDispose { Follows.left("card") } }
     // Asking to follow you, then asking to be friends (an older app, or before you chose an account).
     val asks = Follows.asking.take(2); val friends = Store.incoming.take(2 - asks.size)
     val n = Store.incoming.size + Follows.asking.size; val waiting = Store.incoming.size + Follows.waiting.size; val all = n > 2 || Store.outgoing.isNotEmpty()
@@ -265,6 +266,7 @@ fun RequestsView() {
     var adding by remember { mutableStateOf(false) }
     val accepted: (Friend) -> Unit = { pages.push(Route.Person(it)) }
     LaunchedEffect(Unit) { Store.pullFriends() }
+    androidx.compose.runtime.DisposableEffect(Unit) { Follows.opened("page"); onDispose { Follows.left("page") } }
     val asking = Follows.asking; val incoming = Store.incoming; val outgoing = Store.outgoing
     ListPage(L("Requests"), hidesTabBar = false, refresh = { Store.pullFriends() }, top = 12.dp) {
         if (asking.isNotEmpty()) {
@@ -273,7 +275,7 @@ fun RequestsView() {
         }
         if (asking.isEmpty() || incoming.isNotEmpty()) {
             item { EmberTitle(if (Follows.on && incoming.isEmpty()) L("Want to follow you") else L("Want to be friends"), Modifier.padding(top = if (asking.isEmpty()) 0.dp else 32.dp, bottom = 4.dp), incoming.size.takeIf { it > 0 }?.toString()) }
-            if (incoming.isEmpty()) item { Text(L("Nobody's waiting on you."), Modifier.padding(top = 8.dp), style = Typo.body, color = Ember.ink2) }
+            if (incoming.isEmpty()) item { Text(L("You have no requests."), Modifier.padding(top = 8.dp), style = Typo.body, color = Ember.ink2) }
             itemsIndexed(incoming, key = { _, f -> "i" + f.id }) { i, f -> Lined(above = i > 0) { RequestRow(f, accepted) } }
         }
         if (outgoing.isNotEmpty()) {

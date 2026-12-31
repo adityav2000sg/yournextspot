@@ -265,15 +265,15 @@ object ChatBills {
 @Composable
 fun ChatTabLine(friend: Friend) {
     val key = "u:" + friend.id; val p = TabStore.person(key); val t = p?.totals?.firstOrNull(); val first = FirstName.of(friend.name)
-    var ask by remember { mutableStateOf<String?>(null) }; var showing by remember { mutableStateOf(false) }
+    var ask by remember { mutableStateOf<com.adityavaidya.chili.app.pro.ProAsk?>(null) }; var showing by remember { mutableStateOf(false) }
     if (p != null && t != null) Column(Modifier.background(Theme.ground)) {
-        Row(Modifier.fillMaxWidth().rowPress { if (TabStore.opens(key)) showing = true else ask = "tab" }.heightIn(min = 44.dp).padding(horizontal = Theme.margin.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().rowPress { if (TabStore.opens(key)) showing = true else ask = com.adityavaidya.chili.app.pro.ProAsk.tab(TabStore.freeName) }.heightIn(min = 44.dp).padding(horizontal = Theme.margin.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Text(if (p.totals.size > 1) L("Your tab with %@", first) else if (t.amount > 0) L("%@ owes you %@", first, t.words) else L("You owe %@ %@", first, t.words), Modifier.weight(1f), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink)
             EmberChevron()
         }
         Hairline()
     }
-    com.adityavaidya.chili.app.money.ProFor(ask) { ask = null; if (TabStore.opens(key)) showing = true }
+    com.adityavaidya.chili.app.pro.ProAsking(ask, { ask = null }) { showing = true }
     Sheet(showing, { showing = false }) { SheetPages { com.adityavaidya.chili.app.money.TabPersonView(key) { SheetBar(TabStore.person(key)?.first ?: first, close = { showing = false }) } } }
 }
 
@@ -310,7 +310,7 @@ private fun BillPlate(title: String, line: String, content: @Composable () -> Un
 
 /** Opens your visit to put the bill on it, then looks again: the visit saves on its own, and the sums follow it. */
 private fun addBill(v: Visit, id: String) {
-    PlaceDoors.edit(v)
+    com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(v.place, editing = v, splitting = true))
     Store.scope.launch { delay(2500); while (com.adityavaidya.chili.kit.SomethingOpen.now) delay(500); for (n in 0 until 3) { delay(2000); OutingStore.get(id); TabStore.load(); if (OutingStore.byId[id]?.bill != null) return@launch } }
 }
 

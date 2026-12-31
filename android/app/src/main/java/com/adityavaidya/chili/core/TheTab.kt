@@ -167,6 +167,4 @@ object ProGate {
     /** FreeRules.canScan and scanned(): one receipt is free, then it's Pro's. */
     var canScan: () -> Boolean = { true }
     var scanned: () -> Unit = {}
-    /** The way on without Pro, offered under the plans while they're open ("type it in"). */
-    var other: (() -> Unit)? = null
 }

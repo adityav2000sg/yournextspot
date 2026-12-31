@@ -427,7 +427,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
         }
     }
 
-    WhoWasThereSheet(picking, { picking = false }, f.with, f.withIds) { names, ids ->
+    WhoWasThereSheet(picking, { picking = false }, f.with, f.withIds, f.guestInvite, { n -> members(f).any { it.answers(n) } }) { names, ids ->
         f.with = stays(f, names)
         val keep = hasItToo(f)
         f.withIds = ids + f.withIds.filter { it in keep && it !in ids }

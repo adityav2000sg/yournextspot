@@ -395,6 +395,8 @@ struct YearGoalSheet: View {
     /// How many you found the year before.
     private let found: Int
     @State private var typed: String
+    /// The number that was there when you tapped it, back if you type nothing.
+    @State private var was = ""
     @State private var tall: CGFloat = 360
     @FocusState private var typing: Bool
 
@@ -428,13 +430,18 @@ struct YearGoalSheet: View {
                     VStack(spacing: 8) {
                         HStack(spacing: 12) {
                             nudge("minus", String(localized: "One fewer"), -1)
-                            TextField("Your number", text: $typed)
+                            TextField("Your number", text: $typed, prompt: Text(verbatim: was))
+                                .accessibilityLabel("Your number")
                                 .typo(.poster).monospacedDigit().foregroundStyle(Ember.ember).tint(Ember.ember)
                                 .multilineTextAlignment(.center).keyboardType(.numberPad).focused($typing)
                                 .minimumScaleFactor(0.5).frame(maxWidth: .infinity)
                                 .onChange(of: typed) { _, t in
                                     let digits = String(t.figures.filter(\.isNumber).prefix(3))
                                     if digits != t { typed = digits }
+                                }
+                                // Tapping it starts afresh: the cursor lands between two digits otherwise, and 12 became 512.
+                                .onChange(of: typing) { _, on in
+                                    if on { was = typed; typed = "" } else if typed.isEmpty { typed = was }
                                 }
                             nudge("plus", String(localized: "One more"), 1)
                         }
@@ -478,7 +485,7 @@ struct YearGoalSheet: View {
     }
 
     private func nudge(_ icon: String, _ label: String, _ by: Int) -> some View {
-        let next = (Int(typed) ?? 0) + by
+        let next = (Int(typed.isEmpty ? was : typed) ?? 0) + by
         return Button { typing = false; typed = "\(next)" } label: {
             Image(systemName: icon).scaledFont(20, .semibold, cap: 1.3).foregroundStyle(Ember.ink)
                 .frame(width: 52, height: 52).quiet(Circle()).contentShape(Circle())

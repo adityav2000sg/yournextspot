@@ -146,6 +146,18 @@ final class MenuUITests: XCTestCase {
         }
     }
 
+    /// Lately, Your lists: a tile with no photo is a plain card with dark words, light and dark, never a colour.
+    func testTilesWithoutPhotos() {
+        for (look, mode) in [("light", "1"), ("dark", "2")] {
+            app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-tab", "home", "-appearance", mode]
+            app.launch()
+            find(app.staticTexts["Every visit, day by day"].firstMatch.exists ? app.staticTexts["Every visit, day by day"].firstMatch : has("Every visit, day by day"), "Every visit")
+            sleep(1); shot("tiles-\(look)-lately")
+            for _ in 0..<3 { down() }
+            shot("tiles-\(look)-lists"); down(); down(); shot("tiles-\(look)-lists-2")
+        }
+    }
+
     func testOneAndManyPhotos() {
         launch(["-heroPhotos", "1"])
         XCTAssertTrue(app.staticTexts["Bar Cicheti"].firstMatch.waitForExistence(timeout: 15)); sleep(1); shot("one")

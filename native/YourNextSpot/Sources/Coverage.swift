@@ -72,6 +72,12 @@ final class Whereabouts: ObservableObject {
     /// Switch Home to the city of yours you're in: the one whose spot is nearest you, within 50 km.
     /// Nothing that close: Home shows the nearest city you have spots in, and says so.
     func update(store: Store) async {
+        #if DEBUG
+        // Tests: `-hereAt 1.3048,103.8318` stands there, on the demo's spots.
+        if AppConfig.demo, let v = Launch.value("-hereAt")?.split(separator: ",").compactMap({ Double($0) }), v.count == 2 {
+            here = .init(latitude: v[0], longitude: v[1]); nearby = true; return
+        }
+        #endif
         guard !AppConfig.demo, let c = await Here.shared.coordinate(ask: false) else { return }
         here = c
         let me = CLLocation(latitude: c.latitude, longitude: c.longitude)

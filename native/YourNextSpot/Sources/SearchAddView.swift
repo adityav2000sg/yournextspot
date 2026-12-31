@@ -634,6 +634,8 @@ extension Place {
         }
         if country.uppercased() == "IN", words.count == 2, ["sector", "phase", "block"].contains(words[0].lowercased()),
            words[1].first?.isNumber == true { return s }
+        // Budapest's are said by their number: "District VII".
+        if country.uppercased() == "HU", words.count == 2, words[0] == "District" { return s }
         guard words.contains(where: isName) else { return nil }
         // "Al Barsha 1" is Al Barsha; "DLF Phase 2" stays as it is.
         if words.count >= 2, let last = words.last, last.allSatisfy(\.isNumber), isName(words[words.count - 2]) {
@@ -650,6 +652,8 @@ extension Place {
         let country = pm.isoCountryCode ?? ""
         let skip = Set([pm.locality, name].compactMap { $0?.lowercased() })
         if let t = town(pm) { return t }
+        // The spot's city says "Fitzroy" by itself. A street or a ward for an area would only hide that.
+        if Precinct.isSuburb(pm.locality, country: country) { return "" }
         let options: [String?] = [pm.subLocality] + (pm.areasOfInterest ?? []).map { Optional($0) } + [pm.thoroughfare, pm.subAdministrativeArea]
         for o in options {
             if let a = cleanArea(o, country: country, at: pm.location?.coordinate), !skip.contains(a.lowercased()) { return a }
@@ -803,7 +807,7 @@ struct PlaceResultRow: View {
         let street = [pm?.subThoroughfare, pm?.thoroughfare].compactMap { $0 }.joined(separator: " ")
         // The area people say ("Dempsey", not Apple's "Tanglin"), then the street so the right outlet is clear.
         let area = (pm.flatMap { Precinct.name(at: $0.coordinate, street: $0.thoroughfare) }) ?? place.areaName ?? place.area
-        let bits = street.isEmpty ? [area.isEmpty ? nil : area, place.city] : [area.isEmpty ? nil : area, street]
+        let bits = street.isEmpty ? [area.isEmpty ? nil : area, place.city] : [area.isEmpty ? place.city : area, street]
         var seen = Set<String>()
         return bits.compactMap { $0 }.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: ", ")
     }

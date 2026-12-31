@@ -216,12 +216,14 @@ struct MapTitle: View {
         if let n = named.name {
             // All of it, a step smaller, or the place alone: never cut off.
             ViewThatFits(in: .horizontal) {
-                edged(Text(n.said).typo(step)).fixedSize()
-                edged(Text(n.said).typo(.group)).fixedSize()
-                edged(Text(n.title).typo(step)).fixedSize()
-                edged(Text(n.title).typo(.group).minimumScaleFactor(0.8))
+                Text(n.said).typo(step).fixedSize()
+                Text(n.said).typo(.group).fixedSize()
+                Text(n.title).typo(step).fixedSize()
+                Text(n.title).typo(.group).minimumScaleFactor(0.8)
             }
             .lineLimit(1)
+            // Only the words, in the clock's own ink: no edge and no glow round them.
+            .foregroundStyle(Ember.ink)
             .contentTransition(.opacity).animation(Weight.fade, value: n)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(n.said).accessibilityAddTraits([.isHeader, .isStaticText]).accessibilityIdentifier(id)
@@ -229,14 +231,6 @@ struct MapTitle: View {
         } else {
             // Not known yet: the line keeps its place, so nothing moves when it is.
             Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
-        }
-    }
-    /// The words over eight copies of themselves in the map's colour, each a point out: an edge, with nothing soft in it.
-    private func edged(_ t: some View) -> some View {
-        t.foregroundStyle(Ember.ink).background {
-            ForEach(0..<8, id: \.self) { i in
-                t.foregroundStyle(Ember.mapEdge).offset(x: cos(Double(i) * .pi / 4), y: sin(Double(i) * .pi / 4))
-            }
         }
     }
 }

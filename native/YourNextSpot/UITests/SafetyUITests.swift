@@ -17,12 +17,12 @@ final class SafetyUITests: XCTestCase {
         app = XCUIApplication()
     }
 
-    /// "I already have an account" shows the buttons to a 13 to 15 year old, who may have one. With none, nothing is made.
+    /// "Sign in" on the first screen shows the buttons to a 13 to 15 year old, who may have one. With none, nothing is made.
     func testSayingYouHaveAnAccountDoesntMakeOne() {
         let name = "Kit " + tag
         let start = ["-freshStart", "-localSignIn", name, "-api", Self.api, "-whatsnew.seen", "9", "-age.hadAccount", "NO"]
         app.launchArguments = start + ["-ageBand", "from13"]; app.launch()
-        app.buttons["I already have an account"].tapWhenReady(20)
+        app.buttons["Sign in"].tapWhenReady(20)
         app.buttons["Continue with Google"].tapWhenReady()
         XCTAssertTrue(app.staticTexts.matching(Self.too).firstMatch.waitForExistence(timeout: 12), "Nothing says why")
         shot("1 no new account")
@@ -33,7 +33,7 @@ final class SafetyUITests: XCTestCase {
         XCTAssertEqual(r.0, 403, "The server had made one: \(r.1 ?? "")")
         XCTAssertEqual(raw("POST", "/auth/dev", nil, ["name": name]).0, 200)
         app.launchArguments = start + ["-ageBand", "from13"]; app.launch()
-        app.buttons["I already have an account"].tapWhenReady(20)
+        app.buttons["Sign in"].tapWhenReady(20)
         app.buttons["Continue with Google"].tapWhenReady()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 25), "Locked out of their own account")
         XCTAssertFalse(app.staticTexts.matching(Self.too).firstMatch.exists)

@@ -162,7 +162,7 @@ fun FriendVisitView(visit: FriendVisit, inSheet: Boolean = false) {
                 if (d == null && !failed) Box(Modifier.height(56.dp)) { PlaceholderLines(3) }
                 if (words.isNotEmpty()) Flow { words.forEach { Text(loc(it), Modifier.quiet(Capsule).padding(horizontal = 12.dp, vertical = 8.dp), style = Typo.subheadline.copy(fontWeight = FontWeight.Medium), color = Ember.ink) } }
                 val ordered = d?.ordered?.trim() ?: ""
-                if (dishes.isNotEmpty()) VisitDishes(dishes, L("What %@ had", name))
+                if ("dishes" in Trial.off) {} else if (dishes.isNotEmpty()) VisitDishes(dishes, L("What %@ had", name))
                 else if (ordered.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(L("What %@ had", name), style = Typo.headline, color = Ember.ink); Text(ordered, Modifier.fillMaxWidth().emberSurface(corner(Corner.tile)).padding(16.dp), style = Typo.body, color = Ember.ink) }
                 if (note.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Together, whose words they are isn't obvious any more.
@@ -180,7 +180,7 @@ fun FriendVisitView(visit: FriendVisit, inSheet: Boolean = false) {
                 if (together && outing?.bill != null) OutingBillCard(outing)
                 if (failed) LoadFailedRow(title = L("Couldn't load the rest of %@'s visit.", name)) { load() }
                 // Chilis and the conversation: one card, the box at the bottom of it.
-                VisitConversation(visit.id, social, Modifier.onGloballyPositioned { talk = it.positionInRoot().y.toInt() })
+                if ("talk" !in Trial.off) VisitConversation(visit.id, social, Modifier.onGloballyPositioned { talk = it.positionInRoot().y.toInt() })
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Their take sold you: one tap puts the place on your Hit list.
                     if (!Store.visited(visit.place)) { val on = visit.place in Store.wantToGo; CreamButton(if (on) L("On your Hit list") else L("Add to Hit list"), icon = if (on) "checkmark" else "plus") { Haptics.play(c, Feel.Selection); Store.wantFrom(visit) } }

@@ -60,12 +60,12 @@ if [ -n "$LIST" ] && [ -f "$LIST" ]; then
     A shell pm grant $APP android.permission.ACCESS_COARSE_LOCATION; A shell pm grant $APP android.permission.ACCESS_FINE_LOCATION
   }
   snap() { A exec-out screencap -p > "shots/$1.png"; [ -s "shots/$1.png" ] || rm -f "shots/$1.png"; }
-  while read -r name look tab open swipes size <&3; do
+  while read -r name look tab open swipes size off <&3; do
     [ -z "$name" ] && continue
     echo "$(date +%T) $name" >> shots/progress.txt
     if [ "$size" = small ]; then A shell wm size 1080x1920; A shell wm density 480; else A shell wm size reset; A shell wm density reset; fi
     A shell am force-stop $APP
-    A shell am start -n $APP/com.adityavaidya.chili.MainActivity --ez demo true --es tab "$tab" --es look "$look" --es open "$open" --ez maps $([ "${name%-map}" != "$name" ] && echo true || echo false)
+    A shell am start -n $APP/com.adityavaidya.chili.MainActivity --ez demo true --es tab "$tab" --es look "$look" --es open "$open" --es off "${off:-none}" --ez maps $([ "${name%-map}" != "$name" ] && echo true || echo false)
     # What the phone says and how its memory goes while the page comes up: kept only when the emulator dies on it.
     timeout 60 adb logcat -v time -T 1 > "shots/log-$name.txt" 2>/dev/null & LOG=$!
     for t in 1 2 3 4 5 6; do timeout 6 adb shell "echo; date +%T; grep -E 'MemFree|MemAvail|SwapFree' /proc/meminfo; top -b -n 1 -m 4 -q -o PID,%CPU,RES,ARGS" >> "shots/mem-$name.txt" 2>&1; sleep 0.7; done

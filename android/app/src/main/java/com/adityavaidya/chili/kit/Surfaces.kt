@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+/** TRIAL, never merged: what the screenshot run leaves out. */
+object Trial { @JvmField var off: Set<String> = emptySet() }
+
 /** The iPhone's continuous rounded rectangle. Compose's rounded corners are circular; at these sizes the two look alike. */
 fun corner(r: Float): Shape = RoundedCornerShape(r.dp)
 val Capsule: Shape = RoundedCornerShape(percent = 50)
@@ -32,7 +35,7 @@ val Capsule: Shape = RoundedCornerShape(percent = 50)
  * lit from Android's light source, so Chili draws its own, the same colour, blur and offset as on the iPhone.
  */
 fun Modifier.iosShadow(color: Color, radius: Dp, y: Dp = 0.dp, x: Dp = 0.dp, shape: Shape = RectangleShapeCompat): Modifier =
-    if (color.alpha == 0f) this else drawBehind {
+    if (color.alpha == 0f || "shadow" in Trial.off) this else drawBehind {
         val outline = shape.createOutline(size, layoutDirection, this)
         val path = Path().apply {
             when (outline) {
@@ -100,8 +103,7 @@ fun Modifier.plate(shape: Shape, depth: Int = 0, low: Boolean = false): Modifier
         .iosShadow(cast.copy(alpha = cast.alpha * if (low) 0.6f else 1f), if (low) 9.dp else 17.dp, if (low) 5.dp else 14.dp, shape = shape)
         .iosShadow(contact, 1.5.dp, 1.dp, shape = shape)
         .then(if (depth == 0) Modifier.background(Brush.verticalGradient(listOf(top, foot)), shape) else Modifier.background(if (depth == 1) back else back2, shape))
-        .border(1.dp, line, shape)
-        .border(1.dp, Brush.verticalGradient(0f to edge, 0.12f to edge.copy(alpha = 0f)), shape)
+        .then(if ("edge" in Trial.off) Modifier else Modifier.border(1.dp, line, shape).border(1.dp, Brush.verticalGradient(0f to edge, 0.12f to edge.copy(alpha = 0f)), shape))
 }
 
 /** A group of rows, or a small card, inside a screen: a plate close to the page (emberSurface). */

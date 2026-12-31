@@ -169,7 +169,7 @@ private fun Tabs(startTab: String?, router: Router) {
 
     com.adityavaidya.chili.app.outings.OutingsHost(resumed)
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) {
+        Box(Modifier.fillMaxSize().then(if ("haze" in com.adityavaidya.chili.kit.Trial.off) Modifier else Modifier.hazeSource(haze))) {
             // Each tab keeps its place when you come back to it, as on the iPhone.
             for (t in ChiliTab.entries) {
                 val on = t == selected

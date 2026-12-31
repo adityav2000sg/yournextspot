@@ -1,11 +1,16 @@
-friend dark friends friend 4
-visit dark friends visit 2
-plan dark friends plan
-friends dark friends - 4
-bothbeen light friends bothbeen
-outing-small dark friends outing 0 small
-chat-small dark friends chat 0 small
-chatplan-small light friends chatplan 0 small
-waiting-low light home waiting 3
-friend-light light friends friend 4
-visit-light light friends visit 2
+visit-noshadow dark friends visit 0 large shadow
+visit-nolight dark friends visit 0 large light
+visit-nohaze dark friends visit 0 large haze
+visit-noedge dark friends visit 0 large edge
+visit-notalk dark friends visit 0 large talk
+visit-nodishes dark friends visit 0 large dishes
+visit-nothing dark friends visit 1 large shadow,light,haze,edge,talk,dishes
+chat-noshadow dark friends chat 0 small shadow
+chat-nolight dark friends chat 0 small light
+chat-nohaze dark friends chat 0 small haze
+outing-noshadow dark friends outing 0 small shadow
+outing-nolight dark friends outing 0 small light
+outing-nohaze dark friends outing 0 small haze
+friend-noshadow dark friends friend 4 large shadow
+friend-nolight dark friends friend 4 large light
+friend-nohaze dark friends friend 4 large haze

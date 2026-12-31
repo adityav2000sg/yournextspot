@@ -84,6 +84,9 @@ fun PrivacyPage() {
                     row { SettingsSwitch(L("Show me on friends' leaderboards"), me.leaderboards ?: true) { v -> set { Session.update(leaderboards = v) } } }
                 }
             }
+            if (Chats.isOn) section(L("Chats"), L("When it's off, you can't see when others have read yours either.")) {
+                row { SettingsSwitch(L("Show when I've read a message"), Chats.receipts) { on -> set { Chats.changeReceipts(on) } } }
+            }
             // The page is closed to everyone while the account is private or nobody may see your visits, whatever was picked here.
             val closed = if (me.account == "private") L("It's off while your account is private.") else if (!visits) L("It's off while nobody can see your visits.") else null
             section(L("Your best spots, public"), closed ?: L("Anyone with the link sees your top 10 spots: names and areas only. Never dates, notes or who you were with.")) {

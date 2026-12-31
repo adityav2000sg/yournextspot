@@ -99,10 +99,14 @@ object MineSetup {
         Destinations.show<GuideSeen> { GuidePreview(it.city) }
         GuideStore.start()
         Destinations.show<AllTypes> { AllTypesView() }
+        Destinations.show<DishesPage> { DishesView(it.filter) }; Destinations.show<DishPage> { DishPlacesView(it.dish) }
+        Destinations.show<Route.Verdicts> { VerdictsView(it.kind) }
+        Destinations.show<GuideBook> { GuideBookView(it.book) }; Account.onWipe { GuideProgress.reset() }
+        GuideParts.editVisit = { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it)) }
         Destinations.show<Route.YearGoal> { YearGoalView(it.year) }
         Destinations.show<Route.YearHabits> { YearHabitsView() }
         Destinations.show<Route.HotTakes> { HotTakesShelfView() }
-        PassportExtras.final = { YearFinalRow(it) }
+        PassportExtras.years = { YourYearsRow(it) }; Destinations.show<Route.YourYears> { YourYearsView() }
         PassportExtras.recap = { show, close -> WrappedCover(if (show) remember(show) { WrappedData.make(HotTakesSeason.year) } else null, close) }
         // Money, your taste twin, Reels, and what chats know of a trip (Thread B's).
         PassportParts.tasteTwin = { com.adityavaidya.chili.app.money.TasteTwinCard(it) }; PassportParts.money = { com.adityavaidya.chili.app.money.MoneyEntryCard(it) }; PassportParts.loadTwin = { TasteTwins.load() }
@@ -116,7 +120,6 @@ object MineSetup {
         TripParts.canSend = { Chats.isOn && Chats.partners.isNotEmpty() }
         TripParts.sendSheet = { t, show, close -> com.adityavaidya.chili.app.chats.SendTripSheet(show, forChat(t), t.id, t.words(), close) }
         TripParts.addedByFriends = { com.adityavaidya.chili.app.chats.TripAddedByFriends(it.id) }
-        LookBackRows.all = YearRows.all; PassportExtras.over = { YearVideoSheet(YearRows.video.value, com.adityavaidya.chili.core.Facts.thisYear) { YearRows.video.value = false } }
         Slots.storyShare = { url, text, title -> StoryShareSheet(url, text, title) }
         ProGate.active = { Pro.works }; ProGate.canBuy = { Pro.canBuy }; ProGate.canScan = { FreeRules.canScan }; ProGate.scanned = { FreeRules.scanned() }
         Slots.profile = { ProfileView() }
@@ -129,6 +132,7 @@ object MineSetup {
         Account.onWipe { ArchetypeStore.reset() }
         Connectivity.start()
         Links.cachedCuisine = { PlaceInfoStore.cached(it)?.cuisineName }
+        ProfileParts.how = { close -> com.adityavaidya.chili.app.onboarding.HowChiliWorks(finish = close, skip = close, close = close) }
         // Your past, the calendar and the critics.
         Destinations.show<Route.YourPast> { YourPastView() }
         Destinations.show<Route.Critics> { CriticsView() }
@@ -136,7 +140,7 @@ object MineSetup {
         Slots.critics = { CriticsCard() }
         CalendarWatch.start(); Links.calendarSweep = { CalendarWatch.sweep() }
         // Waiting on you asks about the last week only; what's older waits in Your past.
-        WaitingInbox.bookings = { val now = Instant.now(); CalendarWatch.unlogged.filter { it.at < now && it.at > now.minusSeconds(7 * 86_400) }.map { WaitingInbox.Booking(it.id, it.place, it.at, it.title.orEmpty(), if (it.id.startsWith("table-")) L("You booked it in Chili") else L("From your calendar")) } }
+        WaitingInbox.bookings = { val now = Instant.now(); CalendarWatch.unlogged.filter { it.at < now && it.at > now.minusSeconds(7 * 86_400) }.map { WaitingInbox.Booking(it.id, it.place, it.at, it.title.orEmpty(), it.source) } }
         WaitingInbox.past = { val old = Instant.now().minusSeconds(7 * 86_400); com.adityavaidya.chili.app.past.CalendarFind.all(CalendarWatch.unlogged.filter { it.date <= old }).flatMap { it.bookings }.sortedByDescending { it.date }.takeIf { it.isNotEmpty() }?.let { l -> WaitingInbox.Past(l.map { it.day to it.place.experience }, L("From your calendar")) } }
         fun real(b: WaitingInbox.Booking) = CalendarWatch.unlogged.firstOrNull { it.id == b.id }
         WaitingInbox.hideBooking = { real(it)?.let(CalendarWatch::hide) }; WaitingInbox.bookingDone = { real(it)?.let(CalendarWatch::finished) }; WaitingInbox.scan = { CalendarWatch.scan() }
@@ -155,6 +159,7 @@ object MineSetup {
      * `--es proNudge offer|renewing|leaving`, `--es goingPro gift|bought`, `--ei friendsOffer 2`, `--ei proPromo 0`, and `--es page trip` or `--es make "Milan next week"`.
      */
     fun test(i: Intent) {
+        com.adityavaidya.chili.app.onboarding.HowParts.test = i.getIntExtra("how", 1)
         if (i.getBooleanExtra("pastFinds", false)) CalendarWatch.seedDemo(PastDemo.finds())
         if (i.getBooleanExtra("scanDemo", false)) CalendarWatch.demoScan(PastDemo.finds())
         if (i.getBooleanExtra("walk", false)) walkTest = true
@@ -171,7 +176,7 @@ object MineSetup {
         FriendsOffer.test = i.getIntExtra("friendsOffer", -1); ProPromo.test = i.getIntExtra("proPromo", -1)
         i.getStringExtra("make")?.let { TripDesk.order = TripOrder(it, null, goes = false) }
         i.getIntExtra("down", -1).let { if (it >= 0) test = PassportTest(it, com.adityavaidya.chili.core.Experience.entries.firstOrNull { e -> e.name.equals(i.getStringExtra("only"), true) }) }
-        WrappedTest.slide = i.getIntExtra("slide", -1); YearGoals.test = i.getIntExtra("goal", 0); YearFinal.test = i.getBooleanExtra("final", false); HotTakesSeason.test = i.getBooleanExtra("hotTakes", false)
+        WrappedTest.slide = i.getIntExtra("slide", -1); YearGoals.test = i.getIntExtra("goal", -1).takeIf { it >= 0 }; YearFinal.test = i.getBooleanExtra("final", false); HotTakesSeason.test = i.getBooleanExtra("hotTakes", false)
         i.getStringExtra("typeKey")?.let { ArchetypeStore.testKey = it }
         when (val p = i.getStringExtra("page")) {
             null -> {}
@@ -185,10 +190,10 @@ object MineSetup {
         "pro" to { ProPage() }, "offer" to { val pages = LocalPages.current; Dark { ChiliProView(ProFrom.settings) { pages.pop() } } }, "film" to { Dark { ProFilm(null) {} } },
         "bought" to { GoingProView(GoingPro.Kind.bought, "Carry on") {} }, "gift" to { GoingProView(GoingPro.Kind.gift, "Open Chili") {} },
         "ask-receipt" to { ProAsking(ProAsk.receipt, {}) }, "banner" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding().padding(20.dp)) { ProBanner(); FriendsOfferRow() } },
-        "type" to { TypePageView() }, "types" to { AllTypesView() }, "habits" to { EatingTypeView() }, "coverage" to { CoverageView() }, "guide" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "") }, "guide-seen" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "", startSeen = true) }, "diet" to { DietarySettingsView() },
-        "past" to { YourPastView() }, "critics" to { CriticsView() }, "critics-visit" to { Store.visits.maxByOrNull { it.visitDate }?.let { CriticsView(it) } }, "past-visits" to { Sheet(true, {}) { PastVisitsSheet() } }, "past-photos" to { Sheet(true, {}) { PastPhotosView() } }, "finds" to { PastFindsList {} }, "finds-all" to { Sheet(true, {}) { CalendarFindsView() } },
-        "hot-takes" to { HotTakesShelfView() }, "recap" to { DarkCover(true, {}) { WrappedView(remember { WrappedData.make(HotTakesSeason.year) }) } }, "goal" to { YearGoalView(Facts.thisYear) }, "year" to { YearHabitsView() }, "final" to { YearFinalView() },
-        "story" to { Sheet(true, {}) { StoryShareSheet("https://mychili.app", "", L("Share")) } }, "goal-story" to { Sheet(true, {}) { StoryShareSheet("https://mychili.app", "", L("Share"), goalYear = Facts.thisYear) } },
+        "type" to { TypePageView() }, "types" to { AllTypesView() }, "dishes" to { DishesView(null) }, "verdicts" to { VerdictsView(null) }, "best-list" to { GuideBookView(GuideProgress.book(Cred.ListRef("asia-bars-2026"))) }, "habits" to { EatingTypeView() }, "coverage" to { CoverageView() }, "guide" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "") }, "guide-seen" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "", startSeen = true) }, "diet" to { DietarySettingsView() },
+        "how" to { com.adityavaidya.chili.app.onboarding.HowChiliWorks(finish = {}, skip = {}, close = {}) }, "past" to { YourPastView() }, "critics" to { CriticsView() }, "critics-visit" to { Store.visits.maxByOrNull { it.visitDate }?.let { CriticsView(it) } }, "past-visits" to { Sheet(true, {}) { PastVisitsSheet() } }, "past-photos" to { Sheet(true, {}) { PastPhotosView() } }, "finds" to { PastFindsList {} }, "finds-all" to { Sheet(true, {}) { CalendarFindsView() } },
+        "years" to { YourYearsView() }, "hot-takes" to { HotTakesShelfView() }, "recap" to { DarkCover(true, {}) { WrappedView(remember { WrappedData.make(HotTakesSeason.year) }) } }, "goal" to { YearGoalView(YearGoals.showing ?: YearGoals.firstYear) }, "year" to { YearHabitsView() }, "final" to { YearFinalView() },
+        "story" to { Sheet(true, {}) { StoryShareSheet("https://mychili.app", "", L("Share")) } }, "goal-story" to { Sheet(true, {}) { StoryShareSheet("https://mychili.app", "", L("Share"), goalYear = YearGoals.showing ?: YearGoals.firstYear) } },
         "composer" to { val v = Store.visits.maxByOrNull { it.visitDate }; val c by androidx.compose.runtime.produceState<ShareCardContent?>(null) { v?.let { value = ShareCardContent.make(it.place, it) } }; c?.let { ShareComposer(it) } }, "video" to { YearVideoSheet(true, Facts.thisYear) {} }, "finish" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding()) { FinishPicker() } },
     )
     @Composable private fun Dark(content: @Composable () -> Unit) = CompositionLocalProvider(LocalDark provides true, content = content)

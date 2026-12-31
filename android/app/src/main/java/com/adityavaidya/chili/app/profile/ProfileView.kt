@@ -111,7 +111,7 @@ private fun You() {
             }
             // Three groups, not a title over every row.
             val look = listOf(L("System"), L("Light"), L("Dark"))[prefs.getInt("appearance", 2).coerceIn(0, 2)]
-            EmberSection(L("Make it yours"), rows = listOfNotNull(
+            EmberSection(L("Preferences"), rows = listOfNotNull(
                 // Nothing on sale here, so nothing to offer (Pro.notSold).
                 if (Pro.active || !Pro.notSold) ({ ProProfileRow() }) else null,
                 row("fork.knife", L("What you eat"), Dietary.summary, "diet") { DietarySettingsView() },

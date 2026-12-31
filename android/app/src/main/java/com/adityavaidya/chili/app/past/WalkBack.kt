@@ -145,9 +145,13 @@ private fun One(f: CalendarFind, w: Walk, short: Boolean, rate: (Rating) -> Unit
     Text(Days.say(b.day, "LLLLyyyy").lineStart, Modifier.semantics { heading() }, style = TypoStep.Large.style, color = Ember.ink)
     // Once they say yes, the verdict has to be on the screen without scrolling: the month makes room for it.
     AnimatedVisibility(!(w.yes && short), enter = fadeIn(Weight.fade()) + expandVertically(Weight.settle()), exit = fadeOut(Weight.fade()) + shrinkVertically(Weight.settle())) { Box(Modifier.animateContentSize(Weight.settle())) { MonthPage(b.day, f.place.experience, short || w.yes) } }
-    // The entry as it sits in the calendar: a coloured edge, its name and its day.
-    if (title.isNotEmpty()) Row(Modifier.fillMaxWidth().background(f.place.experience.flat.copy(alpha = 0.13f), corner(12f)).heightIn(min = 44.dp).height(IntrinsicSize.Min).padding(8.dp).padding(end = 8.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Box(Modifier.width(4.dp).fillMaxHeight().background(f.place.experience.flat, Capsule)); Text(title, Modifier.weight(1f), style = Typo.headline, color = Ember.ink); Text(Days.say(b.day, "EEEd"), style = Typo.subheadline, color = Ember.ink2)
+    // The entry as it sits in the calendar: a coloured edge, its name, its day and time, and which calendar it's in.
+    Row(Modifier.fillMaxWidth().background(f.place.experience.flat.copy(alpha = 0.13f), corner(12f)).heightIn(min = 44.dp).height(IntrinsicSize.Min).padding(8.dp).padding(end = 8.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(f.place.experience.flat, Capsule)); 
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+            if (title.isNotEmpty()) Text(title, style = Typo.headline, color = Ember.ink)
+            Text(DayText.text(b.at, if (android.text.format.DateFormat.is24HourFormat(LocalContext.current)) "EEEEdMMMMHmm" else "EEEEdMMMMhmma"), style = Typo.subheadline, color = Ember.ink2); Text(b.source, style = Typo.subheadline, color = Ember.ink2)
+        }
     }
     if (short) AnimatedVisibility(w.yes, enter = fadeIn(Weight.fade())) { Verdict(L("How was it?"), w, Modifier.padding(bottom = 12.dp), rate) }
     Tile(f)
@@ -164,6 +168,7 @@ private fun Several(f: CalendarFind, w: Walk, big: Boolean, rate: (Rating) -> Un
     val on = f.bookings.count { it.id !in w.off }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(L("%lld times at %@?", f.bookings.size, f.place.name), Modifier.semantics { heading() }, style = TypoStep.Large.style, color = Ember.ink); Text(L("Tap a day you weren't there."), style = Typo.body, color = Ember.ink2)
+        CalendarWatch.sources(f.bookings)?.let { Text(it, style = Typo.subheadline, color = Ember.ink2) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { val n = if (big) 2 else 3
         f.bookings.chunked(n).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -237,7 +242,8 @@ class FindsPage(val open: (CalendarFind) -> Unit) : Page
 fun PastFindsList(open: (CalendarFind) -> Unit) {
     val all = CalendarFind.all(CalendarWatch.unlogged); val years = all.groupBy { it.latest.day.year }; var rest by remember { mutableStateOf(false) }
     ListPage("") {
-        item { Text(if (all.isEmpty()) L("All caught up") else L("%lld places to check", all.size), Modifier.semantics { heading() }, style = TypoStep.Large.style, color = Ember.ink) }
+        item { Text(if (all.isEmpty()) L("All caught up") else L("%lld places to check", all.size), Modifier.semantics { heading() }, style = TypoStep.Large.style, color = Ember.ink)
+            CalendarWatch.sources(all.flatMap { it.bookings })?.let { Text(it, Modifier.padding(top = 8.dp), style = Typo.subheadline, color = Ember.ink2) } }
         years.keys.sortedDescending().forEach { y -> val l = years.getValue(y)
             item(y) { TitleLine("$y", modifier = Modifier.padding(top = 32.dp, bottom = 4.dp)) }
             items(l, { it.id }) { f -> Lined(below = f.id != l.last().id, modifier = Modifier.animateItem()) { FindRow(f, open) } }

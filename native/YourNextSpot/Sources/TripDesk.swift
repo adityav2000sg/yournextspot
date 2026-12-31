@@ -12,13 +12,28 @@ struct TripOrder: Identifiable, Hashable {
     var goes = false
     /// The calendar changed, not their mind: the same trip, fitted to it.
     var around = false
+    /// Planned from what the calendar has, before they said anything.
+    var offer: TripOffer?
 }
+/// A trip the calendar has and Chili doesn't.
+struct TripOffer: Hashable { let country: String, first: TripDay, last: TripDay? }
 
 @MainActor
 final class TripDesk: ObservableObject {
     static let shared = TripDesk()
     /// The one being made. Back takes it away, and that stops the build.
     @Published var order: TripOrder?
+    /// What's in the field on Trips. It's there until a trip has been made of it: going back never loses it.
+    @Published var draft = ""
+    /// The same for "What's changing?", by trip.
+    var changes: [String: String] = [:]
+    /// The trip is there, so what it was made of can go.
+    func made(_ o: TripOrder) {
+        if draft.trimmingCharacters(in: .whitespacesAndNewlines) == o.sentence { draft = "" }
+        if let id = o.changes { changes[id] = nil }
+    }
+    func reset() { draft = ""; changes = [:] }
+
     /// Goes up when Ask hands one over: Trips opens out of the shape that fell into its tab.
     @Published private(set) var arrivals = 0
     /// Ask as it looked when it handed over: the circle opens over that, not over an empty page.

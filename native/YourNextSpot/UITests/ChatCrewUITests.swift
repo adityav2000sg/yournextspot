@@ -77,9 +77,8 @@ final class ChatCrewUITests: ChatCase {
         app.launch()
         let trip = app.descendants(matching: .any)["trips.next"].firstMatch
         ready(trip, 30); trip.tap()
-        let more = app.buttons["trip.more"]; ready(more); more.tap()
-        ready(app.buttons["Send it in a chat"]); shot("trip-menu"); app.buttons["Send it in a chat"].tap()
-        let to = app.buttons["Send it to Thursday dinner lot"]; ready(to); shot("trip-send"); to.tap()
+        let share = app.buttons["trip.share"]; ready(share); share.tap()
+        let to = app.buttons["Send it to Thursday dinner lot"]; ready(to); shot("trip-send"); XCTAssertTrue(app.buttons["trip.share.out"].exists, "No other way to send it"); to.tap()
         XCTAssertTrue(says("Sent to Thursday dinner lot").waitForExistence(timeout: 5))
     }
 

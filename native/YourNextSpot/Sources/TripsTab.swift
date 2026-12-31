@@ -73,28 +73,19 @@ struct TripsView: View {
     @ObservedObject private var built = BuiltTrips.shared
     @ObservedObject private var pro = Pro.shared
     @ObservedObject private var desk = TripDesk.shared
+    @ObservedObject private var diary = TripDiary.shared
     @EnvironmentObject private var store: Store
-    @State private var sentence = ""
     @FocusState private var typing: Bool
     @State private var allComing = false
     @State private var allFinished = false
 
     /// The trip the field is about, when there's one still to come.
     private var next: BuiltTrip? { built.next }
-    /// With nothing planned, the cities they've eaten in the most, each a tap from their spots there.
-    private var been: [(city: City, spots: Int)] {
-        guard next == nil else { return [] }
-        let spots = Dictionary(grouping: store.visits, by: \.place.cityKey)
-        return store.cities.compactMap { c in
-            guard !c.id.isEmpty, c.id != Facts.nowhere, let vs = spots[c.id] else { return nil }
-            return (c, Set(vs.map { Outlet.key($0.place) }).count)
-        }
-    }
 
     private func make() {
-        let s = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        let s = desk.draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { typing = true; return }
-        typing = false; sentence = ""
+        typing = false
         // Free, everything said here is about the one trip. With Pro it's a new one, unless it says it changes something.
         let said = TripAsk.read(s, today: TripDay(.now, .current))
         // "A day later", "in February instead": than the one they have.
@@ -108,8 +99,11 @@ struct TripsView: View {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Trips").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader).accessibilityIdentifier("trips.title")
+                    let offer = diary.offers.first
+                    if next == nil, let offer { TripOfferCard(trip: offer) }
                     if let t = next {
                         NextTripCard(trip: t)
+                        if let offer { TripOfferCard(trip: offer) }
                         TripMonth().padding(.top, 12)
                         TripConnectCard()
                         VStack(alignment: .leading, spacing: 12) {
@@ -119,9 +113,9 @@ struct TripsView: View {
                         }
                         .padding(.top, 4)
                     } else {
-                        WorldMap(cities: WorldMap.been(store)).frame(height: UIScreen.main.bounds.height < 700 ? 184 : 300)
+                        if offer == nil { WorldMap(cities: WorldMap.been(store)).frame(height: UIScreen.main.bounds.height < 700 ? 184 : 300) }
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Going somewhere?").typo(.title).foregroundStyle(Ember.ink)
+                            Text(offer == nil ? "Going somewhere?" : "Going somewhere else?").typo(.title).foregroundStyle(Ember.ink)
                             Text("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.").font(Typo.body).foregroundStyle(Ember.ink2)
                         }
                         .fixedSize(horizontal: false, vertical: true)
@@ -151,7 +145,7 @@ struct TripsView: View {
 
     private func say(_ hint: String, _ title: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            TripField(hint: hint, sentence: $sentence, typing: $typing, go: make).accessibilityIdentifier("tripSentence")
+            TripField(hint: hint, sentence: $desk.draft, typing: $typing, go: make).accessibilityIdentifier("tripSentence")
             EmberButton(title: title) { make() }
                 .padding(.bottom, 12).id("trips.go").padding(.bottom, -12)
             if !pro.works { Text(TripRules.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.rule") }
@@ -183,15 +177,6 @@ struct TripsView: View {
                 EmberTitle(title: String(localized: "Cities you saved"))
                 ForEach(trips.plans) { p in
                     row(p.city.label, p.line, .trip(p.id)) { Button("Remove city", systemImage: "trash", role: .destructive) { withAnimation { trips.remove(p.id) } }.tint(.red) }
-                }
-            }
-        }
-        let mine = been
-        if !mine.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                EmberTitle(title: String(localized: "Your cities"))
-                ForEach(mine.prefix(5), id: \.city.id) { b in
-                    link(MySpotsView.cityShown(b.city.name), String(localized: "\(b.spots) spots"), .spotsIn(SpotsScope(kind: nil, city: b.city.id))).accessibilityIdentifier("trips.city")
                 }
             }
         }
@@ -298,6 +283,14 @@ struct TripField: View {
                 .submitLabel(.go).accessibilityLabel(hint)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(.trailing, sentence.isEmpty ? 0 : 32)
+        // What they wrote stays until they take it out, so there's one tap for that.
+        .overlay(alignment: .topTrailing) {
+            if !sentence.isEmpty {
+                Button { sentence = ""; typing.wrappedValue = true } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ember.ink3).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).accessibilityLabel("Clear").offset(x: 12, y: -11)
+            }
+        }
         .onChange(of: sentence) { _, s in if s.contains("\n") { sentence = s.replacingOccurrences(of: "\n", with: ""); go() } }
         .padding(16)
         .glass(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
@@ -307,8 +300,11 @@ struct TripField: View {
 
 /// "What's changing?", over the page of the trip it's about.
 struct TripChangeSheet: View {
+    let trip: String
     var done: (String) -> Void
-    @State private var sentence = ""
+    /// Half a sentence, and the sheet put away: it's still there next time.
+    @State private var sentence: String
+    init(trip: String, done: @escaping (String) -> Void) { self.trip = trip; self.done = done; _sentence = State(initialValue: TripDesk.shared.changes[trip] ?? "") }
     @FocusState private var typing: Bool
     private func go() {
         let s = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -333,6 +329,7 @@ struct TripChangeSheet: View {
         .background(Theme.ground)
         .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         .onAppear { typing = true }
+        .onChange(of: sentence) { _, s in TripDesk.shared.changes[trip] = s }
     }
 }
 

@@ -177,6 +177,8 @@ enum TripCities {
         let f = fold(s)
         return also.first { fold($0.name) == f } ?? built.names[f]
     }
+    /// Every way a city here is written, for a word that's nearly one of them.
+    static var words: [String] { Array(built.names.keys) }
     static func zone(of c: TripCity) -> TimeZone? { (built.zones[c.key] ?? built.countryZone[c.country]).flatMap(TimeZone.init(identifier:)) }
     /// Every city here in one country, for "Where are you on Thursday?".
     static func all(in country: String) -> [TripCity] { Array(Set(built.names.values.filter { $0.country == country })).sorted { $0.name < $1.name } }

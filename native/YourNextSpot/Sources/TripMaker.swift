@@ -106,7 +106,7 @@ final class BuiltTrips: ObservableObject {
         if let id, !all.isEmpty, !AppConfig.demo, let d = try? JSONEncoder().encode(all) {
             try? d.write(to: Self.parked(id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
-        all = []; waiting = []; try? FileManager.default.removeItem(at: Self.file); TripPlaced.forget()
+        all = []; waiting = []; try? FileManager.default.removeItem(at: Self.file); TripPlaced.forget(); TripDiary.forget(); TripDesk.shared.reset()
     }
     /// This account is back on this phone: so are its trips, beside any made before signing in.
     func back(for id: String) {
@@ -207,7 +207,26 @@ final class TripMaker: ObservableObject {
 
     private(set) var started = false
     /// What they asked for, kept while they sign in.
-    private var said: TripOrder?
+    private(set) var said: TripOrder?
+
+    /// The same trip, said better: they put right what couldn't be read.
+    func again(_ sentence: String) {
+        guard var o = said else { return }
+        if TripDesk.shared.draft.trimmingCharacters(in: .whitespacesAndNewlines) == o.sentence { TripDesk.shared.draft = sentence }
+        o.sentence = sentence
+        work?.cancel()
+        country = nil; found = nil; carried = nil; known = []; calendarRead = false; datesSet = false; fromCalendar = false
+        step = .reading
+        start(o)
+    }
+
+    /// What the server makes of a sentence this phone wasn't sure of. Only the sentence and today's date go. Four seconds, then the phone's own reading stands.
+    private nonisolated static func online(_ sentence: String, _ today: TripDay) async -> TripAsk.Said? {
+        struct Body: Encodable { let sentence: String, today: String }; struct R: Decodable { let trip: TripAsk.Said? }
+        return await within(4) { (try? await API.call("POST", "/ask/trip", body: Body(sentence: String(sentence.prefix(300)), today: today.description), timeout: 6) as R)?.trip }
+    }
+    /// The trip it changes, unless they named another country.
+    private func changing(_ o: TripOrder) -> BuiltTrip? { BuiltTrips.shared.all.first { $0.id == o.changes }.flatMap { t in !ask.hasPlace || ask.country == t.country ? t : nil } }
 
     func start(_ o: TripOrder) {
         started = true; said = o; moving = nil
@@ -216,7 +235,29 @@ final class TripMaker: ObservableObject {
         let sentence = o.sentence
         goes = o.goes; around = o.around; fresh = []
         ask = TripAsk.read(sentence, today: today)
-        let was = BuiltTrips.shared.all.first { $0.id == o.changes }.flatMap { t in !ask.hasPlace || ask.country == t.country ? t : nil }
+        if let f = o.offer { ask.country = f.country; ask.first = f.first; ask.last = f.last }
+        let was = changing(o)
+        // Nothing in it that changes a trip: it may name a place this phone doesn't know.
+        let lost = was != nil && !around && !sentence.isEmpty && !ask.says && !TripRules.isChange(sentence)
+        // "Rome" is short, not unclear.
+        let vague = was == nil && o.offer == nil && !ask.isClear && !(ask.hasPlace && !ask.unsure && sentence.split(separator: " ").count <= 4)
+        guard lost || vague else { return begin(o, was) }
+        work = Task {
+            let mine = ask
+            if let s = await Self.online(sentence, today) { ask = mine.with(s, today: today) }
+            if Task.isCancelled { return }
+            if !ask.hasPlace || ask.first == nil, let better = await SmartTripAsk.read(sentence, today: today) {
+                // Apple's model on the phone only fills what's still missing.
+                if !ask.hasPlace { ask.country = better.country; ask.city = better.city }
+                if ask.first == nil { ask.first = better.first; ask.last = better.last }
+            }
+            if Task.isCancelled { return }
+            // Still not a word of it understood, and it isn't "again": asked about, never planned over.
+            if lost, !ask.says { ask = TripAsk(); step = .place; return }
+            begin(o, changing(o))
+        }
+    }
+    private func begin(_ o: TripOrder, _ was: BuiltTrip?) {
         slots = was?.wants.map(Set.init) ?? TripDays.usual(Self.outings(store))
         // Built without being asked: a trip has a dinner in it, unless they've said otherwise before.
         if goes, was?.wants == nil { slots.insert(.evening) }
@@ -224,22 +265,13 @@ final class TripMaker: ObservableObject {
         if let was {
             // "In February instead": the days are asked for first, then the trip moves to them.
             if ask.around != nil, ask.first == nil { moving = was; ask.country = was.country; ask.length = ask.length ?? was.first.days(to: was.last) + 1 } else { carry(was) }
-            country = ask.country
         }
+        country = ask.country
         if goes, let c = ask.country, around || TripRules.allows(c), ask.first != nil, ask.last != nil, ask.city != nil || carried?.gaps.isEmpty == true, CalendarWatch.tripAccess != .ask {
             early = true
             scene.begin(country: c, cities: (!ask.cities.isEmpty ? ask.cities : ask.city.map { [$0] } ?? was?.cities ?? []).filter { $0.lat != nil })
         }
-        work = Task {
-            if was != nil { await next(); return }
-            if !ask.hasPlace || ask.first == nil, let better = await SmartTripAsk.read(sentence, today: today) {
-                // Apple's model on the phone only fills what plain reading missed.
-                if !ask.hasPlace { ask.country = better.country; ask.city = better.city }
-                if ask.first == nil { ask.first = better.first; ask.last = better.last }
-            }
-            country = ask.country
-            await next()
-        }
+        work = Task { await next() }
     }
     func stop() { work?.cancel() }
     /// Changed their mind while it's being made: back to what they asked for. Nothing is kept, and no change is used up.
@@ -353,6 +385,10 @@ final class TripMaker: ObservableObject {
         if found == nil, let f = carried { found = f }
         carried = nil
         if !choices.isEmpty { step = .which; return }
+        // They said that day themselves, or tapped the trip it's for: the flight is theirs.
+        if fromCalendar, let a = ask.first, let f = found { for i in f.rides.indices where abs(TripDay(f.rides[i].leaves, f.rides[i].from?.zone ?? home).days(to: a)) <= 1 || said?.offer != nil { found!.rides[i].maybeNotYours = false } }
+        // The calendar has the way there, and they said when it ends.
+        if fromCalendar, let f = found, f.last == nil, let b = ask.last, b >= f.first { found!.last = b; place() }
         if found?.maybeNotYours == true { step = .yours; return }
         // The calendar knew the days of the month it moves to: the trip goes along, as when the days are chosen by hand.
         if let t = moving, let f = found, let end = f.last { moving = nil; ask.first = f.first; ask.last = end; carry(t); carried = nil }
@@ -367,11 +403,20 @@ final class TripMaker: ObservableObject {
             let l = found!.nights.keys.max()?.adding(1) ?? found!.first.adding(3)
             first = date(found!.first); last = date(l); step = .dates; return
         }
+        // "Delhi till the 14th, then Bombay till the 18th": what they said is where they are, whatever the calendar left open.
+        if ask.nights.count == ask.cities.count, ask.nights.count > 1 {
+            var d = ask.first ?? found!.first
+            for (c, long) in zip(ask.cities, ask.nights) {
+                let on = (0..<long).map { d.adding($0) }.filter { $0 >= found!.first && $0 < found!.last! }
+                if !on.isEmpty { found = TripCalendar.answer(found!, on, c) }
+                d = d.adding(long)
+            }
+        }
         // They named several and the calendar has nothing else to say: the nights are shared out in that order, the first
         // cities taking any left over.
         if ask.cities.count > 1, found!.nights.isEmpty, Set(found!.cities).isSubset(of: ask.cities) {
             let n = max(1, found!.first.days(to: found!.last!)), k = ask.cities.count
-            var day = 0
+            var day = ask.nights.count == k ? n : 0
             for (i, c) in ask.cities.enumerated() where day < n {
                 let long = n / k + (i < n % k ? 1 : 0)
                 found = TripCalendar.answer(found!, (day..<(day + long)).map { found!.first.adding($0) }, c); day += long
@@ -544,6 +589,8 @@ final class TripMaker: ObservableObject {
         BuiltTrips.shared.add(t, for: was?.id)
         Self.keepSeen()
         trip = t
+        if let said { TripDesk.shared.made(said) }
+        TripDiary.shared.find()
         step = .done
     }
     private func fail(_ s: String) { scene.pause(); problem = s }
@@ -867,6 +914,10 @@ enum TripMadeUp {
             var x = e("Board dinner", d0.adding(5).at(20, rome), d0.adding(5).at(22, rome)); x.lat = 45.4675; x.lng = 9.1905
             return [x]
         case "oneway": return [out]
+        // An invitation from the airline, as Boss's was.
+        case "invite":
+            let india = TimeZone(identifier: "Asia/Kolkata")!, a = d0.at(11, india)
+            return [e("IndiGo flight from Dubai to Delhi", a, a.addingTimeInterval(3.25 * 3600), shared: true)]
         case "india":
             let delhi = TimeZone(identifier: "Asia/Kolkata")!
             return [e("EK 510 DXB-DEL", d0.at(9, delhi).addingTimeInterval(-3.5 * 3600), d0.at(9, delhi)), hotel("The Imperial", 0, 3, "Janpath, New Delhi"), hotel("Taj Mahal Palace", 3, 6, "Apollo Bunder, Mumbai"),

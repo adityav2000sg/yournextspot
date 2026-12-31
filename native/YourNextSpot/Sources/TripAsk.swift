@@ -20,11 +20,57 @@ struct TripAsk: Equatable {
     var shift: Int?
     /// "a day longer", "one more day", "home a day earlier": days added at the end, or taken off it.
     var grow: Int?
+    /// "Delhi from the 2nd to the 14th, then Bombay till the 18th": the nights in each city, when they gave them.
+    var nights: [Int] = []
+    /// A word had to be guessed at ("Dheli"), or a number in it wasn't used: worth a second reading before it's believed.
+    var unsure = false
     var hasPlace: Bool { country != nil }
     var hasDates: Bool { first != nil && last != nil }
 
-    static func read(_ text: String, today: TripDay, also: [TripCity] = []) -> TripAsk {
+    /// It says something a trip can be made or changed with.
+    var says: Bool { hasPlace || first != nil || last != nil || around != nil || length != nil || shift != nil || grow != nil }
+    /// Everything a trip starts with was said, and all of it was understood.
+    var isClear: Bool { hasPlace && !unsure && (hasDates || first == nil && (around != nil || length != nil)) }
+
+    /// What the server made of the same sentence (server/src/lib/askTrip.ts): a place misspelt or days said loosely.
+    struct Said: Decodable {
+        struct Stop: Decodable { var city, country, from, to: String; var nights: Int }
+        var stops: [Stop], from, to: String, days: Int, month: String
+    }
+    /// Its reading, with what it left out filled in from this one, as long as that was sure of itself.
+    func with(_ s: Said, today: TripDay) -> TripAsk {
+        func day(_ t: String) -> TripDay? {
+            let p = t.split(separator: "-").compactMap { Int($0) }
+            return p.count == 3 && (1...12).contains(p[1]) && (1...31).contains(p[2]) ? TripDay(p[0], p[1], p[2]) : nil
+        }
+        // One trip, one country: the first one they name.
+        guard let country = s.stops.first?.country, country.count == 2 else { return self }
+        var a = TripAsk(); a.country = country; a.instead = instead
+        let stops = s.stops.filter { $0.country == country && !$0.city.isEmpty }
+        let cities = stops.map { x in TripCities.named(x.city).flatMap { $0.country == country ? $0 : nil } ?? TripCity(name: x.city, country: country) }
+        a.city = cities.last
+        if Set(cities).count == cities.count, cities.count > 1 { a.cities = cities }
+        a.first = day(s.from) ?? stops.first.flatMap { day($0.from) }
+        a.last = day(s.to) ?? stops.last.flatMap { day($0.to) }
+        if a.first == nil, a.last == nil, !unsure, self.country == country { a.first = first; a.last = last }
+        if s.days > 0 { a.length = s.days }
+        if let f = a.first, a.last == nil, let n = a.length { a.last = f.adding(n - 1) }
+        if let f = a.first, let l = a.last, l < f || f < today.adding(-1) { a.first = nil; a.last = nil }
+        if !a.cities.isEmpty {
+            let n = stops.map { x in x.nights > 0 ? x.nights : day(x.from).flatMap { f in day(x.to).map { f.days(to: $0) } } ?? 0 }
+            if n.allSatisfy({ $0 > 0 }) {
+                let all = n.reduce(0, +)
+                if let f = a.first, a.last == nil || f.days(to: a.last!) == all { a.nights = n; a.last = f.adding(all) } else if a.first == nil { a.nights = n; a.length = all + 1 }
+            }
+        }
+        if a.first == nil { a.around = day(s.month + "-01").map { max($0, today.adding(1)) } ?? around }
+        return a
+    }
+
+    static func read(_ said: String, today: TripDay, also: [TripCity] = []) -> TripAsk {
         var a = TripAsk()
+        let text = mended(said)
+        a.unsure = text != said
         // A comma between two cities is an "and".
         let row = text.replacingOccurrences(of: "[,;&+/]", with: " and ", options: .regularExpression), all = TripCities.find(in: row, also: also)
         // Where they come from, and what it's instead of, isn't where they're going: "from Dubai to Milan". Alone, it's all there is.
@@ -35,7 +81,11 @@ struct TripAsk: Equatable {
         // "Goa" is a word too, but not in "Goa and Mumbai".
         let words = TripCities.fold(row).split(separator: " ").map(String.init), joins: Set = ["and", "then", "y", "e", "i", "luego", "depois", "potem"]
         func listed(_ h: TripCities.Hit) -> Bool {
-            hits.contains { o in
+            // "Three nights in Rome, then two in Florence".
+            let before = h.range.lowerBound > 0 ? words[h.range.lowerBound - 1] : "", next = h.range.upperBound < words.count ? words[h.range.upperBound] : ""
+            if ["in", "to", "en", "a", "para", "em", "do", "w"].contains(before), next.isEmpty || joins.contains(next) || till.contains(next) || ["from", "for", "on", "the", "del", "de", "por", "od", "na"].contains(next) || next.first?.isNumber == true,
+               hits.contains(where: { $0.sure && $0.city != h.city && $0.city.country == h.city.country }) { return true }
+            return hits.contains { o in
                 let gap = o.range.lowerBound >= h.range.upperBound ? h.range.upperBound..<o.range.lowerBound : o.range.upperBound..<max(o.range.upperBound, h.range.lowerBound)
                 return o.city != h.city && (1...2).contains(gap.count) && gap.allSatisfy { joins.contains(words[$0]) }
             }
@@ -44,7 +94,142 @@ struct TripAsk: Equatable {
         if named.count > 1 { a.cities = named }
         a.instead = all.filter { $0.sure && isLeft(row, $0.range.lowerBound, from: false) }.map(\.city)
         dates(text, today, &a)
+        if a.cities.count > 1 { legs(row, a.cities, today, &a) }
+        // Two dates are one stay. A third one, or a second that led nowhere, wasn't understood.
+        let days = dated(TripCities.fold(written(row)).split(separator: " ").map(String.init)).count
+        if days > (a.nights.isEmpty ? 2 : 2 * a.cities.count) || (days == 2 && a.first != nil && a.last == nil) { a.unsure = true }
         return a
+    }
+
+    // MARK: Spelling
+
+    /// "Dheli", "Barselona", "Itlay": a word nobody knows, where a place would stand, is the one place it's a slip away from.
+    static func mended(_ text: String) -> String {
+        guard let r = try? NSRegularExpression(pattern: "[\\p{L}\\p{M}]+") else { return text }
+        let marks: Set = ["to", "in", "and", "then", "from", "visit", "visiting", "at", "around", "via", "a", "en", "y", "e", "i", "para", "por", "luego", "depois", "em", "do", "w", "potem", "until", "till", "the", "or", "not"]
+        var out = text, before = ""
+        var swaps: [(Range<String.Index>, String)] = []
+        let all = r.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range, in: text) }
+        for (i, at) in all.enumerated() {
+            let raw = String(text[at]), w = TripCities.fold(raw)
+            defer { before = w }
+            // First, after a word like "to", after a comma, or written with a capital.
+            let gap = i == 0 ? "," : String(text[all[i - 1].upperBound..<at.lowerBound])
+            guard i == 0 || marks.contains(before) || gap.contains(",") || raw.first?.isUppercase == true else { continue }
+            guard w.count >= 4, !ordinary.contains(w), months[w] == nil, weekdays[w] == nil, countries[w] == nil, TripCities.named(w) == nil else { continue }
+            // Part of a longer name: "York" in "New York".
+            let next = i + 1 < all.count ? TripCities.fold(String(text[all[i + 1]])) : ""
+            guard TripCities.find(in: "\(before) \(w)").allSatisfy({ $0.range.count < 2 }), TripCities.find(in: "\(w) \(next)").allSatisfy({ $0.range.count < 2 }) else { continue }
+            if let p = nearest(w) { swaps.append((at, p)) }
+        }
+        for (at, p) in swaps.reversed() { out.replaceSubrange(at, with: p) }
+        return out
+    }
+    /// One slip in a short name, two in a long one, and only when no other place is as close.
+    private static func nearest(_ w: String) -> String? {
+        let most = w.count >= 8 ? 2 : 1
+        var best = most + 1, found = Set<String>(), name: String?
+        for p in TripCities.words + countries.keys where p.count >= 4 && !p.contains(" ") && p.first == w.first && abs(p.count - w.count) <= most {
+            // "Deli" and "Rome" are short enough that a letter more is another word, but not when it's a letter missing from five.
+            if w.count == 4, p.count == 4 { continue }
+            // The right letters in the wrong order are one slip: "Dheli".
+            let d = w.sorted() == p.sorted() ? 1 : slips(Array(w), Array(p), most)
+            guard d <= most else { continue }
+            let of = TripCities.named(p)?.key ?? countries[p] ?? p
+            if d < best { best = d; found = [of]; name = p } else if d == best { found.insert(of) }
+        }
+        return found.count == 1 ? name : nil
+    }
+    /// Letters added, left out, wrong or swapped with the one beside them.
+    static func slips(_ a: [Character], _ b: [Character], _ most: Int) -> Int {
+        var d = Array(repeating: Array(repeating: 0, count: b.count + 1), count: a.count + 1)
+        for i in 0...a.count { d[i][0] = i }
+        for j in 0...b.count { d[0][j] = j }
+        guard !a.isEmpty, !b.isEmpty else { return max(a.count, b.count) }
+        for i in 1...a.count { for j in 1...b.count {
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
+            if i > 1, j > 1, a[i - 1] == b[j - 2], a[i - 2] == b[j - 1] { d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1) }
+        } }
+        return d[a.count][b.count]
+    }
+    /// Words people do write there, a slip away from a place.
+    private static let ordinary: Set<String> = Set(["make", "male", "food", "trip", "plan", "going", "then", "with", "week", "weeks", "weekend", "days", "some", "pairs", "pair", "part", "parts", "parties", "party", "porto", "ports", "port", "line", "lines", "love", "mind", "mine", "main", "many", "more", "most", "march", "beach", "best", "bars", "bar", "been", "about", "after", "again", "there", "their", "these", "those", "three", "where", "while", "want", "wants", "would", "could", "should", "please", "dinner", "lunch", "coffee", "drinks", "good", "nice", "great", "days", "night", "nights", "home", "house", "hotel", "friends", "friend", "family", "wife", "husband", "leave", "leaving", "land", "landing", "flying", "flight", "travel", "travelling", "visit", "somewhere", "back", "next", "last", "first", "start", "finish", "until", "till", "same", "other", "another", "chill", "chili", "chile", "china", "spin", "span", "polish", "french", "indian", "italian", "japanese", "spanish", "greek", "turkish", "german", "irish", "danish", "thai", "maybe", "only", "also", "just", "around", "early", "late", "later", "earlier", "longer", "shorter", "change", "cancel", "instead", "spend", "stay", "stop", "stops", "come", "came", "time", "work", "meet", "meeting", "city", "cities", "place", "places", "country", "holiday", "vacation", "birthday", "wedding", "conference", "mediados", "fines", "finales", "partir", "malaya", "manila", "lagos", "largo", "larga", "nada", "casa", "viaje", "viagem", "semana"]).union("adelante adora agora agustin alegria alemana alemanes amanda american americana americano americans americas analog angela apenas argentino argentinos armonia atacante atlantic australian australii austrian banku bare base based bases batch baths begin belas belgian bialorusi biologia biologii bomba bombas bomby botao boton braku brasileira brazylii brighter bulgarian buscan cade caido caio cair calar camada cambiado cameron campeoes canadians cansada cantar cardenal carioca caro carro carta casada casar casco catarina cechy chain channels chase chave child chino chiny chwile citar coaching colombiana colombiano colonial colonias colonies colores combo compares compras cono conto coracao corda core cores corey corke corki coroa correa corta crea creia criacao criativa cuban custo cyrus czech czegos czytania dana danca danie danza daria dever diana dinamica dnia dominicana dominion espada espalhar espanhol espanhola espanola estancia estranha exito farao filipino floresta fraca frances francesa francis franco game ganan ganar ganas ganha genera germans gracia grana greene guide habana harley haslem hawaiian hispanic hiszpanski homeland hungarian hungry indica indice indies indio indonesian iraku iraqi irmao israeli italiana italiano izraela japonesa jason jeden kanye karta kocha kogo kolory kong konia konto korean korei krajow krajowa labios lago largos latwo leche letnia libertad libertar limpa linia lubia lucha lucia macho macro madera madres maila mala malaysian malej males mami manana manera maple marka marta mata materia material materias maternal medico meters metre metres mexicano mialo mila milhao milho milo minal modelling moderna molina moneda morena multa napoleon niche niece niemiecki niemniej nigel nigerian noiva norwegian oposto pada paga pagar pais pakistani palacu palm palmas panorama para pares parish parks parto pary paula pisac pisal pisma pista pisza plague polaka polske polski polsko polsku poludnia ponto porco porno porta portao porte portu position positivo posto poznac praca pragne praia prasa prata prawa presence providence proviene province provinces queria quinto quiso quit quita quite recibe recipe reis reunioes reuniones rhode robienia roja rojas roman romantic romeo rompe rosa rosji rosna rozmawia rusa russa russian russians rusza sama samba samo scena semillas sencilla servir serviu settle shark siega sienta silna sinta sofa sofrendo solia soul spark spit stain staly stan stand stanowi stanowia stanowic stanu stark stary strain suelo suena surgiram susan syrian syrii taxas taxes tearing temas tenga tenis tetas texts tonta torno tune tuned turn ubrania ukrainian ukrainie ukrainy vence venia verano vergonha viana vieja viene vietnamese violencia wages wakes walks walls waves whales wiedzial".split(separator: " ").map(String.init))
+
+    // MARK: Days in each city
+
+    /// A day named in a run of words: which, and whether it's when they leave.
+    private struct Day { var d: Int? = nil, m: Int? = nil, y: Int? = nil, weekday: Int? = nil, ends: Bool, at: Int }
+    private static func dated(_ w: [String]) -> [Day] {
+        var out: [Day] = []
+        for i in w.indices {
+            let before = i > 0 ? (["the", "el", "o", "il"].contains(w[i - 1]) && i > 1 ? w[i - 2] : w[i - 1]) : ""
+            let ends = till.contains(before) || (["to", "al", "ao", "do", "and", "a"].contains(before) && !(out.last?.ends ?? true))
+            if let k = weekdays[w[i]], w[i] != "sun", w[i] != "sat" { out.append(Day(weekday: k, ends: ends, at: i)); continue }
+            guard let r = w[i].range(of: "^[0-9]{1,2}(st|nd|rd|th|o)?$", options: .regularExpression), !r.isEmpty, let d = Int(w[i].prefix { $0.isNumber }), (1...31).contains(d) else { continue }
+            let next = i + 1 < w.count ? w[i + 1] : ""
+            if lengths.contains(next) || ["am", "pm", "h", "people", "of", "personas", "pessoas", "osob", "friends", "adults", "kids"].contains(next) && !(next == "of" && i + 2 < w.count && months[w[i + 2]] != nil) { continue }
+            let m = months[next] ?? (["de", "of"].contains(next) && i + 2 < w.count ? months[w[i + 2]] : nil) ?? (i > 0 ? months[w[i - 1]] : nil)
+            out.append(Day(d: d, m: m, y: w.dropFirst(i + 1).prefix(3).compactMap(Int.init).first { $0 > 2000 && $0 < 2100 }, ends: ends, at: i))
+        }
+        return out
+    }
+    private static func stay(_ w: [String]) -> Int? {
+        for i in w.indices.dropFirst() where lengths.contains(w[i]) {
+            guard let n = Int(w[i - 1]) ?? numbers[w[i - 1]], n > 0, n < 60 else { continue }
+            return ["week", "weeks", "semana", "semanas", "tydzien", "tygodnie", "tygodni"].contains(w[i]) ? n * 7 : n
+        }
+        return nil
+    }
+    /// Each city with the words beside it, before or after, and what those say about when. Only when every city has its own:
+    /// "Milan and Rome, 10 to 16 March" is one stretch for both.
+    private static func legs(_ row: String, _ cities: [TripCity], _ today: TripDay, _ a: inout TripAsk) {
+        let w = TripCities.fold(written(row)).split(separator: " ").map(String.init), hits = TripCities.find(in: w.joined(separator: " "))
+        let at = cities.compactMap { c in hits.first { $0.city == c }?.range }
+        guard at.count == cities.count, zip(at, at.dropFirst()).allSatisfy({ $0.upperBound <= $1.lowerBound }) else { return }
+        func says(_ s: [String]) -> Bool { !dated(s).isEmpty || stay(s) != nil }
+        let after = at.indices.map { i in Array(w[at[i].upperBound..<(i + 1 < at.count ? at[i + 1].lowerBound : w.count)]) }
+        let ahead = at.indices.map { i in Array(w[(i > 0 ? at[i - 1].upperBound : 0)..<at[i].lowerBound]) }
+        let parts = ahead.allSatisfy(says) ? ahead : after.allSatisfy(says) ? after : []
+        guard !parts.isEmpty else { return }
+        var from = a.first.map { min($0, today) } ?? today, nights: [Int] = [], first: TripDay?, cursor: TripDay?
+        let named = parts.map { dated($0) }
+        /// The next time that day comes round.
+        func on(_ x: Day, _ i: Int) -> TripDay? {
+            if let k = x.weekday { let n = (k - from.weekday + 7) % 7; return from.adding(n == 0 && (x.ends || from == today) ? 7 : n) }
+            guard let d = x.d else { return nil }
+            // A month said once goes for the days beside it.
+            let m = x.m ?? named[i].first { $0.m != nil && $0.at > x.at }?.m ?? (cursor == nil ? named.dropFirst(i + 1).flatMap { $0 }.first { $0.m != nil }?.m : nil)
+            var c = TripDay(x.y ?? from.y, m ?? from.m, 1)
+            for _ in 0..<14 {
+                let day = TripDay(c.y, c.m, d)
+                if day >= from, day.adding(1).adding(-1) == day { return day }
+                if m != nil { c.y += 1 } else { c.m += 1; if c.m > 12 { c.m = 1; c.y += 1 } }
+            }
+            return nil
+        }
+        for i in parts.indices {
+            var start = cursor, end: TripDay?
+            for x in named[i].prefix(2) {
+                guard let d = on(x, i) else { return }
+                if x.ends || (start != nil && named[i].count == 1 && d > start! && i > 0 && stay(parts[i]) == nil && !["on", "from"].contains(x.at > 0 ? parts[i][x.at - 1] : "")) || (x.at != named[i][0].at) { end = d } else { start = d }
+                from = d
+            }
+            // A gap between two cities, or one on top of the other, isn't something to fill in.
+            if let c = cursor, let s = start, s != c { return }
+            // "Till Friday": from now, or from when they said.
+            if i == 0, start == nil, let e = end, let f = a.first, f < e { start = f }
+            if first == nil { first = start }
+            if let s = start, let e = end { guard s < e, s.days(to: e) <= 90 else { return }; nights.append(s.days(to: e)); cursor = e; from = e }
+            else if let n = stay(parts[i]) {
+                // "Three days in Rome" at the end of a trip is two nights and the day home.
+                let days = Set(parts[i]).isDisjoint(with: ["night", "nights", "noche", "noches", "noite", "noites", "noc", "noce", "nocy"])
+                let k = max(1, i == parts.count - 1 && days ? n - 1 : n)
+                nights.append(k); cursor = start.map { $0.adding(k) }; if let c = cursor { from = c }
+            } else { return }
+        }
+        a.nights = nights; a.around = first == nil ? a.around : nil
+        let n = nights.reduce(0, +)
+        if let f = first ?? a.first { a.first = f; a.last = f.adding(n); a.length = nil } else { a.last = nil; a.length = n + 1 }
     }
     /// The word before the city says it's not one they're going to.
     private static func isLeft(_ text: String, _ i: Int, from: Bool = true) -> Bool {

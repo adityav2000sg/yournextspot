@@ -25,7 +25,7 @@ enum YearGoal {
         // -demo -goalCount 11: as if it were 2027, with 11 new places.
         if AppConfig.demo, demoCount != nil { return firstYear }
         #endif
-        gregorian(calendar).component(.year, from: now)
+        return gregorian(calendar).component(.year, from: now)
     }
     /// Visits keep their day as "2027-03-14", so years are counted the same way whatever calendar the phone is on.
     private static func gregorian(_ c: Calendar) -> Calendar {

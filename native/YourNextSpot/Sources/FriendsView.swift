@@ -7,6 +7,7 @@ struct FriendsView: View {
     @ObservedObject private var past = PastVisits.shared
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var follows = Follows.shared
+    @ObservedObject private var chats = Chats.shared
     /// People you follow who don't follow you: they're in the feed though they aren't friends.
     private var followsMore: Bool { Follows.on && (session.user?.followingCount ?? 0) > store.friends.count }
     #if !APPCLIP
@@ -47,6 +48,8 @@ struct FriendsView: View {
                                      button: String(localized: "Sign in")) { showProfile = true }
                             .padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
+                        // Chats first: one row, always in the same place. What's said is behind it, not on people's own rows.
+                        if Chats.isOn, !store.friends.isEmpty || !chats.crews.isEmpty { ChatsRow().padding(.horizontal, Theme.margin).gapAbove(12) }
                         UsernameCard().padding(.horizontal, Theme.margin).gapAbove(24)
                         // Nobody here yet: a crew is the quickest way in, one link for the whole group chat.
                         if !store.incoming.isEmpty || !store.outgoing.isEmpty || !follows.asking.isEmpty {
@@ -136,6 +139,7 @@ struct FriendsView: View {
                     try? await Task.sleep(for: .milliseconds(600)); path.append(Route.chat(f))
                 }
             }
+            .task { if Launch.once("-chats") { try? await Task.sleep(for: .seconds(1)); path.append(ChatsPage()) } }
             // -friend f-priya (with -tab friends): opens that friend's profile, for screenshots.
             .task {
                 if let id = Launch.value("-friend"), Launch.once("-friend"), let f = store.friends.first(where: { $0.id == id }) {
@@ -190,6 +194,7 @@ struct FriendsView: View {
             .navigationDestination(for: AllFriendsPage.self) { _ in
                 AllFriendsView { f in path.append(Route.friend(f)) }
             }
+            .navigationDestination(for: ChatsPage.self) { _ in ChatsView { path.append($0) } }
             .navigationDestination(for: ActivityPage.self) { _ in
                 ActivityView { f in path.append(Route.friend(f)) }
             }

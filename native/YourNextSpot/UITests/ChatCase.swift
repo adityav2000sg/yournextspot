@@ -29,7 +29,7 @@ class ChatCase: XCTestCase {
     /// Closed and opened again, still signed in, with everything it had.
     func again(_ p: Someone, _ args: String...) {
         app.terminate()
-        app.launchArguments = ["-onboarded", "YES", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-tab", "friends"] + there(args) + extra
+        app.launchArguments = ["-onboarded", "YES", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-api", Self.api] + there(args) + ["-tab", "friends"] + extra   // the first -tab counts
         app.launch()
     }
     /// Ben has sent Ana a place, so the two can talk.

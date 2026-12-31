@@ -113,17 +113,16 @@ struct ChatTripCard: View {
     var onUnsend: (() -> Void)?
     @State private var open = false
 
-    private var faces: [Place] { Array((trip.trip.days.flatMap(\.stops).map(\.place) + trip.stops.map(\.place)).prefix(3)) }
+    private var stops: [ChatTrip.Stop] { trip.trip.days.flatMap(\.stops) }
 
     var body: some View {
         Button { open = true } label: {
             VStack(alignment: .leading, spacing: 0) {
-                if !faces.isEmpty {
-                    HStack(spacing: 4) {
-                        ForEach(faces) { p in Color.clear.overlay(PlaceThumb(place: p, size: CGSize(width: 400, height: 400), corner: 0)).clipped() }
-                    }
-                    .frame(height: 120).accessibilityHidden(true)
+                #if !APPCLIP
+                if stops.contains(where: { $0.lat != 0 || $0.lng != 0 }) {
+                    ChatTripMap(stops: stops).frame(height: 160).accessibilityHidden(true)
                 }
+                #endif
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(trip.trip.title).typo(.section).foregroundStyle(Ember.ink)
@@ -312,7 +311,7 @@ enum ChatTrips {
     }
 }
 
-/// From a trip's menu: which chat it goes to.
+/// From a trip's share button: which friend it goes to, or out of Chili as words.
 struct SendTripSheet: View {
     let trip: BuiltTrip
     @ObservedObject private var chats = Chats.shared
@@ -342,6 +341,15 @@ struct SendTripSheet: View {
                         .buttonStyle(.row).lineBelow()
                         .accessibilityLabel("Send it to \(f.name)")
                     }
+                    ShareLink(item: trip.words { _ in true }) {
+                        HStack(spacing: 16) {
+                            Image(systemName: "square.and.arrow.up").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).frame(width: 40, height: 40)
+                            Text("Send another way").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                            EmberChevron()
+                        }
+                        .padding(.vertical, 12).frame(minHeight: 60).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.row).accessibilityIdentifier("trip.share.out")
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 24)

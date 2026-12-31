@@ -9,7 +9,7 @@ let today = TripDay(2026, 12, 30)
 var failed = 0
 func check(_ said: String, _ want: String) {
     let a = TripAsk.read(said, today: today)
-    let got = "\(a.country ?? "-") \(a.cities.isEmpty ? (a.city?.name ?? "-") : a.cities.map(\.name).joined(separator: "+")) \(a.first.map(String.init(describing:)) ?? "-")..\(a.last.map(String.init(describing:)) ?? "-")\(a.length.map { " len\($0)" } ?? "")\(a.around.map { " ~\($0)" } ?? "")"
+    let got = "\(a.country ?? "-") \(a.cities.isEmpty ? (a.city?.name ?? "-") : a.cities.map(\.name).joined(separator: "+")) \(a.first.map(String.init(describing:)) ?? "-")..\(a.last.map(String.init(describing:)) ?? "-")\(a.length.map { " len\($0)" } ?? "")\(a.around.map { " ~\($0)" } ?? "")\(a.nights.isEmpty ? "" : " n" + a.nights.map(String.init).joined(separator: "+"))"
     if got != want { failed += 1; print("FAILED", said, "=>", got, "wanted", want) }
 }
 check("New Delhi and Mumbai, 10 to 15 January", "IN Delhi+Mumbai 2027-01-10..2027-01-15")
@@ -57,6 +57,20 @@ check("Milan between the 5th and the 7th", "IT Milan 2027-01-05..2027-01-07")
 check("Rome from 5 to 7 pm", "IT Rome -..-")
 check("Tokyo 8 to 10 pm", "JP Tokyo -..-")
 check("Rome 28 December to 4 January", "IT Rome 2026-12-28..2027-01-04")
+// Boss's sentence on 31 December, and the ways it can be typed. "2nd" and a bare "14" are days of the same stay.
+for s in ["I'm going to Delhi from 2nd to 14 and then going to Bombay till the 18th", "going to Dheli from 2nd to 14, then Bombay till the 18th", "Im going to dehli from 2nd to 14 and then going to bomaby till the 18th", "Going to Deli from the 2nd to the 14th and then Mumbia until 18",
+          "delhi 2-14 jan then bombay till 18", "Delhi 2nd-14th, Mumbai 14th-18th", "from the 2nd to the 14th in Delhi, till the 18th in Mumbai", "2 to 14 January in Delhi then 14 to 18 January in Mumbai", "Delhi 2nd to 14, Bombay 4 nights"] {
+    check(s, "IN Delhi+Mumbai 2027-01-02..2027-01-18 n12+4")
+}
+check("3 nights in Rome then 2 nights in Florence from the 5th of March", "IT Rome+Florence 2027-03-05..2027-03-10 n3+2")
+check("Rome for 3 nights and Milan for 2 nights", "IT Rome+Milan -..- len6 n3+2")
+check("Barcelona del 5 al 9 y luego Madrid hasta el 12", "ES Barcelona+Madrid 2027-01-05..2027-01-12 n4+3")
+check("Delhi till Friday then Mumbai till Sunday", "IN Delhi+Mumbai 2026-12-30..2027-01-03 n2+2")
+check("Rome 28 January to 2, then Milan till 5", "IT Rome+Milan 2027-01-28..2027-02-05 n5+3")
+check("Barselona this weekend", "ES Barcelona 2027-01-02..2027-01-03")
+check("Food trip to Itlay next week", "IT - 2027-01-04..2027-01-10")
+check("a trip to Lisbn, 3 to 6 March", "PT Lisbon 2027-03-03..2027-03-06")
+check("I want to make a plan with Marian", "- - -..-")
 TripAsk.monthFirst = true
 check("Chicago 1/12 to 1/15", "US Chicago 2027-01-12..2027-01-15")
 check("Chicago 13/1", "US Chicago 2027-01-13..-")

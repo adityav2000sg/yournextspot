@@ -114,9 +114,7 @@ struct TripMakeView: View {
                 }
             }
         case .place:
-            ask(String(localized: "Where are you going?")) {
-                EmberButton(title: String(localized: "Pick a city")) { picking = true }
-            }
+            TripPlaceQuestion(sentence: maker.said?.sentence ?? "", go: maker.again) { picking = true }
         case .which:
             ask(String(localized: "Which trip?"), String(localized: "Your calendar has more than one.")) {
                 rows(maker.choices.map { t in (t.cities.map(\.shown).formatted(.list(type: .and)), TripWords.span(t.first, t.last), { await maker.choose(t) }) }
@@ -201,6 +199,33 @@ struct TripMakeView: View {
     private func where_(_ d: [TripDay]) -> String {
         guard d.count > 3, let a = d.first, let b = d.last else { return String(localized: "Where are you on \(d.map(\.weekdayName).formatted(.list(type: .and)))?") }
         return String(localized: "Where are you from \(a.short) to \(b.short)?")
+    }
+}
+
+/// No city found in what they wrote: their own words, ready to put right, and a list to choose from.
+private struct TripPlaceQuestion: View {
+    @State var sentence: String
+    let go: (String) -> Void
+    let pick: () -> Void
+    @FocusState private var typing: Bool
+    private func plan() {
+        let s = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.isEmpty { typing = true } else { typing = false; go(s) }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Which city?").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                Text("Chili couldn't tell from what you wrote. Change it here, or pick the city.").font(Typo.body).foregroundStyle(Ember.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            TripField(hint: String(localized: "I'm going to Italy next week. Make me a food trip."), sentence: $sentence, typing: $typing, go: plan).accessibilityIdentifier("trip.said")
+            VStack(spacing: 12) {
+                EmberButton(title: String(localized: "Plan my trip")) { plan() }
+                GlassButton(title: String(localized: "Pick a city"), height: 52, wide: true) { pick() }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

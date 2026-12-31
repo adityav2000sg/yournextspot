@@ -15,7 +15,7 @@ final class PlanUITests: XCTestCase {
 
     /// The chat opens with the place above the box. Nothing is sent until Send, and then its card is in the chat.
     func testMakeAPlanOpensTheChat() {
-        let app = open("-tab", "friends")
+        let app = open("-city", "singapore", "-tab", "friends", "-bothWant")
         let plan = app.buttons["Make a plan"].firstMatch
         for _ in 0..<12 where !(plan.exists && plan.isHittable) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(plan.waitForExistence(timeout: 8), "No Make a plan on Friends"); plan.tap()

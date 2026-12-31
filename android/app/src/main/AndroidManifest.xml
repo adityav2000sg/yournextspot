@@ -42,6 +42,18 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPrefix="/invite/" />
+                <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPrefix="/showdown/" />
+                <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPrefix="/o/" />
+                <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPrefix="/l/" />
+                <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPrefix="/g/" />
+                <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPattern="/@.*/..*" />
+            </intent-filter>
+            <!-- Chili's own links (yournextspot://showdown/CODE, list, guide, outing, hottakes, place, mylist, log, invite). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="yournextspot" />
             </intent-filter>
             <!-- A link, some words or a screenshot shared from another app: Chili finds the place in it. -->
             <intent-filter>

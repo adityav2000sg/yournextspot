@@ -1,6 +1,7 @@
 package com.adityavaidya.chili.app.trips
 
 import java.util.Locale
+import kotlinx.serialization.Serializable
 import kotlin.math.max
 
 /* TripAsk.swift: "I'm going to Italy next week. Make me a food trip." Pure, in the five languages Chili speaks. */
@@ -21,16 +22,69 @@ data class TripAsk(
     var shift: Int? = null,
     /** "a day longer", "one more day", "home a day earlier": days added at the end, or taken off it. */
     var grow: Int? = null,
+    /** "Delhi from the 2nd to the 14th, then Bombay till the 18th": the nights in each city, when they gave them. */
+    var nights: List<Int> = emptyList(),
+    /** A word had to be guessed at ("Dheli"), or a number in it wasn't used: worth a second reading before it's believed. */
+    var unsure: Boolean = false,
+    /** Cities they named in another country. A trip is one country, so these aren't in it, and that's said before it's made. */
+    var others: List<TripCity> = emptyList(),
 ) {
     val hasPlace: Boolean get() = country != null
     val hasDates: Boolean get() = first != null && last != null
+    /** It says something a trip can be made or changed with. */
+    val says: Boolean get() = hasPlace || first != null || last != null || around != null || length != null || shift != null || grow != null
+    /** Everything a trip starts with was said, and all of it was understood. */
+    val isClear: Boolean get() = hasPlace && !unsure && (hasDates || (first == null && (around != null || length != null)))
+
+    /** What the server made of the same sentence (server/src/lib/askTrip.ts): a place misspelt or days said loosely. */
+    @Serializable data class Said(val stops: List<Stop>, val from: String, val to: String, val days: Int, val month: String) {
+        @Serializable data class Stop(val city: String, val country: String, val from: String, val to: String, val nights: Int)
+    }
+    /** Its reading, with what it left out filled in from this one, as long as that was sure of itself. */
+    fun with(s: Said, today: TripDay): TripAsk {
+        fun day(t: String): TripDay? {
+            val p = t.split("-").mapNotNull { it.toIntOrNull() }
+            return if (p.size == 3 && p[1] in 1..12 && p[2] in 1..31) TripDay(p[0], p[1], p[2]) else null
+        }
+        // One trip, one country: the first one they name.
+        val country = s.stops.firstOrNull()?.country?.takeIf { it.length == 2 } ?: return this
+        val a = TripAsk(country = country, instead = instead)
+        a.others = s.stops.filter { it.country != country && it.city.isNotEmpty() }.map { TripCities.named(it.city) ?: TripCity(it.city, it.country) }
+        val stops = s.stops.filter { it.country == country && it.city.isNotEmpty() }
+        val cities = stops.map { x -> TripCities.named(x.city)?.takeIf { it.country == country } ?: TripCity(x.city, country) }
+        a.city = cities.lastOrNull()
+        if (cities.toSet().size == cities.size && cities.size > 1) a.cities = cities
+        a.first = day(s.from) ?: stops.firstOrNull()?.let { day(it.from) }
+        a.last = day(s.to) ?: stops.lastOrNull()?.let { day(it.to) }
+        if (a.first == null && a.last == null && !unsure && this.country == country) { a.first = first; a.last = last }
+        if (s.days > 0) a.length = s.days
+        a.first?.let { f -> val n = a.length; if (a.last == null && n != null) a.last = f.adding(n - 1) }
+        a.first?.let { f -> val l = a.last; if (l != null && l < f || f < today.adding(-1)) { a.first = null; a.last = null } }
+        if (a.cities.isNotEmpty()) {
+            val n = stops.map { x -> if (x.nights > 0) x.nights else day(x.from)?.let { f -> day(x.to)?.let { f.days(it) } } ?: 0 }
+            if (n.all { it > 0 }) {
+                val all = n.sum(); val f = a.first; val l = a.last
+                if (f != null && (l == null || f.days(l) == all)) { a.nights = n; a.last = f.adding(all) } else if (f == null) { a.nights = n; a.length = all + 1 }
+            }
+        }
+        if (a.first == null) a.around = day(s.month + "-01")?.let { maxOf(it, today.adding(1)) } ?: around
+        return a
+    }
 
     companion object {
         private fun rx(s: String, vararg o: RegexOption) = Regex(s, o.toSet())
         private val commas = rx("[,;&+/]")
 
-        fun read(text: String, today: TripDay, also: List<TripCity> = emptyList()): TripAsk {
-            val a = TripAsk()
+        /** "With 4 friends", "3 of us", "a group of 6": how many they are is never a day. */
+        private const val who = "friends?|people|persons?|ppl|pax|of us|of them|kids?|children|child|adults?|couples?|guests?|guys|girls|boys|mates|colleagues|coworkers|teens|toddlers|babies|amig[oa]s?|personas?|niñ[oa]s?|hij[oa]s?|adult[oa]s?|parejas?|compañer[oa]s|colegas|de nosotr[oa]s|pessoas?|crianças?|filh[oa]s?|casais|casal|de nós|os[oó]b[ay]?|os[oó]b|przyjaci[oó][lł]|przyjaciele|znajomych|znajomymi|dzieci|dziećmi|doros[lł]ych|doros[lł]e|pary|par|z nas"
+        private const val whichKind = "(?:(?:close|good|old|small|little|young|other|more|buenos|grandes|bons|małych) )?"
+        private val heads = rx("(?<![0-9-])\\b[0-9]{1,2}(?:-[0-9]{1,2})? +(?=$whichKind(?:$who)(?![\\p{L}\\p{N}]))", RegexOption.IGNORE_CASE)
+        private val groups = rx("\\b((?:party|group|family|grupo|familia|família) (?:of|de)) +[0-9]{1,2}\\b(?! *-)", RegexOption.IGNORE_CASE)
+        private fun withoutHeads(s: String): String = groups.replace(heads.replace(s, "")) { it.groupValues[1] }
+
+        fun read(said: String, today: TripDay, also: List<TripCity> = emptyList()): TripAsk {
+            val a = TripAsk(); val mended = mended(said); val text = withoutHeads(mended)
+            a.unsure = mended != said
             // A comma between two cities is an "and".
             val row = commas.replace(text, " and "); val all = TripCities.find(row, also)
             // Where they come from, and what it's instead of, isn't where they're going: "from Dubai to Milan". Alone, it's all there is.
@@ -41,21 +95,190 @@ data class TripAsk(
             else (hits.lastOrNull { it.sure } ?: hits.lastOrNull())?.let { a.city = it.city; a.country = it.city.country }
             // "Goa" is a word too, but not in "Goa and Mumbai".
             val words = TripCities.words(row); val joins = setOf("and", "then", "y", "e", "i", "luego", "depois", "potem")
-            fun listed(h: TripCities.Hit): Boolean = hits.any { o ->
-                val gap = if (o.start >= h.end) h.end until o.start else o.end until max(o.end, h.start)
-                o.city != h.city && gap.count() in 1..2 && gap.all { words[it] in joins }
+            fun listed(h: TripCities.Hit): Boolean {
+                // "Three nights in Rome, then two in Florence".
+                val before = words.getOrNull(h.start - 1) ?: ""; val next = words.getOrNull(h.end) ?: ""
+                if (before in listOf("in", "to", "en", "a", "para", "em", "do", "w") && (next.isEmpty() || next in joins || next in till || next in listOf("from", "for", "on", "the", "del", "de", "por", "od", "na") || next.first().isDigit()) &&
+                    hits.any { it.sure && it.city != h.city && it.city.country == h.city.country }) return true
+                return hits.any { o ->
+                    val gap = if (o.start >= h.end) h.end until o.start else o.end until max(o.end, h.start)
+                    o.city != h.city && gap.count() in 1..2 && gap.all { words[it] in joins }
+                }
             }
             val named = hits.filter { (it.sure || listed(it)) && it.city.country == a.country }.map { it.city }.distinct()
             if (named.size > 1) a.cities = named
             a.instead = all.filter { it.sure && isLeft(row, it.start, from = false) }.map { it.city }
             dates(text, today, a)
+            if (a.cities.size > 1) legs(row, a.cities, today, a)
+            // "Rome from 3 to 6 March, then Paris till the 9th": the first country, on its own days.
+            val every = hits.filter { it.sure || listed(it) }.map { it.city }.distinct()
+            if (a.city != null && every.any { it.country != a.country }) {
+                val b = a.copy(nights = emptyList())
+                legs(row, every, today, b)
+                if (countryIn(text) == null && b.nights.size == every.size) {
+                    val mine = every.takeWhile { it.country == every[0].country }; val n = b.nights.take(mine.size)
+                    a.country = every[0].country; a.city = mine.last(); a.cities = if (mine.size > 1) mine else emptyList(); a.nights = if (mine.size > 1) n else emptyList()
+                    a.first = b.first; a.last = b.first?.adding(n.sum()); a.length = if (b.first == null) n.sum() + 1 else null; a.around = b.around
+                }
+                // Whose nights they are isn't clear: asked, not given to the wrong city.
+                else if (stay(TripCities.words(written(row))) != null) { a.length = null; a.last = null }
+                a.others = every.filter { it.country != a.country }
+            }
+            // Two dates are one stay. A third one, or a second that led nowhere, wasn't understood.
+            val days = if (a.others.isNotEmpty() && a.first != null && a.last != null) 0 else dated(TripCities.words(written(row))).size
+            if (days > (if (a.nights.isEmpty()) 2 else 2 * a.cities.size) || (days == 2 && a.first != null && a.last == null)) a.unsure = true
             return a
+        }
+
+        // MARK: Spelling
+
+        private val letters = rx("[\\p{L}\\p{M}]+")
+        private val marks = setOf("to", "in", "and", "then", "from", "visit", "visiting", "at", "around", "via", "a", "en", "y", "e", "i", "para", "por", "luego", "depois", "em", "do", "w", "potem", "until", "till", "the", "or", "not")
+        /** "Dheli", "Barselona", "Itlay": a word nobody knows, where a place would stand, is the one place it's a slip away from. */
+        internal fun mended(text: String): String {
+            val swaps = mutableListOf<Pair<IntRange, String>>(); val all = letters.findAll(text).toList(); var before = ""
+            for ((i, at) in all.withIndex()) {
+                val raw = at.value; val w = TripCities.fold(raw); val was = before; before = w
+                // First, after a word like "to", after a comma, or written with a capital.
+                val gap = if (i == 0) "," else text.substring(all[i - 1].range.last + 1, at.range.first)
+                if (!(i == 0 || was in marks || "," in gap || raw.first().isUpperCase())) continue
+                if (w.length < 4 || w in ordinary || w in months || w in weekdays || w in countries || TripCities.named(w) != null) continue
+                // Part of a longer name: "York" in "New York".
+                val next = all.getOrNull(i + 1)?.let { TripCities.fold(it.value) } ?: ""
+                if (TripCities.find("$was $w").any { it.end - it.start >= 2 } || TripCities.find("$w $next").any { it.end - it.start >= 2 }) continue
+                nearest(w)?.let { swaps += at.range to it }
+            }
+            var out = text
+            for ((at, p) in swaps.reversed()) out = out.replaceRange(at, p)
+            return out
+        }
+        /** One slip in a short name, two in a long one, and only when no other place is as close. */
+        private fun nearest(w: String): String? {
+            val most = if (w.length >= 8) 2 else 1; var best = most + 1; var found = mutableSetOf<String>(); var name: String? = null
+            for (p in TripCities.spellings + countries.keys) {
+                if (p.length < 4 || " " in p || p.first() != w.first() || kotlin.math.abs(p.length - w.length) > most) continue
+                // "Deli" and "Rome" are short enough that a letter more is another word, but not when it's a letter missing from five.
+                if (w.length == 4 && p.length == 4) continue
+                // The right letters in the wrong order are one slip: "Dheli".
+                val d = if (w.toList().sorted() == p.toList().sorted()) 1 else slips(w, p)
+                if (d > most) continue
+                val of = TripCities.named(p)?.key ?: countries[p] ?: p
+                if (d < best) { best = d; found = mutableSetOf(of); name = p } else if (d == best) found += of
+            }
+            return if (found.size == 1) name else null
+        }
+        /** Letters added, left out, wrong or swapped with the one beside them. */
+        private fun slips(a: String, b: String): Int {
+            if (a.isEmpty() || b.isEmpty()) return max(a.length, b.length)
+            val d = Array(a.length + 1) { i -> IntArray(b.length + 1) { j -> if (i == 0) j else if (j == 0) i else 0 } }
+            for (i in 1..a.length) for (j in 1..b.length) {
+                d[i][j] = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i][j] = minOf(d[i][j], d[i - 2][j - 2] + 1)
+            }
+            return d[a.length][b.length]
+        }
+        /** Words people do write there, a slip away from a place. */
+        private val ordinary: Set<String> by lazy { ORDINARY.split(" ").toSet() }
+
+        // MARK: Days in each city
+
+        /** A day named in a run of words: which, and whether it's when they leave. */
+        private class Day(val d: Int? = null, val m: Int? = null, val y: Int? = null, val weekday: Int? = null, val ends: Boolean, val at: Int)
+        private val dayNumber = rx("^[0-9]{1,2}(st|nd|rd|th|o)?$")
+        private val nobody = listOf("am", "pm", "h", "people", "of", "personas", "pessoas", "osob", "friends", "adults", "kids")
+        private fun dated(w: List<String>): List<Day> {
+            val out = mutableListOf<Day>()
+            for (i in w.indices) {
+                val before = if (i > 0) (if (w[i - 1] in listOf("the", "el", "o", "il") && i > 1) w[i - 2] else w[i - 1]) else ""
+                val ends = before in till || (before in listOf("to", "al", "ao", "do", "and", "a") && !(out.lastOrNull()?.ends ?: true))
+                val k = weekdays[w[i]]
+                if (k != null && w[i] != "sun" && w[i] != "sat") { out += Day(weekday = k, ends = ends, at = i); continue }
+                if (!dayNumber.matches(w[i])) continue
+                val d = w[i].takeWhile { it.isDigit() }.toInt(); if (d !in 1..31) continue
+                val next = w.getOrNull(i + 1) ?: ""; val then = w.getOrNull(i + 2)
+                if (next in lengths || (next in nobody && !(next == "of" && then != null && then in months))) continue
+                val m = months[next] ?: (if (next in listOf("de", "of")) then?.let { months[it] } else null) ?: (if (i > 0) months[w[i - 1]] else null)
+                out += Day(d, m, w.drop(i + 1).take(3).mapNotNull { it.toIntOrNull() }.firstOrNull { it in 2001..2099 }, ends = ends, at = i)
+            }
+            return out
+        }
+        private fun stay(w: List<String>): Int? {
+            for (i in 1 until w.size) if (w[i] in lengths) {
+                val n = w[i - 1].toIntOrNull() ?: numbers[w[i - 1]] ?: continue
+                if (n <= 0 || n >= 60) continue
+                return if (w[i] in listOf("week", "weeks", "semana", "semanas", "tydzien", "tygodnie", "tygodni")) n * 7 else n
+            }
+            return null
+        }
+        private val nightWords = setOf("night", "nights", "noche", "noches", "noite", "noites", "noc", "noce", "nocy")
+        /**
+         * Each city with the words beside it, before or after, and what those say about when. Only when every city has its own:
+         * "Milan and Rome, 10 to 16 March" is one stretch for both.
+         */
+        private fun legs(row: String, cities: List<TripCity>, today: TripDay, a: TripAsk) {
+            val w = TripCities.words(written(row)); val hits = TripCities.find(w.joinToString(" "))
+            val at = cities.mapNotNull { c -> hits.firstOrNull { it.city == c } }
+            if (at.size != cities.size || at.zipWithNext().any { (x, y) -> x.end > y.start }) return
+            fun says(s: List<String>) = dated(s).isNotEmpty() || stay(s) != null
+            val after = at.indices.map { i -> w.subList(at[i].end, if (i + 1 < at.size) at[i + 1].start else w.size) }
+            val ahead = at.indices.map { i -> w.subList(if (i > 0) at[i - 1].end else 0, at[i].start) }
+            /** "London for 3 nights, then Rome for 2": nights again. */
+            fun again(p: List<List<String>>, i: Int): Int? {
+                if (i <= 0 || dated(p[i]).any { it.m != null || it.weekday != null } || stay(p[i]) != null || stay(p[0]) == null) return null
+                val k = p[i].indexOfFirst { it in listOf("for", "por", "na", "durante") }
+                if (k < 0 || k + 1 >= p[i].size || !(k + 2 == p[i].size || p[i][k + 2] in listOf("and", "then", "y", "e", "i", "luego", "depois", "potem"))) return null
+                return (p[i][k + 1].toIntOrNull() ?: numbers[p[i][k + 1]])?.takeIf { it in 1..30 }
+            }
+            val parts = if (ahead.all(::says)) ahead else if (after.indices.all { says(after[it]) || again(after, it) != null }) after else return
+            if (parts.isEmpty()) return
+            var from = a.first?.let { minOf(it, today) } ?: today; val nights = mutableListOf<Int>(); var first: TripDay? = null; var cursor: TripDay? = null
+            val named = parts.indices.map { if (again(parts, it) == null) dated(parts[it]) else emptyList() }
+            /** The next time that day comes round. */
+            fun on(x: Day, i: Int): TripDay? {
+                if (x.weekday != null) { val n = (x.weekday - from.weekday + 7) % 7; return from.adding(if (n == 0 && (x.ends || from == today)) 7 else n) }
+                val d = x.d ?: return null
+                // A month said once goes for the days beside it.
+                val m = x.m ?: named[i].firstOrNull { it.m != null && it.at > x.at }?.m ?: if (cursor == null) named.drop(i + 1).flatten().firstOrNull { it.m != null }?.m else null
+                var y = x.y ?: from.y; var n = m ?: from.m
+                repeat(14) {
+                    val day = TripDay(y, n, d)
+                    if (day >= from && day.adding(1).adding(-1) == day) return day
+                    if (m != null) y += 1 else { n += 1; if (n > 12) { n = 1; y += 1 } }
+                }
+                return null
+            }
+            for (i in parts.indices) {
+                var start = cursor; var end: TripDay? = null
+                for (x in named[i].take(2)) {
+                    val d = on(x, i) ?: return; val s = start
+                    if (x.ends || (s != null && named[i].size == 1 && d > s && i > 0 && stay(parts[i]) == null && (if (x.at > 0) parts[i][x.at - 1] else "") !in listOf("on", "from")) || x.at != named[i][0].at) end = d else start = d
+                    from = d
+                }
+                // A gap between two cities, or one on top of the other, isn't something to fill in.
+                if (cursor != null && start != null && start != cursor) return
+                // "Till Friday": from now, or from when they said.
+                val said = a.first
+                if (i == 0 && start == null && end != null && said != null && said < end) start = said
+                if (first == null) first = start
+                val s = start; val e = end
+                if (s != null && e != null) { if (s >= e || s.days(e) > 90) return; nights += s.days(e); cursor = e; from = e }
+                else {
+                    val more = again(parts, i); val n = stay(parts[i]) ?: more ?: return
+                    // "Three days in Rome" at the end of a trip is two nights and the day home.
+                    val days = (if (more == null) parts[i] else parts[0]).none { it in nightWords }
+                    val k = max(1, if (i == parts.size - 1 && days) n - 1 else n)
+                    nights += k; cursor = start?.adding(k); cursor?.let { from = it }
+                }
+            }
+            a.nights = nights; if (first != null) a.around = null
+            val n = nights.sum(); val f = first ?: a.first
+            if (f != null) { a.first = f; a.last = f.adding(n); a.length = null } else { a.last = null; a.length = n + 1 }
         }
         /** The word before the city says it's not one they're going to. */
         private fun isLeft(text: String, i: Int, from: Boolean = true): Boolean {
             val w = TripCities.words(text)
             if (i !in w.indices) return false
-            if (i >= 1 && w[i - 1] in (if (from) listOf("from", "desde", "zamiast") else listOf("zamiast"))) return true
+            if (i >= 1 && w[i - 1] in (if (from) listOf("from", "desde", "zamiast", "not", "nao", "nie") else listOf("zamiast", "not", "nao", "nie"))) return true
             return i >= 2 && "${w[i - 2]} ${w[i - 1]}" in listOf("instead of", "en vez de", "em vez de", "vez de", "lugar de")
         }
 
@@ -347,3 +570,6 @@ data class TripTaste(val level: Level = Level.none, val count: Int = 0, val citi
         }
     }
 }
+
+/** Words that are a slip away from a place and aren't one (the iPhone's list). */
+private const val ORDINARY = """make male food trip plan going then with week weeks weekend days some pairs pair part parts parties party porto ports port line lines love mind mine main many more most march beach best bars bar been about after again there their these those three where while want wants would could should please dinner lunch coffee drinks good nice great days night nights home house hotel friends friend family wife husband leave leaving land landing flying flight travel travelling visit somewhere back next last first start finish until till same other another chill chili chile china spin span polish french indian italian japanese spanish greek turkish german irish danish thai maybe only also just around early late later earlier longer shorter change cancel instead spend stay stop stops come came time work meet meeting city cities place places country holiday vacation birthday wedding conference mediados fines finales partir malaya manila lagos largo larga nada casa viaje viagem semana adelante adora agora agustin alegria alemana alemanes amanda american americana americano americans americas analog angela apenas argentino argentinos armonia atacante atlantic australian australii austrian banku bare base based bases batch baths begin belas belgian bialorusi biologia biologii bomba bombas bomby botao boton braku brasileira brazylii brighter bulgarian buscan cade caido caio cair calar camada cambiado cameron campeoes canadians cansada cantar cardenal carioca caro carro carta casada casar casco catarina cechy chain channels chase chave child chino chiny chwile citar coaching colombiana colombiano colonial colonias colonies colores combo compares compras cono conto coracao corda core cores corey corke corki coroa correa corta crea creia criacao criativa cuban custo cyrus czech czegos czytania dana danca danie danza daria dever diana dinamica dnia dominicana dominion espada espalhar espanhol espanhola espanola estancia estranha exito farao filipino floresta fraca frances francesa francis franco game ganan ganar ganas ganha genera germans gracia grana greene guide habana harley haslem hawaiian hispanic hiszpanski homeland hungarian hungry indica indice indies indio indonesian iraku iraqi irmao israeli italiana italiano izraela japonesa jason jeden kanye karta kocha kogo kolory kong konia konto korean korei krajow krajowa labios lago largos latwo leche letnia libertad libertar limpa linia lubia lucha lucia macho macro madera madres maila mala malaysian malej males mami manana manera maple marka marta mata materia material materias maternal medico meters metre metres mexicano mialo mila milhao milho milo minal modelling moderna molina moneda morena multa napoleon niche niece niemiecki niemniej nigel nigerian noiva norwegian oposto pada paga pagar pais pakistani palacu palm palmas panorama para pares parish parks parto pary paula pisac pisal pisma pista pisza plague polaka polske polski polsko polsku poludnia ponto porco porno porta portao porte portu position positivo posto poznac praca pragne praia prasa prata prawa presence providence proviene province provinces queria quinto quiso quit quita quite recibe recipe reis reunioes reuniones rhode robienia roja rojas roman romantic romeo rompe rosa rosji rosna rozmawia rusa russa russian russians rusza sama samba samo scena semillas sencilla servir serviu settle shark siega sienta silna sinta sofa sofrendo solia soul spark spit stain staly stan stand stanowi stanowia stanowic stanu stark stary strain suelo suena surgiram susan syrian syrii taxas taxes tearing temas tenga tenis tetas texts tonta torno tune tuned turn ubrania ukrainian ukrainie ukrainy vence venia verano vergonha viana vieja viene vietnamese violencia wages wakes walks walls waves whales wiedzial"""

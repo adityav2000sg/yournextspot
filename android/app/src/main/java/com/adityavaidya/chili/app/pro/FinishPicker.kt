@@ -57,7 +57,7 @@ fun ColumnScope.FinishPicker() {
     val ownIsFree = @Composable { if (own != null && !Pro.active && worn != CardWear.first && !Pro.notSold) Text(L("Your own finish, %@, is always free.", finishName(own)), Modifier.fillMaxWidth(), style = Typo.footnote, color = Ember.ink2, textAlign = TextAlign.Center) }
     SheetBar("", close = { close?.invoke() })
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 8.dp, bottom = 24.dp), Arrangement.spacedBy(20.dp)) {
-        Text(L("Pick your finish."), Modifier.semantics { heading() }, style = TypoStep.Title.style, color = Ember.ink)
+        Text(L("Choose how your card looks"), Modifier.semantics { heading() }, style = TypoStep.Title.style, color = Ember.ink)
         Box(Modifier.fillMaxWidth(), Alignment.Center) { Crossfade(key, Modifier.widthIn(max = if (LocalConfiguration.current.screenHeightDp < 700) 156.dp else 230.dp), Weight.fade(), label = "finish") { k ->
             if (type != null) MetalCard(type.key, type.title, Session.user?.displayName ?: "", Store.spotCount, worn = k, solid = solid(k), background = type.card?.background, foreground = type.card?.foreground, label = type.card?.label) else FinishPlate(k, solid = solid(k))
         } }
@@ -75,9 +75,9 @@ fun ColumnScope.FinishPicker() {
         if (big) ownIsFree()
     }
     Column(Modifier.fillMaxWidth().background(Theme.ground).padding(horizontal = Theme.margin.dp, vertical = 12.dp).navigationBarsPadding(), Arrangement.spacedBy(8.dp)) {
-        if (locked(key)) EmberButton(L("Wear it with Pro")) { offering = true }
+        if (locked(key)) EmberButton(L("Use this card with Pro")) { offering = true }
         else if (key == worn) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Icon(sf("checkmark.circle.fill"), null, Modifier.size(20.dp), tint = Ember.ink2); Text(L("On your card"), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink2) }
-        else EmberButton(L("Wear it")) { Pro.wear(CardWear.choiceFor(key, own)); Haptics.play(c, Feel.Success) }
+        else EmberButton(L("Use this card")) { Pro.wear(CardWear.choiceFor(key, own)); Haptics.play(c, Feel.Success) }
         if (!big) ownIsFree()
     }
     ProCover(offering, { offering = false }, ProFrom.settings, fromPicker = true, onBought = { looking?.let { Pro.wear(it) } })

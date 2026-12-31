@@ -188,6 +188,8 @@ object TripCities {
 
     fun airport(code: String): TripCity? = built.codes[code]
     fun named(s: String, also: List<TripCity> = emptyList()): TripCity? { val f = fold(s); return also.firstOrNull { fold(it.name) == f } ?: built.names[f] }
+    /** Every way a city here is written, for a word that's nearly one of them. */
+    val spellings: Set<String> get() = built.names.keys
     fun zone(c: TripCity): ZoneId? = (built.zones[c.key] ?: built.countryZone[c.country])?.let { runCatching { ZoneId.of(it) }.getOrNull() }
     /** Every city here in one country, for "Where are you on Thursday?". */
     fun all(country: String): List<TripCity> = built.names.values.filter { it.country == country }.toSet().sortedBy { it.name }

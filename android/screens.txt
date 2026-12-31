@@ -8,6 +8,9 @@ light big trip 8 --es tab trips --es tripsMade now --es tripAccess yes --es page
 dark small trip 8 --es tab trips --es tripsMade done --es page trip
 dark big make 8 --es tab trips --es make Italy
 light small make 8 --es tab trips --es make Milan
+dark big trips-offer 9 --es tab trips --es tripAccess yes --es tripCalendar invite
+light small trips-offer 9 --es tab trips --es tripAccess yes --es tripCalendar invite
+light big make-lost 9 --es tab trips --es make somewhere
 dark big make-gap 8 --es tab trips --es tripAccess yes --es tripCalendar gap --es make Italy
 dark big you 8 --es page you
 light small you 8 --es page you
@@ -47,6 +50,27 @@ light small habits 9 --es page habits
 dark big coverage 9 --es page coverage
 light big guide 10 --es page guide
 dark small guide 10 --es page guide
+dark big home 12 --es tab home
+light small home 12 --es tab home
+dark big logform 10 --es tab home --es open logform
+light big logform 10 --es tab home --es open logform
+dark small lognew 10 --es tab home --es open lognew
+dark big visitpage 10 --es tab home --es open visitpage
+light big visitpage 10 --es tab home --es open visitpage
+dark big moment 12 --es tab home --es open moment
+light small moment 12 --es tab home --es open moment
+dark big surprise-door 4 --es tab home --es open surprise
+dark big surprise 14 --es tab home --es open surprise
+light small surprise 14 --es tab home --es open surprise
+dark big explore 16 --es tab home --es open explore
+light big explore 16 --es tab home --es open explore
+light small explore 16 --es tab home --es open explore
+dark big showdown-start 6 --es tab home --es open showdown
+dark big showdown-lobby 8 --es tab home --es open showdown-lobby
+light small showdown-away 8 --es tab home --es open showdown-away
+dark big showdown-swipe 6 --es tab home --es open showdown-swipe
+light big showdown-finals 7 --es tab home --es open showdown-finals
+dark big showdown-done 8 --es tab home --es open showdown-done
 light big hot-takes 8 --es page hot-takes
 dark big recap-0 9 --es page recap --ei slide 0
 dark big recap-1 9 --es page recap --ei slide 1
@@ -57,13 +81,17 @@ dark big recap-5 9 --es page recap --ei slide 5
 dark small recap-6 9 --es page recap --ei slide 6
 dark big recap-7 9 --es page recap --ei slide 7
 dark big recap-8 9 --es page recap --ei slide 8
-light big goal 8 --es page goal --ei goal 27
+light big goal 8 --es page goal --ei goal 11
 dark small goal 8 --es page goal --ei goal 27
+light small goal-start 8 --es page goal --ei goal 0
+light big dishes 8 --es page dishes
+dark small dishes 8 --es page dishes
 dark big year 8 --es page year
 light small year 8 --es page year
 light big final 8 --es page final --ez final true
 dark big story 9 --es page story
 light big goal-story 9 --es page goal-story --ei goal 27
+dark big goal-story-11 9 --es page goal-story --ei goal 11
 dark big composer 9 --es page composer
 light small composer 9 --es page composer
 dark big video 14 --es page video
@@ -80,3 +108,17 @@ light big critics 9 --es page critics
 dark small critics-visit 9 --es page critics-visit
 light big past-photos 9 --es page past-photos --ez pastPhotos true
 dark small past-photos 9 --es page past-photos
+dark big how-1 9 --es page how --ei how 1
+dark big how-2 12 --es page how --ei how 2
+dark small how-3 9 --es page how --ei how 3
+dark big how-4 9 --es page how --ei how 4
+dark big how-5 9 --es page how --ei how 5
+dark big how-6 9 --es page how --ei how 6
+dark big how-7 9 --es page how --ei how 7
+dark small how-8 9 --es page how --ei how 8
+light small best-list 8 --es page best-list
+dark big best-list 8 --es page best-list
+dark small verdicts 8 --es page verdicts
+light big verdicts 8 --es page verdicts
+light big years 8 --es page years
+dark small years 8 --es page years

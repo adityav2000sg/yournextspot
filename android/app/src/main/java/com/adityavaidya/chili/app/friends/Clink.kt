@@ -155,7 +155,7 @@ object Clinking { var open by mutableStateOf(false); var hold = false }
 
 /** Clink's cover, over whatever page is showing. */
 @Composable
-fun ClinkCover() { FullCover(Clinking.open, { Clinking.open = false }) { SameInBothModes { ClinkView { Clinking.open = false } } } }
+fun ClinkCover() { FullCover(Clinking.open, { Clinking.open = false }, dark = true) { SameInBothModes { ClinkView { Clinking.open = false } } } }
 
 @Serializable private data class ClinkAnswer(val friend: Friend, val status: String? = null)
 

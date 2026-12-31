@@ -134,7 +134,7 @@ object Pro {
         val ends: Instant get() = ZonedDateTime.now().let { if (this == week) it.plusDays(7) else it.plusMonths(1) }.toInstant()
         val button: String get() = if (this == week) L("Try a week free") else L("Try a month free")
         val note: String get() = if (this == week) L("First week free.") else L("First month free.")
-        val over: String get() = if (this == week) L("What a week.") else L("What a month.")
+        val over: String get() = if (this == week) L("Your free week is ending") else L("Your free month is ending")
     }
     val freeNow: FreeTime get() = plans.firstOrNull { it.id == current?.productID }?.free ?: FreeTime.month
 

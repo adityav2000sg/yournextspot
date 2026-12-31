@@ -49,6 +49,8 @@ object MapKitToken {
     /** Null until the server has answered once. */
     var on by mutableStateOf<Boolean?>(null)
         private set
+    /** Test pictures without the web map, which can take the emulator down. */
+    fun closeForDemo() { if (com.adityavaidya.chili.core.AppConfig.demo) on = false }
 
     suspend fun get(): String? = lock.withLock {
         if (token != null && until.isAfter(Instant.now().plusSeconds(120))) return token
@@ -125,6 +127,22 @@ class AppleMapControl {
     /** Where a town or area is, to look round it. */
     suspend fun geocode(text: String): ApplePlace? =
         runCatching { json.decodeFromString<List<ApplePlace>>(ask { n -> "chili.geocode($n,${q(text)})" } ?: "[]").firstOrNull() }.getOrNull()
+
+    /** What's at a point: its city, country, neighbourhood. Null when Apple didn't answer. */
+    suspend fun reverse(lat: Double, lng: Double): ApplePlace? =
+        runCatching { json.decodeFromString<List<ApplePlace>>(ask { n -> "chili.reverse($n,$lat,$lng)" } ?: "[]").firstOrNull() }.getOrNull()
+
+    /** Minutes from one point to another, walking or driving. Null when Apple didn't answer. */
+    suspend fun eta(lat: Double, lng: Double, toLat: Double, toLng: Double, walk: Boolean): Double? =
+        ask { n -> "chili.eta($n,$lat,$lng,$toLat,$toLng,$walk)" }?.toDoubleOrNull()
+
+    /** Everything of some kinds around a point ([cats]: Apple's category names, such as Restaurant or Cafe). Null when Apple didn't answer. */
+    suspend fun nearby(lat: Double, lng: Double, radius: Double, cats: List<String>): List<ApplePlace>? {
+        val list = Json.encodeToString(kotlinx.serialization.builtins.ListSerializer(String.serializer()), cats)
+        val got = ask { n -> "chili.nearby($n,$lat,$lng,$radius,$list)" } ?: return null
+        if (got == "null") return null
+        return runCatching { json.decodeFromString<List<ApplePlace>>(got) }.getOrNull()
+    }
 
     /** One place by Apple's own id. */
     suspend fun lookup(id: String): ApplePlace? {

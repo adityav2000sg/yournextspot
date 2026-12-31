@@ -258,7 +258,9 @@ private fun CrewHeader(c: CrewDetail) {
 
 /** Apple's map of what's found: Apple's terms let its places be listed only beside its own map. */
 @Composable
-internal fun FoundMap(found: List<Place>, map: AppleMapControl) {
+internal fun FoundMap(all: List<Place>, map: AppleMapControl) {
+    // Where the map is closed there is nothing to draw, so it takes no room.
+    val found = if (com.adityavaidya.chili.kit.map.MapKitToken.on == false) emptyList() else all
     Box(Modifier.padding(horizontal = Theme.margin.dp).fillMaxWidth().height(if (found.isEmpty()) 1.dp else 120.dp).clip(corner(Corner.card)).alpha(if (found.isEmpty()) 0f else 1f)) {
         AppleMap(found.take(12).map { MapPin(it.id, it.lat, it.lng, PinFace.Been(it.experience), 26f, it.name, cluster = false) }, LocalDark.current, Modifier.fillMaxSize(), map, still = true,
             start = found.firstOrNull()?.let { MapRegion(it.lat, it.lng, 0.05, 0.05) })

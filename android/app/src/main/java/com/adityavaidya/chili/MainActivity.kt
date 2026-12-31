@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
         if (!intent.getBooleanExtra("legacy", false)) {
             if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
                 com.adityavaidya.chili.core.AppConfig.demo = true
+                if (!intent.getBooleanExtra("maps", true)) com.adityavaidya.chili.kit.map.MapKitToken.closeForDemo()
                 com.adityavaidya.chili.core.Links.seedDemo()
                 com.adityavaidya.chili.app.profile.MineSetup.test(intent)
                 intent.getStringExtra("look")?.let { getSharedPreferences("chili.defaults", 0).edit().putInt("appearance", if (it == "light") 1 else 2).commit() }
@@ -146,7 +147,9 @@ class MainActivity : ComponentActivity() {
 
     private fun readInvite(i: Intent?) {
         val uri = i?.data ?: return
-        if (uri.path?.startsWith("/invite/") == true) pendingInvite = uri.toString()
+        // 1.3.6: every kind of link (a Showdown, a guest visit, a list, a guide, Hot Takes, an invite) goes to OpenLink.
+        if (i.getBooleanExtra("legacy", false)) { if (uri.path?.startsWith("/invite/") == true) pendingInvite = uri.toString() }
+        else com.adityavaidya.chili.app.shell.OpenLink.handle(uri)
     }
 }
 

@@ -17,7 +17,7 @@ class PassportData(
     val cities: List<Row>,
     /** Cities, without the spots saved with no city ("Elsewhere" has a row, but it isn't one). */
     val cityCount: Int,
-    val bests: List<Triple<String, String, String>>,
+    val bests: List<Best>,
     val crew: Crew,
 ) {
     class Row(val id: String, val spots: Int)
@@ -26,6 +26,8 @@ class PassportData(
     /** The rating you give most; a tie goes to the higher one. */
     val topRating: Rating get() = Facts.usual(critic)
 
+    /** A personal best: what it is, its answer, and the line under it. One about a place opens the place. */
+    class Best(val title: String, val answer: String, val detail: String, val place: Place? = null)
     companion object {
         fun make(e: Experience?): PassportData {
             val vs = Store.visits.filter { e == null || it.place.experience == e }
@@ -37,11 +39,11 @@ class PassportData(
             return PassportData(vs.map { Outlet.key(it.place) }.toSet().size, vs.size, Facts.areas(vs).size, critic.toList(), Facts.peak(vs), Facts.days(vs), cities, Facts.cities(vs).size, bests(vs, e), crew(vs, e))
         }
 
-        private fun bests(vs: List<Visit>, e: Experience?): List<Triple<String, String, String>> = buildList {
-            Facts.busiestMonth(vs)?.takeIf { it.second > 1 }?.let { (m, n) -> add(Triple(L("Busiest month"), Days.say(m.date, "MMMMy"), if (e == Experience.Coffee) L("%lld café visits", n) else if (e == Experience.Bar) L("%lld bar visits", n) else L("%lld visits", n))) }
-            Facts.regular(vs)?.let { (p, n) -> add(Triple(L("Your regular"), p.name, L("%lld visits", n))) }
-            Facts.obsession(vs, Store.rankedOverall)?.let { o -> add(Triple(L("Most obsessed with"), o.place.name, if (o.running > 1) L("Obsessed %lld times running", o.running) else if (o.visits == 1) L("Straight to Obsessed") else L("%lld visits", o.visits))) }
-            Facts.newestMonth(vs)?.takeIf { it.second > 1 }?.let { (m, n) -> add(Triple(L("Most new spots"), Days.say(m.date, "MMMMy"), L("%lld places you'd never been", n))) }
+        private fun bests(vs: List<Visit>, e: Experience?): List<Best> = buildList {
+            Facts.busiestMonth(vs)?.takeIf { it.second > 1 }?.let { (m, n) -> add(Best(L("Busiest month"), Days.say(m.date, "MMMMy"), if (e == Experience.Coffee) L("%lld café visits", n) else if (e == Experience.Bar) L("%lld bar visits", n) else L("%lld visits", n))) }
+            Facts.regular(vs)?.let { (p, n) -> add(Best(L("Your regular"), p.name, L("%lld visits", n), p)) }
+            Facts.obsession(vs, Store.rankedOverall)?.let { o -> add(Best(L("Most obsessed with"), o.place.name, if (o.running > 1) L("Obsessed %lld times running", o.running) else if (o.visits == 1) L("Straight to Obsessed") else L("%lld visits", o.visits), o.place)) }
+            Facts.newestMonth(vs)?.takeIf { it.second > 1 }?.let { (m, n) -> add(Best(L("Most new spots"), Days.say(m.date, "MMMMy"), L("%lld places you'd never been", n))) }
         }
 
         private fun crew(vs: List<Visit>, e: Experience?): Crew {

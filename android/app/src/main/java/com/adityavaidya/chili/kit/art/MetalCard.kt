@@ -175,7 +175,7 @@ fun CardLogo(ink: Color, k: Float = 1f, pro: Float = 0f, rest: Float = 1f) {
 /** Everything printed on the card, laid out at 360 x 504 times k. The parts can come up one after another. */
 @Composable
 fun CardPrint(finish: CardFinish, title: String, corner: String, name: String, k: Float, seal: Boolean = false,
-              pro: Float = 0f, top: Float = 1f, foot: Float = 1f) {
+              pro: Float = 0f, top: Float = 1f, foot: Float = 1f, titleSize: Float = 30f, nameSize: Float = 15f) {
     val d = LocalDensity.current
     fun pt(v: Float) = with(d) { v.dp.toSp() }
     // A picture of a card: its words never grow with the phone's text size, or flip.
@@ -188,10 +188,10 @@ fun CardPrint(finish: CardFinish, title: String, corner: String, name: String, k
                     color = finish.ink, minScale = 0.7f, modifier = Modifier.alpha(top))
             }
             Column(Modifier.align(Alignment.BottomStart).padding((20 * k).dp).alpha(foot), verticalArrangement = Arrangement.spacedBy((6 * k).dp)) {
-                FitText(title, TextStyle(fontFamily = BrandFace.family(30 * k), fontWeight = FontWeight.SemiBold, fontSize = pt(30 * k),
-                    lineHeight = pt(32 * k), letterSpacing = pt(-0.4f * k)), color = finish.ink, minScale = 0.8f, maxLines = 2)
+                FitText(title, TextStyle(fontFamily = BrandFace.family(titleSize * k), fontWeight = FontWeight.SemiBold, fontSize = pt(titleSize * k),
+                    lineHeight = pt((titleSize + 2) * k), letterSpacing = pt(-0.4f * k)), color = finish.ink, minScale = 0.8f, maxLines = 2)
                 Row(Modifier.heightIn(min = (20 * k).dp), horizontalArrangement = Arrangement.spacedBy((6 * k).dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(name, style = TextStyle(fontSize = pt(15 * k), fontWeight = FontWeight.Medium), color = finish.sub, maxLines = 1)
+                    Text(name, style = TextStyle(fontSize = pt(nameSize * k), fontWeight = FontWeight.Medium), color = finish.sub, maxLines = 1)
                     if (seal && name.isNotEmpty()) Icon(sf("seal.fill"), null, tint = finish.sub, modifier = Modifier.size((11 * k).dp))
                 }
             }

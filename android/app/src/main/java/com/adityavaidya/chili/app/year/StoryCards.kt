@@ -48,7 +48,7 @@ class StoryData(val first: String, val name: String, val code: String, val spots
         fun current(goalYear: Int? = null): StoryData {
             // For your story, so Just me visits stay out of it.
             val u = Session.user; val open = Store.openVisits; val best = Store.rankedOverall(open)
-            val goal = goalYear?.let { y -> val s = YearGoals.spots(y).filter { !it.isJustMe }; Goal(y, YearGoals.goal(y) ?: 12, s.size, s.takeLast(3).reversed().map { Spot(it.place.name, it.place.experience, it.rating) }) }
+            val goal = goalYear?.let { y -> val s = YearGoals.spots(y).filter { !it.isJustMe }; Goal(y, YearGoals.goal(y) ?: 0, s.size, s.takeLast(3).reversed().map { Spot(it.place.name, it.place.experience, it.rating) }) }
             return StoryData(u?.displayName?.split(" ")?.firstOrNull() ?: "", u?.displayName ?: "", u?.inviteCode ?: "", best.size, Facts.cities(open).size, Store.countryCount(open), ArchetypeStore.current, u?.let { AvatarStore.image(it.id, it.avatarVersion) },
                 best.take(5).map { Spot(it.place.name, it.place.experience, it.rating) }, goal)
         }
@@ -68,7 +68,7 @@ fun StoryCard(kind: StoryKind, d: StoryData) = CompositionLocalProvider(LocalDar
     Box(Modifier.size(360.dp, 640.dp).clipToBounds().backdrop(kind, d).grain()) {
         Column(Modifier.fillMaxSize().padding(top = (260 / 3f).dp, bottom = 128.dp).padding(horizontal = (80 / 3f).dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { when (kind) { StoryKind.Type -> YourType(d); StoryKind.Match -> TasteMatch(d); StoryKind.List -> SeeList(d); StoryKind.Year -> d.goal?.let { GoalStory(d, it) } } }
-            CallToAction(when (kind) { StoryKind.Type -> L("What's your type?"); StoryKind.Match -> L("Find out on Chili"); StoryKind.List -> L("Get my list on Chili"); StoryKind.Year -> L("Set yours on Chili") }, d.code)
+            CallToAction(when (kind) { StoryKind.Type -> L("What's your type?"); StoryKind.Match -> L("Find out on Chili"); StoryKind.List -> L("Get my list on Chili"); StoryKind.Year -> L("Count yours on Chili") }, d.code)
         }
     }
 }
@@ -140,14 +140,16 @@ private fun SeeList(d: StoryData) { val more = maxOf(d.spots - 3, 0)
 @Composable
 private fun ColumnScope.GoalStory(d: StoryData, g: StoryData.Goal) {
     val ink = Brush.verticalGradient(listOf(Color(0xFFFFD08A), Color(0xFFFF6A3D), emberInk)); Who(d.first); Spacer(Modifier.weight(1f))
-    if (g.count == 0) {
+    if (g.count >= g.target) {
+        YearCard(g.year, g.target, Modifier.width(230.dp), d.name)
+        Say(L("%lld new restaurants, cafés and bars in %@", g.count, "${g.year}"), plain(14f).copy(lineHeight = fixedSp(20f)), Modifier.padding(top = 24.dp).widthIn(max = 230.dp), 0.8f); Spacer(Modifier.weight(1f))
+    } else if (g.count == 0) {
         // Before the first one: the dare.
         FitText("${g.target}", big(150f, -7f).copy(brush = ink, shadow = glow()), Modifier.tucked(14.dp), minScale = 0.6f); FitText(L("in %@", "${g.year}"), big(50f, -2f), color = cream, minScale = 0.6f)
         Say(L("%lld new restaurants, cafés and bars. Who's in?", g.target), plain(14f).copy(lineHeight = fixedSp(20f)), Modifier.padding(top = 16.dp).widthIn(max = 230.dp), 0.8f); Spacer(Modifier.weight(1f))
     } else {
         FitText("${g.count}", big(124f, -6f).copy(brush = ink, shadow = glow()), Modifier.tucked(12.dp), minScale = 0.6f); Say(L("of %lld", g.target), big(38f, -1.4f))
         Say(L("new restaurants, cafés and bars in %@", "${g.year}"), plain(12f), Modifier.padding(top = 10.dp).widthIn(max = 230.dp), 0.76f)
-        Box(Modifier.padding(top = 16.dp).size(230.dp, 6.dp).background(Color.White.copy(alpha = 0.16f), Capsule)) { Box(Modifier.width(maxOf(6f, 230f * minOf(1f, g.count / maxOf(g.target, 1).toFloat())).dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFFFFB347), emberInk)), Capsule)) }
         Spacer(Modifier.weight(1f)); Column(Modifier.fillMaxWidth().frost(16f).padding(vertical = 4.dp)) { g.latest.forEachIndexed { i, s -> if (i > 0) Thin(); SpotRow(g.count - i, s) } }; Spacer(Modifier.height(10.dp))
     }
 }

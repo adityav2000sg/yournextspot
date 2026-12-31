@@ -18,6 +18,14 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import com.adityavaidya.chili.kit.TextLink
+import com.adityavaidya.chili.kit.sf
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -132,13 +140,13 @@ internal fun MakingPage(p: Making) = Box(Modifier.fillMaxSize()) {
 
 @Composable
 private fun TripsView() {
-    var sentence by remember { mutableStateOf("") }; val focus = remember { FocusRequester() }; val focuses = LocalFocusManager.current; var typing by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }; val focuses = LocalFocusManager.current; var typing by remember { mutableStateOf(false) }
     // The trip the field is about, when there's one still to come.
     val next = BuiltTrips.next; val works = Pro.works; val go = remember { BringIntoViewRequester() }
     fun make() {
-        val s = sentence.trim()
+        val s = TripDesk.draft.trim()
         if (s.isEmpty()) { focus.requestFocus(); return }
-        focuses.clearFocus(); sentence = ""
+        focuses.clearFocus()
         // Free, everything said here is about the one trip. With Pro it's a new one, unless it says it changes something.
         val said = TripAsk.read(s, today = TripDay.today)
         // "A day later", "in February instead": than the one they have.
@@ -148,9 +156,12 @@ private fun TripsView() {
     ReadsCalendar()
     // Once the keyboard is up, the button under the field stands clear of it.
     LaunchedEffect(typing) { if (typing) { delay(350); go.bringIntoView() } }
+    LaunchedEffect(Session.user?.id) { TripDesk.recall() }
+    // Another line of words pushes the button down: it stays in sight.
+    val draft = TripDesk.draft; LaunchedEffect(draft) { if (typing) go.bringIntoView() }
     val say = @Composable { hint: String, title: String ->
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TripField(hint, sentence, { sentence = it }, focus, { typing = it }) { make() }
+            TripField(hint, draft, { TripDesk.draft = it }, focus, { typing = it }) { make() }
             Box(Modifier.bringIntoViewRequester(go).padding(bottom = 0.dp)) { EmberButton(title) { make() } }
             if (!works) Text(TripRules.line, style = Typo.secondary, color = Ember.ink2)
         }
@@ -160,17 +171,20 @@ private fun TripsView() {
         TidyStack(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 16.dp, bottom = underTabs), 32.dp) {
             TidyStack(spacing = 20.dp) {
                 Text(L("Trips"), Modifier.semantics { heading() }, style = TypoStep.Large.style, color = Ember.ink)
+                val offer = TripDiary.offers.firstOrNull()
+                if (next == null && offer != null) TripOfferCard(offer)
                 if (next != null) {
                     NextTripCard(next)
+                    if (offer != null) TripOfferCard(offer)
                     TripMonth(Modifier.gapAbove(32.dp))
                     TripConnectCard()
                     Column(Modifier.gapAbove(24.dp), Arrangement.spacedBy(12.dp)) {
-                        TitleLine(if (works) L("Going somewhere?") else L("Change of plan?"))
+                        TitleLine(if (works) L("Going somewhere?") else L("Change your trip"))
                         say(if (works) L("I'm going to Italy next week. Make me a food trip.") else L("Make it five days, or start a day later."), if (works) L("Plan my trip") else L("Change my trip"))
                     }
                 } else {
-                    WorldMap(beenCities(), Modifier.fillMaxWidth().height(if (low) 184.dp else 300.dp))
-                    TripHead(L("Going somewhere?"), L("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place."))
+                    if (offer == null) WorldMap(beenCities(), Modifier.fillMaxWidth().height(if (low) 184.dp else 300.dp))
+                    TripHead(if (offer == null) L("Going somewhere?") else L("Going somewhere else?"), L("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place."))
                     say(L("I'm going to Italy next week. Make me a food trip."), L("Plan my trip"))
                 }
             }
@@ -183,12 +197,6 @@ private fun TripsView() {
             if (TripPlans.plans.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 TitleLine(L("Cities you saved"))
                 for (p in TripPlans.plans) HoldMenu(listOf(MenuItem(L("Remove city"), "trash", destructive = true) { TripPlans.remove(p.id) })) { TripLink(p.city.label, p.line) { pages.push(Route.Trip(p.id)) } }
-            }
-            // With nothing planned, the cities they've eaten in the most, each a tap from their spots there.
-            val been = if (next == null) beenCities() else emptyList()
-            if (been.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                TitleLine(L("Your cities"))
-                for ((c, n) in been.take(5)) TripLink(L10n.city(c.name), L("%lld spots", n)) { TripParts.openCity?.invoke(c.id) ?: pages.push(Route.Spots) }
             }
         }
     }
@@ -221,18 +229,35 @@ fun tripActions(trip: BuiltTrip, gone: () -> Unit = {}): List<MenuItem> {
 @Composable
 fun TripField(hint: String, value: String, onValue: (String) -> Unit, focus: FocusRequester, typing: (Boolean) -> Unit = {}, go: () -> Unit) =
     Box(Modifier.fillMaxWidth().glass(corner(Theme.radius)).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { focus.requestFocus() }.padding(16.dp)) {
-        PlainField(value, { if ("\n" in it) { onValue(it.replace("\n", "")); go() } else onValue(it) }, hint, Modifier.fillMaxWidth().onFocusChanged { typing(it.isFocused) }, lines = 5, action = ImeAction.Go, focus = focus, onAction = go)
+        PlainField(value, { if ("\n" in it) { onValue(it.replace("\n", "")); go() } else onValue(it) }, hint, Modifier.fillMaxWidth().padding(end = if (value.isEmpty()) 0.dp else 32.dp).onFocusChanged { typing(it.isFocused) }, lines = 5, action = ImeAction.Go, focus = focus, onAction = go)
+        // What they wrote stays until they take it out, so there's one tap for that.
+        if (value.isNotEmpty()) { val clear = L("Clear")
+            Box(Modifier.align(Alignment.TopEnd).offset(12.dp, (-11).dp).size(44.dp).clickable(null, null) { onValue(""); focus.requestFocus() }.semantics { contentDescription = clear; role = Role.Button }, Alignment.Center) { Icon(sf("xmark.circle.fill"), null, Modifier.size(20.dp), tint = Ember.ink3) } }
     }
+
+/** The calendar has a trip and Chili has no plan for it: said first, without anybody having to ask. */
+@Composable
+private fun TripOfferCard(trip: TripFound) {
+    val to = trip.rides.firstOrNull { it.to.country == trip.country }; val city = (to?.to ?: trip.cities.firstOrNull())?.shown ?: TripWords.country(trip.country)
+    Column(Modifier.fillMaxWidth().plate(corner(Corner.hero)).padding(20.dp), Arrangement.spacedBy(20.dp)) {
+        TripHead(if (to?.kind == TripRide.Kind.flight) L("You're flying to %@ on %@", city, trip.first.full) else L("You're going to %@ on %@", city, trip.first.full), L("It's in your calendar. Chili can find you places to eat and drink for each day."))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            EmberButton(L("Plan this trip")) { TripDesk.order = TripOrder("", offer = TripOffer(trip.country, trip.first, trip.last)) }
+            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), Alignment.Center) { TextLink(L("Not now"), chevron = false) { TripDiary.pass(trip) } }
+        }
+    }
+}
 
 /** "What's changing?", over the page of the trip it's about. */
 @Composable
-fun ColumnScope.TripChangeSheet(done: (String) -> Unit) {
-    var sentence by remember { mutableStateOf("") }; val focus = remember { FocusRequester() }
+fun ColumnScope.TripChangeSheet(trip: String, done: (String) -> Unit) {
+    // Half a sentence, and the sheet put away: it's still there next time.
+    var sentence by remember { mutableStateOf(TripDesk.changes[trip] ?: "") }; val focus = remember { FocusRequester() }
     fun go() { val s = sentence.trim(); if (s.isEmpty()) focus.requestFocus() else done(s) }
     LaunchedEffect(Unit) { delay(300); runCatching { focus.requestFocus() } }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(horizontal = Theme.margin.dp).padding(top = 32.dp, bottom = 16.dp), Arrangement.spacedBy(20.dp)) {
         TripHead(L("What's changing?"), L("Chili plans it again and keeps everything you don't mention."))
-        TripField(L("Make it five days, or start a day later."), sentence, { sentence = it }, focus) { go() }
+        TripField(L("Make it five days, or start a day later."), sentence, { sentence = it; TripDesk.changes[trip] = it }, focus) { go() }
         EmberButton(L("Change my trip")) { go() }
         if (!Pro.works) Text(TripRules.line, style = Typo.secondary, color = Ember.ink2)
     }

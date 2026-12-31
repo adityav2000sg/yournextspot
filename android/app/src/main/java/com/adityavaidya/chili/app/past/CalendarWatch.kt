@@ -36,7 +36,7 @@ import kotlin.math.max
  * this phone. All on the phone, nothing uploaded. An event counts only when its title ("Dinner at X", "Reservation: X", "X reservation")
  * or its Location names a restaurant, café or bar on Apple Maps, by name:
  * - past ones you haven't logged wait on Home and in Your past,
- * - upcoming ones go on your Hit list.
+ * - upcoming ones stay on this phone: your Hit list is saved to your account, and a friend who wants to go to the same place is told.
  * Each event is looked at once. Ones you hide stay in "Hidden" and can be brought back. Apple Maps allows about 50 searches a minute, so
  * the scan paces itself, remembers each search, and carries on behind the app. A throttled search is tried later, never counted as "no".
  */
@@ -64,9 +64,11 @@ fun PastHost() {
 }
 
 object CalendarWatch {
-    /** [id]: the calendar event. [title]: the event's own name, so you can see why it was picked. [sync]: the same booking on any phone: a hash of the calendar's own id for the event and its start. [zone]: the time zone it was written in. */
+    /** [id]: the calendar event. [title]: the event's own name, so you can see why it was picked. [sync]: the same booking on any phone: a hash of the calendar's own id for the event and its start. [zone]: the time zone it was written in. [calendar]: the one it's in, by the name you gave it, and its account: "Work (Google)". */
     @Serializable
-    data class Booking(val id: String, val place: Place, @Serializable(with = InstantSerializer::class) val date: Instant, val title: String? = null, val sync: String? = null, val zone: String? = null) {
+    data class Booking(val id: String, val place: Place, @Serializable(with = InstantSerializer::class) val date: Instant, val title: String? = null, val sync: String? = null, val zone: String? = null, val calendar: String? = null) {
+        /** Where Chili found it, in words. */
+        val source: String get() = if (id.startsWith("table-")) L("You booked it in Chili") else calendar?.let { L("From your calendar “%@”", it) } ?: L("From your calendar")
         /** The day and time it was there, on this phone's clock. What's shown and logged; [date] is the instant. */
         val at: Instant get() = EventWords.asWritten(date, zone)
         val day: LocalDate get() = at.atZone(ZoneId.systemDefault()).toLocalDate()
@@ -147,10 +149,24 @@ object CalendarWatch {
     /** After the explainer: now let the phone ask, then look. */
     suspend fun connect() { canAsk = false; if (CalendarReader.ask()) start() }
 
+    // MARK: Which calendar
+
+    /** "Work (Google)". One name when the account adds nothing: a calendar called after its own address, or one kept on the phone. */
+    internal fun named(title: String?, account: String?, type: String?): String? {
+        val t = title?.trim().orEmpty(); val a = account?.trim().orEmpty()
+        return when { t.isEmpty() -> a.ifEmpty { null }; a.isEmpty() || a.equals(t, true) || type == CalendarContract.ACCOUNT_TYPE_LOCAL -> t; else -> "$t ($a)" }
+    }
+    /** Every calendar these came from, in one line. Null when none of them says. */
+    fun sources(all: List<Booking>): String? {
+        val names = all.mapNotNull { it.calendar }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+        return when { names.isEmpty() -> null; names.size == 1 -> L("From your calendar “%@”", names[0]); names.size > 3 -> L("From %lld of your calendars", names.size)
+            else -> L("From your calendars %@", android.icu.text.ListFormatter.getInstance(Days.locale).format(names.map { "“$it”" })) }
+    }
+
     // MARK: Which events
 
     /** An event as the calendar has it, copied out. */
-    private class Event(val key: Long, val title: String?, val location: String, val notes: String?, val start: Instant, val end: Instant, val zone: String?, val uid: String?, val repeats: Boolean, val guests: List<String>)
+    private class Event(val key: Long, val title: String?, val location: String, val notes: String?, val start: Instant, val end: Instant, val zone: String?, val uid: String?, val repeats: Boolean, val guests: List<String>, val calendar: String?)
     private class Query(val text: String, val name: String)
     /** [id]: the event, or for a repeating one this occurrence of it. */
     private class Candidate(val event: Event, val id: String, val queries: List<Query>) {
@@ -160,7 +176,7 @@ object CalendarWatch {
     }
 
     private val base = arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.DESCRIPTION, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END,
-        CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.STATUS, CalendarContract.Instances.SELF_ATTENDEE_STATUS, CalendarContract.Instances.OWNER_ACCOUNT, CalendarContract.Instances.EVENT_TIMEZONE, CalendarContract.Instances.RRULE)
+        CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.STATUS, CalendarContract.Instances.SELF_ATTENDEE_STATUS, CalendarContract.Instances.OWNER_ACCOUNT, CalendarContract.Instances.EVENT_TIMEZONE, CalendarContract.Instances.RRULE, CalendarContract.Instances.CALENDAR_ID)
     /** Off the main thread: years of events can take a moment, and the app shouldn't stutter. */
     @SuppressLint("MissingPermission")
     private suspend fun fetch(back: Int): Pair<List<Event>, Set<Instant>> = withContext(Dispatchers.IO) {
@@ -170,14 +186,17 @@ object CalendarWatch {
         val guests = HashMap<Long, MutableList<String>>()
         runCatching { c.query(CalendarContract.Attendees.CONTENT_URI, arrayOf(CalendarContract.Attendees.EVENT_ID, CalendarContract.Attendees.ATTENDEE_NAME), null, null, null)?.use { a ->
             while (a.moveToNext()) a.getString(1)?.takeIf { it.isNotBlank() }?.let { guests.getOrPut(a.getLong(0)) { ArrayList() } += it } } }
+        val calendars = HashMap<Long, String?>()
+        runCatching { c.query(CalendarContract.Calendars.CONTENT_URI, arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.ACCOUNT_TYPE), null, null, null)?.use { a ->
+            while (a.moveToNext()) calendars[a.getLong(0)] = named(a.getString(1), a.getString(2), a.getString(3)) } }
         val out = ArrayList<Event>(); val all = HashSet<Instant>()
         fun rows(columns: Array<String>) = c.query(uri, columns, null, null, null)?.use { r ->
             while (r.moveToNext()) {
                 val start = Instant.ofEpochMilli(r.getLong(4)); all += start
                 // A whole day, called off, a birthday or one you said no to.
                 if (r.getInt(6) == 1 || !r.isNull(7) && r.getInt(7) == CalendarContract.Events.STATUS_CANCELED || "contacts@group" in (r.getString(9) ?: "") || !r.isNull(8) && r.getInt(8) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED) continue
-                val uid = if (columns.size > base.size) r.getString(12)?.takeIf { it.isNotEmpty() } ?: r.getString(13)?.takeIf { it.isNotEmpty() }?.let { if ('@' in it || '/' in it) it else "$it@google.com" } else null
-                out += Event(r.getLong(0), r.getString(1), r.getString(2) ?: "", r.getString(3), start, Instant.ofEpochMilli(r.getLong(5)), r.getString(10), uid, !r.getString(11).isNullOrEmpty(), guests[r.getLong(0)] ?: emptyList())
+                val uid = if (columns.size > base.size) r.getString(base.size)?.takeIf { it.isNotEmpty() } ?: r.getString(base.size + 1)?.takeIf { it.isNotEmpty() }?.let { if ('@' in it || '/' in it) it else "$it@google.com" } else null
+                out += Event(r.getLong(0), r.getString(1), r.getString(2) ?: "", r.getString(3), start, Instant.ofEpochMilli(r.getLong(5)), r.getString(10), uid, !r.getString(11).isNullOrEmpty(), guests[r.getLong(0)] ?: emptyList(), calendars[r.getLong(12)])
             }
         }
         // Some phones' calendars don't hand out the event's own id: without it a hidden booking stays hidden on this phone only.
@@ -244,6 +263,9 @@ object CalendarWatch {
         val (all, ruledOut) = candidates(); if (run != me) return
         // Found before, and never a visit: "Study Corp Finance @ library". What you logged or hid stays.
         if (unlogged.any { it.id in ruledOut }) { unlogged = unlogged.filter { it.id !in ruledOut }; save() }
+        // Found before Chili kept which calendar, or the calendar has a new name.
+        val names = all.associate { it.id to it.event.calendar }
+        val told = unlogged.map { b -> names[b.id]?.let { b.copy(calendar = it) } ?: b }; if (told != unlogged) { unlogged = told; save() }
         reconcile(); sweep()
         // Line up with your account: hides made on this phone go up, and ones you hid (or brought back) on another phone follow here.
         pushHides(); pullHides(); if (run != me) return
@@ -284,15 +306,12 @@ object CalendarWatch {
     private fun handle(c: Candidate, place: Place, fresh: MutableList<Booking>, quiet: Boolean = false) {
         val e = c.event
         if (e.end < Instant.now()) {
-            val b = Booking(c.id, place, e.start, e.title, c.sync, e.zone)
+            val b = Booking(c.id, place, e.start, e.title, c.sync, e.zone, e.calendar)
             if ((unlogged + hidden + logged + fresh).any { it.id == b.id } || (unlogged + hidden).any { it.id.startsWith("table-") && same(it, b) }) return
             if (isLogged(b)) { logged = listOf(b) + logged; save() }
             else if (b.sync != null && b.sync in accountHidden) { hidden = listOf(b) + hidden; save() }   // hidden on another phone
             else { fresh += b; if (!quiet) found = b }
-        } else {
-            comingUp(place, c.id, e.start, e.end, quiet)
-            if (!quiet && !Store.visited(place)) Store.setHitList(place, true)
-        }
+        } else comingUp(place, c.id, e.start, e.end, quiet)
     }
 
     private fun left(todo: Collection<Candidate>) { searchesLeft = todo.mapNotNull { c -> c.queries.firstOrNull { key(it.text) !in cache }?.let { key(it.text) } }.toSet().size }

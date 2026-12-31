@@ -258,6 +258,16 @@ private fun CrewHeader(c: CrewDetail) {
     }
 }
 
+/** Apple's map of what's found: Apple's terms let its places be listed only beside its own map. */
+@Composable
+internal fun FoundMap(found: List<Place>, map: AppleMapControl) {
+    Box(Modifier.padding(horizontal = Theme.margin.dp).fillMaxWidth().height(if (found.isEmpty()) 1.dp else 120.dp).clip(corner(Corner.card)).alpha(if (found.isEmpty()) 0f else 1f)) {
+        AppleMap(found.take(12).map { MapPin(it.id, it.lat, it.lng, PinFace.Been(it.experience), 26f, it.name, cluster = false) }, LocalDark.current, Modifier.fillMaxSize(), map, still = true,
+            start = found.firstOrNull()?.let { MapRegion(it.lat, it.lng, 0.05, 0.05) })
+    }
+    LaunchedEffect(found) { found.take(12).takeIf { it.isNotEmpty() }?.let { l -> val la = l.map { it.lat }; val lo = l.map { it.lng }; map.show(MapRegion((la.max() + la.min()) / 2, (lo.max() + lo.min()) / 2, maxOf(0.01, (la.max() - la.min()) * 1.8), maxOf(0.01, (lo.max() - lo.min()) * 1.8))) } }
+}
+
 /** Pick a spot: your Hit list first, then any search. `chosen`: ones already in. `once`: closes on the first tap. */
 @Composable
 fun SpotPicker(show: Boolean, onDismiss: () -> Unit, title: String, chosen: Set<String> = emptySet(), once: Boolean = false, first: List<Place> = Store.wantToGo, firstTitle: String = L("From your hit list"), onPick: (Place) -> Unit) = Sheet(show, onDismiss) {
@@ -275,12 +285,7 @@ fun SpotPicker(show: Boolean, onDismiss: () -> Unit, title: String, chosen: Set<
     Column(Modifier.fillMaxSize().imePadding()) {
         SheetBar(title, onDismiss)
         SearchField(search.query, { search.type(it) }, L("Search restaurants, cafés and bars"), Modifier.padding(horizontal = Theme.margin.dp).padding(bottom = 8.dp))
-        // Apple's map of what's found: Apple's terms let its places be listed only beside its own map.
-        Box(Modifier.padding(horizontal = Theme.margin.dp).fillMaxWidth().height(if (found.isEmpty()) 1.dp else 120.dp).clip(corner(Corner.card)).alpha(if (found.isEmpty()) 0f else 1f)) {
-            AppleMap(found.take(12).map { MapPin(it.id, it.lat, it.lng, PinFace.Been(it.experience), 26f, it.name, cluster = false) }, LocalDark.current, Modifier.fillMaxSize(), map, still = true,
-                start = found.firstOrNull()?.let { MapRegion(it.lat, it.lng, 0.05, 0.05) })
-        }
-        LaunchedEffect(found) { found.take(12).takeIf { it.isNotEmpty() }?.let { l -> val la = l.map { it.lat }; val lo = l.map { it.lng }; map.show(MapRegion((la.max() + la.min()) / 2, (lo.max() + lo.min()) / 2, maxOf(0.01, (la.max() - la.min()) * 1.8), maxOf(0.01, (lo.max() - lo.min()) * 1.8))) } }
+        FoundMap(found, map)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = Theme.margin.dp, vertical = 16.dp)) {
             if (q.length < 2) {
                 item { Kicker(firstTitle) }

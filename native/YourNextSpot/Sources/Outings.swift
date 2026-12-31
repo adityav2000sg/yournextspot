@@ -687,6 +687,20 @@ struct OutingInviteSheet: View {
             // Not for the moment it takes to close after you've picked.
             if !o.invited, picked == nil {
                 Text("It's in your Passport already.").font(Typo.body).foregroundStyle(Ember.ink2)
+                #if !APPCLIP
+                if let v = store.visits.first(where: { $0.outingId == o.id }) {
+                    Button("Open the visit") {
+                        dismiss()
+                        // Its page opens over the app, so this has to be gone first.
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(700))
+                            AppRouter.shared.ownVisitToOpen = v.id
+                            Trips.shared.showPlace = v.place
+                        }
+                    }
+                    .buttonStyle(QuietButtonStyle())
+                }
+                #endif
             } else if saidYes || o.accepted {
                 rate(o).transition(.opacity)
             } else {

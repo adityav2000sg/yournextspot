@@ -29,6 +29,30 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(send.waitForNonExistence(timeout: 5)); sleep(2); look(app, "sent")
     }
 
+    /// Any place's page starts a plan: you say who with, and the chat opens with the place ready. Back is the place again.
+    func testAPlaceStartsAPlan() {
+        let app = open("-place", "level33")
+        let row = app.buttons["place.plan"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 25), "No Make a plan on the place"); look(app, "place"); row.tap()
+        let who = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mei'")).firstMatch
+        XCTAssertTrue(who.waitForExistence(timeout: 8), "Mei isn't in the list"); look(app, "who with"); sleep(1); who.tap()
+        XCTAssertTrue(app.buttons["chat.ready.send"].waitForExistence(timeout: 10), "The place isn't in the chat"); look(app, "ready")
+    }
+
+    /// Calling a plan off asks first, and leaves the place in the chat with a line that says so.
+    func testCallingOffAsksFirst() {
+        let app = open("-city", "singapore", "-store", "SGP", "-tab", "friends", "-chat", "f-priya", "-chatPlan")
+        let change = app.descendants(matching: .any)["chat.plan.change"].firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout: 25), "No way to change the plan"); sleep(3); look(app, "a plan"); change.tap()
+        let off = app.buttons["Call it off"].firstMatch
+        XCTAssertTrue(off.waitForExistence(timeout: 5)); look(app, "change or call off"); off.tap()
+        XCTAssertTrue(app.staticTexts["Priya will be told."].waitForExistence(timeout: 5), "It didn't ask"); look(app, "asked")
+        XCTAssertTrue(app.buttons["Add to calendar"].exists, "Off before it was answered")
+        app.buttons["Call it off"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Pick a day"].waitForExistence(timeout: 8), "The place left the chat"); sleep(1); look(app, "off")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'You called off'")).firstMatch.exists, "No line in the chat")
+    }
+
     /// A table booked in Chili is at the top of Trips, and opens its place.
     func testATableIsOnTrips() {
         let app = open("-tab", "trips", "-outBooked", "-outTable", "7200")

@@ -345,7 +345,7 @@ struct ChatView: View {
     private var entries: [Entry] {
         guard let room else { return [] }
         var latest: [String: String] = [:], tripAt: [String: String] = [:]
-        for m in room.messages where m.what == .place || m.what == .day { if let c = m.cardId, room.cards[c] != nil { latest[c] = m.id } }
+        for m in room.messages where m.what == .place || m.what == .day || m.what == .off { if let c = m.cardId, room.cards[c] != nil { latest[c] = m.id } }
         for m in room.messages where m.what == .trip || m.what == .tripnew { if let t = m.tripId, room.trips[t] != nil { tripAt[t] = m.id } }
         // Whose words or card came last, so a name isn't said twice in a row.
         var before: String?
@@ -373,9 +373,9 @@ struct ChatView: View {
             let card = m.cardId.flatMap { room.cards[$0] }
             switch m.what {
             case .text: out.append(Entry(id: m.id, what: .bubble(m), from: from(m)))
-            case .place, .day:
+            case .place, .day, .off:
                 guard let card else { continue }
-                if m.what == .day || latest[card.id] != m.id { out.append(Entry(id: "note-" + m.id, what: .note(note(m, card.place.name)))); before = nil }
+                if m.what != .place || latest[card.id] != m.id { out.append(Entry(id: "note-" + m.id, what: .note(note(m, card.place.name)))); before = nil }
                 if latest[card.id] == m.id { out.append(Entry(id: "card-" + card.id, what: .card(card), from: m.what == .place ? from(m) : nil)) }
             case .want:
                 if let card { out.append(Entry(id: m.id, what: .note(note(m, card.place.name)))); before = nil }
@@ -746,6 +746,7 @@ struct ChatPlaceCard: View {
     @EnvironmentObject var session: Session
     @ObservedObject private var outings = OutingStore.shared
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var callingOff = false
 
     private var me: String { session.user?.id ?? "me" }
     private var iWant: Bool { card.wants.contains(me) }
@@ -777,11 +778,24 @@ struct ChatPlaceCard: View {
         .contextMenu {
             MenuItems {
                 Button("Open in Maps", systemImage: "map") { UIApplication.shared.open(PlaceLink.url(card.place, nil)) }
-                if card.day != nil, !over { Button("Change the day", systemImage: "calendar", action: onDay) }
+                if card.day != nil, !over { changes }
                 if iWant, card.day == nil { Button("I don't want to go", systemImage: "minus.circle") { Task { await Chats.shared.want(card, false, with: friend) } } }
-                if let onUnsend { Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive, action: onUnsend).tint(.red) }
+                // With a day picked it's a plan, and that's called off, so that the other one hears about it.
+                if let onUnsend, card.day == nil || over { Button("Take it back", systemImage: "arrow.uturn.backward", role: .destructive, action: onUnsend).tint(.red) }
             }
         }
+        .confirmationDialog(Text("Call off \(card.place.name)?"), isPresented: $callingOff, titleVisibility: .visible) {
+            Button("Call it off", role: .destructive) { Task { await Chats.shared.pick(card, at: nil, timed: false, with: friend) } }
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text(isCrew ? "Everyone who's going will be told." : "\(FirstName.of(friend.name)) will be told.")
+        }
+    }
+
+    /// What either of you can do to a day that's been picked.
+    @ViewBuilder private var changes: some View {
+        Button("Change the day", systemImage: "calendar", action: onDay)
+        Button("Call it off", systemImage: "xmark.circle", role: .destructive) { callingOff = true }.tint(.red)
     }
 
     /// Its photo. With a Reel or a TikTok behind it, a play mark opens that.
@@ -822,6 +836,9 @@ struct ChatPlaceCard: View {
                     if card.place.experience != .coffee { Button(action: onBook) { Text("Book a table").frame(maxWidth: .infinity) }.buttonStyle(CreamButtonStyle(height: 52)) }
                     Button("Add to calendar", action: onCalendar).buttonStyle(.quiet)
                 }
+                Menu { MenuItems { changes } } label: { Text("Change or call off") }
+                    .menuStyle(.button).buttonStyle(.textLink).frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityIdentifier("chat.plan.change")
             }
         } else if iWant, theyWant {
             VStack(alignment: .leading, spacing: 16) {

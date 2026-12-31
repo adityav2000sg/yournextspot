@@ -18,6 +18,12 @@ extension EnvironmentValues {
     @Entry var noStreet = false
 }
 
+/// The street up where a photo would be is drawn: a page that waits for its picture can be shown.
+struct StreetDrawn: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 /// The street is up where a photo would be, so a page needn't show the same corner twice.
 struct StreetUp: PreferenceKey {
     static let defaultValue = false
@@ -50,16 +56,19 @@ struct StreetMap: View {
                     // A picture made for another height (the name just took a second line) fills this one until its own is here.
                     Image(uiImage: shown.image).resizable().frame(width: size.width, height: size.height).transition(.opacity)
                 }
-                if topInset > 0 {
-                    // Street names pass under the clock: gone by there, back by the buttons.
-                    LinearGradient(stops: [.init(color: Theme.ground, location: 0.62), .init(color: Theme.ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 100).frame(maxHeight: .infinity, alignment: .top)
+                if topInset > 0, let land = shown?.land {
+                    // Street names pass under the clock: gone by there, back by the buttons. In the map's own colour, so the map
+                    // seems to run on to the top of the screen rather than stop under a band.
+                    LinearGradient(stops: [.init(color: land.opacity(0.98), location: 0), .init(color: land.opacity(0.96), location: 0.5), .init(color: land.opacity(0.6), location: 0.75),
+                                           .init(color: land.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 110).frame(maxHeight: .infinity, alignment: .top)
                 }
                 StandingPin(face: .been(place.experience), size: pin).position(x: at.x, y: at.y - StandingPin.height(pin) / 2)
             }
             .frame(width: size.width, height: size.height)
             .stretches(height: stretching ? size.height : nil, from: .bottomLeading)   // where Apple's name is: it stays on screen
             .preference(key: StreetUp.self, value: true)
+            .preference(key: StreetDrawn.self, value: shown != nil)
             .task(id: "\(want)|\(Int(size.width))x\(Int(size.height))") {
                 guard size.width > 40, size.height > 40 else { return }
                 // The words under it settle first, so one map is drawn and not two.
@@ -101,7 +110,30 @@ struct PinTile: View {
         let image: UIImage
         /// Where the spot is on it, 0 to 1 each way.
         let pin: CGPoint
-        init(image: UIImage, pin: CGPoint) { self.image = image; self.pin = pin }
+        /// The colour most of its top is: the land there, or the water.
+        let land: Color
+        init(image: UIImage, pin: CGPoint) { self.image = image; self.pin = pin; land = Self.most(image) }
+
+        private static func most(_ i: UIImage) -> Color {
+            let w = 44, h = 24
+            var px = [UInt8](repeating: 0, count: w * h * 4)
+            guard let all = i.cgImage, let top = all.cropping(to: CGRect(x: 0, y: 0, width: CGFloat(all.width), height: min(CGFloat(all.height), 110 * i.scale))),
+                  let c = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return Theme.ground }
+            c.draw(top, in: CGRect(x: 0, y: 0, width: w, height: h))
+            // Alike colours counted together, and the middle of the biggest lot: roads and names are few beside the land.
+            var lots: [Int: (n: Int, r: Int, g: Int, b: Int)] = [:]
+            for k in stride(from: 0, to: px.count, by: 4) {
+                let r = Int(px[k]), g = Int(px[k + 1]), b = Int(px[k + 2])
+                let key: Int = (r / 12) * 65_536 + (g / 12) * 256 + b / 12
+                var lot = lots[key] ?? (0, 0, 0, 0)
+                lot.n += 1; lot.r += r; lot.g += g; lot.b += b
+                lots[key] = lot
+            }
+            guard let big = lots.values.max(by: { ($0.n, $0.r) < ($1.n, $1.r) }) else { return Theme.ground }
+            let n = Double(big.n) * 255
+            return Color(.sRGB, red: Double(big.r) / n, green: Double(big.g) / n, blue: Double(big.b) / n)
+        }
     }
     private let kept = NSCache<NSString, Picture>()
     private var busy = 0

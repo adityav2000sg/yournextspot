@@ -59,7 +59,8 @@ struct HotRightNowShelf: View {
 
     var body: some View {
         let spots = hot.spots(in: store.city).filter { !closedPlaces.isClosed($0.place.place) }.prefix(5)
-        Group {
+        // A stack, not a Group: an empty Group isn't there, so its task never ran and this never loaded by itself.
+        VStack(alignment: .leading, spacing: 0) {
             if !spots.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     EmberTitle(title: String(localized: "Hot right now"), count: String(localized: "last two weeks")).padding(.bottom, 8)

@@ -641,6 +641,9 @@ struct GrowthAdminView: View {
         case "verdicts": "Verdicts"
         case "reveal": "Eating type"
         case "keep": "Keep it"
+        case "username": "Username"
+        case "share": "Share your places"
+        case "shared": "Shared them"
         case "done": "Reached Home"
         default: s
         }

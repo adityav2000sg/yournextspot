@@ -348,6 +348,8 @@ struct RequestsCard: View {
         .padding(.horizontal, 16).padding(.vertical, n > 0 ? 16 : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        .onAppear { follows.opened("card") }
+        .onDisappear { follows.left("card") }
     }
 }
 
@@ -454,6 +456,8 @@ struct RequestsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
         .pullToRefresh { await store.pullFriends() }
+        .onAppear { follows.opened("page") }
+        .onDisappear { follows.left("page") }
         .task { await store.pullFriends() }
         .sheet(isPresented: $adding) { AddFriendsSheet() }
     }

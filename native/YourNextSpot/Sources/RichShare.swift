@@ -22,8 +22,17 @@ enum RichShare {
         let alwaysImage: Bool
         /// Picked Instagram: what to do as it hands off (the invite link goes on the clipboard for a Link sticker).
         var onInstagram: (() -> Void)?
-        init(_ image: UIImage, alwaysImage: Bool, onInstagram: (() -> Void)? = nil) {
-            self.image = image; self.alwaysImage = alwaysImage; self.onInstagram = onInstagram
+        let title: String
+        init(_ image: UIImage, alwaysImage: Bool, title: String, onInstagram: (() -> Void)? = nil) {
+            self.image = image; self.alwaysImage = alwaysImage; self.title = title; self.onInstagram = onInstagram
+        }
+        /// The picture and its name at the top of the sheet. With no link to say it, that was an empty square.
+        func activityViewControllerLinkMetadata(_ c: UIActivityViewController) -> LPLinkMetadata? {
+            guard alwaysImage else { return nil }
+            let m = LPLinkMetadata()
+            m.title = title.isEmpty ? "Chili" : title
+            m.iconProvider = NSItemProvider(object: image); m.imageProvider = NSItemProvider(object: image)
+            return m
         }
         func activityViewControllerPlaceholderItem(_ c: UIActivityViewController) -> Any { image }
         func activityViewController(_ c: UIActivityViewController, itemForActivityType t: UIActivity.ActivityType?) -> Any? {
@@ -61,7 +70,7 @@ enum RichShare {
     }
 
     /// Opens the share sheet over whatever is on screen.
-    @MainActor static func present(image: UIImage?, url: URL?, text: String, title: String, counts what: ShareWhat? = nil, alert: Bool = false) {
+    @MainActor static func present(image: UIImage?, url: URL?, text: String, title: String, counts what: ShareWhat? = nil, alert: Bool = false, sent: (() -> Void)? = nil) {
         var items: [Any] = []
         if let image {
             // Instagram can't take a link, but its Link sticker offers whatever is on the clipboard: put the link there.
@@ -69,12 +78,13 @@ enum RichShare {
                 UIPasteboard.general.setItems([[UTType.url.identifier: u, UTType.utf8PlainText.identifier: u.absoluteString]])
                 Store.shared.banner = String(localized: "Link copied. Add a Link sticker in Instagram to make it tappable.")
             } }
-            items.append(ImageItem(image, alwaysImage: url == nil, onInstagram: copy))
+            items.append(ImageItem(image, alwaysImage: url == nil, title: title, onInstagram: copy))
         }
         if let url { items.append(LinkItem(url, title: title, icon: image ?? UIImage(named: "Logo"))) }
         if !text.isEmpty { items.append(TextItem(text)) }
         let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
         if let what { vc.count(what, alert: alert) }
+        else if let sent { vc.completionWithItemsHandler = { _, done, _, _ in if done { Task { @MainActor in sent() } } } }
         guard var top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
         while let p = top.presentedViewController { top = p }
         vc.anchorPopover(in: top.view)   // iPad: a share sheet needs a place to sit, or the app stops

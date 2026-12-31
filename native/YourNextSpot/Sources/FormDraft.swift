@@ -53,8 +53,6 @@ struct FormDraft: Codable {
     var tableSize = 2
     var costSymbol: String?
     var receiptTable: String?
-    var receiptPeople = 1
-    var receiptEven = false
     var splitMode = OutingBill.Mode.even
     var splitValues: [String: String] = [:]
     var splitTyped: [String] = []

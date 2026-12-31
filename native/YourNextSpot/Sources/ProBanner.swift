@@ -28,7 +28,9 @@ struct ProBanner: View {
         let all: [(title: String, line: String)] = setting.words(Bundle.main.preferredLocalizations.first ?? "en") ?? own
         if let v = Launch.value("-proBanner").flatMap(Int.init), all.indices.contains(v) { return all[v] }
         let day = Calendar.current.ordinality(of: .day, in: .era, for: .now) ?? 0
-        return all[day % all.count]
+        // The first trip is free: trips aren't sold to somebody who hasn't had theirs.
+        let days = setting.words(Bundle.main.preferredLocalizations.first ?? "en") == nil && TripRules.mine == nil ? [own[0], own[2]] : all
+        return days[day % days.count]
     }
 
     var body: some View {

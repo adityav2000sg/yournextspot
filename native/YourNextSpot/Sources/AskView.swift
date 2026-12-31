@@ -34,6 +34,7 @@ struct AskView: View {
     /// The words go first, so it never falls through them.
     @State private var hushed = false
     @State private var adding = false
+    @State private var signing = false
     @State private var offering: ProFrom?
     /// The offer that comes by itself after a useful answer (AskOffer). `opened`: the answer a place was opened from.
     /// `ready`: the one the account and prices were read for. `limited`: told in this visit that the free ones are gone.
@@ -75,6 +76,9 @@ struct AskView: View {
             Text("\(unplaced ?? "") didn't turn up on Apple Maps. Try searching for it yourself.")
         }
         .fullScreenCover(item: $offering) { ChiliProView(carriesOn: true, from: $0) }
+        .background { Color.clear.sheet(isPresented: $signing) { AskSignIn() } }
+        // Signed in from here: the question they asked goes again, nothing to type twice.
+        .onChange(of: session.signedIn) { _, on in if on, signing { signing = false; send(talk.question) } }
         .background { Color.clear.fullScreenCover(isPresented: $thanking) { ChiliProView(from: .answer) } }
         .onChange(of: path.isEmpty) { _, back in if back { cameBack() } }
         .onChange(of: phase) { _, p in
@@ -555,6 +559,7 @@ struct AskView: View {
             path.append(Route.place(v.place))
             openedPlace()
         case .addPlace: adding = true
+        case .signIn: signing = true
         case .tryCity(let city, let country): landed = false; picture = nil; Task { await talk.tryCity(city, country) }
         case .plan(let q): handOver(q)
         }
@@ -641,6 +646,24 @@ private struct AskBareCard: View {
                 .foregroundStyle(.white)
                 .minimumScaleFactor(0.5).multilineTextAlignment(.leading).padding(24)
         }
+    }
+}
+
+/// "Sign in" on Ask's own answer: it said to, with no way to do it.
+private struct AskSignIn: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Sign in first.").typo(.title).foregroundStyle(Ember.ink)
+                Text("Picks come from your friends and everyone on Chili.").font(Typo.body).foregroundStyle(Ember.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                SignInButtons()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Theme.margin + 4)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
     }
 }
 #endif

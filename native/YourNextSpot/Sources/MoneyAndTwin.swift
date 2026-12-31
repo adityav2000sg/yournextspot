@@ -235,6 +235,7 @@ struct TasteTwinCard: View {
     }
     @ObservedObject private var twins = TasteTwins.shared
     var body: some View {
+        // Nothing at all without a twin, so it leaves no gap: Passport asks for the twin, not this.
         Group {
             if let t = twins.twin {
                 let first = FirstName.of(t.friend.name)

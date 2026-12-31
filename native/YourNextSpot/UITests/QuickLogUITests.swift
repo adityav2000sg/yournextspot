@@ -27,7 +27,7 @@ final class QuickLogUITests: XCTestCase {
         app.swipeUp(velocity: .slow); sleep(1); shot("2-saved-below"); app.swipeUp(velocity: .slow); sleep(1); shot("2-saved-further")
         app.buttons["Done"].firstMatch.tap()
         shared("2-card")
-        app.buttons["Done"].firstMatch.tap()
+        doneOnCard?.tap()
         XCTAssertTrue(app.buttons["Log it"].firstMatch.waitForExistence(timeout: 8)); sleep(1)
         XCTAssertTrue(app.buttons["Log it"].firstMatch.isHittable, "Done didn't go home"); shot("3-home")
     }
@@ -129,7 +129,7 @@ final class QuickLogUITests: XCTestCase {
         launch(here: "cicheti")
         logIt()
         app.say("Solid")
-        saved(nil); app.buttons["Done"].firstMatch.tap(); shared(nil); app.buttons["Done"].firstMatch.tap(); sleep(2)
+        saved(nil); app.buttons["Done"].firstMatch.tap(); shared(nil); doneOnCard?.tap(); sleep(2)
         logIt()
         XCTAssertTrue(app.staticTexts["You logged this today. Add to that visit?"].waitForExistence(timeout: 8)); sleep(1); shot("twice")
         XCTAssertFalse(app.asksHowItWas(0), "It took a second verdict without asking")
@@ -169,9 +169,9 @@ final class QuickLogUITests: XCTestCase {
         for _ in 0..<3 where app.keyboards.firstMatch.exists { app.swipeDown(velocity: .fast); sleep(1) }
         app.buttons["Done"].firstMatch.tap()
         shared("card")
-        let asks = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Add one' OR label CONTAINS 'Add photos'")).firstMatch
-        XCTAssertFalse(asks.exists, "The card to share still asks for something: \(asks.exists ? "\(asks.label) \(asks.frame) \(asks.isHittable)" : "")")
-        app.buttons["Done"].firstMatch.tap(); sleep(2)
+        let asks = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Add one' OR label CONTAINS 'Add photos'")).allElementsBoundByIndex.filter(\.isHittable)
+        XCTAssertTrue(asks.isEmpty, "The card to share still asks for something: \(asks.map(\.label))")
+        doneOnCard?.tap(); sleep(2)
 
         logIt()
         let again = app.buttons["Add to that visit"]
@@ -361,12 +361,14 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Done"].firstMatch.isHittable)
     }
 
+    /// The form is still counted behind the card, with a Done of its own: this is the one that can be tapped.
+    private var doneOnCard: XCUIElement? { app.buttons.matching(identifier: "Done").allElementsBoundByIndex.last(where: \.isHittable) }
+
     /// The card to share, after Done.
     private func shared(_ name: String?) {
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No card to share at the end")
         sleep(4); if let name { shot(name) }
-        let all = app.buttons.matching(identifier: "Done").allElementsBoundByIndex
-        XCTAssertTrue(app.buttons["Done"].firstMatch.isHittable, "Done can't be tapped: " + all.map { "\($0.frame) \($0.isHittable)" }.joined(separator: "; ") + " " + app.buttons.allElementsBoundByIndex.map { "\($0.label) \($0.frame.minY)" }.joined(separator: " | "))
+        XCTAssertNotNil(doneOnCard, "Done can't be tapped")
     }
 
     private func undo() {

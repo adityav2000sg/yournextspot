@@ -20925,35 +20925,6 @@
         }
       }
     },
-    "15 types, one is you": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "15 tipos, uno es el tuyo"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "15 estilos, um é o seu"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "15 tipos, um é o teu"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "15 typów, jeden to ty"
-          }
-        }
-      }
-    },
     "2 years": {
       "extractionState": "manual",
       "localizations": {
@@ -21128,35 +21099,6 @@
         }
       }
     },
-    "3 in 10 visits are hawker stalls and street food.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3 de cada 10 visitas son puestos y comida callejera."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3 em cada 10 visitas são barracas e comida de rua."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3 em cada 10 visitas são bancas e comida de rua."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3 na 10 wizyt to stragany i street food."
-          }
-        }
-      }
-    },
     "3 months": {
       "extractionState": "manual",
       "localizations": {
@@ -21240,35 +21182,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "30 grudnia: twoje Hot Takes znikają 31."
-          }
-        }
-      }
-    },
-    "4 in 10 of your visits are bars.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4 de cada 10 visitas tuyas son a bares."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4 em cada 10 visitas suas são a bares."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4 em cada 10 das tuas visitas são a bares."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "4 na 10 twoich wizyt to bary."
           }
         }
       }
@@ -21443,93 +21356,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "6 miesięcy"
-          }
-        }
-      }
-    },
-    "8+ ratings, and half of them are Obsessed.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8 valoraciones o más, y la mitad son Obsesión."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8+ avaliações, e metade é Obsessão."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8 ou mais avaliações, e metade são Obsessão."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8+ ocen, z czego połowa to Obsesja."
-          }
-        }
-      }
-    },
-    "8+ ratings, and your average is a hard one to please.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8 valoraciones o más, y una media difícil de complacer."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8+ avaliações, e uma média difícil de agradar."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8 ou mais avaliações, e uma média difícil de agradar."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8+ ocen, a twoją średnią niełatwo zadowolić."
-          }
-        }
-      }
-    },
-    "8+ spots, hardly ever the same one twice, across 8 areas.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8 sitios o más, casi nunca el mismo dos veces, por 8 zonas."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8+ lugares, quase nunca o mesmo duas vezes, em 8 áreas."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8 ou mais sítios, quase nunca o mesmo duas vezes, em 8 zonas."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8+ miejsc, prawie nigdy dwa razy to samo, w 8 okolicach."
           }
         }
       }
@@ -42349,35 +42175,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Halal"
-          }
-        }
-      }
-    },
-    "Half your visits are cafés, at three or more of them.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La mitad de tus visitas son a cafés, en tres o más distintos."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Metade das suas visitas é a cafés, em três ou mais deles."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Metade das tuas visitas são a cafés, em três ou mais sítios."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Połowa twoich wizyt to kawiarnie, i to co najmniej trzy różne."
           }
         }
       }
@@ -69521,35 +69318,6 @@
         }
       }
     },
-    "Spots logged in 4 or more cities.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sitios apuntados en 4 ciudades o más."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lugares registrados em 4 ou mais cidades."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sítios registados em 4 ou mais cidades."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Miejsca zapisane w co najmniej 4 miastach."
-          }
-        }
-      }
-    },
     "Spots off the best-of lists each of you has ticked off.": {
       "extractionState": "manual",
       "localizations": {
@@ -75005,35 +74773,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ludzie, z którymi zawsze kończysz przy stole. Macie wspólną listę, mapę waszych miejsc i sprawiedliwą kolejkę do wybierania."
-          }
-        }
-      }
-    },
-    "The rooms you log are the beautiful ones.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los sitios que apuntas son los bonitos."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os salões que você registra são os bonitos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As salas que registas são as bonitas."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zapisujesz same piękne wnętrza."
           }
         }
       }
@@ -81804,64 +81543,6 @@
         }
       }
     },
-    "Why you're a %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por qué eres %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por que deu %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Porquê “%@”"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skąd u ciebie typ: %@"
-          }
-        }
-      }
-    },
-    "Why you're an %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por qué eres %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por que deu %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Porquê “%@”"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skąd u ciebie typ: %@"
-          }
-        }
-      }
-    },
     "Widen": {
       "extractionState": "manual",
       "localizations": {
@@ -83944,35 +83625,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "You go back to your favourites, again and again.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vuelves a tus favoritos, una y otra vez."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Você volta aos seus favoritos, de novo e de novo."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voltas aos teus favoritos, uma e outra vez."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wracasz do ulubionych, raz za razem."
           }
         }
       }
@@ -86730,35 +86382,6 @@
         }
       }
     },
-    "Your first few spots. Everyone starts here.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus primeros sitios. Todos empiezan aquí."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seus primeiros lugares. Todo mundo começa aqui."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os teus primeiros sítios. Toda a gente começa aqui."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pierwsze kilka miejsc. Każdy tu zaczyna."
-          }
-        }
-      }
-    },
     "Your first name": {
       "extractionState": "manual",
       "localizations": {
@@ -87364,35 +86987,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twój miks"
-          }
-        }
-      }
-    },
-    "Your mix, your week and who you go with": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu mezcla, tu semana y con quién sales"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sua mistura, sua semana e com quem você vai"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A tua mistura, a tua semana e com quem vais"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twój miks, twój tydzień i twoje towarzystwo"
           }
         }
       }
@@ -88006,35 +87600,6 @@
         }
       }
     },
-    "Your spots sit at the top of the price range.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus sitios están en lo más alto de la escala de precios."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seus lugares ficam no topo da faixa de preço."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os teus sítios estão no topo da escala de preços."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoje miejsca są z najwyższej półki cenowej."
-          }
-        }
-      }
-    },
     "Your taste": {
       "extractionState": "manual",
       "localizations": {
@@ -88205,35 +87770,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twój typ"
-          }
-        }
-      }
-    },
-    "Your type moves as you eat and drink. The strongest fit wins.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu tipo cambia según comes y bebes. Gana el que mejor encaja."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seu estilo muda conforme você come e bebe. Vence o que mais combina."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O teu tipo muda à medida que comes e bebes. Ganha o que melhor te assenta."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twój typ zmienia się wraz z tym, co jesz i pijesz. Wygrywa najmocniejsze dopasowanie."
           }
         }
       }
@@ -101232,35 +100768,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twój wybór. Zostaje, gdy zmieni się Twój typ, i sam aktualizuje się w Wallet."
-          }
-        }
-      }
-    },
-    "You were here at the start.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estás aquí desde el principio."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Você está aqui desde o começo."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estás cá desde o início."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jesteś z nami od początku."
           }
         }
       }
@@ -147759,6 +147266,934 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zezwól na dostęp do kalendarza w Ustawieniach, aby znaleźć dawne wizyty"
+          }
+        }
+      }
+    },
+    "%lld of your %lld visits were late at night, or to a bar in the evening": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de tus %lld visitas fueron de madrugada o a un bar por la noche"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das suas %lld visitas foram tarde da noite ou a um bar à noite"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das tuas %lld visitas foram a altas horas ou a um bar à noite"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wizyty późną nocą lub wieczorem w barze: %lld z %lld"
+          }
+        }
+      }
+    },
+    "%lld of your %lld visits were for breakfast or brunch": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de tus %lld visitas fueron para desayunar o de brunch"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das suas %lld visitas foram para café da manhã ou brunch"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das tuas %lld visitas foram para o pequeno-almoço ou brunch"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wizyty na śniadanie lub brunch: %lld z %lld"
+          }
+        }
+      }
+    },
+    "%lld of your %lld visits were in the morning": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de tus %lld visitas fueron por la mañana"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das suas %lld visitas foram de manhã"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das tuas %lld visitas foram de manhã"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wizyty rano: %lld z %lld"
+          }
+        }
+      }
+    },
+    "%lld of your %lld visits were to cafés": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de tus %lld visitas fueron a cafés"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das suas %lld visitas foram a cafés"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das tuas %lld visitas foram a cafés"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wizyty w kawiarniach: %lld z %lld"
+          }
+        }
+      }
+    },
+    "%lld of your %lld visits were to bars": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de tus %lld visitas fueron a bares"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das suas %lld visitas foram a bares"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das tuas %lld visitas foram a bares"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wizyty w barach: %lld z %lld"
+          }
+        }
+      }
+    },
+    "%lld of your %lld visits were to a new place": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de tus %lld visitas fueron a un sitio nuevo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das suas %lld visitas foram a um lugar novo"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das tuas %lld visitas foram a um sítio novo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wizyty w nowych miejscach: %lld z %lld"
+          }
+        }
+      }
+    },
+    "%lld of your %lld visits were to a place you'd been before": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de tus %lld visitas fueron a un sitio que ya conocías"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das suas %lld visitas foram a um lugar que você já conhecia"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das tuas %lld visitas foram a um sítio que já conhecias"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Powroty do znanych miejsc: %lld z %lld wizyt"
+          }
+        }
+      }
+    },
+    "%lld of your %lld ratings are Solid or lower": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de tus %lld notas son “Bien” o menos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das suas %lld notas são “Bom” ou menos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das tuas %lld notas são “Bom” ou menos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oceny „Solidnie” lub niższe: %lld z %lld"
+          }
+        }
+      }
+    },
+    "%lld of your %lld ratings are Obsessed": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de tus %lld notas son “Obsesión”"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das suas %lld notas são “Obsessão”"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld das tuas %lld notas são “Obsessão”"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oceny „Obsesja”: %lld z %lld"
+          }
+        }
+      }
+    },
+    "You're at %lld%%": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vas por el %lld%%"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você está em %lld%%"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás em %lld%%"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masz %lld%%"
+          }
+        }
+      }
+    },
+    "Your areas: %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus zonas: %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suas regiões: %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As tuas zonas: %lld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje okolice: %lld"
+          }
+        }
+      }
+    },
+    "Your cities: %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus ciudades: %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suas cidades: %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As tuas cidades: %lld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje miasta: %lld"
+          }
+        }
+      }
+    },
+    "Your visits per place: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus visitas por sitio: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suas visitas por lugar: %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As tuas visitas por sítio: %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje wizyty na miejsce: %@"
+          }
+        }
+      }
+    },
+    "Your average rating: %@ out of 5": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu nota media: %@ de 5"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua nota média: %@ de 5"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tua nota média: %@ em 5"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoja średnia ocena: %@ na 5"
+          }
+        }
+      }
+    },
+    "Restaurants, cafés and bars": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurantes, cafés y bares"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurantes, cafés e bares"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurantes, cafés e bares"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restauracje, kawiarnie i bary"
+          }
+        }
+      }
+    },
+    "Your week and who you go with": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu semana y con quién vas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua semana e com quem você vai"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tua semana e com quem vais"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój tydzień i z kim chodzisz"
+          }
+        }
+      }
+    },
+    "All eating types": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los tipos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os tipos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os tipos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wszystkie typy"
+          }
+        }
+      }
+    },
+    "Closest to you": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los más cercanos a ti"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais próximos de você"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais próximos de ti"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Najbliższe Tobie"
+          }
+        }
+      }
+    },
+    "Other types": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otros tipos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outros tipos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outros tipos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inne typy"
+          }
+        }
+      }
+    },
+    "The line on each bar is what that type needs.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La línea de cada barra marca lo que pide ese tipo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A linha em cada barra marca o que o tipo exige."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A linha em cada barra marca o que o tipo exige."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linia na pasku pokazuje, ile potrzeba do danego typu."
+          }
+        }
+      }
+    },
+    "For the first people on Chili.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para las primeras personas en Chili."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para as primeiras pessoas no Chili."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para as primeiras pessoas no Chili."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dla pierwszych osób w Chili."
+          }
+        }
+      }
+    },
+    "Fewer than 4 visits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menos de 4 visitas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menos de 4 visitas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menos de 4 visitas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mniej niż 4 wizyty."
+          }
+        }
+      }
+    },
+    "The places you log are known for how they look.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los sitios que registras destacan por su aspecto."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os lugares que você registra se destacam pelo visual."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os sítios que registas destacam-se pelo aspeto."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje miejsca słyną z wyglądu."
+          }
+        }
+      }
+    },
+    "Most of your spots are expensive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La mayoría de tus sitios son caros."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A maioria dos seus lugares é cara."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A maioria dos teus sítios é cara."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Większość Twoich miejsc jest droga."
+          }
+        }
+      }
+    },
+    "At least 8 spots in 8 areas, with few repeat visits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al menos 8 sitios en 8 zonas, con pocas visitas repetidas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pelo menos 8 lugares em 8 regiões, com poucas visitas repetidas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pelo menos 8 sítios em 8 zonas, com poucas visitas repetidas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co najmniej 8 miejsc w 8 okolicach i mało powrotów."
+          }
+        }
+      }
+    },
+    "Spots in at least 4 cities.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitios en al menos 4 ciudades."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lugares em pelo menos 4 cidades."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sítios em pelo menos 4 cidades."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miejsca w co najmniej 4 miastach."
+          }
+        }
+      }
+    },
+    "You go to each place nearly twice on average.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vas a cada sitio casi dos veces de media."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você vai a cada lugar quase duas vezes em média."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vais a cada sítio quase duas vezes em média."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Każde miejsce odwiedzasz średnio prawie dwa razy."
+          }
+        }
+      }
+    },
+    "At least 8 ratings, with an average of 3 or lower.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al menos 8 notas, con una media de 3 o menos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pelo menos 8 notas, com média de 3 ou menos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pelo menos 8 notas, com média de 3 ou menos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co najmniej 8 ocen ze średnią 3 lub niższą."
+          }
+        }
+      }
+    },
+    "At least 8 ratings, and half of them are Obsessed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al menos 8 notas, y la mitad son “Obsesión”."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pelo menos 8 notas, e metade é “Obsessão”."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pelo menos 8 notas, e metade é “Obsessão”."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co najmniej 8 ocen, z czego połowa to „Obsesja”."
+          }
+        }
+      }
+    },
+    "Half your visits are to cafés, and you've been to at least 3.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La mitad de tus visitas son a cafés, y has ido al menos a 3."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metade das suas visitas é a cafés, e você foi a pelo menos 3."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metade das tuas visitas é a cafés, e foste a pelo menos 3."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Połowa wizyt to kawiarnie, co najmniej 3 różne."
+          }
+        }
+      }
+    },
+    "4 in 10 of your visits are to bars.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4 de cada 10 visitas son a bares."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4 em cada 10 visitas são a bares."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4 em cada 10 visitas são a bares."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4 na 10 wizyt to bary."
+          }
+        }
+      }
+    },
+    "3 in 10 visits are to hawker stalls and street food.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 de cada 10 visitas son a puestos callejeros."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 em cada 10 visitas são a barracas e comida de rua."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 em cada 10 visitas são a bancas e comida de rua."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 na 10 wizyt to stragany i jedzenie uliczne."
           }
         }
       }

@@ -85,5 +85,6 @@ final class SpacingUITests: XCTestCase {
         look("Get set up", ["-profile"], screens: 1, tap: "Get set up")
         look("Year on year", ["-tab", "passport", "-habits", "-pro"], screens: 2)
         look("The type page", ["-tab", "passport"], screens: 3, tap: "What makes you one")
+        look("All eating types", ["-tab", "passport", "-allTypes"], screens: 4, tap: "What makes you one")
     }
 }

@@ -52,6 +52,12 @@ test("your three", { skip: !process.env.DATABASE_URL }, async (t) => {
       assert.ok(size > 5000 && size < 300_000, `${size} bytes: WhatsApp drops anything over about 300 KB`);
       assert.equal((await fetch(`${base}/og/three/${code}/aaaaaaaaaaaa.png`, { redirect: "manual" })).status, 302);
     });
+    await t.test("a name in Arabic is drawn, in letters our font has; one in Japanese isn't", async () => {
+      const { drawable } = await import("../server/src/lib/three.ts");
+      const named = (name: string) => [{ ...places[0], name }] as never;
+      for (const n of ["محمخة شاي", "مقهى ٢٤ - Al Barsha", "چائے خانہ لاہور"]) assert.ok(drawable(named(n), "Maya"), n);
+      for (const n of ["すし処", "ร้านกาแฟ"]) assert.ok(!drawable(named(n), "Maya"), n);
+    });
     await t.test("a wrong token, a plain invite: no places on it", async () => {
       for (const p of [link.replace(/&t=.*/, ""), link.replace(/&t=.*/, "&t=aaaaaaaaaaaa"), link.replace(/&t=.*/, "&t=a&t=b")]) {
         const h = await page(p);

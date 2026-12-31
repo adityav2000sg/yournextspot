@@ -70,8 +70,8 @@ const FONT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../a
 const xml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const THREE_LOOK = { restaurant: ["#D4384A", "#7E0F20"], coffee: ["#D59A35", "#7D4A06"], bar: ["#6BA02F", "#264A10"] } as const;
 const cut = (s: string, n: number) => ([...s].length > n ? `${[...s].slice(0, n - 1).join("").trimEnd()}…` : s);
-/** Bricolage has Latin letters only. A name in another alphabet would come out as empty boxes, so then there's no picture of it. */
-export const drawable = (places: ThreePlace[], first: string | null) => [first ?? "", ...places.map((p) => p.name)].every((s) => /^[\u0020-\u024f\u2010-\u2027]*$/.test(s));
+/** Our title font has Latin and Arabic letters (assets/OFL-plexsansarabic.txt). A name in any other alphabet would come out as empty boxes, so then there's no picture of it. */
+export const drawable = (places: ThreePlace[], first: string | null) => [first ?? "", ...places.map((p) => p.name)].every((s) => /^[\u0020-\u024f\u2010-\u2027\u060c\u061b\u061f\u0621-\u063a\u0640-\u0652\u0660-\u0669\u0679\u067e\u0686\u0688\u0691\u0698\u06a9\u06af\u06ba\u06be\u06c1\u06cc\u06d2\u06f0-\u06f9]*$/.test(s));
 
 const drawn = new Map<string, Buffer>();
 export function threePicture(first: string | null, places: ThreePlace[]): Buffer {

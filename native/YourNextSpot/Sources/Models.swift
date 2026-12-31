@@ -610,6 +610,7 @@ extension Visit {
         namesOff = (try? c.decodeIfPresent([String].self, forKey: .namesOff)) ?? nil
         justMe = (try? c.decodeIfPresent(Bool.self, forKey: .justMe)) ?? nil
         fromHitList = (try? c.decodeIfPresent(Bool.self, forKey: .fromHitList)) ?? nil
+        loggedAt = (try? c.decodeIfPresent(Date.self, forKey: .loggedAt)) ?? nil
         // Saved before visits kept their day: take it from the instant, here and now, and keep it from then on.
         let d = ((try? c.decodeIfPresent(String.self, forKey: .day)) ?? nil).flatMap(Visit.validDay) ?? Visit.dayKey(visitDate)
         day = d

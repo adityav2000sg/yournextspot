@@ -60,6 +60,7 @@ final class TripUITests: XCTestCase {
     func testTheCalendarsOwnTripIsOffered() {
         open("invite", nil)
         XCTAssertTrue(id("trips.offer").waitForExistence(timeout: 25), "The flight to Delhi isn't offered"); shot("t70 offered")
+        XCTAssertTrue(id("tripSentence").isHittable, "The field is behind the tab bar")
         XCTAssertTrue(id("trips.offer").label.contains("Delhi"), id("trips.offer").label)
         id("trips.offer.plan").tap()
         XCTAssertTrue(app.staticTexts["When do you leave?"].waitForExistence(timeout: 25)); shot("t71 leaves")
@@ -75,6 +76,8 @@ final class TripUITests: XCTestCase {
         let said = "I'm going to Dheli from 2nd to 14, then going to Bombay till the 18th"
         open("none", said)
         XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); shot("t73 both cities")
+        XCTAssertTrue(app.buttons["Change it"].isHittable, "Change it is behind the button")
+        XCTAssertLessThan(app.buttons["Change it"].frame.maxY, app.buttons["Build my trip"].frame.minY)
         XCTAssertTrue(head("Delhi").exists); XCTAssertTrue(head("Mumbai").exists)
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(id("tripSentence").waitForExistence(timeout: 8)); XCTAssertEqual(words("tripSentence"), said, "What was typed is gone")

@@ -26,6 +26,8 @@ struct TripReady: View {
                     }
                 }
                 .accessibilityElement(children: .contain).accessibilityIdentifier("understood")
+                // Right under what it's about: at the end of the page it sat behind "Build my trip".
+                TextLink(title: String(localized: "Change it"), chevron: false) { maker.change() }.frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, -12)
                 if !told.isEmpty {
                     VStack(spacing: 0) {
                         ForEach(told) { e in
@@ -49,7 +51,6 @@ struct TripReady: View {
                         }
                     }
                 }
-                TextLink(title: String(localized: "Change it"), chevron: false) { maker.change() }.frame(maxWidth: .infinity, minHeight: 44)
             }
             .sheet(item: $placing) { e in
                 TripWhereSheet(event: e, city: t.nights[TripDay(e.start, zone)] ?? t.cities.first) { maker.put(e.id, at: $0) }

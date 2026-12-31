@@ -117,7 +117,8 @@ struct TripsView: View {
                         if offer == nil { WorldMap(cities: WorldMap.been(store)).frame(height: UIScreen.main.bounds.height < 700 ? 184 : 300) }
                         VStack(alignment: .leading, spacing: 8) {
                             Text(offer == nil ? "Going somewhere?" : "Going somewhere else?").typo(.title).foregroundStyle(Ember.ink)
-                            Text("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.").font(Typo.body).foregroundStyle(Ember.ink2)
+                            // The offer above says what Chili does, and the field stays clear of the tab bar on a small phone.
+                            if offer == nil { Text("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.").font(Typo.body).foregroundStyle(Ember.ink2) }
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         say(String(localized: "I'm going to Italy next week. Make me a food trip."), String(localized: "Plan my trip"))

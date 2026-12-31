@@ -307,13 +307,35 @@ final class SharedVisitUITests: XCTestCase {
         shot("named once on the place's page")
     }
 
+    /// "Add a friend" is the first circle, and somebody who isn't one gets their link from the same page.
+    func testSendingTheLinkWhereYouAddThem() {
+        log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        openVisit(as: ana, "Tanjong Beans")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        let add = find(app.buttons["Add a friend"].firstMatch)
+        XCTAssertLessThan(add.frame.minX, app.frame.width / 3, "Not the first circle")
+        shot("add a friend comes first")
+        add.tapWhenReady()
+        let search = app.searchFields.firstMatch
+        search.tapWhenReady()
+        search.typeText("Zed")
+        app.buttons["Add Zed"].tapWhenReady()
+        let send = app.buttons["Send Zed a link"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Send \(ben.name) a link"].exists, "Ben is a friend already")
+        shot("send the link")
+        send.tapWhenReady()
+        XCTAssertTrue(app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: 15), "No share sheet")
+        until("the link made") { (self.outings(self.ana).first?["guests"] as? [String]) == ["Zed"] }
+    }
+
     /// Somebody who shares a friend's first name is somebody else. "Ben Zq" used to take Ben off, or tag him by mistake.
     func testASecondBenIsSomebodyElse() {
         let key = log(ana, Self.cafe, with: [ben.name], tag: [ben])
         openVisit(as: ana, "Tanjong Beans")
         app.buttons["Edit"].firstMatch.tapWhenReady()
-        find(app.buttons["Add someone who came"].firstMatch)
-        app.buttons["Add someone who came"].firstMatch.tapWhenReady()
+        find(app.buttons["Add a friend"].firstMatch)
+        app.buttons["Add a friend"].firstMatch.tapWhenReady()
         let search = app.searchFields.firstMatch
         search.tapWhenReady()
         search.typeText("Ben")
@@ -737,6 +759,49 @@ final class SharedVisitUITests: XCTestCase {
                 picks: "Lobster", total: 1403.38, hers: 453.76, his: 949.62, sign: "S$")
     }
 
+    /// What a friend says about your visit is on your own page of it, with a way to report it. The page never asked for it.
+    func testAFriendsCommentIsOnYourOwnVisit() {
+        let key = log(ana, Self.cafe, with: [], tag: [])
+        let id = visits(ana).first { $0["clientKey"] as? String == key }?["id"] as? String ?? ""
+        XCTAssertFalse(id.isEmpty)
+        api(ben, "POST", "/visits/\(id)/comments", ["text": "Try the flat white"])
+        openVisit(as: ana, "Tanjong Beans")
+        let said = find(says("Try the flat white").firstMatch); shot("a friend's comment")
+        said.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Report comment"].waitForExistence(timeout: 6), "No way to report it"); shot("report it")
+    }
+
+    /// The total a receipt put in the field is put right by hand: that's the bill. 1000 was typed over it, and 1,225 saved.
+    func testAScannedTotalPutRightByHandIsTheBill() {
+        log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        let id = invites(ben).compactMap { $0["id"] as? String }.first!
+        log(ben, Self.cafe, verdict: 4, with: [ana.name], tag: [], joining: id)
+        open(as: ana, "-visits", "-receiptBill", "Steak|880.00;Lobster|345.00;Total|S$1,225.00")
+        toVisit("Tanjong Beans", moment: "Dinner")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        find(app.buttons["Whole table"]).tapWhenReady()
+        find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch).tapWhenReady()
+        XCTAssertTrue(app.navigationBars["Your receipt"].waitForExistence(timeout: 30), "The bill wasn't read"); sleep(1)
+        app.buttons["Next: your share"].tapWhenReady()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick what I had'")).firstMatch.tapWhenReady()
+        find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lobster'")).firstMatch).tapWhenReady(); sleep(1)
+        app.buttons["Save"].firstMatch.tapWhenReady()
+        let cost = find(app.textFields["cost"])
+        func figure() -> Double? { Double((cost.value as? String ?? "").filter { $0.isNumber || $0 == "." }) }
+        XCTAssertEqual(figure(), 1225, "Whole table shows your share as the bill"); shot("scanned")
+        find(app.buttons["Just mine"]).tapWhenReady(); sleep(1)
+        XCTAssertEqual(figure(), 345, "Just mine isn't your part")
+        find(app.buttons["Whole table"]).tapWhenReady(); sleep(1)
+        XCTAssertEqual(figure(), 1225, "Whole table lost the bill")
+        type("1000", into: app.textFields["cost"])
+        find(app.textFields["share.You"])
+        XCTAssertEqual(share("You").flatMap(Double.init), 345); XCTAssertEqual(share(ben.name).flatMap(Double.init), 655)
+        shot("put right by hand")
+        app.buttons["Save changes"].tapWhenReady()
+        until("the bill") { self.outings(self.ben).first?["bill"] is [String: Any] }
+        for p in [ana!, ben!] { XCTAssertEqual((outings(p).first?["bill"] as? [String: Any])?["total"] as? Double, 1000, "\(p.first)'s copy") }
+    }
+
     /// Rupees with no sign on the bill, and a dish with "table" in its name.
     func testARupeeBillIsTheSameForBoth() {
         receipt(Self.mumbai, "Vegetable Biryani|640.00;Mutton Rogan Josh|1,250.00;Sub Total|1,890.00;CGST 2.5%|47.25;SGST 2.5%|47.25;Grand Total|1,984.50",
@@ -765,7 +830,7 @@ final class SharedVisitUITests: XCTestCase {
         find(app.buttons["Whole table"]).tapWhenReady()
         find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch).tapWhenReady()
         XCTAssertTrue(app.navigationBars["Your receipt"].waitForExistence(timeout: 30), "The bill wasn't read"); sleep(1)
-        XCTAssertTrue(app.staticTexts["Adds up. Nice clean receipt."].exists, "It says it doesn't add up"); shot("read, \(name)")
+        XCTAssertTrue(app.staticTexts["The receipt adds up."].exists, "It says it doesn't add up"); shot("read, \(name)")
         let read = find(app.textFields["receipt.total"]).value as? String ?? ""
         XCTAssertEqual(Double(read.replacingOccurrences(of: ",", with: "")), total, "The total")
         app.buttons["Next: your share"].tapWhenReady()
@@ -894,12 +959,12 @@ final class SharedVisitUITests: XCTestCase {
         open(as: ben)
         find(app.buttons["Rate"].firstMatch).tapWhenReady()
         reach(app.buttons.matching(identifier: "Obsessed")).tapWhenReady()
-        reveal(["You: Obsessed", "Ana: Never again"], "Split decision.")
+        reveal(["You: Obsessed", "Ana: Never again"], "You rated it differently.")
         // The same two places, now that he's said his own.
         openFeed(as: ben)
         find(says("Never again").firstMatch).tapWhenReady()
         // Her visit's page, with both of them side by side.
-        XCTAssertTrue(app.staticTexts["Split decision."].firstMatch.waitForExistence(timeout: 10), "Her visit doesn't have both verdicts")
+        XCTAssertTrue(app.staticTexts["You rated it differently."].firstMatch.waitForExistence(timeout: 10), "Her visit doesn't have both verdicts")
         XCTAssertTrue(says("You: Obsessed").firstMatch.exists); XCTAssertTrue(says("Ana: Never again").firstMatch.exists)
         shot("both on her visit's page")
         openProfile(ana, as: ben)
@@ -912,7 +977,7 @@ final class SharedVisitUITests: XCTestCase {
         log(ana, Self.cafe, verdict: 1, with: [ben.name], tag: [ben])
         open(as: ben)
         rateOnTheInvite("Obsessed")
-        reveal(["You: Obsessed", "Ana: Never again"], "Split decision.")
+        reveal(["You: Obsessed", "Ana: Never again"], "You rated it differently.")
         until("Ben's visit joined to Ana's") { self.visits(self.ben).first?["outingId"] is String }
         noReveal("after it was closed")
         app.terminate()
@@ -1062,7 +1127,7 @@ final class SharedVisitUITests: XCTestCase {
         shot("starts from the web rating")
         reach(app.buttons.matching(identifier: "Obsessed")).tapWhenReady()
         until("Cleo's visit") { self.visits(cleo).first?["verdict"] as? Int == 5 }
-        reveal(["You: Obsessed", "Ana: Never again"], "Split decision.")
+        reveal(["You: Obsessed", "Ana: Never again"], "You rated it differently.")
         openVisit(as: ana, "Tanjong Beans")
         onceEach([cleo.first]); nobodyCalled("Zed", "once Cleo has rated")
     }
@@ -1322,7 +1387,7 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons["I've been! Log it"].tapWhenReady()
         app.say("Would go back")
         app.buttons["Done"].firstMatch.tapWhenReady()
-        XCTAssertTrue(app.buttons["Show it off"].firstMatch.waitForExistence(timeout: 20)); sleep(4)
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20)); sleep(4)
         app.buttons["Done"].firstMatch.tapWhenReady()
         until("the visit") { self.visits(self.ana).count == 1 }
         open(as: ana)
@@ -1523,7 +1588,13 @@ final class SharedVisitUITests: XCTestCase {
                 }
                 return e
             }
-            if i < 14 { app.swipeUp(velocity: .slow) } else { app.swipeDown(velocity: .slow) }
+            // On the page but out of sight: a drag of just that far. A swipe on a fast Mac went past it, both ways.
+            let away = there || !e.exists || e.frame.height < 1 ? 0 : app.frame.height * 0.5 - e.frame.midY
+            if abs(away) > 40, i % 7 != 6 {
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: away < 0 ? 0.72 : 0.3))
+                let far = max(-app.frame.height * 0.45, min(app.frame.height * 0.45, away))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: far)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            } else if i < 14 { app.swipeUp(velocity: .slow) } else { app.swipeDown(velocity: .slow) }
         }
         XCTAssertTrue(e.exists, "\(e.debugDescription.split(separator: "\n").last ?? "") isn't on the page", file: file, line: line)
         return e

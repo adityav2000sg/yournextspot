@@ -8,7 +8,7 @@ struct OrderItem: Codable, Hashable, Identifiable {
     var id = UUID()
     var name: String
     var qty: Int = 1
-    /// A standout dish: the one you'd tell people to order. Feeds "Your best dishes" on Passport.
+    /// A standout dish: the one you'd tell people to order. Shown with a star under "What you order" on Passport.
     var star = false
     private enum CodingKeys: String, CodingKey { case name, qty, star }
     init(name: String, qty: Int = 1, star: Bool = false) { self.name = name; self.qty = qty; self.star = star }
@@ -90,7 +90,25 @@ struct DishListEditor: View {
     @State private var next = 0
     @FocusState private var focus: UUID?
 
+    /// How many times you've starred a dish: after three you know what it's for.
+    @AppStorage("dishes.starred") private var starred = 0
+    /// Decided when the form opens, so the line never goes from under your finger.
+    @State private var explain = false
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            rows
+            if explain, !items.isEmpty {
+                Text("Tap the star next to a dish you'd tell a friend to order.")
+                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            }
+        }
+        .animation(Weight.fade, value: items.isEmpty)
+        .onAppear { explain = starred < 3 }
+    }
+
+    private var rows: some View {
         VStack(spacing: 0) {
             ForEach($items) { $item in
                 // Each row hugs its text: a long dish wraps to three lines at most, never a tall empty box.
@@ -142,6 +160,7 @@ struct DishListEditor: View {
         let on = item.wrappedValue.star
         return Button {
             withAnimation(Weight.fade) { item.wrappedValue.star.toggle() }
+            if item.wrappedValue.star { starred += 1 }
         } label: {
             ZStack {
                 Image(systemName: "star").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).opacity(on ? 0 : 1)

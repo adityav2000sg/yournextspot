@@ -24,6 +24,9 @@ One exception, and only this one. **The spot count** at the top of Passport is s
 its digits run from the top of the tallest letter on the first line ("spots,") to the baseline of the last ("of opinions."),
 drawn from the 76 cut (`BlockNumber` in PassportEmber.swift). Where the words don't fit beside it, it stacks at `Typo.poster`.
 
+**A page has one lead line.** On a spot's page: the name at 40, your verdict (or the friend's, before you've been) at 30, and every other
+heading at 20 (`.environment(\.titleStep, .group)`). Then 17 for what you read and 15 for the line under it. Nothing in between.
+
 All six follow the reader's text size. Two sizes never sit next to each other with less than one step between them.
 
 ## Text: SF, four sizes
@@ -84,6 +87,7 @@ edge. Never at a number typed in by hand.
 - Flat chili (`Ember.yes`) for the main action and for special moments. No gradient bands, no gradient-filled numbers or words, no glow.
 - Light and shine belong to the Chili card only.
 - The one other gradient: a spot with no photo wears its kind's colour, lit from the top right, all inside one hue (`KindLight`).
+- Never on a small tile (Boss, 31 Dec 2026): Lately, Your lists and the year's goal use a plain card with dark words when there's no photo (`VisitTile`).
 - Text is `ink` or `ink2`. `ink3` is for shapes, never for words (2.6:1 on cream).
 - Two families of colour, and they share honey and red:
   - Kind: red restaurant, honey café, green bar. On map pins, chips and a spot with no photo.

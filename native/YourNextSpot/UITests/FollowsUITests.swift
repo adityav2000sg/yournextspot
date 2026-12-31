@@ -141,6 +141,11 @@ final class FollowsUITests: XCTestCase {
         let back = button("Follow back", leila)
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         sleep(1); shot("follow back")
+        // Somebody else asks, so the page reloads. Follow back stays where it was.
+        let sam = person("Sam", "public")
+        follow(sam, ana)
+        XCTAssertTrue(app.buttons["Accept " + sam.name].waitForExistence(timeout: 30))
+        XCTAssertTrue(back.exists, "Follow back went away on a reload")
         back.tapWhenReady()
         until("friends") { self.people(self.ana, "/friends", "friends").count == 1 }
 
@@ -171,7 +176,11 @@ final class FollowsUITests: XCTestCase {
         XCTAssertTrue(button("Following", leila).waitForExistence(timeout: 10))
         sleep(1); shot("who you follow")
         button("Following", leila).tapWhenReady()
-        sleep(1); shot("unfollow")
+        sleep(1); shot("unfollow, the menu")
+        app.buttons["Unfollow"].firstMatch.tapWhenReady()
+        // The menu's one has gone by the time the question is up.
+        XCTAssertTrue(app.staticTexts["Unfollow Leila?"].waitForExistence(timeout: 6), "It didn't ask first")
+        sleep(1); shot("unfollow, the question")
         app.buttons["Unfollow"].firstMatch.tapWhenReady()
         until("Leila unfollowed") { self.me(self.leila)["followerCount"] as? Int == 0 }
     }

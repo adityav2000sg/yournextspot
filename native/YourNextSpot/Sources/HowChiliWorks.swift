@@ -28,13 +28,13 @@ struct HowChiliWorks: View {
         var title: String {
             switch self {
             case .search: String(localized: "Find any place in the world.")
-            case .rate: String(localized: "Slide to say how it was.")
-            case .logged: String(localized: "Keep the whole night.")
+            case .rate: String(localized: "Rate the place with the slider.")
+            case .logged: String(localized: "Save where you went, who with and what you had.")
             case .friends: String(localized: "See where your friends go.")
             case .board: String(localized: "Who's been to the most?")
             case .ask: String(localized: "Ask where to go next.")
             case .pick: String(localized: "Or let Chili pick.")
-            case .passport: String(localized: "Your Passport adds it up.")
+            case .passport: String(localized: "Your Passport shows everywhere you've been.")
             }
         }
         var line: String {
@@ -43,7 +43,7 @@ struct HowChiliWorks: View {
             case .rate: String(localized: "From Never again to Obsessed. Have a go, and Chili learns what you like.")
             case .logged: String(localized: "Who came, what you spent, your photos. Add as much or as little as you like.")
             case .friends: String(localized: "Find them by name or username. Once you're connected, their places show up here.")
-            case .board: String(localized: "New places by month, year or all time. It gets competitive.")
+            case .board: String(localized: "See which friend has been to the most new places, by month, year or all time.")
             case .ask: String(localized: "In your own words. It only names places somebody rates highly.")
             case .pick: String(localized: "Tap Recommend on Home for one good place near you, and who's behind it.")
             case .passport: String(localized: "Every spot, visit and city, and what kind of eater they make you.")
@@ -374,7 +374,7 @@ private struct HowLogged: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Label("Logged, tonight", systemImage: "checkmark").font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.cream.opacity(0.86))
-                Text("Drinks, well spent.").typo(.title).foregroundStyle(Ember.cream).lineLimit(1).minimumScaleFactor(0.7)
+                Text("Drinks are logged").typo(.title).foregroundStyle(Ember.cream).lineLimit(1).minimumScaleFactor(0.7)
             }
             .padding(.horizontal, 8)
             card

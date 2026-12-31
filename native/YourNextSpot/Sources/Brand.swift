@@ -75,11 +75,11 @@ enum Rating: Int, CaseIterable, Identifiable, Codable {
     }
     var line: String {
         switch self {
-        case .never: String(localized: "Life's too short.")
-        case .meh: String(localized: "Fine. Forgettable.")
-        case .solid: String(localized: "Did the job, happily.")
-        case .goBack: String(localized: "Already planning round two.")
-        case .obsessed: String(localized: "Tell everyone. Or no one.")
+        case .never: String(localized: "You wouldn't go back.")
+        case .meh: String(localized: "It was okay.")
+        case .solid: String(localized: "It was good.")
+        case .goBack: String(localized: "You'd go again.")
+        case .obsessed: String(localized: "One of your favourites.")
         }
     }
     /// Map the old 1 to 10 sample scores onto the five steps.

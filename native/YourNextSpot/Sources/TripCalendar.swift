@@ -18,6 +18,8 @@ struct TripEvent {
     var shared = false
     /// Marked "free" in the calendar: it's a note, not somewhere to be.
     var free = false
+    /// Comes back every week or month.
+    var repeats = false
 }
 
 /// A flight or a train.
@@ -69,7 +71,9 @@ struct TripDay: Hashable, Comparable, Codable, CustomStringConvertible {
     var weekday: Int { Self.utc.component(.weekday, from: noon) }
     func at(_ hour: Double, _ zone: TimeZone) -> Date {
         var c = Calendar(identifier: .gregorian); c.timeZone = zone
-        return c.date(from: DateComponents(year: y, month: m, day: d, hour: Int(hour), minute: Int((hour - Double(Int(hour))) * 60)))!
+        // Rounded: 8:20 as a part of an hour is a hair under, and came out as 8:19.
+        let mins = Int((hour * 60).rounded())
+        return c.date(from: DateComponents(year: y, month: m, day: d, hour: mins / 60, minute: mins % 60))!
     }
     static func < (a: TripDay, b: TripDay) -> Bool { (a.y, a.m, a.d) < (b.y, b.m, b.d) }
     var description: String { String(format: "%04d-%02d-%02d", y, m, d) }
@@ -140,6 +144,8 @@ enum TripCalendar {
             guard !e.allDay, !e.free, e.end > e.start, e.end.timeIntervalSince(e.start) < 16 * 3600 else { continue }
             // Drinks and coffee leave the meal beside them open; dinner is dinner.
             if let name = tableName(e), !isDrinks(e.title) {
+                // "Lunch with Sam" every Friday, with no word of where: that's at home, and nobody has it in Lisbon.
+                if e.repeats, e.lat == nil, cityOf(e, also: also) == nil { continue }
                 r.tables.append(TripTable(id: e.id, name: name, start: e.start, end: e.end, city: cityOf(e, also: also), lat: e.lat, lng: e.lng))
             } else if !e.shared {
                 // The match on a fixtures calendar and a partner's dentist don't take up this person's lunch.
@@ -368,6 +374,19 @@ enum TripCalendar {
         return out.sorted { $0.first < $1.first }
     }
 
+    /// Trips the calendar has a flight or a train for, soonest first: to somewhere they don't live. Flying home isn't a trip.
+    static func ahead(_ r: Read, now: Date, home: TimeZone) -> [TripFound] {
+        let today = TripDay(now, home), rides = r.rides.sorted { $0.leaves < $1.leaves }
+        // Where the phone's own clock is.
+        let here = Set(rides.flatMap { [$0.from, $0.to] }.compactMap { $0 }.filter { $0.zone?.identifier == home.identifier }.map(\.country))
+        // They flew here lately: they live where that flight left from, and going back there isn't a trip either.
+        let from = rides.last { $0.leaves <= now && here.contains($0.to.country) && $0.from.map { !here.contains($0.country) } ?? false }?.from?.country
+        let lives = here.union([from].compactMap { $0 })
+        return Set(rides.filter { $0.leaves > now }.map(\.to.country)).subtracting(lives).flatMap { c in
+            trips(r, country: c, now: now, home: home).filter { t in t.first >= today && t.rides.contains { $0.to.country == c && $0.from?.country != c } }
+        }.sorted { $0.first < $1.first }
+    }
+
     private static func around(_ t: TripFound, _ r: Read, _ inside: (Date) -> Bool) -> TripFound {
         var t = t
         t.tables = r.tables.filter { inside($0.start) && ($0.city == nil || $0.city?.country == t.country) }
@@ -429,6 +448,11 @@ enum TripCalendar {
         for (a, b) in zip(marks, marks.dropFirst()) where a.arrives && !b.arrives && a.city == b.city {
             let between = stride(from: 0, to: max(0, a.day.days(to: b.day)), by: 1).map { a.day.adding($0) }
             if between.allSatisfy({ t.nights[$0] == nil }) { for d in between { t.nights[d] = a.city } }
+        }
+        // The last thing it says is that they get somewhere, and no hotel says otherwise: that's where they are from then on.
+        if let l = marks.last, l.arrives, t.last != nil, !t.stays.contains(where: { $0.city != nil && $0.checkIn >= l.day.adding(-1) }) {
+            var d = l.day
+            while d < end { if t.nights[d] == nil { t.nights[d] = l.city }; d = d.adding(1) }
         }
         var run: [TripDay] = [], d = t.first
         while d < end {

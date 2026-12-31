@@ -113,6 +113,43 @@ final class WelcomeUITests: XCTestCase {
         XCTAssertEqual(account(name)["usernameLocked"] as? Bool, true)
     }
 
+    // MARK: Sharing the places you named
+
+    /// Three places named, a username kept, then the share: opened, closed, and on to Home. Skipping works as well.
+    func testSharingThePlacesYouNamed() {
+        toSharing("Nia " + letters())
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "sharedPlace").count, 3)
+        for id in ["shareOther", "shareDone"] { XCTAssertTrue(app.buttons[id].isHittable, "\(id) is off the screen") }
+        shot("12 share your places")
+        app.buttons["shareOther"].tap()
+        let sheet = app.otherElements["ActivityListView"].firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20), "No share sheet")
+        shot("13 the share sheet")
+        for _ in 0..<4 where sheet.exists {
+            let x = app.buttons["header.closeButton"].firstMatch
+            if x.exists { x.tap() } else { app.swipeDown(velocity: .fast) }
+            sleep(1)
+        }
+        ready(app.buttons["shareDone"])
+        home()
+        again(); home()
+    }
+
+    func testSkippingTheShare() {
+        toSharing("Noa " + letters())
+        app.buttons["shareDone"].tap()
+        home()
+    }
+
+    /// Setup from "Keep it", with three places already named.
+    private func toSharing(_ name: String) {
+        app.launchArguments = ["-freshStart", "-localSignIn", name, "-step", "save", "-threeNamed"] + arguments
+        app.launch()
+        ready(app.buttons["Continue with Google"], 20)
+        keepAndGoOn()
+        XCTAssertTrue(app.staticTexts["Share your 3 favourite places"].waitForExistence(timeout: 12), "Never asked to share")
+    }
+
     // MARK: Links end up where they promised
 
     func testAFriendsLink() {
@@ -221,7 +258,10 @@ final class WelcomeUITests: XCTestCase {
     func testSignOutAndBackIn() {
         let name = "Uma " + letters()
         log(signIn(name))
-        toTheEnd(name); home()
+        toTheEnd(name)
+        // An account whose username was never chosen is asked for it once, visits or not.
+        if keep.waitForExistence(timeout: 8) { keepAndGoOn() }
+        home()
         app.buttons["Profile"].firstMatch.tap()
         reach(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Account'")).firstMatch).tap()
         ready(app.buttons["Sign out"].firstMatch); sleep(1); shot("27 signing out")
@@ -277,7 +317,7 @@ final class WelcomeUITests: XCTestCase {
     private var keep: XCUIElement { app.buttons["keepUsername"] }
     private var field: XCUIElement { app.textFields["username"] }
     private var typed: String { let v = field.exists ? field.value as? String ?? "" : ""; return v == "yourname" ? "" : v }
-    private var arguments: [String] { ["-api", Self.api, "-whatsnew.seen", "1.3.6"] + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init) }
+    private var arguments: [String] { ["-api", Self.api, "-whatsnew.seen", "1.3.6", "-asked.account", "YES", "-asked.sharePhotos", "YES"] + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init) }
 
     /// https://…/invite/CODE?k=… as the app's own link, which needs no website.
     private static func inApp(_ c: URLComponents?) -> String {
@@ -327,7 +367,7 @@ final class WelcomeUITests: XCTestCase {
             for x in [app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
             sleep(1)
         }
-        XCTAssertTrue(top.exists && top.isHittable, "Home never came")
+        XCTAssertTrue(top.exists && top.isHittable, "Home never came. On screen: \(app.buttons.allElementsBoundByIndex.prefix(14).map(\.label))")
         XCTAssertFalse(field.exists)
     }
 

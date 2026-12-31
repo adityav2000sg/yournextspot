@@ -196,10 +196,11 @@ struct ListDetailView: View {
         #endif
     }
 
-    /// The list as shown: open ones only when Open now is on, nearest first when that's on.
-    private func shown(_ all: [Place]) -> [Place] {
+    /// The list as shown: open ones only when Open now is on, nearest first when that's on. A spot whose hours we don't have
+    /// is never taken for shut: with Open now on it has a section of its own.
+    private func shown(_ all: [Place], unknown: Bool = false) -> [Place] {
         _ = hoursLoaded
-        var out = openNow ? all.filter(WantNow.isOpen) : all
+        var out = openNow ? all.filter { unknown ? WantNow.isUnknown($0) : WantNow.isOpen($0) } : all
         if nearest, let here { out.sort { WantNow.metres($0, from: here) < WantNow.metres($1, from: here) } }
         return out
     }
@@ -294,9 +295,10 @@ struct ListDetailView: View {
                         .padding(.top, 24)
                     } else {
                         let todo = shown(progress.todo), done = shown(progress.done)
-                        let count = openNow ? String(localized: "\(todo.count + done.count) of \(progress.total) open now")
+                        let unsure = openNow ? shown(progress.todo + (selecting && isHitList ? [] : progress.done), unknown: true) : []
+                        let count = openNow ? String(localized: "\(todo.count + done.count) open now")
                             : progress.line ?? String(localized: "\(progress.total) spots")
-                        WantNowBar(openNow: $openNow, nearest: $nearest, whereNow: isHitList)
+                        WantNowBar(openNow: $openNow, nearest: $nearest)
                         Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             .contentTransition(.numericText())
                         if !openNow, !progress.done.isEmpty {
@@ -306,10 +308,10 @@ struct ListDetailView: View {
                         if !openNow, progress.todo.isEmpty {
                             Text("Every spot ticked off.").typo(.group).foregroundStyle(Ember.ink)
                         }
-                        if todo.isEmpty, done.isEmpty {
+                        if todo.isEmpty, done.isEmpty, unsure.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Nothing open right now.").typo(.group).foregroundStyle(Ember.ink)
-                                Text("Or we don't have their hours yet. Turn off Open now to see them all.")
+                                Text("Turn off Open now to see them all.")
                                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -327,6 +329,19 @@ struct ListDetailView: View {
                             LazyVStack(spacing: 0) {
                                 ForEach(Array(done.enumerated()), id: \.element.id) { i, p in
                                     spotRow(p, done: store.latestVisit(p), name: name, last: i == done.count - 1)
+                                }
+                            }
+                        }
+                        if !unsure.isEmpty {
+                            VStack(alignment: .leading, spacing: 4) {
+                                EmberTitle(title: String(localized: "Opening hours unknown"), count: "\(unsure.count)").accessibilityAddTraits(.isHeader)
+                                Text("They may be open. Check before you go.")
+                                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(.top, 16)
+                            LazyVStack(spacing: 0) {
+                                ForEach(Array(unsure.enumerated()), id: \.element.id) { i, p in
+                                    spotRow(p, done: progress.done.contains(p) ? store.latestVisit(p) : nil, name: name, last: i == unsure.count - 1)
                                 }
                             }
                         }

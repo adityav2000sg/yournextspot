@@ -27,7 +27,10 @@ cd server
 npx prisma generate >/dev/null
 # A busy runner can take longer to answer than Prisma waits. Postgres is up by now, so ask again.
 for i in {1..6}; do npx prisma migrate deploy >/dev/null && break; [[ $i == 6 ]] && exit 1; sleep 5; done
-nohup npx tsx src/index.ts > "$RUNNER_TEMP/server.log" 2>&1 &
+# Photos on visits work, with a made-up one in place of the store.
+cp "$here/r2-stub.mjs" ./r2-stub.mjs
+export R2_ACCOUNT_ID=stub R2_ACCESS_KEY_ID=stub R2_SECRET_ACCESS_KEY=stub STUB_PHOTO="$here/../Resources/Assets.xcassets/News/News-plates.imageset/plates.jpg"
+nohup node --import tsx --import ./r2-stub.mjs src/index.ts > "$RUNNER_TEMP/server.log" 2>&1 &
 for i in {1..60}; do curl -s -m 2 -o /dev/null http://localhost:8099/api/health && {
   # Ask's questions, understood without an AI model (see ask-stub.mjs), at localhost:8098.
   nohup node "$here/ask-stub.mjs" > "$RUNNER_TEMP/ask.log" 2>&1 &

@@ -153,7 +153,7 @@ final class Pro: ObservableObject {
         var button: String { self == .week ? String(localized: "Try a week free") : String(localized: "Try a month free") }
         var note: String { self == .week ? String(localized: "First week free.") : String(localized: "First month free.") }
         /// The film's last words and the alert's title, just before it's over.
-        var over: String { self == .week ? String(localized: "What a week.") : String(localized: "What a month.") }
+        var over: String { self == .week ? String(localized: "Your free week is ending") : String(localized: "Your free month is ending") }
     }
     /// How long the free time they're in is, by the plan it leads to.
     var freeNow: FreeTime { plans.first { $0.id == current?.productID }?.free ?? .month }

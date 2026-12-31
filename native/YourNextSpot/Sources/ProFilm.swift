@@ -231,9 +231,9 @@ struct ProFilm: View {
             Spacer(minLength: 16)
             if case .week = ending {
                 VStack(spacing: 4) {
-                    EmberButton(title: monthly ? String(localized: "Keep Pro") : String(localized: "Give me the year"), height: 52) { if renews { dismiss() } else { managing = true } }.accessibilityIdentifier("week.keep")
+                    EmberButton(title: monthly ? String(localized: "Keep Pro") : String(localized: "Get the yearly plan"), height: 52) { if renews { dismiss() } else { managing = true } }.accessibilityIdentifier("week.keep")
                     Button { if renews { managing = true } else { dismiss() } } label: {
-                        Text(renews ? "Not this time" : "Chili is plenty").font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.62)).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+                        Text(renews ? "No thanks" : "Go back to free Chili").font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.62)).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("week.leave")
                 }
@@ -272,7 +272,7 @@ struct ProFilm: View {
     private var monthly: Bool { pro.current?.productID == Pro.monthlyID }
     private var headline: String {
         if case .week = ending { return pro.freeNow.over }
-        return String(localized: "And counting.")
+        return String(localized: "Your Chili Pro")
     }
     private var line: String {
         switch ending {

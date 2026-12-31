@@ -94,7 +94,7 @@ struct MomentView: View {
                 numbers.padding(.top, tight ? 12 : 20)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { counts = $0 }
                     .opacity(stage >= .numbers ? 1 : 0)
-                // A new place this year, with a goal set: "Spot 9 of 27", or the goal itself.
+                // A new place this year, for the year's challenge: "Spot 9 of 27", or the goal itself.
                 if result.firstTime {
                     YearGoalMoment(visit: visit, go: stage >= .done).padding(.top, 20).opacity(stage >= .numbers ? 1 : 0)
                 }
@@ -241,7 +241,8 @@ struct MomentView: View {
         let had = visit.orderItems.map(\.label)
         if !had.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(Outing.list(had)))) }
         else if let o = visit.answer("order"), !o.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(o))) }
-        if let c = visit.answer("cost"), !c.isEmpty { out.append(.init(id: "paid", label: String(localized: "You paid"), kind: .value(Money.shown(c, country: visit.place.country)))) }
+        // With company it's your part of the bill: who paid at the table is something else, and may not be said yet.
+        if let c = visit.answer("cost"), !c.isEmpty { out.append(.init(id: "paid", label: store.companyNames(visit).isEmpty ? String(localized: "You paid") : String(localized: "Your share"), kind: .value(Money.shown(c, country: visit.place.country)))) }
         // The headline has already said who, when it could name them all.
         let came = store.companyNames(visit)
         if !came.isEmpty, !(news.kind == .night && came.count <= 2) {
@@ -422,7 +423,7 @@ struct MomentView: View {
                 let beside = UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize
                 let pair = beside ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
                 pair {
-                    Button { sharing = true } label: { mainLabel(low ? store.friends.isEmpty ? String(localized: "Share it") : String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
+                    Button { sharing = true } label: { mainLabel(low ? store.friends.isEmpty ? String(localized: "Share it") : String(localized: "Share with friends") : String(localized: "Share your card")) }.buttonStyle(.pressable)
                     Button(action: onDone) {
                         Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: beside ? 96 : .infinity, minHeight: 50).contentShape(Rectangle())
                     }
@@ -492,7 +493,7 @@ struct MomentView: View {
         guard !low, result.firstTime else { return false }
         if result.spotNumber == 1 || news.kind == .milestone || news.kind == .city { return true }
         let year = YearGoal.current(), spots = store.newSpots(in: year)
-        return YearGoal.shared.goal(year) == spots.count && spots.contains { $0.id == visit.id }
+        return YearGoal.goal(year) == spots.count && spots.contains { $0.id == visit.id }
     }
 
     private func play() async {

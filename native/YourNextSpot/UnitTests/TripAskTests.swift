@@ -88,4 +88,58 @@ final class TripAskTests: XCTestCase {
             XCTAssertEqual(a.first, today, s); XCTAssertEqual(a.last, last, s)
         }
     }
+
+    // MARK: Days in each city, and the server's reading
+
+    func testDaysInEachCity() {
+        for s in ["I'm going to Dheli from 2nd to 14 and then going to Bombay till the 18th", "delhi 2-14 jan then bombay till 18"] {
+            let a = TripAsk.read(s, today: TripDay(2026, 12, 31))
+            XCTAssertEqual(a.cities.map(\.name), ["Delhi", "Mumbai"], s); XCTAssertEqual(a.nights, [12, 4], s)
+            XCTAssertEqual(a.first, TripDay(2027, 1, 2), s); XCTAssertEqual(a.last, TripDay(2027, 1, 18), s)
+        }
+        XCTAssertEqual(TripAsk.read("Milan and Rome, 10 to 16 March", today: TripDay(2026, 12, 31)).nights, [])
+    }
+    func testWhatTheServerMadeOfIt() throws {
+        let today = TripDay(2026, 12, 31)
+        func said(_ s: String) throws -> TripAsk.Said { try JSONDecoder().decode(TripAsk.Said.self, from: Data(s.utf8)) }
+        let two = try said(#"{"stops":[{"city":"Delhi","country":"IN","from":"2027-01-02","to":"2027-01-14","nights":0},{"city":"Mumbai","country":"IN","from":"2027-01-14","to":"2027-01-18","nights":0}],"from":"2027-01-02","to":"2027-01-18","days":0,"month":""}"#)
+        let a = TripAsk.read("dlhi 2nd to 14 bmbay til 18", today: today).with(two, today: today)
+        XCTAssertEqual(a.cities.map(\.name), ["Delhi", "Mumbai"]); XCTAssertEqual(a.nights, [12, 4]); XCTAssertEqual(a.last, TripDay(2027, 1, 18)); XCTAssertTrue(a.isClear)
+        // Nothing understood: the phone's own reading stands.
+        let none = try said(#"{"stops":[],"from":"","to":"","days":0,"month":""}"#), mine = TripAsk.read("Rome 3 to 6 March", today: today)
+        XCTAssertEqual(mine.with(none, today: today), mine)
+        // A place with no days: they're asked for, never made up.
+        let bare = try said(#"{"stops":[{"city":"","country":"IT","from":"","to":"","nights":0}],"from":"","to":"","days":0,"month":""}"#)
+        let b = TripAsk.read("somewhere in the boot", today: today).with(bare, today: today)
+        XCTAssertEqual(b.country, "IT"); XCTAssertNil(b.city); XCTAssertNil(b.first)
+    }
+    /// A trip is one country: the first, on its own days, and the other is named instead of quietly dropped.
+    func testTwoCountriesAreNeverDroppedQuietly() throws {
+        let today = TripDay(2026, 12, 31), a = TripAsk.read("Rome from 3 to 6 March, then Paris till the 9th", today: today)
+        XCTAssertEqual(a.city?.name, "Rome"); XCTAssertEqual(a.first, TripDay(2027, 3, 3)); XCTAssertEqual(a.last, TripDay(2027, 3, 6)); XCTAssertEqual(a.others.map(\.name), ["Paris"])
+        let b = TripAsk.read("Milan 3 to 6 March, Rome till the 9th, then Paris till the 12th", today: today)
+        XCTAssertEqual(b.cities.map(\.name), ["Milan", "Rome"]); XCTAssertEqual(b.nights, [3, 3]); XCTAssertEqual(b.last, TripDay(2027, 3, 9)); XCTAssertEqual(b.others.map(\.name), ["Paris"])
+        XCTAssertEqual(TripAsk.read("Rome and Paris, 3 to 9 March", today: today).others.count, 1)
+        XCTAssertEqual(TripAsk.read("from Dubai to Milan, 10 to 13 March", today: today).others, [])
+        XCTAssertEqual(TripAsk.read("Delhi 2nd to 14 then Bombay till the 18th", today: today).others, [])
+        let s = try JSONDecoder().decode(TripAsk.Said.self, from: Data(#"{"stops":[{"city":"Milan","country":"IT","from":"2027-02-10","to":"2027-02-14","nights":0},{"city":"London","country":"GB","from":"2027-02-15","to":"","nights":0}],"from":"2027-02-10","to":"","days":0,"month":""}"#.utf8))
+        let c = TripAsk.read("mlan 10 to 14 feb back london 15th", today: today).with(s, today: today)
+        XCTAssertEqual(c.city?.name, "Milan"); XCTAssertEqual(c.last, TripDay(2027, 2, 14)); XCTAssertEqual(c.others.map(\.name), ["London"])
+    }
+    /// How many are going is never a day, in any of the five languages.
+    func testPeopleArentDays() {
+        let today = TripDay(2026, 12, 31)
+        for s in ["Goa with 4 friends 10-14 jan", "Goa for 2 people, 10 to 14 January", "3 of us to Goa 10-14 jan", "Goa 10-14 jan with 2 kids", "group of 6 to Goa 10-14 jan", "Goa con 4 amigos del 10 al 14 de enero", "Goa com 2 crianças de 10 a 14 de janeiro", "Goa od 10 do 14 stycznia, 4 osoby"] {
+            let a = TripAsk.read(s, today: today)
+            XCTAssertEqual(a.first, TripDay(2027, 1, 10), s); XCTAssertEqual(a.last, TripDay(2027, 1, 14), s); XCTAssertFalse(a.unsure, s)
+        }
+    }
+    func testNightsStayWithTheirCity() {
+        let today = TripDay(2026, 12, 31), a = TripAsk.read("London for 3 nights then Rome for 2", today: today)
+        XCTAssertEqual(a.city?.name, "London"); XCTAssertEqual(a.length, 4); XCTAssertNil(a.first); XCTAssertEqual(a.others.map(\.name), ["Rome"])
+        XCTAssertEqual(TripAsk.read("Milan for 3 nights then Rome for 2", today: today).nights, [3, 2])
+        XCTAssertNil(TripAsk.read("Rome for a bit and 3 nights in Paris", today: today).length)
+        let b = TripAsk.read("Not Rome, Milan instead 3 to 6 March", today: today)
+        XCTAssertEqual(b.city?.name, "Milan"); XCTAssertEqual(b.cities, []); XCTAssertEqual(b.first, TripDay(2027, 3, 3))
+    }
 }

@@ -73,18 +73,76 @@ final class MenuUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Directions"].exists, "A swipe back through the photos left the page")
     }
 
-    /// Pulled down, only the picture grows. The pictures are taken while the finger is still down.
-    func testPullingDownLeavesTheWordsAlone() {
-        for (n, args) in [("photo", ["-heroPhotos", "2"]), ("plain", [])] {
+    /// Pulled down past the top, nothing on the page grows or moves, on a photo and on a map: the screen while the finger is
+    /// still down is the screen before.
+    func testPullingDownMovesNothing() {
+        for (n, args) in [("photo", ["-heroPhotos", "2"]), ("map", ["-streetSeen"])] {
             launch(args)
-            let name = app.staticTexts["Bar Cicheti"].firstMatch
-            XCTAssertTrue(name.waitForExistence(timeout: 15)); XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
-            sleep(1); shot("pull-\(n)-rest")
-            let was = name.frame
-            DispatchQueue.global().asyncAfter(deadline: .now() + 2) { self.shot("pull-\(n)-held") }
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 3)
-            XCTAssertTrue(name.waitForExistence(timeout: 5)); sleep(1)
-            XCTAssertEqual(name.frame.height, was.height, accuracy: 1); XCTAssertEqual(name.frame.minY, was.minY, accuracy: 1)
+            XCTAssertTrue(app.staticTexts["Bar Cicheti"].firstMatch.waitForExistence(timeout: 15)); XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
+            if n == "map" { _ = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Street drawn'")).firstMatch.waitForExistence(timeout: 20) }
+            sleep(3); shot("pull-\(n)-rest")
+            let rest = Self.picture()
+            var held: [UInt8] = []
+            let taken = expectation(description: "a picture while it's held")
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3) { held = Self.picture(); self.shot("pull-\(n)-held"); taken.fulfill() }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)), withVelocity: .fast, thenHoldForDuration: 5)
+            wait(for: [taken], timeout: 10)
+            XCTAssertEqual(rest.count, held.count)
+            let off = zip(rest, held).filter { abs(Int($0) - Int($1)) > 24 }.count
+            XCTAssertLessThan(Double(off) / Double(max(1, rest.count)), 0.01, "The page moved or grew while pulled down: \(n)")
+        }
+    }
+    /// The screen in small greys, without the clock's row and the scroll bar at the side.
+    private static func picture() -> [UInt8] {
+        guard let i = XCUIScreen.main.screenshot().image.cgImage else { return [] }
+        let w = 100, h = 200
+        var px = [UInt8](repeating: 0, count: w * h)
+        px.withUnsafeMutableBytes { b in
+            CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)?
+                .draw(i, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        return (14..<h).flatMap { y in px[(y * w)..<(y * w + 94)] }
+    }
+
+    /// Out of a row or a tile: a pull down from the top closes the page every time, and a pull further down only scrolls.
+    func testAPullFromTheTopCloses() {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-dayTwo", "-hitlist"]
+        app.launch()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Odette'")).firstMatch, page = app.buttons["Directions"]
+        func pull(_ v: XCUIGestureVelocity) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)), withVelocity: v, thenHoldForDuration: 0)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 25))
+        for (n, v) in [("slow", XCUIGestureVelocity.slow), ("usual", .default), ("fast", .fast)] {
+            row.tap(); XCTAssertTrue(page.waitForExistence(timeout: 15)); sleep(3); shot("close-\(n)-open")
+            pull(v); sleep(2); shot("close-\(n)-after")
+            XCTAssertTrue(page.waitForNonExistence(timeout: 5) && row.isHittable, "A \(n) pull from the top didn't close it")
+        }
+        row.tap(); XCTAssertTrue(page.waitForExistence(timeout: 15)); sleep(3)
+        for _ in 0..<3 { down() }
+        pull(.default); sleep(2); shot("close-scrolled")
+        XCTAssertFalse(row.isHittable, "A pull halfway down the page closed it")
+    }
+
+    /// Open now keeps the spots whose hours we don't have, apart; Nearest first changes only itself.
+    func testOpenNowHidesNoSpotWithoutHours() {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-hitlist"]
+        app.launch()
+        let open = app.buttons["Open now"], near = app.buttons["Nearest first"]
+        XCTAssertTrue(open.waitForExistence(timeout: 25)); XCTAssertFalse(app.buttons["Where now?"].exists)
+        near.tap(); XCTAssertTrue(near.isSelected); XCTAssertFalse(open.isSelected, "Nearest first turned Open now on")
+        open.tap(); sleep(8); shot("hitlist-open")
+        XCTAssertTrue(open.isSelected && near.isSelected)
+        near.tap(); XCTAssertTrue(open.isSelected && !near.isSelected, "Nearest first turned Open now off")
+    }
+
+    /// Only to look at: the page's order of sizes, on a spot you've been to and one you haven't, with a photo and without.
+    func testLookAtTheOrderOfSizes() throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["LOG_OUT"] == nil, "Nothing to keep the pictures in")
+        for (n, args, place) in [("been", ["-appearance", "1"], "cicheti"), ("been-photo", ["-appearance", "1", "-heroPhotos", "2"], "cicheti"), ("new", ["-appearance", "1"], "odette"), ("been-dark", ["-appearance", "2"], "cicheti")] {
+            launch(args, place: place)
+            XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15)); sleep(8); shot("order-\(n)"); fits()
+            for i in 1...3 { down(); down(); shot("order-\(n)-\(i)") }
         }
     }
 
@@ -109,6 +167,15 @@ final class MenuUITests: XCTestCase {
             let name = app.staticTexts.matching(identifier: "Bar Cicheti").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
             if foot == 0 { foot = name.frame.maxY } else { XCTAssertEqual(name.frame.maxY, foot, accuracy: 1) }
             print("NAME", n, name.frame, "of", app.frame)
+            // Scrolled a little: Add photo is gone before it slides under the round buttons.
+            let add = app.buttons["Add photo"], share = app.buttons["Share and more"].firstMatch
+            XCTAssertTrue(add.isHittable, "No way to add a photo")
+            for k in 0..<6 where add.exists && add.isHittable {
+                XCTAssertGreaterThan(add.frame.minY, share.frame.maxY, "Add photo is under the round buttons")
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -45)), withVelocity: .slow, thenHoldForDuration: 0.5); sleep(1)
+                shot("street-\(n)-up-\(k)")
+            }
             for _ in 0..<3 { down() }
             shot("street-\(n)-below")
         }
@@ -127,6 +194,18 @@ final class MenuUITests: XCTestCase {
                 app.launch(); sleep(5)
                 for i in 0..<6 { shot("look-\(look)-\(n)-\(i)"); down(); sleep(2) }
             }
+        }
+    }
+
+    /// Lately, Your lists: a tile with no photo is a plain card with dark words, light and dark, never a colour.
+    func testTilesWithoutPhotos() {
+        for (look, mode) in [("light", "1"), ("dark", "2")] {
+            app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-tab", "home", "-appearance", mode]
+            app.launch()
+            find(app.staticTexts["Every visit, day by day"].firstMatch.exists ? app.staticTexts["Every visit, day by day"].firstMatch : has("Every visit, day by day"), "Every visit")
+            sleep(1); shot("tiles-\(look)-lately")
+            for _ in 0..<3 { down() }
+            shot("tiles-\(look)-lists"); down(); down(); shot("tiles-\(look)-lists-2")
         }
     }
 

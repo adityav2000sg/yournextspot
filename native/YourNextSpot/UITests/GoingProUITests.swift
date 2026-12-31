@@ -37,7 +37,7 @@ final class GoingProUITests: XCTestCase {
     /// Let go too soon and it stays shut; held, it opens; its button turns it into the list, and a row opens the real thing.
     func testAGiftIsHeldOpen() {
         launch(["-goingPro", "gift", "-firstEdition"])
-        XCTAssertTrue(text("this is yours").waitForExistence(timeout: 15), "It never says it's yours")
+        XCTAssertTrue(text("have a gift").waitForExistence(timeout: 15), "It never says it's yours")
         look("gift 1 asking")
         XCTAssertLessThan(light(card), 40, "The card should still be dark")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).press(forDuration: 0.3)
@@ -82,8 +82,8 @@ final class GoingProUITests: XCTestCase {
         let buy = app.buttons["Try a month free"]
         XCTAssertTrue(buy.waitForExistence(timeout: 25)); sleep(1); look("offer"); buy.tap()
         XCTAssertTrue(go.waitForExistence(timeout: 40), "Bought, and nothing happened"); sleep(1); go.tap()
-        XCTAssertTrue(app.staticTexts["Make it yours."].waitForExistence(timeout: 8)); look("welcome")
+        XCTAssertTrue(app.staticTexts["Choose your app icon"].waitForExistence(timeout: 8)); look("welcome")
         app.buttons["Next: your card"].tap()
-        XCTAssertTrue(app.staticTexts["Pick your finish."].waitForExistence(timeout: 8)); sleep(1); look("finishes")
+        XCTAssertTrue(app.staticTexts["Choose how your card looks"].waitForExistence(timeout: 8)); sleep(1); look("finishes")
     }
 }

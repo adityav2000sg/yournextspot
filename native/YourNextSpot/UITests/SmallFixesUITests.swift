@@ -31,17 +31,11 @@ final class SmallFixesUITests: XCTestCase {
         plain("Add to another list"); red("Remove from Hit list")
     }
 
-    /// "Change" on the goal and a friend's "…" menu, in light and in dark: red only for what blocks.
+    /// A friend's "…" menu, in light and in dark: red only for what blocks.
     func testRedIsOnlyForDeleting() {
         defer { XCUIDevice.shared.appearance = .light }
         for look in [XCUIDevice.Appearance.light, .dark] {
             XCUIDevice.shared.appearance = look
-            open(["-goal", "27", "-goalPage"])
-            let change = app.navigationBars.buttons["Change"].firstMatch
-            XCTAssertTrue(change.waitForExistence(timeout: 30)); sleep(2)
-            let word = ink(of: change); print("CHANGE \(word)")
-            XCTAssertLessThan(max(word.r, word.g, word.b) - min(word.r, word.g, word.b), 0.2, "Change has a colour: \(word)")
-            app.terminate()
             open(["-tab", "friends", "-friend", "f-priya"])
             let more = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'More for'")).firstMatch
             XCTAssertTrue(more.waitForExistence(timeout: 30)); sleep(2); more.tap()
@@ -110,7 +104,7 @@ final class SmallFixesUITests: XCTestCase {
         for _ in 0..<12 where !(title.isHittable && title.frame.maxY < app.frame.height - 140) { app.swipeUp(velocity: .slow) }
         XCTAssertEqual(app.switches.count, 0, "There's still a switch")
         let ways = app.buttons.matching(identifier: "See it"); XCTAssertEqual(ways.count, 2)
-        ways.element(boundBy: 1).tap(); XCTAssertTrue(app.staticTexts["Pick your finish."].waitForExistence(timeout: 8), "The finishes didn't open")
+        ways.element(boundBy: 1).tap(); XCTAssertTrue(app.staticTexts["Choose how your card looks"].waitForExistence(timeout: 8), "The finishes didn't open")
     }
 
     /// Home says what its map shows, over the search bar, and the page under it still clears the tab bar.
@@ -154,15 +148,13 @@ final class SmallFixesUITests: XCTestCase {
         XCTAssertEqual(home.label, "Tampines, Singapore")
     }
 
-    /// Trips with nothing planned: the cities they've eaten in fill the foot, and each opens.
+    /// Trips with nothing planned: a place to say where, and no list of cities they've eaten in.
     func testTripsWithNothingPlanned() {
         open(["-tab", "trips"])
         XCTAssertTrue(app.descendants(matching: .any)["tripSentence"].firstMatch.waitForExistence(timeout: 30))
         XCTAssertFalse(app.descendants(matching: .any)["trips.next"].firstMatch.exists)
-        let city = app.buttons.matching(identifier: "trips.city").firstMatch
-        for _ in 0..<8 where !(city.exists && city.frame.maxY < app.frame.height - 130) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(app.staticTexts["Your cities"].exists); XCTAssertTrue(city.label.contains("spot"), "Doesn't say how many: \(city.label)")
-        city.tap(); XCTAssertTrue(city.waitForNonExistence(timeout: 8), "It didn't open")
+        for _ in 0..<3 { app.swipeUp(velocity: .slow) }
+        XCTAssertFalse(app.staticTexts["Your cities"].exists)
     }
     /// With one trip: where they're eating on its first day, and each opens.
     func testTripsWithOnePlanned() {

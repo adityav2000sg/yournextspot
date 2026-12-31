@@ -10,7 +10,26 @@ final class TripDiary: ObservableObject {
     static let shared = TripDiary()
     @Published private(set) var access = CalendarWatch.tripAccess
     /// Nil until it has been read.
-    @Published private(set) var read: TripCalendar.Read?
+    @Published private(set) var read: TripCalendar.Read? { didSet { find() } }
+    /// Trips it has a flight or a train for and Chili has no plan for, soonest first.
+    @Published private(set) var offers: [TripFound] = []
+
+    private static let noKey = "trips.notThis"
+    private static func key(_ t: TripFound) -> String { "\(t.country) \(t.first)" }
+    func find() {
+        guard let read else { offers = []; return }
+        let no = Set(UserDefaults.standard.stringArray(forKey: Self.noKey) ?? []), had = BuiltTrips.shared.coming
+        offers = TripCalendar.ahead(read, now: .now, home: .current).filter { t in
+            !no.contains(Self.key(t)) && TripRules.allows(t.country)
+                && !had.contains { $0.country == t.country && $0.first <= (t.last ?? t.first) && $0.last >= t.first }
+        }
+    }
+    /// "Not now": not offered again. It can still be typed.
+    func pass(_ t: TripFound) {
+        UserDefaults.standard.set(Array(Set(UserDefaults.standard.stringArray(forKey: Self.noKey) ?? []).union([Self.key(t)])), forKey: Self.noKey)
+        find()
+    }
+    static func forget() { UserDefaults.standard.removeObject(forKey: noKey) }
 
     /// Opening Trips, a trip, or coming back from Settings.
     func look() async {
@@ -56,6 +75,29 @@ struct TripConnectCard: View {
             .plate(Corner.shape(Corner.card))
             .accessibilityElement(children: .contain)
         }
+    }
+}
+
+/// The calendar has a trip and Chili has no plan for it: said first, without anybody having to ask.
+struct TripOfferCard: View {
+    let trip: TripFound
+    var body: some View {
+        let to = trip.rides.first { $0.to.country == trip.country }, city = (to?.to ?? trip.cities.first)?.shown ?? TripWords.country(trip.country)
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(to?.kind == .flight ? String(localized: "You're flying to \(city) on \(trip.first.full)") : String(localized: "You're going to \(city) on \(trip.first.full)")).typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader).accessibilityIdentifier("trips.offer")
+                Text("It's in your calendar. Chili can find you places to eat and drink for each day.").font(Typo.body).foregroundStyle(Ember.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 8) {
+                EmberButton(title: String(localized: "Plan this trip")) { TripDesk.shared.order = TripOrder(sentence: "", offer: TripOffer(country: trip.country, first: trip.first, last: trip.last)) }.accessibilityIdentifier("trips.offer.plan")
+                TextLink(title: String(localized: "Not now"), chevron: false) { withAnimation(Weight.fade) { TripDiary.shared.pass(trip) } }.frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .plate(Corner.shape(Corner.hero))
+        .accessibilityElement(children: .contain)
     }
 }
 

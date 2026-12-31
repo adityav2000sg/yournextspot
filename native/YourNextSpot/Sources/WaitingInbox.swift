@@ -2,7 +2,8 @@ import SwiftUI
 
 // MARK: - Waiting on you: one inbox on Home
 //
-// Everything that wants an answer from you, as a list of questions, newest first. Each is a yes or a no: a cross or a tick.
+// Everything that wants an answer from you: people first, then this week, newest first. Each is a yes or a no: a cross or a tick.
+// Calendar finds older than a week are one row, however many there are: they're answered one by one in WalkBackView.
 // - a friend added you to a visit: were you there?
 // - a calendar booking or a "How was it?" stay (one row when it's the same place on the same day): were you there?
 // - a friend request.
@@ -71,6 +72,8 @@ struct WaitingItem: Identifiable {
         case trip(Social.Trip)
         /// Rated with no signal: only its name is missing.
         case unnamed(UnnamedLog)
+        /// Calendar finds older than a week.
+        case past([CalendarFind])
     }
     let id: String
     let kind: Kind
@@ -86,6 +89,7 @@ struct WaitingItem: Identifiable {
         case .imports(let n): String(localized: "\(n) imported spots to rate")
         case .trip(let t): t.city
         case .unnamed: String(localized: "Which place was it?")
+        case .past(let f): WaitingRow.pastTitle(f)
         }
     }
 
@@ -93,7 +97,7 @@ struct WaitingItem: Identifiable {
     var isQuestion: Bool {
         switch kind {
         case .rate, .invite, .friend, .who: true
-        case .imports, .trip, .unnamed: false
+        case .imports, .trip, .unnamed, .past: false
         }
     }
 
@@ -109,8 +113,13 @@ struct WaitingItem: Identifiable {
 
 @MainActor
 enum WaitingInbox {
-    /// Every pending item, merged and in order: dated ones newest day first (on the same day, a meal to rate
-    /// before a shared visit, then latest first), then the ones with no date.
+    /// How long a calendar find is asked about on its own. After that it's part of your past.
+    static let week: TimeInterval = 7 * 86400
+
+    /// The id of the question about this booking, wherever it's asked.
+    static func rateID(_ b: CalendarWatch.Booking) -> String { "rate|\(b.place.id)|\(Int(Calendar.current.startOfDay(for: b.when).timeIntervalSince1970))" }
+
+    /// Every pending item in order: people, then this week's meals newest first, then your past, then the ones with no date.
     static func items() -> [WaitingItem] {
         let store = Store.shared, watch = CalendarWatch.shared, cal = Calendar.current
         let invites = OutingStore.shared.invites
@@ -120,10 +129,10 @@ enum WaitingInbox {
 
         struct Meal { let place: Place; var date: Date; var bookings: [CalendarWatch.Booking]; var stayed: Bool }
         var meals: [String: Meal] = [:]
-        for b in watch.unlogged where b.date < .now && !CalendarWatch.isLogged(b, in: store) {
-            let k = key(b.place.id, b.date)
+        for b in watch.unlogged where b.date < .now && b.date > .now.addingTimeInterval(-Self.week) && !CalendarWatch.isLogged(b, in: store) {
+            let k = key(b.place.id, b.when)
             guard !invited.contains(k) else { continue }
-            if meals[k] != nil { meals[k]?.bookings.append(b) } else { meals[k] = Meal(place: b.place, date: b.date, bookings: [b], stayed: false) }
+            if meals[k] != nil { meals[k]?.bookings.append(b) } else { meals[k] = Meal(place: b.place, date: b.when, bookings: [b], stayed: false) }
         }
         for s in DwellLog.shared.due {
             if store.visits.contains(where: { $0.place.id == s.place.id && abs($0.visitDate.timeIntervalSince(s.at)) < 36 * 3600 }) { continue }
@@ -146,11 +155,14 @@ enum WaitingInbox {
         // The ones you said yes to on another day and never rated wait below the questions. Nothing moves while you're
         // looking: a row ticked since the app opened keeps its place, and one further down opens where it is.
         func putOff(_ i: WaitingItem) -> Bool { i.confirmed && !WaitingAnswers.shared.kept.contains(i.id) }
-        let all = dated.map(\.item)
-        var out = all.filter { !putOff($0) }
+        let people = dated.filter { $0.rank == 1 }.map(\.item), all = dated.filter { $0.rank == 0 }.map(\.item)
+        var out = people.filter { !putOff($0) }
         out += store.incoming.map { WaitingItem(id: "friend|" + $0.id, kind: .friend($0), date: nil) }
         out += OutingStore.shared.who.map { WaitingItem(id: "who|" + $0.id, kind: .who($0), date: nil) }
-        out += all.filter(putOff)
+        out += all.filter { !putOff($0) }
+        out += (people + all).filter(putOff)
+        let older = CalendarFind.all(watch.unlogged.filter { $0.date <= .now.addingTimeInterval(-Self.week) })
+        if let f = older.first { out.append(WaitingItem(id: "past", kind: .past(older), date: f.latest.when)) }
         let queued = RateQueue.shared.places.count
         if queued > 0 { out.append(WaitingItem(id: "imports", kind: .imports(queued), date: nil)) }
         if let t = Social.shared.trip { out.append(WaitingItem(id: "trip|" + t.city, kind: .trip(t), date: nil)) }
@@ -198,7 +210,7 @@ enum WaitingInbox {
             let day = cal.date(byAdding: .day, value: -daysAgo, to: .now) ?? .now
             return cal.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
         }
-        var bookings = [CalendarWatch.Booking(id: "demo-last-night", place: first, date: at(1, 20), title: "Dinner")]
+        var bookings = [CalendarWatch.Booking(id: "demo-last-night", place: first, date: at(1, 20), title: "Dinner", calendar: "Personal (iCloud)")]
         var stays = [DwellLog.Stay(place: first, at: at(1, 20, 45))]
         if n < 2 { OutingStore.shared.invites = [] }
         var left = n - min(n, 2)
@@ -210,7 +222,7 @@ enum WaitingInbox {
         var daysAgo = 3
         while left > 0, spots.count > i {
             bookings.append(CalendarWatch.Booking(id: "demo-pending-\(i)", place: spots[i], date: at(daysAgo, i % 2 == 0 ? 13 : 19, 30),
-                                                  title: i % 2 == 0 ? "Lunch" : "Dinner"))
+                                                  title: i % 2 == 0 ? "Lunch" : "Dinner", calendar: i % 2 == 0 ? "Work (Google)" : "Personal (iCloud)"))
             left -= 1; i += 1; daysAgo += 2
         }
         CalendarWatch.shared.seedDemo(bookings)
@@ -248,8 +260,11 @@ final class WaitingAnswers: ObservableObject {
     func closeRating(_ item: WaitingItem) { rating.remove(item.id) }
 
     func confirm(_ item: WaitingItem) {
-        guard !confirmed.contains(item.id) else { return }
-        confirmed.append(item.id)
+        confirm([item.id])
+    }
+
+    func confirm(_ ids: [String]) {
+        confirmed += ids.filter { !confirmed.contains($0) }
         if confirmed.count > 200 { confirmed.removeFirst(confirmed.count - 200) }
         UserDefaults.standard.set(confirmed, forKey: Self.key)
     }
@@ -375,6 +390,8 @@ struct WaitingRow: View {
             Button { present { Social.shared.showTrip = true } } label: { summary }.buttonStyle(HeavyPressStyle(shrink: false))
         case .unnamed(let u):
             Button { present { AppRouter.shared.quickLog = QuickLogStart(unnamed: u) } } label: { summary }.buttonStyle(HeavyPressStyle(shrink: false))
+        case .past:
+            Button { present { AppRouter.shared.openCalendar = true } } label: { summary }.buttonStyle(HeavyPressStyle(shrink: false)).accessibilityIdentifier("waiting.past")
         default: summary
         }
     }
@@ -387,6 +404,7 @@ struct WaitingRow: View {
                 Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     // Two lines at most: a question is never cut off beside its buttons.
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 2).fixedSize(horizontal: false, vertical: true)
+                if let s = source { Text(s).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
             }
             .multilineTextAlignment(.leading)
             .contentTransition(.opacity)
@@ -394,6 +412,18 @@ struct WaitingRow: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    /// Where Chili got the idea that you were there, while it's still a question.
+    private var source: String? {
+        guard stage == .ask, case .rate(_, _, let bookings, let stayed) = item.kind else { return nil }
+        return bookings.first?.source ?? (stayed ? String(localized: "From your location: you stayed a while") : nil)
+    }
+
+    static func pastDays(_ f: [CalendarFind]) -> [CalendarWatch.Booking] { f.flatMap(\.bookings).sorted { $0.date > $1.date } }
+    static func pastTitle(_ f: [CalendarFind]) -> String { String(localized: "\(pastDays(f).count) past visits found in your calendar") }
+    static func pastLine(_ f: [CalendarFind]) -> String {
+        String(localized: "The oldest is from \((pastDays(f).last?.when ?? .now).formatted(.dateTime.month(.wide).year()))")
     }
 
     /// The name never changes as you answer, so the row holds still: only the line under it does.
@@ -406,6 +436,7 @@ struct WaitingRow: View {
         case .imports(let n): String(localized: "\(n) imported spots to rate")
         case .trip(let t): String(localized: "In \(t.city)?")
         case .unnamed: String(localized: "Which place was it?")
+        case .past(let f): WaitingRow.pastTitle(f)
         }
     }
 
@@ -430,6 +461,7 @@ struct WaitingRow: View {
         case .imports: return String(localized: "One tap each and they're on your map")
         case .trip(let t): return String(localized: "\(t.places.count) spots your friends love here")
         case .unnamed(let u): return String(localized: "\(u.rating.word), \(WaitingInbox.when(u.date))")
+        case .past(let f): return Self.pastLine(f)
         }
     }
 
@@ -447,6 +479,7 @@ struct WaitingRow: View {
         case .imports: RateQueue.shared.places.first.map { photo($0) }
         case .trip(let t): t.places.first.map { photo($0.place.place) }
         case .unnamed(let u): RatingMark(rating: u.rating, size: 56)
+        case .past(let f): if let b = f.first?.latest { DayLeaf(day: b.when) }
         }
     }
 
@@ -505,7 +538,7 @@ struct WaitingRow: View {
         case .invite(let o):
             // Logged it yourself already: the tick joins the two up, and there's nothing left to rate.
             if case .rate = OutingStore.shared.accept(o) { answers.openRating(item) }
-        case .imports, .trip, .unnamed: break
+        case .imports, .trip, .unnamed, .past: break
         }
     }
 
@@ -518,11 +551,11 @@ struct WaitingRow: View {
                 case .rate: drop()
                 case .invite(let o):
                     // Your calendar may have the same booking: you've answered it, so it doesn't come up next.
-                    for b in CalendarWatch.shared.unlogged where b.place.id == o.place.place.id && Calendar.current.isDate(b.date, inSameDayAs: o.visitDate) {
+                    for b in CalendarWatch.shared.unlogged where b.place.id == o.place.place.id && Calendar.current.isDate(b.when, inSameDayAs: o.visitDate) {
                         CalendarWatch.shared.hide(b)
                     }
                     Task { await OutingStore.shared.decline(o.id) }
-                case .imports, .trip, .unnamed: break
+                case .imports, .trip, .unnamed, .past: break
                 }
             }
         }
@@ -701,23 +734,19 @@ struct WaitingAllView: View {
                         .frame(maxWidth: .infinity).padding(.top, 48)
                         .transition(.opacity)
                     } else {
-                        WaitingList(items: items, opensSpots: false, present: { action in
-                            // The other screen opens from the app's root, so this one gets out of the way first.
-                            dismiss()
-                            Task { @MainActor in try? await Task.sleep(for: .milliseconds(450)); action() }
-                        }, onRate: onRate)
-                        .transition(.opacity)
+                        parts(items).transition(.opacity)
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .animation(Weight.fade, value: items.isEmpty)
                 .padding(.horizontal, Theme.margin)
-                .padding(.vertical, 16)
+                .padding(.top, 8).padding(.bottom, 48)
+                .readableColumn()
             }
             // Pulled down: friends' tags, your visits (something logged on another phone answers a row) and the calendar.
             .pullToRefresh { await outings.load(); await store.refresh(); await watch.scan(store: store) }
             .background(Theme.ground)
-            .navigationTitle("Waiting on you")
+            .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.ground, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
@@ -725,5 +754,71 @@ struct WaitingAllView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
         .presentationBackground(Theme.ground)
+    }
+
+    // MARK: Its parts
+
+    private enum Part: Int, CaseIterable { case people, week, past, around }
+    private static func part(_ i: WaitingItem) -> Part {
+        switch i.kind {
+        case .invite, .friend, .who: .people
+        case .rate, .unnamed: .week
+        case .past, .imports: .past
+        case .trip: .around
+        }
+    }
+
+    private func parts(_ items: [WaitingItem]) -> some View {
+        VStack(alignment: .leading, spacing: 32) {
+            Text("Waiting on you").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            ForEach(Part.allCases, id: \.self) { p in
+                let mine = items.filter { Self.part($0) == p }
+                if !mine.isEmpty { section(p, mine).transition(.opacity) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(Weight.settle, value: items.map(\.id))
+    }
+
+    private func section(_ p: Part, _ mine: [WaitingItem]) -> some View {
+        let finds = mine.compactMap { i -> [CalendarFind]? in if case .past(let f) = i.kind { f } else { nil } }.first
+        let rows = mine.filter { $0.id != "past" }
+        return VStack(alignment: .leading, spacing: 4) {
+            EmberTitle(title: title(p))
+            if let finds { past(finds).padding(.top, 8) }
+            if !rows.isEmpty { WaitingList(items: rows, opensSpots: false, present: leave, onRate: onRate) }
+        }
+    }
+
+    private func title(_ p: Part) -> String {
+        switch p {
+        case .people: String(localized: "People")
+        case .week: String(localized: "This week")
+        case .past: String(localized: "Your past")
+        case .around: String(localized: "Around you")
+        }
+    }
+
+    /// The other screen opens from the app's root, so this one gets out of the way first.
+    private func leave(_ action: @escaping () -> Void) {
+        dismiss()
+        Task { @MainActor in try? await Task.sleep(for: .milliseconds(450)); action() }
+    }
+
+    /// Four of the days themselves, how many there are, and one way in.
+    private func past(_ f: [CalendarFind]) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 8) {
+                ForEach(WaitingRow.pastDays(f).prefix(4)) { DayTile(day: $0.when, kind: $0.place.experience) }
+            }
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(WaitingRow.pastTitle(f)).typo(.title).foregroundStyle(Ember.ink)
+                Text(WaitingRow.pastLine(f)).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                if let s = CalendarWatch.sources(WaitingRow.pastDays(f)) { Text(s).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            EmberButton(title: String(localized: "Check past visits")) { leave { AppRouter.shared.openCalendar = true } }.accessibilityIdentifier("waiting.walk")
+        }
     }
 }

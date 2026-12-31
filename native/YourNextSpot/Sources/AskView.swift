@@ -4,8 +4,9 @@ import CoreImage.CIFilterBuiltins
 
 // MARK: - Ask Chili: the screen
 //
-// One question, one answer. The shape on top does the acting, the words under it do the telling, and the field never
-// leaves the bottom. Asking again changes the screen: there's no list of messages to scroll back through.
+// A conversation. At rest there's only the living shape and somewhere to type. Once something is said the shape moves up and
+// gets smaller, still doing the acting, and what was said runs under it: theirs on the right, Chili's answers on the left,
+// newest question at the top of the room with its answer below. The field never leaves the bottom.
 
 /// Ask is dark whatever the phone is set to. The clock and the tab bar belong to the window, so the window is told.
 @MainActor
@@ -26,6 +27,8 @@ struct AskView: View {
     @FocusState private var writing: Bool
     @State private var text = ""
     @State private var typed = 0
+    /// Goes up with each message: a fresh box, one line tall. Emptied, the old one kept the height of what was in it.
+    @State private var sent = 0
     /// Friends picked from the bubbles for this question.
     @State private var named: [Friend] = []
     @State private var path = NavigationPath()
@@ -34,6 +37,7 @@ struct AskView: View {
     /// The words go first, so it never falls through them.
     @State private var hushed = false
     @State private var adding = false
+    @State private var signing = false
     @State private var offering: ProFrom?
     /// The offer that comes by itself after a useful answer (AskOffer). `opened`: the answer a place was opened from.
     /// `ready`: the one the account and prices were read for. `limited`: told in this visit that the free ones are gone.
@@ -46,14 +50,23 @@ struct AskView: View {
     @Environment(\.scenePhase) private var phase
     /// A pick Apple Maps doesn't have: tapping it says so.
     @State private var unplaced: String?
+    /// Lists opened to their full length, by the message they answer.
+    @State private var whole: Set<Int> = []
     /// The answer that has been let through. Any other that counts waits behind Chili Pro once the free three are gone.
     @State private var paid = 0
     /// The picture coming up through the metal, and whether the real one lies on it yet.
     @State private var picture: UIImage?
     @State private var landed = false
-    /// Where the title ends and where the words begin.
-    @State private var top: CGFloat = 0
-    @State private var bottom: CGFloat = 0
+    /// At rest: where the title ends and where the suggestions begin. Nil until they've been laid out, and nothing is drawn
+    /// before that. Starting from zero, the shape slid in from the side every time Ask was opened.
+    @State private var top: CGFloat?
+    @State private var bottom: CGFloat?
+    /// Set a moment after the first real layout: only then does a change of place move instead of being there.
+    @State private var placed = false
+    /// The room the conversation has, so the newest question can always sit at the top of it.
+    @State private var room: CGFloat = 0
+    /// When they last asked something.
+    @State private var asking = Date.distantPast
 
     /// Part-way through a friend's name: they're offered above the field, in the place of what to ask next.
     private var naming: Bool { writing && !FriendBubbles.fitting(text, store).isEmpty }
@@ -75,12 +88,21 @@ struct AskView: View {
             Text("\(unplaced ?? "") didn't turn up on Apple Maps. Try searching for it yourself.")
         }
         .fullScreenCover(item: $offering) { ChiliProView(carriesOn: true, from: $0) }
+        .background { Color.clear.sheet(isPresented: $signing) { AskSignIn() } }
+        // Signed in from here: the question they asked goes again, nothing to type twice.
+        .onChange(of: session.signedIn) { _, on in if on, signing { signing = false; send(talk.question) } }
         .background { Color.clear.fullScreenCover(isPresented: $thanking) { ChiliProView(from: .answer) } }
         .onChange(of: path.isEmpty) { _, back in if back { cameBack() } }
         .onChange(of: phase) { _, p in
             if p == .background { left = .now }
             // The same visit for as long as ProNudge says so.
-            if p == .active { if let l = left, Date.now.timeIntervalSince(l) >= ProTiming.away { limited = false }; left = nil }
+            if p == .active {
+                let gone = left.map { Date.now.timeIntervalSince($0) } ?? 0
+                left = nil
+                if gone >= ProTiming.away { limited = false }
+                // Hours later it's another conversation: "tonight" in the old one isn't tonight. A table on its way stays.
+                if gone >= 4 * 3600, reply?.table == nil, text.isEmpty { clear() }
+            }
         }
         .onChange(of: isOn && path.isEmpty, initial: true) { _, on in AskPage.shared.isOpen = on }
         // A booking page was open when they left: asked about once, when they're back here with nothing else going on.
@@ -106,22 +128,17 @@ struct AskView: View {
                 // On top of nothing, so its own height never pushes the field down: with the keyboard up it's taller than the page.
                 Color.clear.overlay(alignment: .top) { shape(g.size, g.frame(in: .global).minY) }
                 VStack(alignment: .leading, spacing: 0) {
-                    header.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { top = $0 }
-                    Spacer(minLength: 0)
-                    VStack(alignment: .leading, spacing: 0) {
-                        // At rest there are no words. Left in, only the scroll view would be there to fit, and it would take all the
-                        // room and hide the shape.
-                        if case .resting = talk.stage {} else {
-                            ViewThatFits(in: .vertical) {
-                                words
-                                ScrollView { words }.scrollBounceBehavior(.basedOnSize)
-                            }
-                        }
-                        if naming && !resting { FriendBubbles(text: $text) { pick($0) }.padding(.vertical, 8) } else { followUps }
+                    if resting {
+                        title.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { top = $0 }
+                        Spacer(minLength: 0)
+                    } else {
+                        Color.clear.frame(height: stand(g.size.height)).overlay(alignment: .topTrailing) { new }
+                        conversation
                     }
-                    .animation(Weight.fade, value: naming)
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { bottom = $0 }
-                    field
+                    Group { if naming && !resting { FriendBubbles(text: $text) { pick($0) }.padding(.vertical, 8) } else { followUps } }
+                        .animation(Weight.fade, value: naming)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { if resting { bottom = $0 } }
+                    Group { if case .consent = talk.stage { AskConsentButtons { yes in Task { await talk.consent(yes) } } } else { field } }
                         // At rest the names float over the foot of the shape, which stays exactly as it was.
                         .overlay(alignment: .top) {
                             VStack(spacing: 0) { if naming && resting { FriendBubbles(text: $text) { pick($0) }.padding(.vertical, 8) } }
@@ -137,31 +154,75 @@ struct AskView: View {
         .environment(\.colorScheme, .dark)
     }
 
-    @ViewBuilder private var header: some View {
-        if case .resting = talk.stage {
-            Text("Where to next?").typo(.large).foregroundStyle(Ember.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.title")
-                .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 4)
-                .transition(.opacity)
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                // A very long question scrolls in its own few lines, so the answer always has room.
-                Group { if talk.question.count > (textSize.isAccessibilitySize ? 40 : 110) { ScrollView { asked }.frame(height: 88).alignmentGuide(.firstTextBaseline) { _ in UIFontMetrics(forTextStyle: .body).scaledValue(for: 16) } } else { asked } }
-                Button { withAnimation(Weight.fade) { clear() } } label: {
-                    Text("New").font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink).frame(minWidth: 44, minHeight: 44)
-                }
-                .buttonStyle(.pressable).accessibilityLabel("New question").accessibilityIdentifier("ask.new")
-            }
-            .padding(.horizontal, Theme.margin).padding(.top, 8)
+    private var title: some View {
+        Text("Where to next?").typo(.large).foregroundStyle(Ember.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.title")
+            .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 4)
             .transition(.opacity)
-        }
     }
 
-    private var asked: some View {
-        Text(talk.question).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .accessibilityIdentifier("ask.question")
+    private var new: some View {
+        Button { withAnimation(Weight.fade) { clear() } } label: { Chip(text: String(localized: "New")) }
+            .buttonStyle(.pressable).accessibilityLabel("New question").accessibilityIdentifier("ask.new")
+            .padding(.horizontal, Theme.margin).padding(.top, 4)
+    }
+
+    // MARK: The conversation
+
+    /// How tall the shape's own room is above the conversation. A photo that is the answer gets more. Very large words get most.
+    private func stand(_ page: CGFloat) -> CGFloat {
+        if textSize.isAccessibilitySize { return isPhoto ? min(page * 0.24, 190) : 92 }
+        return isPhoto ? min(page * 0.36, 290) : min(max(page * 0.24, 92), 170)
+    }
+
+    private var conversation: some View {
+        ScrollViewReader { to in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 32) {
+                    ForEach(talk.turns.dropLast()) { t in
+                        VStack(alignment: .leading, spacing: 16) { bubble(t.question); if let r = t.reply { earlier(r, t) } }
+                    }
+                    VStack(alignment: .leading, spacing: 16) {
+                        bubble(talk.question).accessibilityIdentifier("ask.question")
+                        words
+                    }
+                    // As tall as the room, so the newest question can come to the top of it however short the answer is.
+                    .frame(minHeight: max(0, room - 24), alignment: .top)
+                    .id("now")
+                }
+                .padding(.horizontal, Theme.margin).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in room = h }
+            .onChange(of: talk.turns.last?.id) { asking = .now; withAnimation(still ? Weight.fade : Weight.settle) { to.scrollTo("now", anchor: .top) } }
+            // The keyboard going away makes the room taller, and what is said last stays in it.
+            // Only right after asking: back from a place's page, they're still where they had read to.
+            .onChange(of: room) { if -asking.timeIntervalSinceNow < 2 { to.scrollTo("now", anchor: .top) } }
+        }
+        .transition(.opacity)
+    }
+
+    /// What they said.
+    private func bubble(_ q: String) -> some View {
+        Text(q).font(Typo.body).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .background(Ember.ink.opacity(0.14), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .padding(.leading, 48).frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    /// An answer from before: its words and its places, still there to open. What it asked for or offered to do is over.
+    @ViewBuilder private func earlier(_ r: AskReply, _ t: AskTalk.Turn) -> some View {
+        if r.counts, !t.isOpen, !pro.canAsk(t.question) {
+            line(String(localized: "You've had your three free ones this month."))
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                told(r, isLast: false)
+                if !r.picks.isEmpty { picks(r, isLast: false) }
+                if !r.rows.isEmpty { rows(r, t.id, isLast: false) }
+            }
+        }
     }
 
     // MARK: The shape
@@ -186,12 +247,16 @@ struct AskView: View {
     private func shape(_ page: CGSize, _ origin: CGFloat) -> some View {
         let width = page.width, w = min(width, 520), size = CGSize(width: w, height: w * CGFloat(AskMotion.height / AskMotion.width)), u = AskShapeView.unit(size)
         // It takes the room the words leave it, and gets smaller before a word does.
-        let room = max(0, bottom - top), k = min(1, room / ((isPhoto ? 318 : 330) * u))
+        // At rest between the title and the suggestions. In a conversation, in its own room at the top.
+        let from = resting ? top ?? 0 : origin, to = resting ? bottom ?? 0 : origin + stand(page.height)
+        let room = max(0, to - from), k = min(1, room / ((isPhoto ? 318 : 330) * max(u, 0.01)))
         let middle = AskShapeView.frame(of: pose, in: size).map { $0.midY - size.height / 2 } ?? 0
-        let there = (top + bottom) / 2 - origin - size.height / 2 - middle * k
-        let seen = room > 84
+        let there = (from + to) / 2 - origin - size.height / 2 - middle * k
+        let seen = room > 84, known = width > 1 && (!resting || top != nil && bottom != nil)
         return ZStack(alignment: .topLeading) {
-            AskShapeView(pose: pose, photo: picture, isSmall: store.visits.isEmpty, typed: typed, isShowing: isBare && seen, spoken: spoken)
+            AskShapeView(pose: pose, photo: picture, isSmall: store.visits.isEmpty, typed: typed, isShowing: isBare && seen && known && !(landed && picture != nil), spoken: spoken)
+                // The real picture is up: nothing of the metal under it shows past its edges.
+                .opacity(landed && picture != nil ? 0 : 1)
                 // A tap beside the words puts the keyboard away.
                 .simultaneousGesture(TapGesture().onEnded { writing = false })
             // Made smaller, the light on the floor would stop in a straight line short of the screen's edge: it fades out sooner.
@@ -210,10 +275,11 @@ struct AskView: View {
         .frame(width: size.width, height: size.height)
         .scaleEffect(max(k, 0.2))
         .offset(y: there)
-        .opacity(seen ? 1 : 0)
+        .opacity(seen && known ? 1 : 0)
         .frame(width: width, alignment: .center)
-        .animation(still ? nil : Weight.settle, value: there)
-        .animation(still ? nil : Weight.settle, value: k)
+        .animation(still || !placed ? nil : Weight.settle, value: there)
+        .animation(still || !placed ? nil : Weight.settle, value: k)
+        .task(id: known) { guard known, !placed else { return }; try? await Task.sleep(for: .seconds(0.3)); placed = true }
         // Down onto the Trips tab, the middle one, getting smaller as it goes. It stays there in sight until Trips opens.
         // A wide window's tabs aren't down there: it fades.
         .scaleEffect(sinking && !still && width < 600 ? 0.5 : 1, anchor: UnitPoint(x: 0.5, y: size.height > 0 ? (there + middle * k + size.height / 2) / size.height : 0.5))
@@ -263,92 +329,132 @@ struct AskView: View {
         Group {
             switch talk.stage {
             case .resting: EmptyView()
-            case .consent: AskConsentWords { yes in Task { await talk.consent(yes) } }.modifier(Rise())
+            case .consent: AskConsentWords().modifier(Rise())
             case .looking(let steps): AskSteps(steps: steps).id(steps)
             case .answered(let r): Group { if locked { holding(r) } else { answer(r) } }.modifier(Rise()).id(talk.turn)
             }
         }
-        .padding(.horizontal, Theme.margin).padding(.bottom, more.isEmpty ? 16 : 8)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private func answer(_ r: AskReply) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if r.picks.isEmpty {
-                // With no photo the name is already on the card, big. Never twice.
-                if !(r.choices.isEmpty && r.visit.map(AskPicture.isBare) == true) {
-                    FullName(r.title, step: .title).foregroundStyle(Ember.ink)
-                        .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.answer")
-                }
-                ForEach(r.lines, id: \.self) { line($0) }
-            } else { picks(r) }
+        VStack(alignment: .leading, spacing: 12) {
+            told(r, isLast: true)
+            if !r.picks.isEmpty { picks(r, isLast: true) }
+            if !r.rows.isEmpty { rows(r, talk.turns.last?.id ?? 0, isLast: true) }
             if let t = r.table { TableDetails(talk: t) }
             options(r)
             choices(r)
             faces(r)
-            if let (what, name) = r.action { EmberButton(title: name) { act(what, r) }.padding(.top, 20).accessibilityIdentifier("ask.action") }
+            if let (what, name) = r.action { EmberButton(title: name) { act(what, r) }.padding(.top, 8).accessibilityIdentifier("ask.action") }
         }
         .transition(.opacity)
     }
 
+    /// The words of an answer, before anything it lists.
+    @ViewBuilder private func told(_ r: AskReply, isLast: Bool) -> some View {
+        if !r.picks.isEmpty {
+            if let b = r.before { said(b).accessibilityIdentifier(isLast ? "ask.before" : "") }
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                if r.isTalk { said(r.title).accessibilityIdentifier(isLast ? "ask.answer" : "") }
+                // With no photo the name is already on the card, big. Never twice.
+                else if !isLast || !(r.choices.isEmpty && r.visit.map(AskPicture.isBare) == true) {
+                    FullName(r.title, step: .section).foregroundStyle(Ember.ink)
+                        .accessibilityAddTraits(.isHeader).accessibilityIdentifier(isLast ? "ask.answer" : "")
+                }
+                ForEach(r.lines, id: \.self) { line($0) }
+            }
+        }
+    }
+    /// Said in a sentence.
+    private func said(_ s: String) -> some View {
+        Text(s).font(Typo.body).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+    }
     private func line(_ s: String) -> some View {
-        Text(s).font(Typo.body).foregroundStyle(Ember.ink.opacity(0.85)).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+        Text(s).font(Typo.body).foregroundStyle(Ember.ink.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Rows you can open, on one surface.
+    private func listing<C: View>(@ViewBuilder _ rows: () -> C) -> some View {
+        let box = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        return VStack(spacing: 0) { rows() }.padding(.horizontal, 16).background(box.fill(Ember.ink.opacity(0.08))).clipShape(box)
+    }
+    private func row(_ title: String, _ lines: [String], opens: Bool) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                FullName(title).foregroundStyle(Ember.ink)
+                ForEach(lines.filter { !$0.isEmpty }, id: \.self) { Text($0).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
+            }
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            if opens { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2).accessibilityHidden(true) }
+        }
+        .padding(.vertical, 12).frame(minHeight: 48)
     }
 
     /// Best first, each with whose word it is.
-    private func picks(_ r: AskReply) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let b = r.before { Text(b).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 4).accessibilityIdentifier("ask.before") }
-            ForEach(Array(r.picks.enumerated()), id: \.element.id) { i, p in
-                if i > 0 { Hairline() }
-                Button { if p.onMaps { path.append(Route.place(p.place)); openedPlace() } else { unplaced = p.place.name } } label: {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            FullName(p.place.name, step: i == 0 ? .title : nil).foregroundStyle(Ember.ink)
-                            Text(p.spot.vote.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                            if !p.onMaps { Text("\(p.place.city). Not found on Apple Maps.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
-                        }
-                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                        if p.onMaps { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink2).accessibilityHidden(true) }
+    private func picks(_ r: AskReply, isLast: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            listing {
+                ForEach(Array(r.picks.enumerated()), id: \.element.id) { i, p in
+                    if i > 0 { Hairline() }
+                    Button { if p.onMaps { path.append(Route.place(p.place)); if isLast { openedPlace() } } else { unplaced = p.place.name } } label: {
+                        row(p.place.name, p.onMaps ? [p.place.subtitle, p.spot.vote.line] : [p.spot.vote.line, String(localized: "\(p.place.city). Not found on Apple Maps.")], opens: p.onMaps)
                     }
-                    .padding(.vertical, 12)
+                    .buttonStyle(RowStyle()).accessibilityIdentifier(isLast ? "ask.pick.\(i)" : "")
                 }
-                .buttonStyle(RowStyle()).accessibilityIdentifier("ask.pick.\(i)")
             }
             // The first line is the best one's vote, and it's already beside its name.
             ForEach(r.lines.dropFirst(), id: \.self) { line($0) }
         }
     }
 
+    /// Every place behind an answer about their own visits. Five, and the rest a tap away.
+    private func rows(_ r: AskReply, _ turn: Int, isLast: Bool) -> some View {
+        let few = !whole.contains(turn) && r.rows.count > 6
+        return listing {
+            ForEach(Array((few ? Array(r.rows.prefix(5)) : r.rows).enumerated()), id: \.element.id) { i, o in
+                if i > 0 { Hairline() }
+                if let p = o.place {
+                    Button {
+                        if let v = o.visitId { AppRouter.shared.ownVisitToOpen = v }
+                        path.append(Route.place(p)); if isLast { openedPlace() }
+                    } label: { row(o.title, [o.line], opens: true) }
+                        .buttonStyle(RowStyle()).accessibilityIdentifier(isLast ? "ask.row.\(i)" : "")
+                } else { row(o.title, [o.line], opens: false).accessibilityElement(children: .combine) }
+            }
+            if few {
+                Hairline()
+                Button { withAnimation(Weight.settle) { _ = whole.insert(turn) } } label: {
+                    Text("Show all \(r.rows.count)").font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                }
+                .buttonStyle(RowStyle()).accessibilityIdentifier(isLast ? "ask.rows.all" : "")
+            }
+        }
+    }
+
     /// Places to book, or tables they have.
     @ViewBuilder private func options(_ r: AskReply) -> some View {
         if !r.options.isEmpty {
-            VStack(spacing: 0) {
+            listing {
                 ForEach(Array(r.options.enumerated()), id: \.element.id) { i, o in
                     if i > 0 { Hairline() }
                     Button { Task { await talk.choose(o) } } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(o.label).font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink)
-                            if !o.line.isEmpty { Text(o.line).font(Typo.secondary).foregroundStyle(Ember.ink2) }
-                        }
-                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.vertical, 8)
+                        row(o.label, [o.line], opens: true)
                     }
                     .buttonStyle(RowStyle()).accessibilityIdentifier("ask.option.\(i)")
                 }
             }
-            .padding(.top, 8)
         }
     }
 
     @ViewBuilder private func choices(_ r: AskReply) -> some View {
         if !r.choices.isEmpty {
-            VStack(spacing: 0) {
+            listing {
                 ForEach(Array(r.choices.enumerated()), id: \.element.id) { i, c in
                     if i > 0 { Hairline() }
                     Button { withAnimation(Weight.fade) { talk.choose(c.visit) } } label: {
-                        Text(c.label).font(Typo.body.weight(.medium)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        row(c.visit.place.name, ["\(c.visit.date). \(c.visit.rating.word)."], opens: true)
                     }
                     .buttonStyle(RowStyle()).accessibilityIdentifier("ask.choice.\(i)")
                 }
@@ -360,13 +466,12 @@ struct AskView: View {
                     .buttonStyle(RowStyle()).accessibilityIdentifier("ask.neither")
                 }
             }
-            .padding(.top, 8)
         }
     }
 
     @ViewBuilder private func faces(_ r: AskReply) -> some View {
         if !r.faces.isEmpty {
-            VStack(spacing: 0) {
+            listing {
                 ForEach(r.faces) { f in
                     Button { path.append(Route.friend(f.friend)) } label: {
                         HStack(spacing: 12) {
@@ -380,14 +485,13 @@ struct AskView: View {
                     .buttonStyle(RowStyle())
                 }
             }
-            .padding(.top, 8)
         }
     }
 
     /// Found, but the three free ones are spent.
     private func holding(_ r: AskReply) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(r.visit != nil ? "Found it." : "I have an answer.").typo(.title).foregroundStyle(Ember.ink)
+            Text(r.visit != nil ? "Chili found the visit" : "Chili found an answer").typo(.section).foregroundStyle(Ember.ink)
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.held")
             line(String(localized: "You've had your three free ones this month."))
             EmberButton(title: String(localized: "Open with Chili Pro")) { offering = .ask }.padding(.top, 20).accessibilityIdentifier("ask.pro")
@@ -408,13 +512,13 @@ struct AskView: View {
     @ViewBuilder private var followUps: some View {
         if !more.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 24) {
+                HStack(spacing: 8) {
                     ForEach(Array(more.enumerated()), id: \.element) { i, q in
-                        Button { send(q) } label: { Text(q).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize().frame(minHeight: 44) }
+                        Button { send(q) } label: { AskSuggestion(text: q) }
                             .buttonStyle(.pressable).accessibilityIdentifier("ask.more.\(i)")
                     }
                 }
-                .padding(.horizontal, Theme.margin)
+                .padding(.horizontal, Theme.margin).padding(.vertical, 4)
             }
             .transition(.opacity)
         }
@@ -426,7 +530,7 @@ struct AskView: View {
         // It grows with a long question, so all of it can be read, up to four lines.
         return HStack(alignment: .bottom, spacing: 8) {
             // Named here, before its hint: in very large text the hint answered to the name too.
-            TextField("", text: $text, axis: .vertical).accessibilityIdentifier("ask.field")
+            TextField("", text: $text, axis: .vertical).id(sent).accessibilityIdentifier("ask.field")
                 .hint("Ask Chili a question", empty: text.isEmpty, short: "Ask")
                 .scaledFont(17, .medium, cap: 1.6).foregroundStyle(Ember.ink).tint(Ember.ember)
                 .lineLimit(1...4).focused($writing).submitLabel(.send)
@@ -474,18 +578,18 @@ struct AskView: View {
         guard !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         // One whose name was typed away again isn't meant any more.
         let who = named.filter { FriendTyping.fold(q).contains(FriendTyping.fold($0.name)) }
-        writing = false; text = ""; landed = false; picture = nil; named = []
+        writing = false; text = ""; sent += 1; landed = false; picture = nil; named = []
         Task { await talk.ask(q, who) }
     }
 
-    private func clear() { talk.clear(); picture = nil; landed = false }
+    private func clear() { talk.clear(); picture = nil; landed = false; whole = [] }
 
     private func landedAnswer() {
         guard let r = reply else { return }
         let held = locked
         if held { limited = true }
-        if !held { paid = talk.turn; if r.counts { pro.usedAsk(talk.question) } }
-        let said = held ? [String(localized: "You've had your three free ones this month.")] : r.picks.isEmpty ? [r.title] + r.lines : [r.before].compactMap { $0 } + r.picks.map { "\($0.place.name). \($0.spot.vote.line)" }
+        if !held { paid = talk.turn; talk.opened(); if r.counts { pro.usedAsk(talk.question) } }
+        let said = held ? [String(localized: "You've had your three free ones this month.")] : r.picks.isEmpty ? [r.title] + r.lines + r.rows.prefix(5).map { "\($0.title). \($0.line)" } : [r.before].compactMap { $0 } + r.picks.map { "\($0.place.name). \($0.spot.vote.line)" }
         AccessibilityNotification.Announcement(said.joined(separator: " ")).post()
         if case .plan(let q)? = r.action?.0 { handOverSoon(q) }
     }
@@ -555,6 +659,7 @@ struct AskView: View {
             path.append(Route.place(v.place))
             openedPlace()
         case .addPlace: adding = true
+        case .signIn: signing = true
         case .tryCity(let city, let country): landed = false; picture = nil; Task { await talk.tryCity(city, country) }
         case .plan(let q): handOver(q)
         }
@@ -573,12 +678,23 @@ private struct Rise: ViewModifier {
     }
 }
 
+/// Something to say next, ready to tap: plainly a button, and never mistaken for a sentence.
+private struct AskSuggestion: View {
+    let text: String
+    var body: some View {
+        Text(text).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink).fixedSize()
+            .padding(.horizontal, 16).frame(minHeight: 40)
+            .background { Capsule().fill(Ember.ink.opacity(0.1)).overlay(Capsule().strokeBorder(Ember.ink.opacity(0.22), lineWidth: 1)) }
+            .contentShape(Capsule()).tapTarget()
+    }
+}
+
 /// What it's doing, one true line at a time.
 private struct AskSteps: View {
     let steps: [String]
     @State private var at = 0
     var body: some View {
-        Text(steps[min(at, steps.count - 1)]).typo(.title).foregroundStyle(Ember.ink)
+        Text(steps[min(at, steps.count - 1)]).font(Typo.body).foregroundStyle(Ember.ink2)
             .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
             .accessibilityIdentifier("ask.looking")
             .task {
@@ -641,6 +757,24 @@ private struct AskBareCard: View {
                 .foregroundStyle(.white)
                 .minimumScaleFactor(0.5).multilineTextAlignment(.leading).padding(24)
         }
+    }
+}
+
+/// "Sign in" on Ask's own answer: it said to, with no way to do it.
+private struct AskSignIn: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Sign in first.").typo(.title).foregroundStyle(Ember.ink)
+                Text("Picks come from your friends and everyone on Chili.").font(Typo.body).foregroundStyle(Ember.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                SignInButtons()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Theme.margin + 4)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
     }
 }
 #endif

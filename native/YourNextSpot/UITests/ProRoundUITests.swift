@@ -61,7 +61,7 @@ final class ProRoundUITests: XCTestCase {
         XCTAssertEqual(got.count, 2, "Not two alerts: \(got)")
         for (a, at) in zip(got, due(ends)) { XCTAssertEqual(a.at.timeIntervalSince(at), 0, accuracy: 90, "Wrong time: \(a), due \(at)") }
         for a in got {
-            XCTAssertEqual(a.title, "What a month.")
+            XCTAssertEqual(a.title, "Your free month is ending")
             XCTAssertTrue(a.body.contains(says), a.body); XCTAssertFalse(a.body.contains(never), a.body)
             // Nothing they've logged ever goes, so nothing may sound like it does.
             for w in ["lose", "losing", "lost", "delete", "erase", "wipe", "gone", "remove", "disappear"] {

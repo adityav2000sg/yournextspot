@@ -32,24 +32,47 @@ final class ChatUITests: ChatCase {   // CHILI_API: the last ones want a server
         XCTAssertFalse(says("We didn't go").exists, "Asked again")
     }
 
-    /// Friends: the row says there's something new, opens the chat, and goes back to normal once it's read.
-    func testTheFriendsRowOpensTheChat() {
+    /// Friends: Chats is at the top and says there's something new. Priya's chat is behind it, and it's no longer new once read.
+    func testChatsAreAtTheTopOfFriends() {
         demo()
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'New message' AND label CONTAINS 'Priya' AND NOT label CONTAINS 'Thursday'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "Nothing new on Priya's row")
-        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
-        sleep(1); shot("friends-new"); row.tap()
-        ready(app.buttons["I want to go"])
-        app.navigationBars.buttons.firstMatch.tap(); sleep(1); shot("friends-read")
-        XCTAssertFalse(row.exists, "Still new after reading it")
+        let door = app.buttons["chats"]
+        ready(door); XCTAssertTrue((door.value as? String ?? "").contains("new"), "Nothing new on Chats: \(door.value ?? "")")
+        sleep(1); shot("friends-chats"); door.tap()
+        let priya = app.buttons.matching(identifier: "chats.talk").matching(NSPredicate(format: "label CONTAINS 'Priya'")).firstMatch
+        ready(priya); XCTAssertTrue((priya.value as? String ?? "").contains("new")); XCTAssertTrue(app.buttons["Message Mei"].exists, "Nobody new to write to")
+        shot("chats"); priya.tap()
+        ready(app.buttons["I want to go"]); app.navigationBars.buttons.firstMatch.tap()
+        ready(priya); XCTAssertFalse((priya.value as? String ?? "").contains("new"), "Still new after reading it"); shot("chats-read")
+        app.navigationBars.buttons.firstMatch.tap(); ready(door)
+    }
+
+    /// Somebody's name on the leaderboard is their profile, also when they've written to you.
+    func testANameOpensTheirProfile() {
+        demo()
+        ready(app.buttons["chats"])
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Priya' AND NOT identifier BEGINSWITH 'chats' AND NOT label CONTAINS 'Thursday'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        sleep(1); row.tap()
+        ready(app.buttons["More for Priya"]); XCTAssertFalse(app.descendants(matching: .any)["chat.box"].exists, "It opened the chat"); shot("friend-profile")
+    }
+
+    /// Mei's Chili is too old: Chats says so, and there's something to do about it.
+    func testSomebodyWithoutChats() {
+        demo("-chatOld", "-chats")
+        let mei = app.buttons["Invite Mei to chat"]; ready(mei); shot("chats-old"); mei.tap()
+        ready(app.buttons["chat.reach"]); XCTAssertTrue(says("Mei can't get chats yet").exists); shot("reach")
+        app.buttons["Send a place as a link"].tap(); XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 6))
     }
 
     /// Somebody you've never written to: a place is offered, and the box is there too.
     func testANewChatStartsWithAPlace() {
         demo("-chat", "f-mei")
-        ready(app.buttons["Choose a place"]); shot("chat-empty")
+        let who = app.buttons["chat.start"]; ready(who); shot("chat-empty")
+        // What you owe her is there before anybody has written, and she isn't half under it.
+        let owed = app.buttons["chat.tab"]; XCTAssertTrue(owed.waitForExistence(timeout: 8), "Nothing about the bill")
+        XCTAssertGreaterThanOrEqual(who.frame.minY, owed.frame.maxY - 1, "It opens scrolled down")
         XCTAssertTrue(app.descendants(matching: .any)["chat.box"].exists)
-        app.buttons["Choose a place"].tap()
+        XCTAssertTrue(app.buttons["Choose another place"].exists)
         let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Send ' AND label CONTAINS ' to Mei'")).firstMatch
         ready(first); first.tap()
         XCTAssertTrue(says("Waiting for Mei").waitForExistence(timeout: 8)); XCTAssertTrue(app.descendants(matching: .any)["chat.box"].waitForExistence(timeout: 5))
@@ -68,7 +91,7 @@ final class ChatUITests: ChatCase {   // CHILI_API: the last ones want a server
     func testANewChatStartsWithWords() {
         demo("-chat", "f-mei")
         write("Are you around on Friday?")
-        XCTAssertTrue(says("You: Are you around on Friday?").waitForExistence(timeout: 6)); XCTAssertFalse(app.buttons["Choose a place"].exists)
+        XCTAssertTrue(says("You: Are you around on Friday?").waitForExistence(timeout: 6)); XCTAssertFalse(app.buttons["Choose another place"].exists)
         sleep(1); shot("chat-words")
     }
 
@@ -153,8 +176,15 @@ final class ChatUITests: ChatCase {   // CHILI_API: the last ones want a server
         XCTAssertTrue(app.buttons["Ben: Spicy"].waitForExistence(timeout: 10), "His mark never came"); sleep(1); shot("live-mark")
         until("what she's read") { ((self.raw("GET", "/chats/with/\(ana.id)", ben).1 as? [String: Any])?["read"] as? String) != nil }
         // She keeps reading to herself: neither of them is told any more.
-        app.buttons["More for \(ben.name)"].tap(); let keep = says("Read receipts"); ready(keep); shot("live-menu"); keep.tap()
+        app.buttons["More for \(ben.name)"].tap(); ready(app.buttons["Report or block"]); shot("live-menu"); XCTAssertFalse(says("Read receipts").exists)
+        app.terminate(); again(ana, "-profile", "-tab", "home")
+        let privacy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Privacy'")).firstMatch
+        XCTAssertTrue(privacy.waitForExistence(timeout: 20)); for _ in 0..<8 where !privacy.isHittable { app.swipeUp() }; ready(privacy); privacy.tap()
+        let told = app.switches["Show when I've read a message"].firstMatch
+        XCTAssertTrue(told.waitForExistence(timeout: 10)); for _ in 0..<8 where !told.isHittable { app.swipeUp() }; ready(told); shot("privacy-chats")
+        told.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         until("not told any more") { ((self.raw("GET", "/chats/with/\(ana.id)", ben).1 as? [String: Any])?["read"] as? String) == nil }
+        app.terminate(); again(ana, "-chat", ben.id); XCTAssertTrue(says("Ben: Yes. Where?").waitForExistence(timeout: 20))
         until("delivered again") { !self.says("Seen").exists }
     }
 
@@ -233,8 +263,10 @@ final class ChatUITests: ChatCase {   // CHILI_API: the last ones want a server
         XCTAssertLessThan(raw("POST", "/chats/with/\(ana.id)/places", ben, ["id": card, "placeKey": "test-bar", "place": Self.bar, "want": true]).0, 300)
         XCTAssertLessThan(raw("POST", "/chats/with/\(ana.id)/messages", ben, ["id": line, "text": "Thursday?"]).0, 300)
         open(ana)
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'New message' AND label CONTAINS %@", ben.name)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 25), "Ben's row says nothing"); shot("two-row"); row.tap()
+        let door = app.buttons["chats"]; ready(door, 25)
+        until("something new on Chats") { (door.value as? String ?? "").contains("new") }
+        shot("two-row"); door.tap()
+        let row = app.buttons.matching(identifier: "chats.talk").firstMatch; ready(row); XCTAssertTrue(row.label.contains(ben.name)); shot("two-chats"); row.tap()
         ready(app.buttons["I want to go"]); XCTAssertTrue(says("Thursday?").exists); shot("two-open")
         app.buttons["I want to go"].tap(); ready(app.buttons["Pick a day"])
         until("Ana wants to go") { (self.places(ben, ana).first?["wants"] as? [String])?.contains(ana.id) == true }
@@ -360,7 +392,7 @@ final class ChatUITests: ChatCase {   // CHILI_API: the last ones want a server
         _ = raw("POST", "/chats/with/\(ana.id)/places", ben, ["id": UUID().uuidString.lowercased(), "placeKey": "test-bar", "place": Self.bar, "want": true])
         open(ana, "-chat", ben.id)
         ready(app.buttons["I want to go"])
-        app.buttons["More for \(ben.name)"].tap(); ready(app.buttons["Block"].firstMatch); app.buttons["Block"].firstMatch.tap()
+        app.buttons["More for \(ben.name)"].tap(); ready(app.buttons["Report or block"]); app.buttons["Report or block"].tap(); ready(app.buttons["Block"].firstMatch); app.buttons["Block"].firstMatch.tap()
         sleep(1); shot("two-block"); ready(app.buttons["Block"].firstMatch); app.buttons["Block"].firstMatch.tap()
         until("Ben can't reach her") { self.raw("GET", "/chats/with/\(ana.id)", ben).0 >= 400 }
         XCTAssertFalse(app.buttons["I want to go"].exists)
@@ -386,8 +418,8 @@ final class ChatUITests: ChatCase {   // CHILI_API: the last ones want a server
     private func noWayIn(_ friend: Someone) {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", friend.name)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 25)); for _ in 0..<6 where !row.isHittable { app.swipeUp() }
-        sleep(3); XCTAssertFalse(row.label.contains("New message"), "Says there's a message")
+        sleep(3); XCTAssertFalse(app.buttons["chats"].exists, "Chats is on the page")
         row.tap(); XCTAssertTrue(app.buttons["More for \(friend.name)"].waitForExistence(timeout: 10) || app.navigationBars.buttons.firstMatch.exists)
-        sleep(1); XCTAssertFalse(app.buttons["Message \(friend.name)"].exists, "A way into a chat"); XCTAssertFalse(app.descendants(matching: .any)["chat.box"].exists)
+        sleep(1); XCTAssertFalse(app.buttons["Message \(friend.name)"].exists || app.buttons["profile.message"].exists, "A way into a chat"); XCTAssertFalse(app.descendants(matching: .any)["chat.box"].exists)
     }
 }

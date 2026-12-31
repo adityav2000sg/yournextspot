@@ -3,7 +3,7 @@ import MapKit
 import UserNotifications
 
 #if !APPCLIP
-// MARK: - The first open, in six beats: your eating type inside a minute
+// MARK: - The first open, in seven beats: your eating type inside a minute
 //
 //   1 film (black, one ember, the lit globe, the mark, the line; your friend's face if their invite brought you)
 //   2 name three places you love (search, or tap ones you know; three slots fill in)
@@ -11,6 +11,7 @@ import UserNotifications
 //   4 reveal (the sparks fall into your card and it lights from inside)
 //   5 keep it (Apple, Google or later; the camera pulls back into Home's map)
 //   6 your username (only a new account, UsernameStep.swift)
+//   7 share the places you named with friends (ShareThree.swift)
 //
 // Nothing here guesses where you've been. A place is on your map because you picked it, by name and area. No photo
 // library, no microphone and no location question anywhere in it.
@@ -20,7 +21,7 @@ import UserNotifications
 // your first real log (NudgeAsk). Screenshots: -demo -onboarding -step <name>.
 
 enum OnboardStep: String, CaseIterable {
-    case welcome, name, rate, reveal, save, username
+    case welcome, name, rate, reveal, save, username, share
     /// Position for the progress bar.
     var progress: Double { Double(Self.allCases.firstIndex(of: self) ?? 0) }
     var counted: SetupSteps.Step {
@@ -31,6 +32,7 @@ enum OnboardStep: String, CaseIterable {
         case .reveal: .reveal
         case .save: .keep
         case .username: .username
+        case .share: .share
         }
     }
 }
@@ -135,8 +137,15 @@ struct OnboardingView: View {
         case .reveal: RevealStep(places: places, ratings: ratings, next: { go(.save) })
         case .save: SaveStep(count: places.count, places: places.isEmpty ? store.visits.map(\.place) : places, leaving: leaving,
                              signedIn: session.user != nil, settling: settling, done: { if session.user != nil { signedIn() } else { leave() } })
-        case .username: UsernameStep(done: arrive)
+        case .username: UsernameStep { if toShare.isEmpty { arrive() } else { go(.share) } }
+        case .share: ShareThreeStep(places: toShare, done: arrive)
         }
+    }
+
+    /// The places worth sending: named in this setup, and none you'd never go back to.
+    private var toShare: [Place] {
+        guard AppConfig.demo || session.user?.shareThree == true else { return [] }
+        return places.filter { (ratings[$0.id] ?? .goBack).rawValue >= Rating.goBack.rawValue }
     }
 
     // MARK: Leaving halfway
@@ -255,7 +264,7 @@ struct OnboardingView: View {
     /// The camera pulls back, then the cover fades into Home's map.
     private func leave() {
         guard !leaving else { return }
-        if step == .username { finish(true); return }   // no map behind this one to pull back into
+        if step == .username || step == .share { finish(true); return }   // no map behind these to pull back into
         withAnimation(.easeInOut(duration: 0.9)) { leaving = true }
         Task {
             try? await Task.sleep(for: .milliseconds(900))
@@ -272,6 +281,13 @@ struct OnboardingView: View {
 
     /// For `-demo -onboarding -step X`: fill in what the earlier steps would have produced.
     private func prepareForScreenshot() {
+        #if DEBUG
+        // UI tests on a local server start here with three places named, as the search needs Apple's.
+        if !AppConfig.demo, Launch.has("-threeNamed"), places.isEmpty {
+            places = ["dishoom", "kiln", "monmouth"].map(DemoSpots.place)
+            return
+        }
+        #endif
         guard AppConfig.demo, step != .welcome, step != .name else { return }
         var seen = Set<String>()
         places = Array(store.visits.map(\.place).filter { (!DemoSpots.singapore || $0.city == "Singapore") && seen.insert($0.id).inserted }.prefix(3))
@@ -379,7 +395,7 @@ private struct HookStep: View {
                     // Someone sent you: their face first.
                     HStack(spacing: 12) {
                         InviterFace(name: inviter, size: 40)
-                        Text(inviter.map { String(localized: "\($0) saved you a seat") } ?? String(localized: "A friend saved you a seat")).font(.system(.headline)).foregroundStyle(Ember.ink)
+                        Text(inviter.map { String(localized: "\($0) invited you to Chili") } ?? String(localized: "A friend invited you to Chili")).font(.system(.headline)).foregroundStyle(Ember.ink)
                     }
                     .padding(.vertical, 8).padding(.leading, 8).padding(.trailing, 16)   // two lines, in a longer language, keep off the edge
                     .glass(Capsule())
@@ -847,7 +863,7 @@ private struct RateStep: View {
                 if voiceOver {
                     PrimaryButton(title: String(localized: "Next")) { settled(p) }.padding(.top, 12).disabled(ratings[p.id] == nil)
                 } else {
-                    Text("Slide it, then let go.").font(.subheadline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity).padding(.top, 16)
+                    Text("Slide to choose a rating.").font(.subheadline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity).padding(.top, 16)
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 16)
@@ -995,12 +1011,12 @@ private struct RevealStep: View {
     static func earlyType(_ places: [Place]) -> (String, String) {
         let n = Double(max(1, places.count))
         let share = { (e: Experience) in Double(places.filter { $0.experience == e }.count) / n }
-        if places.count >= 2, share(.bar) >= 0.5 { return (String(localized: "The Night Owl"), String(localized: "Always knows where the second round is.")) }
-        if places.count >= 2, share(.coffee) >= 0.5 { return (String(localized: "The Café Regular"), String(localized: "On first-name terms with a barista or three.")) }
-        if share(.restaurant) >= 0.7 { return (String(localized: "The Table Hunter"), String(localized: "Has the booking before anyone asks.")) }
+        if places.count >= 2, share(.bar) >= 0.5 { return (String(localized: "The Night Owl"), String(localized: "You mostly go to bars.")) }
+        if places.count >= 2, share(.coffee) >= 0.5 { return (String(localized: "The Café Regular"), String(localized: "You mostly go to cafés.")) }
+        if share(.restaurant) >= 0.7 { return (String(localized: "The Table Hunter"), String(localized: "You mostly go to restaurants.")) }
         // The line only claims what you named: no nightcap for someone who said no bar.
         let everyKind = share(.bar) > 0 && share(.coffee) > 0 && share(.restaurant) > 0
-        return (String(localized: "The All-Rounder"), everyKind ? String(localized: "Coffee at nine, a table at eight, a nightcap after.") : String(localized: "A bit of everything, and all of it good."))
+        return (String(localized: "The All-Rounder"), everyKind ? String(localized: "You like cafés, restaurants and bars.") : places.count < 2 ? String(localized: "This is a first guess, from one place.") : String(localized: "You like more than one kind of place."))
     }
 
     /// The metal card's colour for the early read, from the server's own palette.

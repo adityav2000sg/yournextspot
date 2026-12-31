@@ -46,29 +46,69 @@ struct HomeActions: View {
     }
 }
 
-/// A Lately photo tile: the picture, with the name and verdict on the fade.
+extension Visit {
+    /// A photo of yours goes on its tile: from this visit, or another one there.
+    @MainActor var hasPicture: Bool {
+        (!CoverPrefs.shared.usesVenue(place.id) && photoFiles.first.flatMap(PhotoCache.thumb) != nil) || PlaceImages.shared.source(place) != nil
+    }
+}
+
+/// A small tile about a visit: your photo with cream words on the fade. With no photo, a plain card with dark words and the
+/// kind's mark, the same for every kind; there's no room on it for a map with Apple's name.
+struct VisitTile<Words: View>: View {
+    let visit: Visit
+    /// Where the words start on a photo.
+    var from: CGFloat
+    var corner: CGFloat = Corner.card
+    /// The mark stands at the top left; a tile whose words start there goes without.
+    var mark = true
+    @ViewBuilder var words: (_ pictured: Bool) -> Words
+    @ObservedObject private var cover = CoverPrefs.shared
+    @Environment(\.colorScheme) private var scheme
+    /// Counts photos that came or went, so the tile looks again.
+    @State private var looks = 0
+
+    var body: some View {
+        let pictured = looks >= 0 && visit.hasPicture
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        ZStack(alignment: .bottomLeading) {
+            if pictured {
+                Color.clear.overlay(VisitPhoto(visit: visit, corner: 0, words: from)).clipped()
+            } else {
+                Theme.ground.overlay(Ember.wash)
+                if mark {
+                    ExperienceIcon(experience: visit.place.experience, color: Ember.ink2).frame(width: 20, height: 20)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(16)
+                }
+            }
+            words(pictured).padding(12)
+        }
+        .clipShape(shape)
+        .overlay { if !pictured { shape.strokeBorder(Ember.line, lineWidth: 1) } }
+        .environment(\.colorScheme, pictured ? .dark : scheme)
+        .onReceive(PlaceImages.shared.changed) { id in if id == visit.place.id { looks += 1 } }
+    }
+}
+
+/// A Lately tile: the name and verdict at its foot, who came at the top.
 struct LatelyTile: View {
     let visit: Visit
     var elsewhere: String? = nil
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            Color.clear.overlay(VisitPhoto(visit: visit, corner: 0, words: 0.42)).frame(width: 132, height: 168).clipped()
+        VisitTile(visit: visit, from: 0.42) { pictured in
             VStack(alignment: .leading, spacing: 4) {
-                if let elsewhere { Text(elsewhere).scaledFont(13, .semibold, cap: 1.5).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
-                FullName(visit.place.name, step: .group).foregroundStyle(.white)
+                if let elsewhere { Text(elsewhere).scaledFont(13, .semibold, cap: 1.5).foregroundStyle(pictured ? Color.white.opacity(0.75) : Ember.ink2).lineLimit(1) }
+                FullName(visit.place.name, step: .group).foregroundStyle(pictured ? Color.white : Ember.ink)
                 HStack(spacing: 8) {
                     RatingMark(rating: visit.rating, size: 18)
-                    Text(visit.rating.short).scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Ember.paper).accessibilityLabel(visit.rating.word)
+                    Text(visit.rating.short).scaledFont(13, .semibold, cap: 1.8).foregroundStyle(pictured ? Ember.paper : Ember.ink).accessibilityLabel(visit.rating.word)
                 }
             }
-            .padding(12)
         }
         .frame(width: 132, height: 168)
         .overlay(alignment: .topTrailing) { VisitFaces(visit: visit).padding(12) }
-        // A fixed photo tile: its type stops growing at the largest standard size, so the name still fits.
+        // A fixed tile: its type stops growing at the largest standard size, so the name still fits.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-        .sameInBothModes()
         .accessibilityElement(children: .combine)
     }
 }
@@ -149,8 +189,8 @@ struct ListDeck: View {
                 RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.deckA).frame(width: 112, height: 140).offset(y: -12)
                 RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.deckB).frame(width: 124, height: 140).offset(y: -6)
                 Group {
-                    if let p = places.first {
-                        ListCover(kind: p.experience, places: places)
+                    if !places.isEmpty {
+                        ListCover(places: places)
                     } else {
                         RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Ember.yes)
                             .overlay(Image(systemName: icon).scaledFont(28, .semibold, cap: 1.35).foregroundStyle(.white.opacity(0.85)))
@@ -176,9 +216,8 @@ struct ListDeck: View {
     }
 }
 
-/// A list's cover: the photos of its first spots, up to four. With no photos, what's on it, written on the kind's light.
+/// A list's cover: the photos of its first spots, up to four. With no photos, what's on it, in dark words on a plain card.
 private struct ListCover: View {
-    let kind: Experience
     let places: [Place]
     @State private var pictured: [Place] = []
 
@@ -211,30 +250,34 @@ private struct ListCover: View {
     }
 
     private var names: some View {
-        GeometryReader { g in
-            KindLight(kind: kind, words: CGRect(x: 0, y: g.size.height * 0.4, width: g.size.width, height: g.size.height * 0.6))
-        }
-        .overlay(alignment: .bottomLeading) {
-            ViewThatFits(in: .vertical) {
-                ForEach([3, 2, 1], id: \.self) { n in
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(places.prefix(n)) { Text($0.name).fixedSize(horizontal: false, vertical: true) }
+        Theme.ground.overlay(Ember.wash)
+            .overlay(alignment: .bottomLeading) {
+                ViewThatFits(in: .vertical) {
+                    ForEach([3, 2, 1], id: \.self) { n in
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(places.prefix(n)) { Text($0.name).fixedSize(horizontal: false, vertical: true) }
+                        }
                     }
                 }
+                .scaledFont(17, .semibold, cap: 1.2).foregroundStyle(Ember.ink).multilineTextAlignment(.leading)
+                .padding(12)
             }
-            .scaledFont(17, .semibold, cap: 1.2).foregroundStyle(Ember.paper).multilineTextAlignment(.leading)
-            .padding(12)
-        }
     }
+}
+
+extension EnvironmentValues {
+    /// A page that leads with one line of its own (a spot's verdict) sets its other headings a step or two under it.
+    @Entry var titleStep = TypoStep.section
 }
 
 /// A section title in Ember: Bricolage, with an optional count beside it.
 struct EmberTitle: View {
     let title: String
     var count: String? = nil
+    @Environment(\.titleStep) private var step
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+            Text(title).typo(step).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             if let count { Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
         }
         .accessibilityElement(children: .combine)
@@ -274,7 +317,7 @@ struct MakeItYoursPills: View {
         let alerts = notifications == .notDetermined || notifications == .denied
         let wallet = !walletAdded && session.user != nil && card.pass != nil && card.canAdd && !card.inWallet && !card.otherInWallet
         VStack(alignment: .leading, spacing: 8) {
-            EmberTitle(title: String(localized: "Make it yours"))
+            EmberTitle(title: String(localized: "Set up Chili"))
             EmberRowGroup {
                 if importing {
                     Button { onImport() } label: {

@@ -21,15 +21,11 @@
   "computed": 1,
   "design-ok": 5
  },
- "EatingType.swift": {
-  "design-ok": 1,
-  "shrink": 1
- },
  "Ember.swift": {
   "design-ok": 1
  },
  "FriendProfile.swift": {
-  "design-ok": 2
+  "design-ok": 1
  },
  "FriendVisitView.swift": {
   "edge": 2
@@ -157,8 +153,5 @@
   "text": 7,
   "title": 23,
   "tracking": 24
- },
- "YearGoal.swift": {
-  "design-ok": 1
  }
 }

@@ -13,6 +13,10 @@ struct TripReady: View {
         if let t = maker.found {
             let zone = t.cities.first?.zone ?? .current, told = self.told(t)
             VStack(alignment: .leading, spacing: 24) {
+                if !maker.leftOut.isEmpty {
+                    Text("Not in this trip: \(maker.leftOut.map(\.shown).formatted(.list(type: .and))). Chili plans one country at a time.").font(Typo.body).foregroundStyle(Ember.ink)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trip.leftOut")
+                }
                 VStack(alignment: .leading, spacing: 12) {
                     let nights = TripCalendar.legs(t)
                     // Three names side by side is what fits, and only nights they gave themselves can move.

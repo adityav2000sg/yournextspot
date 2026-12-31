@@ -9,7 +9,7 @@ import Foundation
 
 /// What the server understood (server/src/lib/askChili.ts, `filtersSchema`). Sent back as `previous` for a follow-up.
 struct AskFilters: Codable, Equatable {
-    enum Intent: String, Codable { case memory, places, count, order, opinion, friends, trip, safety, vague, offtopic, book }
+    enum Intent: String, Codable { case memory, places, count, order, opinion, friends, trip, safety, vague, offtopic, book, chat }
     enum Measure: String, Codable { case none, visits, places, cities, countries, money }
     var intent = Intent.memory
     var kind = "any"
@@ -24,6 +24,20 @@ struct AskFilters: Codable, Equatable {
     var measure = Measure.none
     /// The hour, "19:00", and what kind of booking: "new", "change", "cancel" or "show". Nil from a server that doesn't say.
     var time: String?, booking: String?
+    /// What the outing is for ("New Year's Eve dinner"), and what to say back when they're only talking. Nil from an older server.
+    var occasion: String?, say: String?
+
+    /// Whether a kind of place ("restaurant", "coffee", "bar") can be what they asked for: a dinner is never a café, whoever
+    /// loves it and whatever the server sends. The server holds to the same rule (askPick.ts, suitsOccasion).
+    func suits(_ spot: String) -> Bool {
+        if kind == "restaurant" || kind == "bar" { return spot == kind }
+        guard kind == "any", dishes.isEmpty, cuisines.isEmpty, let o = occasion?.lowercased(), !o.isEmpty else { return true }
+        func says(_ words: [String]) -> Bool { words.contains { o.contains($0) } }
+        if says(["dinner", "lunch"]) { return spot == "restaurant" }
+        if says(["coffee", "breakfast", "brunch", "afternoon tea", "cake", "study", "work"]) { return spot != "bar" }
+        if says(["drink", "cocktail", "party", "night out", "toast"]) { return spot != "coffee" }
+        return spot == "restaurant"
+    }
 }
 
 /// A visit as Ask sees it: words only.
@@ -52,7 +66,7 @@ enum AskFound: Equatable {
     case nothingLogged
     /// It's this one. `photoMayDiffer`: they asked about a dish and the photo could be of something else they had.
     case one(AskVisit, photoMayDiffer: Bool)
-    /// It's one of these, best first, three at most; `total` places fit.
+    /// It's one of these, best first; `total` places fit.
     case several([AskVisit], total: Int)
     /// The dish was never written down, but these fit everything else.
     case likely([AskVisit])
@@ -75,6 +89,12 @@ struct AskCount: Equatable {
     var money: [AskVisit.Paid] = []
     /// How many of the visits said what they cost.
     var priced = 0, visits = 0
+    /// Different places among those visits.
+    var places = 0
+    /// Where the number comes from, most first: each place (or city, or country) with its latest visit. All of them, up to `most`.
+    struct Line: Equatable { var visit: AskVisit; var count: Int; var paid: AskVisit.Paid? }
+    var list: [Line] = []
+    static let most = 60
 }
 
 struct AskDiary {
@@ -127,7 +147,7 @@ struct AskDiary {
             let v = each[0]
             return .one(v, photoMayDiffer: v.hasPhoto && !f.dishes.isEmpty && v.dishes.count != 1)
         }
-        return .several(Array(each.prefix(3)), total: each.count)
+        return .several(Array(each.prefix(AskCount.most)), total: each.count)
     }
 
     private static func best(_ v: [AskVisit], _ f: AskFilters) -> [AskVisit] {
@@ -146,11 +166,23 @@ struct AskDiary {
 
     // MARK: Counting
 
+    private static func isLater(_ a: AskVisit, _ b: AskVisit) -> Bool { a.day != b.day ? a.day > b.day : a.id > b.id }
+    /// Never called with none.
+    private static func latest(_ v: [AskVisit]) -> AskVisit { v.dropFirst().reduce(v[0]) { isLater($1, $0) ? $1 : $0 } }
+
     private func count(_ f: AskFilters, _ question: String) -> AskCount {
         let rest = visits.filter { fits($0, f, question, ignoring: [.dishes]) }
         let hits = f.dishes.isEmpty ? rest : rest.filter { had($0, f) }
         var c = AskCount()
         c.visits = hits.count
+        c.places = Set(hits.map(\.placeId)).count
+        /// Most first, then the one they were at last.
+        func lines(_ key: (AskVisit) -> String, _ worth: (AskVisit) -> Int) {
+            var all: [AskCount.Line] = []
+            for (k, vs) in Dictionary(grouping: hits, by: key) where !k.isEmpty { all.append(.init(visit: Self.latest(vs), count: vs.map(worth).reduce(0, +))) }
+            all.sort { a, b in a.count != b.count ? a.count > b.count : Self.isLater(a.visit, b.visit) }
+            c.list = Array(all.prefix(AskCount.most))
+        }
         if !f.dishes.isEmpty { c.unsaid = rest.filter { $0.dishes.isEmpty && !had($0, f) && couldHaveHad($0, f) }.count }
         func top(_ key: (AskVisit) -> String, _ worth: (AskVisit) -> Int) {
             let sums = Dictionary(hits.map { (key($0), worth($0)) }, uniquingKeysWith: +).filter { !$0.key.isEmpty }
@@ -160,9 +192,9 @@ struct AskDiary {
             c.top = a.key; c.topCount = a.value
         }
         switch f.measure {
-        case .places: c.number = Set(hits.map(\.placeId)).count; top(\.city) { _ in 1 }
-        case .cities: c.number = Set(hits.map(\.city).filter { !$0.isEmpty }.map(Self.fold)).count; top(\.city) { _ in 1 }
-        case .countries: c.number = Set(hits.map(\.country).filter { !$0.isEmpty }.map { $0.uppercased() }).count; top({ countryNames($0.country).last ?? "" }) { _ in 1 }
+        case .places: c.number = c.places; top(\.city) { _ in 1 }; lines(\.placeId) { _ in 1 }
+        case .cities: c.number = Set(hits.map(\.city).filter { !$0.isEmpty }.map(Self.fold)).count; top(\.city) { _ in 1 }; lines({ Self.fold($0.city) }) { _ in 1 }
+        case .countries: c.number = Set(hits.map(\.country).filter { !$0.isEmpty }.map { $0.uppercased() }).count; top({ countryNames($0.country).last ?? "" }) { _ in 1 }; lines({ $0.country.uppercased() }) { _ in 1 }
         case .money:
             let paid = hits.compactMap(\.paid)
             c.priced = paid.count
@@ -170,11 +202,20 @@ struct AskDiary {
             c.money = sums.map { AskVisit.Paid(symbol: $0.value[0].symbol, amount: $0.value.map(\.amount).reduce(0, +)) }
                 .sorted { a, b in (sums[a.symbol.uppercased()]?.count ?? 0, a.symbol) > (sums[b.symbol.uppercased()]?.count ?? 0, b.symbol) }
             c.number = hits.count
+            // Where most of it went, in the currency they pay in most.
+            if let main = c.money.first {
+                var all: [AskCount.Line] = []
+                for vs in Dictionary(grouping: hits.filter { $0.paid?.symbol.uppercased() == main.symbol.uppercased() }, by: \.placeId).values {
+                    all.append(.init(visit: Self.latest(vs), count: vs.count, paid: .init(symbol: main.symbol, amount: vs.compactMap { $0.paid?.amount }.reduce(0, +))))
+                }
+                all.sort { a, b in a.paid?.amount != b.paid?.amount ? (a.paid?.amount ?? 0) > (b.paid?.amount ?? 0) : Self.isLater(a.visit, b.visit) }
+                c.list = Array(all.prefix(AskCount.most))
+            }
         case .visits, .none:
             // Two lattes are two, but one note about a coffee is one.
             func many(_ v: AskVisit) -> Int { f.dishes.isEmpty ? 1 : max(1, v.dishes.filter { isDish($0.name, f) }.map(\.count).reduce(0, +)) }
             c.number = hits.map(many).reduce(0, +)
-            top(\.name, many)
+            top(\.name, many); lines(\.placeId, many)
         }
         return c
     }
@@ -383,13 +424,35 @@ enum AskSolo {
 /// Offline, or the month's AI allowance is spent: the simplest reading of the words, on the phone. It only has to pick the
 /// right road; HistorySearch then matches the words themselves.
 enum AskGuess {
+    /// It's plainly about something they already did.
+    static func remembers(_ q: String) -> Bool { ["last", "that", "did", "had", "was", "were", "went", "remember", "pasado", "aquel", "ese", "passado", "aquele", "ostatnio", "tamten"].contains { AskDiary.has(q, $0) } }
+    private static let dinner = ["dinner", "lunch", "supper", "cena", "cenar", "almuerzo", "almorzar", "comida", "jantar", "almoco", "almocar", "kolacja", "kolacje", "obiad"]
+    private static let partner = ["my wife", "my husband", "my partner", "my girlfriend", "my boyfriend", "mi mujer", "mi marido", "mi esposa", "mi esposo", "mi pareja", "mi novia", "mi novio", "minha mulher", "meu marido", "minha esposa", "minha namorada", "meu namorado", "o meu marido", "a minha mulher", "moja zona", "z zona", "z mezem", "z partnerem", "z partnerka"]
+    private static func names(_ q: String, _ words: [String]) -> Bool { words.contains { AskDiary.has(q, $0) } }
+    /// Going out, with nothing that says it's a memory: "dinner", "drinks with Sam". Somewhere to go when nothing logged fits.
+    static func isOuting(_ q: String) -> Bool {
+        !remembers(q) && names(q, dinner + ["breakfast", "brunch", "drinks", "coffee", "date", "eat", "food", "hungry", "birthday", "anniversary", "new year", "desayuno", "copas", "cafe", "cita", "comer", "cumpleanos", "aniversario", "nochevieja", "cafe da manha", "pequeno-almoco", "bebidas", "encontro", "aniversário", "ano novo", "réveillon", "sniadanie", "drinki", "kawa", "kawe", "randka", "randke", "urodziny", "rocznica", "rocznice", "sylwester", "sylwestra"])
+    }
+    /// "With my wife", right after places to go: the same outing, with company.
+    static func isCompany(_ q: String) -> Bool {
+        let w = AskDiary.fold(q).split(separator: " ").map(String.init)
+        return w.count <= 6 && ["with", "for", "con", "para", "com", "z", "ze", "dla"].contains(w.first ?? "") && !remembers(q)
+    }
+    static let newYear = "New Year's Eve dinner"
+    static func party(_ q: String) -> Int { names(q, partner) ? 2 : 0 }
+
+    /// "Hi", "thanks" and the like: the whole message, not a word in it.
+    static func isHello(_ q: String) -> Bool { ["hi", "hello", "hey", "hiya", "hi chili", "hello chili", "hey chili", "good morning", "good evening", "good afternoon", "hola", "buenas", "buenos dias", "ola", "bom dia", "boa noite", "oi", "czesc", "hej", "dzien dobry"].contains(AskDiary.fold(q)) }
+    static func isThanks(_ q: String) -> Bool { ["thanks", "thank you", "thank you so much", "thanks a lot", "thx", "ty", "cheers", "great", "perfect", "nice", "ok", "okay", "cool", "gracias", "muchas gracias", "obrigado", "obrigada", "dzieki", "dziekuje"].contains(AskDiary.fold(q)) }
+
     static func intent(_ question: String) -> AskFilters.Intent {
+        if isHello(question) || isThanks(question) { return .chat }
         func says(_ words: [String]) -> Bool { words.contains { AskDiary.has(question, $0) } }
         if says(["allergy", "allergic", "allergies", "safe for", "coeliac", "celiac", "pregnant", "alergia", "alérgico", "alérgica", "celíaco", "embarazada", "grávida", "alergię", "uczulenie", "ciąża"]) { return .safety }
         if says(["how many", "how much", "how often", "cuántos", "cuántas", "cuánto", "quantos", "quantas", "quanto", "ile"]) { return .count }
-        if says(["last", "that", "did", "had", "was", "were", "remember", "pasado", "aquel", "ese", "passado", "aquele", "ostatnio", "tamten"]) { return .memory }
+        if remembers(question) { return .memory }
         if says(["who", "quién", "quem", "kto"]) { return .friends }
-        if says(["where", "near me", "nearby", "best", "somewhere", "tonight", "dónde", "cerca", "mejor", "algún sitio", "onde", "algum lugar", "gdzieś", "perto", "melhor", "gdzie", "blisko", "najlepszy", "najlepsza"]) { return .places }
+        if says(["where", "need", "want", "looking for", "place to", "place for", "recommend", "suggest", "craving", "hungry", "necesito", "quiero", "busco", "recomienda", "recomiendame", "preciso", "quero", "procuro", "recomenda", "potrzebuje", "chce", "szukam", "polec", "near me", "nearby", "best", "somewhere", "tonight", "dónde", "cerca", "mejor", "algún sitio", "onde", "algum lugar", "gdzieś", "perto", "melhor", "gdzie", "blisko", "najlepszy", "najlepsza"]) { return .places }
         return .memory
     }
 
@@ -398,11 +461,18 @@ enum AskGuess {
         var f = AskFilters()
         f.intent = .places
         f.where = city(question)
+        f.party = party(question)
+        // What it's for, as far as the words say: enough that a dinner never gets a café.
+        let isDinner = names(question, dinner), isNewYear = names(question, ["new year", "new years", "nochevieja", "ano novo", "reveillon", "passagem de ano", "sylwester", "sylwestra"])
+        if isNewYear { f.occasion = newYear }
+        else if names(question, ["birthday", "cumpleanos", "urodziny"]) { f.occasion = "birthday" }
+        else if names(question, ["anniversary", "rocznica", "rocznice"]) { f.occasion = "anniversary" }
         let words = TripCities.fold(question).split(separator: " ").map(String.init)
         let dishes = ["ramen", "sushi", "pizza", "pasta", "burger", "burgers", "taco", "tacos", "curry", "laksa", "pho", "noodles", "falafel", "shawarma", "hummus", "paella", "gelato", "tiramisu", "croissant", "croissants", "matcha"]
         if let d = words.first(where: dishes.contains) { f.dishes = [d] }
         else if words.contains(where: ["coffee", "cafe", "cafes", "kawa", "kawe", "kawiarnia", "kawiarnie"].contains) { f.kind = "cafe" }
         else if words.contains(where: ["bar", "bars", "bares", "cocktail", "cocktails", "coctel", "cocteles", "drinks", "copas", "drinki", "koktajle"].contains) { f.kind = "bar" }
+        if f.kind == "any", f.dishes.isEmpty, isDinner { f.kind = "restaurant" }
         return f
     }
 

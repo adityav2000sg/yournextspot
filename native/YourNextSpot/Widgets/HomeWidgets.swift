@@ -146,7 +146,7 @@ struct FriendFindsView: View {
             Text(family == .systemSmall ? "Friends' finds" : "Friends' latest finds").font(.system(size: 13, weight: .semibold)).foregroundStyle(WEmber.kicker).lineLimit(1)
             if finds.isEmpty {
                 Spacer(minLength: 0)
-                Text("Quiet so far").font(WEmber.display(19)).foregroundStyle(WEmber.ink)
+                Text("Nothing here yet").font(WEmber.display(19)).foregroundStyle(WEmber.ink)
                 Text("Friends' spots land here as they log them.").font(.system(size: 12)).foregroundStyle(WEmber.ink2)
             }
             ForEach(Array(finds.enumerated()), id: \.offset) { _, s in

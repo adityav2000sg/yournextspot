@@ -58,11 +58,11 @@ struct PassportView: View {
                         let wear = CardWear.worn(finishKey, own: a.key)
                         let worn = CardFinish.palette[wear] == nil ? a.key : wear
                         TypeHero(key: worn, title: a.title, line: a.line, card: a.card?.wearing(worn, own: a.key), also: also,
-                                 height: 430 + topInset * 0.4 + (also == nil ? 0 : 56), textTop: 115 + topInset * 0.4) {
+                                 height: 430 + topInset * 0.4 + (also == nil ? 0 : 56), textTop: 115 + topInset * 0.4, hugs: true) {   // no fixed height: it left a hole under the button
                             WhatMakesYouButton()
                         }
                         .overlay(alignment: .top) { topBar.padding(.top, topInset + 8) }
-                        CollectingSinceRow(since: since).padding(.horizontal, Theme.margin).padding(.top, -24)
+                        CollectingSinceRow(since: since).padding(.horizontal, Theme.margin).padding(.top, -16)
                     } else {
                         topBar.padding(.top, topInset + 8)
                     }
@@ -81,18 +81,15 @@ struct PassportView: View {
                         } else if WrappedData.teaser, store.visits.count >= 3 {
                             HotTakesBand(year: Facts.thisYear, ready: false) {}.gapAbove(Self.section)
                         }
-                        if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(0) }
+                        if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(24) }
                         Group {
                             // Three spots don't make anyone a kind of person yet.
                             if d.spots >= 5 { EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             // Dots with nothing to say about them wait at the foot, with what brings them.
                             if d.peak != nil || (d.days.max() ?? 0) > 2 { EmberHunger(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
-                            if !d.orders.isEmpty { EmberCrave(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
-                            let best = dishes.flatMap { $0.key == dataKey ? $0.list : nil }
+                            let had = dishes.flatMap { $0.key == dataKey ? $0.list : nil }
                                 ?? BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store)
-                            // A dish from somewhere you didn't like is nobody's best.
-                            let loved = best.filter { ($0.spots.first?.rating.rawValue ?? 0) >= Rating.solid.rawValue }
-                            if !loved.isEmpty { EmberBestDishes(dishes: loved, early: d.visits < 3).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            if !had.isEmpty { EmberDishes(dishes: had, filter: filter, early: d.visits < 3).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if !d.cities.isEmpty { EmberCities(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if d.areas > 0 { EmberAreas(filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if d.bests.count > 1 { EmberBests(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
@@ -158,7 +155,9 @@ struct PassportView: View {
             .task(id: store.spotCount) { await types.load() }
             #if DEBUG
             // -demo -tab passport -habits: Year on year (add -pro for all of it).
-            .task { if Launch.once("-habits") { path.append(Route.yearHabits) }; if Launch.once("-hotTakesShelf") { path.append(Route.hotTakes) }; if Launch.once("-yourPast") { path.append(Route.yourPast) } }
+            // Asked for here: a task on the card itself never ran, because the card is nothing until there's a twin.
+            .task(id: session.user?.id) { if session.user != nil { await TasteTwins.shared.load() } }
+            .task { if Launch.once("-passportShare") { choosing = true }; if Launch.once("-habits") { path.append(Route.yearHabits) }; if Launch.once("-hotTakesShelf") { path.append(Route.hotTakes) }; if Launch.once("-yourPast") { path.append(Route.yourPast) } }
             #endif
             .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)|\(finishKey)|\(pro.active)") { renderShare() }
             .onChange(of: router.openRecap, initial: true) { _, open in
@@ -203,22 +202,12 @@ struct PassportView: View {
                 #else
                 let cities = GuideStore.cities()
                 #endif
-                Group {
-                    if cities.isEmpty {
-                        Button { sharePassport(shareImage) } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
-                    } else {
-                        Menu {
-                            MenuItems {
-                                Button("Your Passport card", systemImage: "person.text.rectangle") { sharePassport(shareImage) }
-                                #if !APPCLIP
-                                ForEach(cities.prefix(5), id: \.self) { c in
-                                    Button("Your guide to \(c)", systemImage: "map") { AppRouter.shared.makeGuide = GuideRef(id: c) }
-                                }
-                                #endif
-                            }
-                        } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
-                    }
+                Button { if cities.isEmpty { sharePassport(shareImage) } else { choosing = true } } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
+                #if !APPCLIP
+                .sheet(isPresented: $choosing, onDismiss: { if let c = guideNext { guideNext = nil; AppRouter.shared.makeGuide = GuideRef(id: c) } }) {
+                    PassportShareSheet(cities: Array(cities.prefix(6)), share: { sharePassport(shareImage) }) { guideNext = $0; choosing = false }
                 }
+                #endif
                 .buttonStyle(.circle)
                 .accessibilityLabel("Share your Passport")
             }
@@ -229,6 +218,8 @@ struct PassportView: View {
 
     static let section = Theme.section
     @State private var shareImage: UIImage?
+    @State private var choosing = false
+    @State private var guideNext: String?
     @EnvironmentObject var session: Session
 
     /// The metal card as a picture, for the share button.
@@ -298,8 +289,6 @@ struct PassportData {
     var crewFoot: String
     /// Everyone sharing the top spot, when it's a tie (shown as a stack of faces).
     var crewTied: [Friend] = []
-    /// What you order, kept apart: food at restaurants, café orders, drinks at bars.
-    var orders: [(kind: Experience, dishes: [Dish])] = []
 
     /// The rating you give most; a tie goes to the higher one.
     var topRating: Rating { Facts.usual(critic) }
@@ -367,8 +356,8 @@ struct PassportData {
         // Personal bests
         var bests: [(String, String, String)] = []
         if let m = Facts.busiestMonth(vs), m.visits > 1 {
-            bests.append((String(localized: "Busiest month"), m.month.date.formatted(.dateTime.month(.wide).year()), e == .coffee ? String(localized: "\(m.visits) cups. Legend.")
-                          : e == .bar ? String(localized: "\(m.visits) rounds. Legend.") : String(localized: "\(m.visits) visits. Legend.")))
+            bests.append((String(localized: "Busiest month"), m.month.date.formatted(.dateTime.month(.wide).year()), e == .coffee ? String(localized: "\(m.visits) café visits")
+                          : e == .bar ? String(localized: "\(m.visits) bar visits") : String(localized: "\(m.visits) visits")))
         }
         if let r = Facts.regular(vs) { bests.append((String(localized: "Your regular"), r.place.name, String(localized: "\(r.visits) visits"))) }
         if let o = Facts.obsession(vs, after: store.rankedOverall) {
@@ -382,7 +371,7 @@ struct PassportData {
         // Crew
         let crew = store.crew(vs)
         let solo = vs.filter { store.company($0).isEmpty }.count
-        let crewTitle = e == .coffee ? String(localized: "Café companion") : e == .bar ? String(localized: "Drinking buddy") : e == .restaurant ? String(localized: "Dinner date") : String(localized: "Partner in crime")
+        let crewTitle = e == .coffee ? String(localized: "Who you go to cafés with most") : e == .bar ? String(localized: "Who you go to bars with most") : e == .restaurant ? String(localized: "Who you eat out with most") : String(localized: "Who you go out with most")
         // Each a whole phrase, so it can be translated and counted properly.
         func together(_ n: Int) -> String {
             switch e {
@@ -416,8 +405,8 @@ struct PassportData {
         var crewFoot: String = {
             // Close is three quarters of the way there. Two against twenty isn't.
             if crew.count > 1 { return crew[1].n * 4 >= crew[0].n * 3 ? String(localized: "\(crew[1].name) is close behind on \(crew[1].n).") : String(localized: "Next is \(crew[1].name), on \(crew[1].n).") }
-            if crew.isEmpty { return vs.isEmpty ? String(localized: "Add who came along when you log a spot.") : String(localized: "Your me time. Respect.") }
-            return String(localized: "You flew solo \(solo) times.")
+            if crew.isEmpty { return vs.isEmpty ? String(localized: "Add who came along when you log a spot.") : String(localized: "You went on your own every time.") }
+            return String(localized: "You went on your own \(solo) times.")
         }()
         var crewTied: [Friend] = []
         if tied.count > 1, let n = tied.first?.n {
@@ -427,17 +416,17 @@ struct PassportData {
             let oneOuting = vs.contains { v in keys.isSubset(of: Set(store.company(v).map(\.key))) }
             if n == 1, oneOuting {
                 // Everyone came to the same one: nobody's ahead, and saying so beats picking one at random.
-                crewName = String(localized: "Too close to call")
+                crewName = String(localized: "It's a tie")
                 crewDetail = String(localized: "\(tied.count) people, one outing")
-                crewFoot = String(localized: "One big night out doesn't crown anyone. Whoever's at the next one takes the lead.")
+                crewFoot = String(localized: "You've only been out together once, so everyone is level.")
             } else if n == 1 {
-                crewName = String(localized: "Up for grabs")
+                crewName = String(localized: "It's a tie")
                 crewDetail = [String(localized: "\(tied.count) people"), each(1)].joined(separator: ", ")
-                crewFoot = String(localized: "Lots of people vying for the title. Your next outing decides it.")
+                crewFoot = String(localized: "Several people are level right now.")
             } else {
                 crewName = tied.count == 2 ? String(localized: "\(tied[0].name) and \(tied[1].name)") : String(localized: "A \(tied.count)-way tie")
                 crewDetail = each(n)
-                crewFoot = String(localized: "One more round settles it.")
+                crewFoot = String(localized: "They're level right now.")
             }
         }
 
@@ -448,11 +437,7 @@ struct PassportData {
             critic: critic, craveTitle: craveTitle, crave: crave, craveFoot: craveFoot, dishes: dishes,
             hungerTitle: hungerTitle, peak: peak,
             days: days, citiesTitle: "How much of each city you've \(verb)", cities: cities, cityCount: Facts.cities(vs).count, bests: bests,
-            crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot, crewTied: crewTied,
-            orders: Experience.allCases.compactMap { x in
-                let d = Dishes.tally(vs.filter { $0.place.experience == x })
-                return d.isEmpty ? nil : (x, d)
-            })
+            crewTitle: crewTitle, crewName: crewName, crewFriend: crewFriend, crewDetail: crewDetail, crewFoot: crewFoot, crewTied: crewTied)
     }
 }
 
@@ -471,7 +456,7 @@ struct EmptyPassport: View {
     var body: some View {
         VStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 16) {
-                Poster(line: filter == nil ? String(localized: "Blank pages. For now.") : filter == .coffee ? String(localized: "Not a single cup. Yet.") : filter == .bar ? String(localized: "Not a single round. Yet.") : String(localized: "Not a single meal. Yet."))
+                Poster(line: filter == nil ? String(localized: "You haven't logged any spots yet") : filter == .coffee ? String(localized: "You haven't logged a café yet") : filter == .bar ? String(localized: "You haven't logged a bar yet") : String(localized: "You haven't logged a restaurant yet"))
                 Text(line(String(localized: "Every spot you log unlocks a page. Here's what's waiting."), String(localized: "Every restaurant you log unlocks a page. Here's what's waiting."), String(localized: "Every café you log unlocks a page. Here's what's waiting."), String(localized: "Every bar you log unlocks a page. Here's what's waiting.")))
                     .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 EmberButton(title: line(String(localized: "Log your first spot"), String(localized: "Log your first restaurant"), String(localized: "Log your first café"), String(localized: "Log your first bar")), action: onSearch).padding(.top, 8)
@@ -639,43 +624,6 @@ enum Dishes {
             }
         }
         return out.values.sorted { $0.count != $1.count ? $0.count > $1.count : $0.last != $1.last ? $0.last > $1.last : $0.id < $1.id }
-    }
-}
-
-/// Everything you've ever ordered, most-ordered first.
-struct AllDishesView: View {
-    let title: String
-    let dishes: [Dish]
-    @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
-    var body: some View {
-        NavigationStack {
-            List {
-                let shown = query.isEmpty ? dishes : dishes.filter { $0.name.localizedCaseInsensitiveContains(query) }
-                if shown.isEmpty {
-                    Text(query.isEmpty ? "Nothing yet. Add what you had when you log a visit." : "Nothing called \"\(query)\".")
-                        .font(Typo.secondary).foregroundStyle(.secondary)
-                        .listRowBackground(emberRow)
-                }
-                ForEach(shown) { d in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(d.name).font(Typo.headline)
-                            Text(d.places > 1 && d.tied ? "\(d.places) spots" : d.places > 1 ? "At \(d.places) spots, mostly \(d.topPlace.isEmpty ? d.lastPlace : d.topPlace)" : "At \(d.lastPlace)").font(Typo.secondary).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text("\(d.count)×").typo(.group).foregroundStyle(Theme.primaryText)
-                    }
-                    .listRowBackground(emberRow)
-                }
-            }
-            .searchable(text: $query, prompt: "Find a dish or drink")
-            .scrollContentBackground(.hidden)
-            .background(Theme.ground)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
-        }
     }
 }
 

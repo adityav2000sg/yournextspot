@@ -113,7 +113,7 @@ struct ProfileView: View {
                         }
                     }
                     // Three groups, not a title over every row.
-                    EmberSection(title: String(localized: "Make it yours")) {
+                    EmberSection(title: String(localized: "Preferences")) {
                         #if !APPCLIP
                         ProProfileRow()
                         #endif
@@ -443,24 +443,9 @@ private struct SettingsToggleStyle: ToggleStyle {
     }
 }
 
-struct SetupPage: View {
-    @State private var sheet: SetupSheet?
-    var body: some View {
-        SettingsPage(String(localized: "Get set up")) {
-            SetupSection(sheet: $sheet)
-        }
-        .sheet(item: $sheet) { which in
-            switch which {
-            case .lists: ImportHistoryView()
-            case .phone: PhoneVerifyView()
-            case .calendar: CalendarInboxView()
-            }
-        }
-    }
-}
-
 struct PrivacyPage: View {
     @EnvironmentObject var store: Store
+    @ObservedObject private var chats = Chats.shared
     @EnvironmentObject var session: Session
     @State fileprivate var goingPublic = false
     var body: some View {
@@ -527,6 +512,12 @@ struct PrivacyPage: View {
                     } header: { Text("Sharing") } footer: {
                         Text("Friends see how many new spots, cities and best-of list spots you've logged. Never which ones. You still see the board either way.")
                     }
+                }
+                if Chats.isOn {
+                    Section {
+                        Toggle("Show when I've read a message", isOn: Binding(get: { chats.receipts }, set: { on in Task { await chats.setReceipts(on) } }))
+                            .tint(Ember.ember)
+                    } header: { Text("Chats") } footer: { Text("When it's off, you can't see when others have read yours either.") }
                 }
                 // The page is closed to everyone while the account is private or nobody may see your visits, whatever was picked here.
                 let closed: String? = me.account == "private" ? String(localized: "It's off while your account is private.")

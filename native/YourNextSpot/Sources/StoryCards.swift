@@ -10,7 +10,7 @@ enum StoryKind: String, CaseIterable, Identifiable {
     case type, match, list, year
     var id: String { rawValue }
     var name: String {
-        switch self { case .type: String(localized: "Your type"); case .match: String(localized: "Taste match"); case .list: String(localized: "Steal my list"); case .year: String(localized: "Your year") }
+        switch self { case .type: String(localized: "Your type"); case .match: String(localized: "Taste match"); case .list: String(localized: "See my list"); case .year: String(localized: "Your year") }
     }
 }
 
@@ -59,7 +59,7 @@ struct StoryData {
     @MainActor func with(goalYear year: Int) -> StoryData {
         var d = self
         let open = Store.shared.newSpots(in: year).filter { !$0.isJustMe }
-        d.goal = Goal(year: year, target: YearGoal.shared.goal(year) ?? 12, count: open.count,
+        d.goal = Goal(year: year, target: YearGoal.goal(year) ?? 0, count: open.count,
                       latest: open.suffix(3).reversed().map { Spot(name: $0.place.name, kind: $0.place.experience, verdict: $0.rating) })
         return d
     }
@@ -103,7 +103,7 @@ struct StoryCard: View {
     }
 
     private var hook: String {
-        switch kind { case .type: String(localized: "What's your type?"); case .match: String(localized: "Find out on Chili"); case .list: String(localized: "Get my list on Chili"); case .year: String(localized: "Set yours on Chili") }
+        switch kind { case .type: String(localized: "What's your type?"); case .match: String(localized: "Find out on Chili"); case .list: String(localized: "Get my list on Chili"); case .year: String(localized: "Count yours on Chili") }
     }
 
     // MARK: Backdrops
@@ -216,7 +216,7 @@ struct StoryCard: View {
         let more = max(d.rated - 3, 0)
         return VStack(spacing: 0) {
             Who(first: d.first)
-            Text("Steal my list.").font(S.bric(40)).tracking(-1.6).padding(.top, 16)
+            Text("See my list.").font(S.bric(40)).tracking(-1.6).padding(.top, 16)
             Text("My \(d.rated) favourite spots in \(String(localized: "\(d.cities) cities")), ranked.")
                 .font(S.sans(11.3)).opacity(0.72).padding(.top, 6)
             VStack(spacing: 0) {
@@ -249,7 +249,12 @@ struct StoryCard: View {
             VStack(spacing: 0) {
                 Who(first: d.first)
                 Spacer(minLength: 10)
-                if g.count == 0 {
+                if g.count >= g.target {
+                    YearCard(year: g.year, goal: g.target, name: d.name).frame(width: 230)
+                    Text("\(g.count) new restaurants, cafés and bars in \(String(g.year))").font(S.sans(14)).lineSpacing(3).opacity(0.8)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 230).padding(.top, 24)
+                    Spacer(minLength: 10)
+                } else if g.count == 0 {
                     // Before the first one: the dare.
                     Text("\(g.target)").font(S.bric(150)).tracking(-7).goalInk().lineLimit(1).minimumScaleFactor(0.6)
                     Text("in \(String(g.year))").font(S.bric(50)).tracking(-2).lineLimit(1).minimumScaleFactor(0.6).padding(.top, -14)
@@ -261,12 +266,6 @@ struct StoryCard: View {
                     Text("of \(g.target)").font(S.bric(38)).tracking(-1.4).padding(.top, -12)
                     Text("new restaurants, cafés and bars in \(String(g.year))").font(S.sans(12)).opacity(0.76)
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 230).padding(.top, 10)
-                    GeometryReader { r in
-                        Capsule().fill(.white.opacity(0.16))
-                        Capsule().fill(LinearGradient(colors: [S.c(0xFFB347), S.c(0xF0433A)], startPoint: .leading, endPoint: .trailing))
-                            .frame(width: max(6, r.size.width * min(1, Double(g.count) / Double(max(g.target, 1)))))
-                    }
-                    .frame(width: 230, height: 6).padding(.top, 16)
                     Spacer(minLength: 10)
                     VStack(spacing: 0) {
                         ForEach(Array(g.latest.enumerated()), id: \.offset) { i, s in
@@ -410,6 +409,49 @@ private struct Grain: View {
     }
 }
 
+// MARK: - The places you named in setup, as a story (ShareThree)
+
+struct ThreeStory: View {
+    let places: [Place]
+    let title: String
+    let code: String
+
+    @MainActor static func picture(_ places: [Place], title: String, code: String) -> UIImage? {
+        let r = ImageRenderer(content: ThreeStory(places: places, title: title, code: code))
+        r.scale = 3
+        return r.uiImage
+    }
+
+    var body: some View {
+        ZStack {
+            S.c(0x150206)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title).font(S.bric(30)).tracking(-0.4).lineLimit(4).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 12)
+                ForEach(places) { p in
+                    HStack(spacing: 12) {
+                        ExperienceIcon(experience: p.experience, color: S.cream).frame(width: 20, height: 20)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(p.name).font(S.bric(18)).lineLimit(2).minimumScaleFactor(0.7)
+                            Text(p.areaName ?? p.area).font(S.sans(11)).opacity(0.85).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16).frame(height: 76)
+                    .background(p.experience.flat, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                }
+                Spacer(minLength: 10)
+                CTA(hook: String(localized: "Share yours on Chili"), code: code)
+            }
+            .padding(.top, S.top).padding(.bottom, S.bottom + 8).padding(.horizontal, S.side)
+        }
+        .frame(width: S.size.width, height: S.size.height)
+        .foregroundStyle(S.cream)
+        .environment(\.colorScheme, .dark)
+        .dynamicTypeSize(.large)
+    }
+}
+
 // MARK: - The share screen: swipe to pick a card, then Share
 
 struct StoryShareSheet: View {
@@ -467,7 +509,7 @@ struct StoryShareSheet: View {
                     // Steal my list: your biggest shared list's page, when you have one, in place of the invite.
                     if page == .list, let l = Store.shared.bestSharedList, let u = l.shareUrl.flatMap(URL.init(string:)) {
                         RichShare.present(image: images[page] ?? data.render(page), url: u,
-                                          text: String(localized: "Steal my list on Chili: \(l.name)."), title: String(localized: "\(l.name) on Chili"), counts: .other)
+                                          text: String(localized: "See my list on Chili: \(l.name)."), title: String(localized: "\(l.name) on Chili"), counts: .other)
                     } else {
                         RichShare.present(image: images[page] ?? data.render(page), url: url, text: text, title: title, counts: goalYear == nil ? .type : .goal)
                     }

@@ -69,6 +69,8 @@ struct CardPrint: View {
     let k: CGFloat
     /// How much of the logo's "Pro" shows, of the rest of the top line, and of the words at the foot.
     var pro: Double = 0, top: Double = 1, foot: Double = 1
+    /// The year's card (YearCard) is mostly seen small, so its words are bigger.
+    var titleSize: CGFloat = 30, nameSize: CGFloat = 15
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -81,10 +83,10 @@ struct CardPrint: View {
             .frame(height: 28 * k)
             .padding(20 * k)
             VStack(alignment: .leading, spacing: 6 * k) {
-                Text(title).font(Typo.fixedDisplay(30 * k)).tracking(-0.4 * k).foregroundStyle(finish.ink)
+                Text(title).font(Typo.fixedDisplay(titleSize * k)).tracking(-0.4 * k * titleSize / 30).foregroundStyle(finish.ink)
                     .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6 * k) {
-                    Text(name).font(.system(size: 15 * k, weight: .medium)).foregroundStyle(finish.sub).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(name).font(.system(size: nameSize * k, weight: .medium)).foregroundStyle(finish.sub).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.opacity)
                     if seal, !name.isEmpty {
                         Image(systemName: "seal.fill").font(.system(size: 11 * k, weight: .semibold)).foregroundStyle(finish.sub)
                     }
@@ -294,7 +296,7 @@ struct EmberHeroNumbers: View {
         return d.spots
     }
     private var words: String {
-        spots == 1 ? String(localized: "spot,\nand an\nopinion.") : String(localized: "\(countLabel(String(localized: "\(spots) spots"))),\nand a lot\nof opinions.")
+        spots == 1 ? String(localized: "spot on your map") : String(localized: "\(countLabel(String(localized: "\(spots) spots"))) on your map")
     }
     private var opinions: some View {
         Text(words).typo(.section).foregroundStyle(Ember.ink).accessibilityLabel(words.replacingOccurrences(of: "\n", with: " "))
@@ -342,7 +344,7 @@ struct HotTakesBand: View {
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(WrappedData.title(year)).typo(.section).foregroundStyle(Ember.paper)
-                    Text(ready ? String(localized: "Your year, ranked and roasted.") : String(localized: "Served 1 December, in \(WrappedData.daysToGo) days. Every spot you log until then counts."))
+                    Text(ready ? String(localized: "A look back at everywhere you went this year.") : String(localized: "Ready on 1 December, in \(WrappedData.daysToGo) days. Every spot you log until then counts."))
                         .font(.system(.subheadline)).foregroundStyle(Ember.paper.opacity(0.88))
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -414,94 +416,22 @@ struct VerdictBar: View {
     var body: some View { RoundedRectangle(cornerRadius: empty ? 2 : 10, style: .continuous).fill(empty ? Ember.line : rating.color) }
 }
 
-/// Your busiest day: its name, seven orbs sized by visits, then how many. The day named is always the biggest orb, and the
-/// number is its visits. When no day stands out, the orbs stand alone and none is picked out.
+/// Your busiest day: its name, how many visits, and a bar for each day of the week. The day named is always the tallest bar, and
+/// the number is its visits. When no day stands out, none is picked out.
 struct EmberHunger: View {
     let d: PassportData
-    @State private var lit = false
     private var order: [Int] { let s = (Calendar.current.firstWeekday + 5) % 7; return (0..<7).map { (s + $0) % 7 } }
-    private func on(_ i: Int) -> Bool { d.peak?.weekdays.contains(i) == true }
-    private func label(_ i: Int) -> String { Calendar.current.veryShortStandaloneWeekdaySymbols[(i + 1) % 7] }
     var body: some View {
-        let maxD = max(1, d.days.max() ?? 1)
-        let total = d.days.reduce(0, +)
-        VStack(alignment: .leading, spacing: 16) {
-            if let p = d.peak { Poster(line: p.label.prefix(1).uppercased() + p.label.dropFirst() + ".") }
-            else { EmberTitle(title: String(localized: "When you go")) }
-            HStack(alignment: .center, spacing: 0) {
-                ForEach(Array(order.enumerated()), id: \.element) { n, i in
-                    let share = Double(d.days[i]) / Double(maxD)
-                    VStack(spacing: 12) {
-                        orb(share: share, peak: on(i), empty: d.days[i] == 0)
-                            .frame(width: 8 + 34 * (lit ? share : 0), height: 8 + 34 * (lit ? share : 0))
-                            .frame(height: 46)
-                            .animation(Weight.settle.delay(Double(n) * 0.05), value: lit)
-                        Text(label(i)).scaledFont(13, on(i) ? .semibold : .regular, cap: 1.3)
-                            .foregroundStyle(on(i) ? Ember.mark : Ember.ink2)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Visits by day")
-            .accessibilityValue(order.map { "\(Calendar.current.standaloneWeekdaySymbols[($0 + 1) % 7]), \(d.days[$0])" }.joined(separator: "; "))
+        let order = order, cal = Calendar.current, total = d.days.reduce(0, +)
+        VStack(alignment: .leading, spacing: 24) {
             if let p = d.peak {
-                Text(p.weekdays.count == 1 ? "Your busiest day, with \(p.visits) of your \(total) visits." : "Your busiest days, with \(p.visits) of your \(total) visits.")
-                    .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .onAppear { lit = true }
-    }
-    @ViewBuilder private func orb(share: Double, peak: Bool, empty: Bool) -> some View {
-        if empty {
-            Circle().strokeBorder(Ember.ink.opacity(0.2), lineWidth: 1.2)
-        } else if peak {
-            Circle().fill(Ember.yes)
-        } else {
-            Circle().fill(Ember.yes.opacity(0.25 + 0.35 * share))
-        }
-    }
-}
-
-/// What you order: menu rows. The kind on the left, the dish in big type, where, and how many times.
-struct EmberCrave: View {
-    let d: PassportData
-    var filter: Experience? = nil
-    @State private var open: Experience?
-    private func label(_ e: Experience) -> String { e == .restaurant ? String(localized: "Food") : e == .coffee ? String(localized: "Café") : String(localized: "Drinks") }
-    private func sheetTitle(_ e: Experience) -> String { e == .restaurant ? String(localized: "Food you order") : e == .coffee ? String(localized: "Your café orders") : String(localized: "Your drinks") }
-    var body: some View {
-        let groups = d.orders.filter { (filter == nil || $0.kind == filter) && !$0.dishes.isEmpty }
-        VStack(alignment: .leading, spacing: 4) {
-            EmberTitle(title: String(localized: "What you order")).padding(.bottom, 8)
-            ForEach(Array(groups.enumerated()), id: \.element.kind) { i, g in
-                if i > 0 { Hairline() }
-                let x = g.dishes[0]
-                Button { open = g.kind } label: {
-                    HStack(alignment: .center, spacing: 16) {
-                        // As wide as the widest of them in your language ("Kawiarnia"), so the dishes line up and no label is cut.
-                        ZStack(alignment: .leading) {
-                            ForEach(groups, id: \.kind) { Text(label($0.kind)).hidden() }
-                            Text(label(g.kind))
-                        }
-                        .scaledFont(13, cap: 1.3).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
-                        VStack(alignment: .leading, spacing: 4) {
-                            FullName(x.name, step: .section).foregroundStyle(Ember.ink)
-                            if !x.topPlace.isEmpty {
-                                Text(x.places > 1 && x.tied ? "\(x.places) spots" : x.places > 1 ? "Mostly at \(x.topPlace)" : "At \(x.topPlace)").font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        Spacer(minLength: 8)
-                        if x.count > 1 { Text("\(x.count)×").typo(.group).foregroundStyle(Ember.mark).monospacedDigit() }
-                    }
-                    .padding(.vertical, 12)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("You go out most on \(p.often)").typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    Text("\(p.visits) of your \(total) visits").font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
-                .buttonStyle(.row)
-                .accessibilityHint(g.kind == .restaurant ? "Shows everything in food" : g.kind == .coffee ? "Shows everything in café" : "Shows everything in drinks")
-            }
-        }
-        .sheetClearOfPull(isPresented: Binding(get: { open != nil }, set: { if !$0 { open = nil } })) {
-            if let e = open { AllDishesView(title: sheetTitle(e), dishes: d.orders.first { $0.kind == e }?.dishes ?? []) }
+            } else { EmberTitle(title: String(localized: "Visits by day")) }
+            CountBars(counts: order.map { d.days[$0] }, names: order.map { cal.shortStandaloneWeekdaySymbols[($0 + 1) % 7] }, label: String(localized: "Visits by day"),
+                      full: order.map { cal.standaloneWeekdaySymbols[($0 + 1) % 7] }, on: { d.peak?.weekdays.contains(order[$0]) == true })
         }
     }
 }
@@ -761,7 +691,7 @@ struct LedToLine: View {
     let times: Int
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            EmberTitle(title: String(localized: "Good taste travels"))
+            EmberTitle(title: String(localized: "Friends liked your spots"))
             Text("Friends have loved spots they first saw on yours \(times) times.")
                 .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }

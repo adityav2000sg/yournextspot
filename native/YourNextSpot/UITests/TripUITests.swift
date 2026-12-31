@@ -1,4 +1,5 @@
 import XCTest
+import StoreKitTest
 
 /// Trips that build themselves, on a Chili server running on this Mac and a made-up calendar. Never the real server.
 final class TripUITests: XCTestCase {
@@ -54,6 +55,42 @@ final class TripUITests: XCTestCase {
     func testOneWayAsksWhenTheyLeave() {
         open("oneway", "Italy trip")
         XCTAssertTrue(app.staticTexts["When do you leave?"].waitForExistence(timeout: 25)); shot("t13 one way")
+    }
+    /// Boss's calendar: an invitation from the airline, nothing typed. The trip is offered, and it isn't asked whose it is.
+    func testTheCalendarsOwnTripIsOffered() {
+        open("invite", nil)
+        XCTAssertTrue(id("trips.offer").waitForExistence(timeout: 25), "The flight to Delhi isn't offered"); shot("t70 offered")
+        XCTAssertTrue(id("trips.offer").label.contains("Delhi"), id("trips.offer").label)
+        id("trips.offer.plan").tap()
+        XCTAssertTrue(app.staticTexts["When do you leave?"].waitForExistence(timeout: 25)); shot("t71 leaves")
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["Here's your trip."].waitForExistence(timeout: 15)); shot("t72 understood"); XCTAssertTrue(head("Delhi").exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        // Not now: gone, and still gone next time.
+        XCTAssertTrue(app.buttons["Not now"].firstMatch.waitForExistence(timeout: 8)); app.buttons["Not now"].firstMatch.tap()
+        XCTAssertTrue(id("trips.offer").waitForNonExistence(timeout: 5)); XCTAssertTrue(id("tripSentence").exists)
+    }
+    /// Boss's sentence, slip and all: both cities, his days, nothing asked. And going back never loses it.
+    func testLooseWordsAndNothingLost() {
+        let said = "I'm going to Dheli from 2nd to 14, then going to Bombay till the 18th"
+        open("none", said)
+        XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); shot("t73 both cities")
+        XCTAssertTrue(head("Delhi").exists); XCTAssertTrue(head("Mumbai").exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(id("tripSentence").waitForExistence(timeout: 8)); XCTAssertEqual(words("tripSentence"), said, "What was typed is gone")
+        // A place nobody knows: their own words, ready to put right.
+        let odd = "Going to Blorptonia from 2 to 5 May"
+        say(odd); app.buttons["Plan my trip"].tap()
+        XCTAssertTrue(app.staticTexts["Which city?"].waitForExistence(timeout: 30)); shot("t74 which city"); XCTAssertEqual(words("trip.said"), odd)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(id("tripSentence").waitForExistence(timeout: 8)); XCTAssertEqual(words("tripSentence"), odd, "What was typed is gone"); app.buttons["Plan my trip"].tap()
+        XCTAssertTrue(id("trip.said").waitForExistence(timeout: 30)); app.buttons["Clear"].firstMatch.tap(); app.typeText("Rome from 2 to 5 May"); app.buttons["Plan my trip"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); XCTAssertTrue(head("Rome").exists)
+    }
+    /// What's in a field of several lines.
+    private func words(_ name: String) -> String {
+        let f = app.descendants(matching: .any).matching(identifier: name)
+        return f.allElementsBoundByIndex.compactMap { $0.value as? String }.max { $0.count < $1.count } ?? ""
     }
     func testTwoTripsAskWhich() {
         open("two", "Italy trip")
@@ -177,6 +214,12 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Anything booked already?"].waitForExistence(timeout: 25)); sleep(1); XCTAssertTrue(app.buttons["Use my calendar"].isHittable && app.buttons["Not now"].isHittable); shot("t2 the calendar question")
         app.buttons["Not now"].tap()
         XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 15)); shot("t17 from the sentence")
+        // Once is once: the same trip again, and nothing about the calendar.
+        app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(app.buttons["Plan my trip"].waitForExistence(timeout: 8)); app.buttons["Plan my trip"].tap()
+        XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 15), "It asks about the calendar again")
+        // Closed halfway: the words are still there.
+        app.terminate(); app.launch()
+        XCTAssertTrue(id("tripSentence").waitForExistence(timeout: 30)); XCTAssertEqual(words("tripSentence"), "Milan next week", "Closing Chili lost the sentence")
     }
     /// A country too small to draw: it opens on the city.
     func testSingapore() {
@@ -186,7 +229,7 @@ final class TripUITests: XCTestCase {
     }
     func testNothingInTheCalendar() {
         open("none", "A food trip")
-        XCTAssertTrue(app.staticTexts["Where are you going?"].waitForExistence(timeout: 25)); shot("t18 no place")
+        XCTAssertTrue(app.staticTexts["Which city?"].waitForExistence(timeout: 25)); shot("t18 no place")
     }
 
     /// Straight after a trip is made: a place opens its own page, not planning from the start, and back lands on the trip.
@@ -200,7 +243,7 @@ final class TripUITests: XCTestCase {
             XCTAssertTrue(place.waitForExistence(timeout: 8), "No place in the trip"); scrollTo(place); place.tap()
             let log = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Log it'")).firstMatch
             XCTAssertTrue(log.waitForExistence(timeout: 10), "The place never opened"); shot("t25 place \(turn)")
-            XCTAssertFalse(app.staticTexts["Is this right?"].exists || app.staticTexts["Where are you going?"].exists, "Planning started again")
+            XCTAssertFalse(app.staticTexts["Is this right?"].exists || app.staticTexts["Which city?"].exists, "Planning started again")
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(id("trip.more").waitForExistence(timeout: 8), "Back didn't land on the trip"); shot("t26 back \(turn)")
             XCTAssertFalse(app.staticTexts["Is this right?"].exists)
@@ -261,7 +304,7 @@ final class TripUITests: XCTestCase {
             app.navigationBars.buttons.firstMatch.tap(); sleep(1)
         }
         app.swipeLeft(); XCTAssertTrue(id("trip.map.all").waitForExistence(timeout: 5), "No way back to all of it"); shot("t64 moved")
-        id("trip.map.all").tap(); sleep(2); XCTAssertFalse(id("trip.map.all").exists, "Not back to all of it")
+        id("trip.map.all").tap(); XCTAssertTrue(id("trip.map.all").waitForNonExistence(timeout: 10), "Not back to all of it")
         app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(id("trip.more").waitForExistence(timeout: 8), "Close didn't land on the trip")
     }
     /// Several cities: from afar their names and the way between, a tap goes in, pinching in turns dots into pictures, and coming back from a place leaves the map where it was.
@@ -277,6 +320,8 @@ final class TripUITests: XCTestCase {
         id("trip.map.full").tap(); XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 8)); sleep(3); shot("t66 full both")
         app.buttons.matching(identifier: "trip.map.day").element(boundBy: 1).tap(); sleep(2); shot("t66 one day"); XCTAssertGreaterThan(pins.count, 0); XCTAssertLessThan(pins.count, 5)
         app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.8)).doubleTap(); sleep(2); shot("t66 double tap"); XCTAssertTrue(id("trip.map.all").exists, "A double tap did nothing")
+        // The double tap can land where there's no pin: back to all of them.
+        id("trip.map.all").tap(); XCTAssertTrue(id("trip.map.all").waitForNonExistence(timeout: 10)); sleep(1)
         // Every one of them says its own name, however close they stand.
         for i in 0..<pins.count where pins.element(boundBy: i).isHittable {
             let p = pins.element(boundBy: i), name = p.label.components(separatedBy: ", ")[0]; if id("trip.map.label").exists, id("trip.map.label").label.contains(name) { continue }
@@ -321,7 +366,7 @@ final class TripUITests: XCTestCase {
     /// The way people say it: weekdays, "the 5th", a trip that has started, a region, and nothing at all.
     func testHowPeopleSayIt() {
         open("none", nil)
-        for (n, (sentence, title)) in [("Mumbai Friday to Sunday", "Is this right?"), ("Goa from the 5th to the 9th", "Is this right?"), ("I am in Mumbai until Sunday", "Is this right?"), ("Rajasthan food trip for a week", ""), ("food trip please", "Where are you going?")].enumerated() {
+        for (n, (sentence, title)) in [("Mumbai Friday to Sunday", "Is this right?"), ("Goa from the 5th to the 9th", "Is this right?"), ("I am in Mumbai until Sunday", "Is this right?"), ("Rajasthan food trip for a week", ""), ("food trip please", "Which city?")].enumerated() {
             say(sentence); app.buttons["Plan my trip"].tap()
             if !title.isEmpty { XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 25), sentence) } else { sleep(6) }
             shot("t47 \(n)"); app.navigationBars.buttons.firstMatch.tap(); sleep(1)
@@ -498,6 +543,20 @@ final class TripUITests: XCTestCase {
         app.buttons["See Chili Pro"].tap(); XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "The Pro screen never came")
     }
 
+    /// A second country, paid for with Apple's test store: the trip they asked for goes on by itself, and the first one stays.
+    func testTheNextTripThenPro() throws {
+        let store = try SKTestSession(configurationFileNamed: "ChiliPro"); store.resetToDefaultState(); store.clearTransactions(); store.disableDialogs = true
+        defer { store.clearTransactions() }
+        open("none", "Milan next week"); milan(); tokyo("b1 the second"); app.buttons["See Chili Pro"].tap()
+        XCTAssertTrue(app.buttons["pro.buy"].waitForExistence(timeout: 20), "No plans"); sleep(1); app.buttons["pro.buy"].tap()
+        XCTAssertTrue(app.buttons["goingPro.go"].waitForExistence(timeout: 40), "Bought, and nothing happened"); sleep(1); app.buttons["goingPro.go"].tap()
+        let build = app.buttons["Build my trip"]
+        if build.waitForExistence(timeout: 25) { build.tap() }
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The trip paid for never came"); shot("b2 paid for")
+        XCTAssertTrue(app.staticTexts["Tokyo"].firstMatch.exists); app.navigationBars.buttons.firstMatch.tap(); sleep(2)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Milan'")).firstMatch.waitForExistence(timeout: 8), "The free trip went"); shot("b3 both")
+    }
+
     /// The free trip can be changed twice. What's left is said before it runs out, the third is Pro's, and the trip stays.
     func testTwoChangesThenPro() {
         open("none", "Milan next week"); XCTAssertTrue(app.staticTexts["Is this right?"].waitForExistence(timeout: 25)); app.buttons["Build my trip"].tap()
@@ -513,7 +572,7 @@ final class TripUITests: XCTestCase {
         // Closing the app doesn't start it again.
         app.terminate(); app.launch(); XCTAssertTrue(kept.waitForExistence(timeout: 30))
         say("Make it five days"); app.buttons["Change my trip"].tap()
-        XCTAssertTrue(app.staticTexts["Third time's the charm."].waitForExistence(timeout: 15), "A third change was free"); sleep(1); shot("c4 the third")
+        XCTAssertTrue(app.staticTexts["You've already changed this trip"].waitForExistence(timeout: 15), "A third change was free"); sleep(1); shot("c4 the third")
         app.buttons["Change it with Pro"].tap(); XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "The Pro screen never came"); shot("c5 Pro")
         app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: 8)); app.buttons["Not now"].tap()
         XCTAssertTrue(kept.waitForExistence(timeout: 8)); XCTAssertTrue(kept.label.contains("Rome")); kept.tap()
@@ -761,7 +820,7 @@ final class TripUITests: XCTestCase {
     }
     private func head(_ s: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
     private func id(_ s: String) -> XCUIElement { app.descendants(matching: .any)[s].firstMatch }
-    private func say(_ s: String) { let f = id("tripSentence"); XCTAssertTrue(f.waitForExistence(timeout: 8)); scrollTo(f); f.tap(); f.typeText(s) }
+    private func say(_ s: String) { let f = id("tripSentence"); XCTAssertTrue(f.waitForExistence(timeout: 8)); scrollTo(f); if app.buttons["Clear"].firstMatch.exists { app.buttons["Clear"].firstMatch.tap() } else { f.tap() }; f.typeText(s) }   // what was said before is still there
     private func ask(_ q: String) { let f = id("ask.field"); XCTAssertTrue(f.waitForExistence(timeout: 12)); f.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5)); app.typeText(q + "\n") }   // into what has the keyboard: the name is also on the hint inside the box
     private func tokyo(_ name: String) {
         say("Tokyo, 3 to 8 April"); (app.buttons["Change my trip"].exists ? app.buttons["Change my trip"] : app.buttons["Plan my trip"]).tap()

@@ -120,12 +120,8 @@ struct LogVisitView: View {
     @State private var pickingDate = false
     @State private var tableSize = 2
     @State private var costSymbol: String?
-    /// Set when a receipt has already worked out your share, so saving doesn't split it again.
+    /// The table's total as a receipt had it, once one was scanned: "Just mine" then starts from your part of the bill.
     @State private var receiptTable: String?
-    /// How many were splitting when the receipt worked out your share; a different table size at save splits it again.
-    @State private var receiptPeople = 1
-    /// Whether the receipt split the bill evenly (rather than you picking what you had), so a new table size can re-split it.
-    @State private var receiptEven = false
     /// What the form looked like once filled in, so Cancel can tell whether anything changed.
     @State private var baseline: String?
     @State private var confirmDiscard = false
@@ -234,10 +230,10 @@ struct LogVisitView: View {
         return out
     }
 
-    /// What the whole table paid: the receipt's total, or what's typed in "What did it cost?".
+    /// What the whole table paid: what "What did it cost?" says, typed or put there by the receipt. A scanned total was kept
+    /// beside it once, and a total put right by hand afterwards was ignored: 1000 in the field, 1,225 saved.
     private var tableTotal: (symbol: String, value: Double)? {
         guard costIsTable else { return nil }
-        if let t = receiptTable, let m = Money.parse(t) { return m }
         guard let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count else { return nil }
         return Money.parse(answers[i])
     }
@@ -289,17 +285,14 @@ struct LogVisitView: View {
         return OutingBill(currency: t.symbol, total: t.value, mode: splitMode, parts: parts)
     }
 
-    /// By amount, the table's total is the shares added up: written back into "What did it cost?" (or the receipt's
-    /// total) as you type, so nobody has to redo the sum to the cent.
+    /// By amount, the table's total is the shares added up: written back into "What did it cost?" as you type, so nobody has to redo the sum to the cent.
     private func totalFollowsShares() {
         // A total being typed is ahead of the shares fitted to it: they never put an earlier one back.
         guard costIsTable, splitMode == .amount, !totalLeads, let b = currentBill else { return }
         // Already that number: leave it as it was typed.
         if let t = tableTotal?.value, Self.sameMoney(t, b.total) { return }
         let text = Money.precise(b.currency, b.total)
-        if receiptTable != nil {
-            if receiptTable != text { receiptTable = text }
-        } else if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count, answers[i] != text {
+        if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count, answers[i] != text {
             answers[i] = text
         }
     }
@@ -589,7 +582,8 @@ struct LogVisitView: View {
             }
             .sheet(isPresented: $picking) {
                 WhoWasThereSheet(selected: Binding(get: { with }, set: { with = stays($0) }),
-                                 friendIds: Binding(get: { withIds }, set: { ids in withIds = ids + withIds.filter { hasItToo.contains($0) && !ids.contains($0) } })).environmentObject(store)
+                                 friendIds: Binding(get: { withIds }, set: { ids in withIds = ids + withIds.filter { hasItToo.contains($0) && !ids.contains($0) } }),
+                                 invite: guestInvite, onVisit: { member(named: $0) != nil }).environmentObject(store)
             }
             .onChange(of: photoItems) { _, items in
                 // Each pick adds to what's there, then the picker starts empty again, so opening it twice never
@@ -702,7 +696,7 @@ struct LogVisitView: View {
         d.with = with; d.withIds = withIds; d.justMe = justMe; d.left = left; d.changingWho = changingWho
         d.shownIds = Array(shownIds); d.shownNames = Array(shownNames); d.linked = Array(linked)
         d.costIsTable = costIsTable; d.tableSize = tableSize; d.costSymbol = costSymbol
-        d.receiptTable = receiptTable; d.receiptPeople = receiptPeople; d.receiptEven = receiptEven
+        d.receiptTable = receiptTable
         d.splitMode = splitMode; d.splitValues = splitValues; d.splitTyped = splitTyped; d.gaveWay = Array(gaveWay)
         d.splitWhole = splitWhole; d.totalLeads = totalLeads; d.splitNames = splitNames; d.notInBill = notInBill; d.putIn = putIn
         d.openedBill = openedBill; d.tableBill = tableBill; d.tableCost = tableCost; d.ownCost = ownCost
@@ -751,7 +745,7 @@ struct LogVisitView: View {
             justMe = d.justMe; left = d.left; changingWho = d.changingWho
             shownIds.formUnion(d.shownIds); shownNames.formUnion(d.shownNames); linked = Set(d.linked)
             with = d.with; withIds = d.withIds
-            costSymbol = d.costSymbol; receiptTable = d.receiptTable; receiptPeople = d.receiptPeople; receiptEven = d.receiptEven
+            costSymbol = d.costSymbol; receiptTable = d.receiptTable
             notInBill = d.notInBill; putIn = d.putIn; hadBill = d.hadBill
             openedBill = d.openedBill; tableBill = d.tableBill; tableCost = d.tableCost; ownCost = d.ownCost; shareShown = d.shareShown
             costIsTable = d.costIsTable; tableSize = d.tableSize; splitNames = d.splitNames
@@ -777,7 +771,7 @@ struct LogVisitView: View {
         let booked = date ?? CalendarWatch.shared.checkingDate(for: spot)
         if editing == nil, let booked {
             visitDate = min(booked, .now)
-            moment = spot.experience.moment(at: booked)
+            moment = CalendarWatch.shared.moment(for: spot, on: booked) ?? spot.experience.moment(at: booked)
         }
         if let v = editing {
             visitDate = v.visitDate
@@ -872,7 +866,8 @@ struct LogVisitView: View {
     /// and saving it said you'd paid for everyone.
     private func justMine() {
         guard costIsTable else { return }
-        if let i = costRow, let was = openedBill, let t = tableTotal, t.symbol == was.currency, Self.sameMoney(t.value, was.total) {
+        let asOpened = openedBill.flatMap { was in tableTotal.map { $0.symbol == was.currency && Self.sameMoney($0.value, was.total) } } ?? false
+        if let i = costRow, receiptTable != nil || asOpened {
             tableCost = answers[i]
             let share = costAnswers()["cost"] ?? ""
             shareShown = ownCost == nil ? share : nil
@@ -1029,11 +1024,7 @@ struct LogVisitView: View {
             let typed = answers[i].trimmingCharacters(in: .whitespaces)
             guard !typed.isEmpty else { return [:] }
             a["cost"] = typed
-            if let t = receiptTable {
-                a["costTable"] = t          // the receipt sheet already worked out your share
-                // ...unless the table size changed after scanning: split the total again for the new number.
-                if costIsTable, receiptEven, people != receiptPeople, let m = Money.parse(t) { a["cost"] = Money.precise(m.symbol, evenShare(m)) }
-            } else if costIsTable, let m = Money.parse(typed) {
+            if costIsTable, let m = Money.parse(typed) {
                 // A bill for the whole table is kept as the table total, and your cost becomes your fair share.
                 a["costTable"] = typed
                 a["cost"] = Money.precise(m.symbol, evenShare(m))
@@ -1287,7 +1278,7 @@ struct LogVisitView: View {
         } else {
             field(String(localized: "Who came along?")) { withRow }.staggerIn(1)
         }
-        if fresh == nil { verdictCard(proxy) } else { field(String(localized: "Pics or it didn't happen")) { photoRow } }
+        if fresh == nil { verdictCard(proxy) } else { field(String(localized: "Add photos")) { photoRow } }
     }
 
     /// When, what kind of outing, and the vibe.
@@ -1337,7 +1328,7 @@ struct LogVisitView: View {
         }
         .staggerIn(3)
         // The words follow the score: a meh visit gets what let it down, not "Hidden gem".
-        field(VibeWords.low(rating) ? String(localized: "What let it down?") : String(localized: "The vibe")) {
+        field(VibeWords.low(rating) ? String(localized: "What wasn't good?") : String(localized: "The vibe")) {
             FlowLayout(spacing: 8) {
                 ForEach(VibeWords.vibes(spot.experience, rating: rating), id: \.self) { v in vibeChip(v) }
                 // Words this visit was saved with that aren't offered any more still show, so nothing vanishes.
@@ -1380,13 +1371,13 @@ struct LogVisitView: View {
                     // In the currency's own decimals: a third of ¥1,000 is ¥333.
                     let unit = Currency.digits(r.currency, country: spot.country) == 0 ? 1.0 : 100
                     let yours = (r.yourCost * unit).rounded() / unit
-                    if answers.count > 1 { answers[1] = Money.precise(r.currency, yours) }
+                    // The whole table's bill, when that's what's being filled in: your part of it is in the split below.
+                    if let i = costRow { answers[i] = Money.precise(r.currency, r.tableTotal ?? yours) }
                     receiptTable = r.tableTotal.map { Money.precise(r.currency, $0) }
-                    receiptPeople = people
-                    receiptEven = r.tableTotal.map { abs($0 / Double(max(1, people)) - r.yourCost) < 0.01 } ?? false
+                    let even = r.tableTotal.map { abs($0 / Double(max(1, people)) - r.yourCost) < 0.01 } ?? false
                     // What you picked goes on the shared bill too, or everyone else (and the tab) saw an even split.
                     if let t = r.tableTotal, costIsTable, splitPeople.contains(where: { $0.id == "me" }) {
-                        if receiptEven { if splitMode != .even { setSplitMode(.even) } }
+                        if even { if splitMode != .even { setSplitMode(.even) } }
                         else { setSplitMode(.amount); splitWhole = t; editShare("me", String(format: unit == 1 ? "%.0f" : "%.2f", yours)) }
                     }
                 }
@@ -1427,7 +1418,7 @@ struct LogVisitView: View {
                     PickFromMenu(place: spot, dishes: $dishes) { sum, code in
                         if let c = costRow { answers[c] = Money.precise(Currency.symbol(code), sum) }
                     }
-                    DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, tint: Ember.ember,
+                    DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "What you wouldn't order again") : q.placeholder, tint: Ember.ember,
                                    onNext: { withAnimation(Weight.settle) { proxy.scrollTo(DishListEditor.nextField, anchor: UnitPoint(x: 0.5, y: 0.8)) } },
                                    onTyping: {
                                                    keeper.typing = $0; keeper.soon(draftKey, snap)
@@ -1435,7 +1426,7 @@ struct LogVisitView: View {
                                                    if typingDish != some { typingDish = some }
                                                })
                 } else {
-                    TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, text: $answers[i])
+                    TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "What you wouldn't order again") : q.placeholder, text: $answers[i])
                         .font(Typo.body)
                         .padding(16)
                         .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
@@ -1446,8 +1437,8 @@ struct LogVisitView: View {
 
     /// Photos, notes, who can see it, and the way to delete it.
     @ViewBuilder private var closing: some View {
-        if fresh == nil { field(String(localized: "Pics or it didn't happen")) { photoRow } }
-        field(String(localized: "Notes to future you")) {
+        if fresh == nil { field(String(localized: "Add photos")) { photoRow } }
+        field(String(localized: "Your notes")) {
             TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
                 .lineLimit(3...6)
                 .font(Typo.body)
@@ -1585,11 +1576,25 @@ struct LogVisitView: View {
     }
 
     /// Everyone who came, as faces: friends on Chili first (tap to add, tap again to remove; they stay put with a
-    /// tick), then people from Contacts, then the + to add more. Avatars are ready for profile photos and Memoji.
+    /// tick), then people from Contacts. The + to add anyone else comes before them all. Avatars are ready for profile photos and Memoji.
     private var withRow: some View {
         VStack(alignment: .leading, spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 16) {
+                    Button { picking = true } label: {
+                        VStack(spacing: 8) {
+                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
+                                .frame(width: 52, height: 52)
+                                .quiet(Circle())
+                            Text("Add a friend").font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
+                                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: true)   // on two lines, never cut to "Add a fri…"
+                                // Room for the longest word ("znajomego"), a little past the column on either side.
+                                .frame(width: typeSize.isAccessibilitySize ? nil : 72)
+                        }
+                        .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Add a friend")
                     ForEach(rowFriends) { f in
                         let on = withIds.contains(f.id) || with.contains(f.name)
                         Button {
@@ -1622,18 +1627,6 @@ struct LogVisitView: View {
                         .accessibilityAddTraits(.isSelected)
                         .accessibilityHint("Takes them off")
                     }
-                    Button { picking = true } label: {
-                        VStack(spacing: 8) {
-                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
-                                .frame(width: 52, height: 52)
-                                .quiet(Circle())
-                            Text("Add").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)
-                        }
-                        .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Add someone who came")
                 }
                 .padding(.vertical, 4)
                 // Each column is 5 wider than its face on either side: the first face starts at the page's margin.
@@ -1694,7 +1687,7 @@ struct LogVisitView: View {
     }
 
     private func billOption(_ title: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
-        option(title, icon, on: on) { tap(); receiptTable = nil }
+        option(title, icon, on: on, tap)
     }
 
     /// A shared visit: one you're adding your rating to, or one friends are already on.

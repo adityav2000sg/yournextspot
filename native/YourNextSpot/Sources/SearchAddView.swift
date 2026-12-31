@@ -399,7 +399,7 @@ struct SearchAddView: View {
                     Text("You're offline").typo(.section)
                     Text("Until you're back, only your own spots show here.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 } else {
-                    Text("Nothing called that. Yet.").typo(.section)
+                    Text("We couldn't find a place with that name.").typo(.section)
                     Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 }
             }
@@ -880,7 +880,7 @@ struct SearchingPulse: View {
     let city: String?
     @State private var breathe = false
     private var lines: [String] {
-        [String(localized: "Checking every street…"), city.map { String(localized: "Asking around \($0)…") } ?? String(localized: "Asking around…"), String(localized: "Peeking into kitchens…"), String(localized: "Reading the menus…")]
+        [String(localized: "Looking for places nearby…"), city.map { String(localized: "Looking for places in \($0)…") } ?? String(localized: "Looking for places…"), String(localized: "Looking for places…"), String(localized: "Reading the menus…")]
     }
     var body: some View {
         VStack(spacing: 16) {

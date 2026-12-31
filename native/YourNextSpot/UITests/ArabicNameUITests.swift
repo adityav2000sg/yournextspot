@@ -41,7 +41,10 @@ final class ArabicNameUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "محمخة شاي")).firstMatch.exists)
-        app.buttons["I was there"].tap()
+        // Home behind the sheet asks the same thing with a button of the same name: the one in reach is the sheet's.
+        let yes = app.buttons.matching(NSPredicate(format: "label == 'I was there'")).allElementsBoundByIndex.last { $0.isHittable }
+        XCTAssertNotNil(yes, "The answer is out of reach")
+        yes?.tap()
         XCTAssertTrue(app.staticTexts["How was it?"].waitForExistence(timeout: 5))
     }
 }

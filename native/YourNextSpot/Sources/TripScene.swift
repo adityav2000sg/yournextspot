@@ -20,6 +20,8 @@ final class TripSceneModel: ObservableObject {
     struct Leg: Equatable { let from: TripCity, to: TripCity }
     @Published private(set) var leg: Leg?
     @Published private(set) var flown = 0.0
+    /// A still picture of the city lies over its map until the map has drawn. Nothing lands before it's gone.
+    var covered = false
     /// The city's own outline on the map: how far the line has run (to 1), and how much of it shows.
     struct Drawn { let shape: CityShape; var run = 0.0; var strength = 1.0 }
     @Published private(set) var outline: Drawn?
@@ -39,7 +41,7 @@ final class TripSceneModel: ObservableObject {
     func begin(country: String, cities: [TripCity], outlines: Bool = true) {
         self.country = country; self.cities = cities
         tracing?.cancel(); outline = nil; misfits = []
-        dots = []; count = 0; kept = 0; at = nil; zoomed = nil; routed = false; leg = nil; flown = 0
+        dots = []; count = 0; kept = 0; at = nil; zoomed = nil; routed = false; leg = nil; flown = 0; covered = false
         began = .now; running = !still
         if outlines { Task { await load() } }
     }
@@ -99,9 +101,11 @@ final class TripSceneModel: ObservableObject {
     /// Out until both cities are in sight, the line from one to the other, and in again.
     func fly(to c: TripCity) async {
         guard let a = at, a != c else { return go(to: c) }
-        flown = 0; feel(0.4, 0.4); fadeOutline()
+        flown = 0; feel(0.4, 0.4)
         withAnimation(Weight.fade) { leg = Leg(from: a, to: c); count = 0; kept = 0 }
-        await rest(0.5)
+        // The city stays as it was until the flight covers it: taking anything off Apple's map empties it for a moment.
+        await rest(0.6)
+        tracing?.cancel(); outline = nil
         let from = Date.now
         while !still, flown < 1, !Task.isCancelled {
             flown = ease(.now, from, 0.75)
@@ -117,7 +121,7 @@ final class TripSceneModel: ObservableObject {
     func wrapUp() { withAnimation(Weight.fade) { routed = true } }
     func drop(_ s: TripSpot, city c: TripCity) {
         guard at == c, leg == nil, !dots.contains(where: { $0.city == c && $0.spot.id == s.id }) else { return }
-        dots.append(Dot(spot: s, city: c, born: still ? .now : max(.now, (zoomed ?? .now).addingTimeInterval(0.4))))
+        dots.append(Dot(spot: s, city: c, born: still ? .now : max(.now, (zoomed ?? .now).addingTimeInterval(covered ? 1.0 : 0.4))))
         if let n = s.photo { Task { _ = await TripFaces.shared.image(s.id, n) } }
         withAnimation(Weight.fade) { count += 1 }
         if count % 3 == 1 { feel(0.75, 0.3) }   // one in three: a patter, not a buzz
@@ -377,14 +381,27 @@ struct TripBuildMap: View {
     /// The first city's streets are here. Until then Apple's map is an empty grey grid.
     @State private var drawn = false
     /// The map between two cities, as a picture: ready before it's needed, so flying never waits for Apple's map.
-    private struct Shot { let whole: UIImage, upper: UIImage, rect: MKMapRect, scale: Double }
+    private struct Shot { var whole: UIImage?, upper: UIImage?; let rect: MKMapRect, scale: Double }
     @State private var shots: [String: Shot] = [:]
-    /// The one on screen, kept while it fades.
-    private func shot(_ l: TripSceneModel.Leg?) -> Shot? { l.flatMap { shots[$0.from.key + $0.to.key] } }
+    /// Each next city as its map will first show it. It's under the flight when that fades, and goes once the real one has
+    /// drawn, which looks the same: Apple's empty grid is never seen in between.
+    private struct Cover { let image: UIImage, rect: MKMapRect }
+    @State private var covers: [String: Cover] = [:]
+    /// What lies over the live map. With no picture in time it's the page's own colour: plain, but never an empty grid.
+    private struct Lid: Equatable { let image: UIImage? }
+    @State private var cover: Lid?
+    /// The flight covers the city it leaves, so that one can go.
+    @State private var away = false
+    /// The map between two cities. The line went and there's no picture of it: the way alone, on the page's own colour.
+    private func shot(_ l: TripSceneModel.Leg, _ a: MKMapPoint, _ b: MKMapPoint, _ size: CGSize, _ clear: CGSize) -> Shot {
+        if let s = shots[l.from.key + l.to.key] { return s }
+        let r = between(a, b, clear), k = r.width / clear.width
+        return Shot(rect: MKMapRect(x: r.minX, y: r.minY - top * k, width: r.width, height: size.height * k), scale: k)
+    }
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var display
 
-    private struct Look: Equatable { var size: CGSize; var foot: CGFloat; var at: String?; var leg: TripSceneModel.Leg?; var found: Int; var chosen: Int; var shaped: Bool; var close: Bool }
+    private struct Look: Equatable { var size: CGSize; var foot: CGFloat; var at: String?; var leg: TripSceneModel.Leg?; var found: Int; var chosen: Int; var shaped: Bool; var close: Bool; var covered: Bool }
     private let pin: CGFloat = 40
     /// Tests: always hold the whole city until the places are chosen.
     private var closer: Bool? {
@@ -397,7 +414,7 @@ struct TripBuildMap: View {
     var body: some View {
         GeometryReader { g in
             let clear = CGSize(width: g.size.width, height: max(200, g.size.height - foot - top))
-            let city = model.leg == nil ? model.at : nil
+            let city: TripCity? = model.leg == nil ? model.at : away ? nil : model.leg?.from
             let here = model.dots.filter { $0.city == city }, chosen = here.filter { $0.stood != nil }
             // With its outline the city is framed whole, until the chosen ones stand up.
             let shaped = model.shape(city) != nil
@@ -427,24 +444,17 @@ struct TripBuildMap: View {
                         TripLanding(when: d.stood ?? .distantPast, still: model.still) { TripPin(spot: d.spot, size: pin) }
                     }
                 }
-                // Only when there's no picture of it: drawn twice, the two are seen through each other.
-                if let l = model.leg, shot(l) == nil, let a = l.from.point, let b = l.to.point {
-                    let way = Self.way(a, b), done = max(2, Int(Double(way.count) * model.flown))
-                    MapPolyline(points: Array(way.prefix(done))).stroke(Ember.ink, style: Self.dotted)
-                    Annotation("", coordinate: a.coordinate, anchor: .center) { stop(l.from.shown, there: true) }
-                    Annotation("", coordinate: b.coordinate, anchor: .center) { stop(l.to.shown, there: model.flown >= 1) }
-                    if model.flown > 0, model.flown < 1 {
-                        Annotation("", coordinate: way[done - 1].coordinate, anchor: .center) { traveller(a, b, way, done) }
-                    }
-                }
             }
             .mapStyle(.standard(pointsOfInterest: .excludingAll))
             .mapControlVisibility(.hidden)
             .safeAreaPadding(.init(top: top, leading: 0, bottom: foot, trailing: 0))   // Apple's mark stays in sight above the words.
             .overlay {
-                if let l = model.leg, let s = shot(l), let a = l.from.point, let b = l.to.point {
-                    flight(l, s, a, b, g.size)
-                        .transition(model.still ? .opacity : .asymmetric(insertion: .scale(scale: 2.4, anchor: unit(a, s, g.size)).combined(with: .opacity.animation(.easeOut(duration: 0.3))), removal: .scale(scale: 2.4, anchor: unit(b, s, g.size)).combined(with: .opacity.animation(.easeIn(duration: 0.3)))))
+                if let cover {
+                    ZStack { Theme.ground; if let i = cover.image { Image(uiImage: i).resizable() } }.frame(width: g.size.width, height: g.size.height).transition(.opacity)
+                }
+                if let l = model.leg, let a = l.from.point, let b = l.to.point {
+                    // Out of focus while it comes and goes: the names of two maps are never read through each other.
+                    flight(l, shot(l, a, b, g.size, clear), a, b, g.size).transition(model.still ? .opacity : AnyTransition(.blurReplace))
                 }
             }
             .clipped()
@@ -452,20 +462,38 @@ struct TripBuildMap: View {
             .onChange(of: drawn, initial: true) { model.visible = $1 }
             .opacity(model.cities.first?.lat == nil || !drawn ? 0 : 1).animation(.easeOut(duration: 0.3), value: drawn)
             .task(id: "\(model.cities.first?.key ?? "")\(model.cities.first?.lat != nil)\(Int(g.size.width))") { await draw(clear) }
-            .animation(.smooth(duration: model.still ? 0.25 : 0.65), value: model.leg)
+            .animation(.easeInOut(duration: model.still ? 0.25 : 0.5), value: model.leg)
             .allowsHitTesting(false)
             .task(id: model.cities.map(\.key).joined() + "\(Int(g.size.width))") { await fetch(g.size, clear) }
-            .onChange(of: Look(size: g.size, foot: foot, at: model.at?.key, leg: model.leg, found: here.count, chosen: chosen.count, shaped: shaped, close: close), initial: true) { was, now in
+            .task(id: model.cities.map(\.key).joined() + "\(model.shapes.count) \(Int(g.size.width)) \(Int(foot))") { await paint(g.size, clear) }
+            .onChange(of: Look(size: g.size, foot: foot, at: model.at?.key, leg: model.leg, found: here.count, chosen: chosen.count, shaped: shaped, close: close, covered: cover != nil), initial: true) { was, now in
                 guard now.size.width > 0 else { return }
-                if let l = now.leg, let a = l.from.point, let b = l.to.point {
-                    let r = between(a, b, clear)
+                if let l = now.leg {
                     guard was.leg != now.leg || was.size != now.size else { return }
-                    guard shot(l) != nil else { return move(to: r, 0.75) }
                     // Behind the picture the next city gets ready.
                     let there = frame(l.to, [], clear)
-                    Task { try? await Task.sleep(for: .seconds(0.65)); if model.leg == l { held = there; camera = .rect(there) } }
+                    Task {
+                        try? await Task.sleep(for: .seconds(0.55))
+                        guard model.leg == l else { return }
+                        cover = Lid(image: covers[l.to.key].flatMap { same($0.rect, there) ? $0.image : nil }); model.covered = true; model.visible = false
+                        away = true
+                        held = there; camera = .rect(there)
+                    }
                     return
                 }
+                if was.leg != nil, cover != nil {
+                    // The flight goes first, then the picture: by then the map has had well over a second.
+                    away = false
+                    Task {
+                        try? await Task.sleep(for: .seconds(0.65))
+                        withAnimation(.easeInOut(duration: 0.3)) { cover = nil }
+                        model.visible = drawn
+                        try? await Task.sleep(for: .seconds(0.3))
+                        model.covered = false
+                    }
+                    return
+                }
+                if now.covered { return }
                 if held == nil {
                     // Coming in: from a little further out.
                     if !opened { opened = true; camera = .rect(now.at == nil || model.still ? rect : rect.insetBy(dx: -rect.width * 0.6, dy: -rect.height * 0.6)) }
@@ -520,14 +548,29 @@ struct TripBuildMap: View {
             shots[a.key + b.key] = Shot(whole: whole, upper: upper, rect: MKMapRect(x: r.minX, y: r.minY - top * k, width: r.width, height: size.height * k), scale: k)
         }
     }
-    private func unit(_ p: MKMapPoint, _ s: Shot, _ size: CGSize) -> UnitPoint { UnitPoint(x: (p.x - s.rect.minX) / s.rect.width, y: (p.y - s.rect.minY) / s.rect.height) }
+    private func same(_ a: MKMapRect, _ b: MKMapRect) -> Bool { let e = b.width * 0.002; return abs(a.minX - b.minX) < e && abs(a.minY - b.minY) < e && abs(a.width - b.width) < e }
+    /// The next cities, each exactly as big and where the live map puts it.
+    private func paint(_ size: CGSize, _ clear: CGSize) async {
+        guard size.width > 0 else { return }
+        await model.load()
+        for c in model.cities.dropFirst() where c.lat != nil {
+            let r = frame(c, [], clear), k = r.width / clear.width, o = MKMapSnapshotter.Options()
+            if let had = covers[c.key], same(had.rect, r) { continue }
+            o.mapRect = MKMapRect(x: r.minX, y: r.minY - top * k, width: r.width, height: size.height * k); o.size = size
+            o.traitCollection = UITraitCollection { $0.userInterfaceStyle = scheme == .dark ? .dark : .light; $0.displayScale = display }
+            let m = MKStandardMapConfiguration(); m.pointOfInterestFilter = .excludingAll; o.preferredConfiguration = m
+            guard let i = try? await MKMapSnapshotter(options: o).start().image, !Task.isCancelled else { continue }
+            covers[c.key] = Cover(image: i, rect: r)
+        }
+    }
     /// The picture, the two cities and the dotted line between them.
     private func flight(_ l: TripSceneModel.Leg, _ s: Shot, _ a: MKMapPoint, _ b: MKMapPoint, _ size: CGSize) -> some View {
         func on(_ p: MKMapPoint) -> CGPoint { CGPoint(x: (p.x - s.rect.minX) / s.scale, y: (p.y - s.rect.minY) / s.scale) }
         let way = Self.way(a, b), done = max(2, Int(Double(way.count) * model.flown))
         return ZStack(alignment: .topLeading) {
-            Image(uiImage: s.whole).resizable().frame(width: size.width, height: size.height)
-            Image(uiImage: s.upper).resizable().frame(width: size.width, height: s.upper.size.height)
+            Theme.ground
+            if let i = s.whole { Image(uiImage: i).resizable().frame(width: size.width, height: size.height) }
+            if let i = s.upper { Image(uiImage: i).resizable().frame(width: size.width, height: i.size.height) }
             Path { p in p.addLines(way.prefix(done).map(on)) }.stroke(Ember.ink, style: Self.dotted)
             stop(l.from.shown, there: true).position(on(a))
             stop(l.to.shown, there: model.flown >= 1).position(on(b))

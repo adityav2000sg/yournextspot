@@ -101,9 +101,9 @@ struct PlacePage: View {
             // visit: who loved it, what to order, what it costs. After one: what you had and what to try next.
             TidyStack(spacing: 0) {
                 hero
-                status.padding(.horizontal, Theme.margin).gapAbove(12)
-                theirPhotos.padding(.horizontal, Theme.margin)
-                roundActions.padding(.horizontal, Theme.margin).gapAbove(24)
+                status.padding(.horizontal, Theme.margin).gapAbove(onStreet ? 0 : 12)
+                // The words under the map already have room below them.
+                roundActions.padding(.horizontal, Theme.margin).gapAbove(onStreet && !hasHours ? 12 : 24)
                 #if !APPCLIP
                 tableRow.padding(.horizontal, Theme.margin).gapAbove(12)
                 #endif
@@ -126,7 +126,10 @@ struct PlacePage: View {
                 OtherOutlets(place: place).padding(.horizontal, Theme.margin).gapAbove(24)
             }
             .padding(.bottom, 24)
+            .environment(\.titleStep, .group)
             .readableColumn()
+            .staysPut()
+            .background(OnePull())
         }
         .ignoresSafeArea(edges: .top)
         // No frosted band behind the bar over the photo: the buttons sit straight on it in their own glass.
@@ -285,42 +288,26 @@ struct PlacePage: View {
     private var onStreet: Bool { !heroPhoto && enriched.hasStreet }
 
     private var hero: some View {
-        SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto)
+        SpotHero(place: enriched, item: item, detail: facts, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto)
+        // A photo belongs to a visit: your last one here, or the one you're about to log.
+        .environment(\.addsPhoto) { sheet = history.first.map { .edit($0) } ?? .log }
         .frame(height: Self.heroHeight)
-        .environment(\.stretchingHero, Self.heroHeight)
-        .clipShape(OpenTop())
+        .clipped()
         .accessibilityAddTraits(.isHeader)
     }
 
-    /// No photo of it here: add yours, or see theirs on their own site.
-    @ViewBuilder private var theirPhotos: some View {
-        if !heroPhoto {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 24) { addPhoto; theirSite }
-                VStack(alignment: .leading, spacing: 0) { addPhoto; theirSite }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .transition(.opacity)
-        }
-    }
-    private var addPhoto: some View {
-        // A photo belongs to a visit: your last one here, or the one you're about to log.
-        Button("Add photo") { sheet = history.first.map { .edit($0) } ?? .log }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
-    }
-    @ViewBuilder private var theirSite: some View {
-        if let site = item?.url ?? Self.site(info), SitePhotos.isTheirs(site) {
-            Button("See photos on their site") { sheet = .web(site) }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
-        }
+    /// "Café in City Walk · 400 m away": the plain facts, together under the name.
+    private var facts: String {
+        guard let c = Here.shared.last else { return enriched.kindLine }
+        let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
+        let far = String(localized: "\(Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))) away")
+        return enriched.kindLine + " · " + far
     }
 
-    /// Open until when, and how far: one line under the name. Tap it for the week.
+    /// Open until when. Tap it for the week.
     private var status: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 16) { hoursButton; if hasHours { Spacer(minLength: 0) }; distance }
-                VStack(alignment: .leading, spacing: 4) { hoursButton; distance }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            hoursButton.frame(maxWidth: .infinity, alignment: .leading)
             if showWeek, let h = hours { week(h) }
         }
         .task(id: place.id) { clock = await CityClock.known(place) }
@@ -345,13 +332,6 @@ struct PlacePage: View {
         }
     }
 
-    @ViewBuilder private var distance: some View {
-        if let c = Here.shared.last {
-            let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
-            Text("\(Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))) away").font(.system(.body)).foregroundStyle(Ember.ink2)
-        }
-    }
-
     private func week(_ h: OpeningHours) -> some View {
         let today = (Calendar(identifier: .gregorian).dateComponents(in: item?.timeZone ?? clock ?? .current, from: .now).weekday! + 5) % 7
         return VStack(spacing: 8) {
@@ -371,19 +351,22 @@ struct PlacePage: View {
         .transition(.opacity)
     }
 
-    /// "Obsessed. Been twice.": where you stand with it, then the last time in a sentence.
+    /// "Obsessed", then how often and the last time in a sentence.
     @ViewBuilder private var standing: some View {
         let fits = diet.fitsClearly(enriched)
         if !history.isEmpty || fits {
             VStack(alignment: .leading, spacing: 12) {
                 if let v = history.first {
+                    // The one big line under the name; every other heading on the page is smaller.
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        RatingMark(rating: v.rating, size: 24).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 5 }
-                        Text(history.count == 1 ? "\(v.rating.word). Been once." : "\(v.rating.word). Been \(history.count) times.")
-                            .typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                        RatingMark(rating: v.rating, size: 28).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
+                        Text(v.rating.word).typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                    Text(lastTime(v)).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(history.count == 1 ? String(localized: "Been once") : String(localized: "Been \(history.count) times")).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        Text(lastTime(v)).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 // Only when the place says so itself (a vegan café, a halal kitchen): never a guess.
                 if fits { FitsYouChip().transition(.opacity) }
@@ -428,7 +411,7 @@ struct PlacePage: View {
                 HStack(spacing: 12) {
                     Avatar(friend: v.friend, size: 44)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(line).typo(.section).foregroundStyle(Ember.ink)
+                        Text(line).typo(history.isEmpty ? .title : .section).foregroundStyle(Ember.ink)
                         Text("Went \(Self.long(v.visitDate))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -702,6 +685,10 @@ struct PlacePage: View {
                 if let site = item?.url {
                     Hairline()
                     InfoRow(icon: "globe", label: siteLabel, value: (site.host() ?? site.absoluteString).replacingOccurrences(of: "www.", with: ""), chevron: true) { UIApplication.shared.open(site) }
+                }
+                if !heroPhoto, let site = item?.url ?? Self.site(info), SitePhotos.isTheirs(site) {
+                    Hairline()
+                    InfoRow(icon: "photo", label: String(localized: "Photos"), value: String(localized: "See photos on their site"), chevron: true) { sheet = .web(site) }
                 }
                 if let ig = info?.instagram, siteLabel != "Instagram" {
                     Hairline()

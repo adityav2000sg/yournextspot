@@ -8,6 +8,8 @@ import EventKitUI
 struct ChatView: View {
     let friend: Friend
     @EnvironmentObject var store: Store
+    /// The room between the bar and the box, so a chat with one thing in it fills the page.
+    @State private var tall: CGFloat = 0
     @ObservedObject private var chats = Chats.shared
     #if !APPCLIP
     @ObservedObject private var tab = TabStore.shared
@@ -68,6 +70,7 @@ struct ChatView: View {
     }
     private var room: Chats.Room? { chats.rooms[friend.id] }
     private var waiting: [ChatOutgoing] { chats.outbox.filter { $0.friendId == friend.id } }
+    private var fromTheTop: Bool { !started && (room != nil || outside) }
     private var started: Bool { !(room?.messages.isEmpty ?? true) || !waiting.isEmpty }
     /// The box is there as soon as we know they can read it, or once loading failed: with no signal the words wait and go later.
     private var canWrite: Bool { isCrew ? crew?.joined == true : room != nil || started || chats.canChat != nil || chats.failed.contains(friend.id) }
@@ -119,7 +122,8 @@ struct ChatView: View {
         chats.refused = nil
     }
 
-    private func toEnd(gliding: Bool = true) { below = 0; going = false; following = true; sentToEnd = .now; self.gliding = gliding; ends += 1 }
+    /// Nothing written yet has no newest: that page is read from its top.
+    private func toEnd(gliding: Bool = true) { guard started else { return }; below = 0; going = false; following = true; sentToEnd = .now; self.gliding = gliding; ends += 1 }
 
     private var settledIn: Bool { Date.now.timeIntervalSince(opened) > 2 }
 
@@ -186,6 +190,10 @@ struct ChatView: View {
                 } else if started {
                     if room?.more == true {
                         Button("Earlier") { Task { await chats.older(friend.id) } }.buttonStyle(.textLink).frame(maxWidth: .infinity, minHeight: 44)
+                    } else {
+                        // The whole chat is here: it opens with who it's with, and what's said sits by the box however little it is.
+                        ChatStart(chat: person)
+                        Spacer(minLength: 12)
                     }
                     ForEach(entries) { e in entry(e).id(e.id) }
                     howFar
@@ -207,12 +215,14 @@ struct ChatView: View {
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.vertical, 16)
+            .frame(minHeight: tall, alignment: .top)
             .readableColumn()
             .id(Self.bottom)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY.rounded() } action: { endMoved($0) }
         }
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.down) } action: { tall = $0 }
+        .defaultScrollAnchor(fromTheTop ? .top : .bottom, for: .initialOffset)
+        .defaultScrollAnchor(fromTheTop ? .top : .bottom, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
         .modifier(KeepsToTheEnd(changed: keepUp,
                                 touched: { following = false; going = false },
@@ -220,7 +230,7 @@ struct ChatView: View {
         .overlay(alignment: .bottomTrailing) { if started, !atEnd { downButton } }
         .background(Theme.ground)
         #if !APPCLIP
-        .safeAreaInset(edge: .top, spacing: 0) { if started, !isCrew { ChatTabLine(friend: person) } }
+        .safeAreaInset(edge: .top, spacing: 0) { if !isCrew { ChatTabLine(friend: person) } }
         #endif
         .safeAreaInset(edge: .bottom, spacing: 0) { if canWrite, canChat {
             composer.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY.rounded() } action: { boxMoved($0) }
@@ -237,6 +247,7 @@ struct ChatView: View {
                 HStack(spacing: 8) {
                     ChatFace(chat: person, size: 32)
                     Text(person.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
+                    EmberChevron()
                 }
                 .frame(minHeight: 44).contentShape(Rectangle())
             }
@@ -253,14 +264,17 @@ struct ChatView: View {
                         Button("Who's in the chat", systemImage: "person.2") { showingPeople = true }
                         Button(crew?.muted == true ? "Unmute" : "Mute", systemImage: crew?.muted == true ? "bell" : "bell.slash") { Task { await chats.mute(person, crew?.muted != true) } }
                     }
-                    Toggle(isOn: Binding(get: { chats.receipts }, set: { on in Task { await chats.setReceipts(on) } })) {
-                        Label("Read receipts", systemImage: "eye")
-                        Text("For all your chats. Off, you don't see theirs either.")
-                    }
-                    Button(isCrew ? "Report crew" : "Report", systemImage: "flag") { reporting = true }
                     if !isCrew {
-                        Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }.tint(.red)
-                    } else if crew?.joined == true {
+                        Menu("Report or block", systemImage: "flag") {
+                            MenuItems {
+                                Button("Report", systemImage: "flag") { reporting = true }
+                                Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }.tint(.red)
+                            }
+                        }
+                    } else {
+                        Button("Report crew", systemImage: "flag") { reporting = true }
+                    }
+                    if isCrew, crew?.joined == true {
                         Button("Leave the chat", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { leaving = true }.tint(.red)
                     }
                 }
@@ -604,19 +618,15 @@ struct ChatView: View {
     // MARK: Nothing in it yet
 
     private var nothingYet: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 20) {
             if canChat {
-                Text("Start with a place").typo(.title).foregroundStyle(Ember.ink)
-                Text(isCrew ? "Send the crew somewhere you want to go, ask them where to eat, or just write below. Only people who've joined the chat see it." : "Send \(first) somewhere you want to go, or just write below. It stays here, between you two.")
-                    .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                EmberButton(title: String(localized: "Choose a place")) { picking = true }.padding(.top, 4)
+                ChatStart(chat: person)
+                ChatFirstPlaces(chat: person) { picking = true }
             } else {
-                Text("\(first) can't get chats yet").typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
-                Text("Their Chili may need an update, or chats aren't open in their country yet. For now, open any place and send it as a link.")
-                    .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                ReachThem(friend: person).padding(.top, 8)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: The box
@@ -833,9 +843,17 @@ struct ChatPlaceCard: View {
         return names.isEmpty ? "Nobody has said they're coming yet" : names.count == 1 && !iWant ? "\(names[0]) is going" : "Going: \(Outing.list(names))"
     }
 
-    private func pair(@ViewBuilder _ buttons: () -> some View) -> some View {
-        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout { buttons() }
+    /// Side by side when both labels fit on one line each, otherwise one above the other.
+    @ViewBuilder private func pair(@ViewBuilder _ buttons: () -> some View) -> some View {
+        let both = buttons()
+        if typeSize >= .xxLarge {
+            VStack(spacing: 12) { both }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { both }
+                VStack(spacing: 12) { both }
+            }
+        }
     }
 
     private func faces(_ words: LocalizedStringKey) -> some View {

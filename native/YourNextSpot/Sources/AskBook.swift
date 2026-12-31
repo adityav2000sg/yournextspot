@@ -62,9 +62,14 @@ extension AskTalk {
             note.want = TableWant(day: want.day ?? half.want.day, minutes: want.minutes ?? half.want.minutes, party: want.party > 0 ? want.party : half.want.party)
             if also.isEmpty { note.also = half.also }
         }
+        // "Book a table" under places for a New Year's dinner for two: that's the night, and that's how many.
+        if half == nil, let was = asked, was.intent == .places, let on = onScreen, f.place.isEmpty || on.picks.contains(where: { AskDiary.sameName($0.place.name, f.place) }) {
+            let known = plan(was)
+            note.want = TableWant(day: note.want.day ?? known.day, minutes: note.want.minutes, party: note.want.party > 0 ? note.want.party : known.party)
+        }
         if f.place.isEmpty {
             // "Book it": the one thing on screen, or which of them.
-            if f.dishes.isEmpty, f.cuisines.isEmpty, f.where.isEmpty, f.vibes.isEmpty, f.kind == "any", let was = onScreen {
+            if meansThose(f) || f.dishes.isEmpty && f.cuisines.isEmpty && f.where.isEmpty && f.vibes.isEmpty && f.kind == "any", let was = onScreen {
                 if let v = was.visit, was.choices.isEmpty { return await start(v.place, note) }
                 let there = was.picks.filter(\.onMaps).map(\.place)
                 if there.count == 1 { return await start(there[0], note) }
@@ -90,6 +95,14 @@ extension AskTalk {
         }
         if there.count == 1 { return await start(there[0], note) }
         return which(there.map { ($0, $0.subtitle) }, note)
+    }
+
+    /// The one night the places on screen are for, if there is one, and how many are going.
+    private func plan(_ f: AskFilters) -> TableWant {
+        let today = TripDay(.now, .current)
+        var day = f.to.isEmpty || f.to == f.from ? TableWant.day(f.from) : nil
+        if day == nil, f.from.isEmpty, today.m == 12, f.occasion == AskGuess.newYear { day = TableWant.day(String(today.description.prefix(4)) + "-12-31") }
+        return TableWant(day: day.flatMap { $0 >= today ? $0 : nil }, minutes: nil, party: f.party)
     }
 
     /// What they said now, without what the table on screen already knew.

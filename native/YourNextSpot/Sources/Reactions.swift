@@ -278,7 +278,9 @@ struct VisitConversation: View {
     private var people: [Friend] { reactions.chiliPeople[visitId] ?? [] }
 
     var body: some View {
-        Group {
+        // A stack, not a Group: with nothing in it yet a Group isn't there at all, so its task never ran and the comments on
+        // your own visits were never asked for.
+        VStack(alignment: .leading, spacing: 0) {
             if !own || !list.isEmpty || social.chilis > 0 {
                 VStack(alignment: .leading, spacing: 12) {
                     chiliLine

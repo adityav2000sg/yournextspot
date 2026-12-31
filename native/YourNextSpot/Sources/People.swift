@@ -9,6 +9,10 @@ struct WhoWasThereSheet: View {
     @Binding var selected: [String]
     /// The Chili friends picked, by id, so they can be tagged. Names typed or from Contacts stay names.
     var friendIds: Binding<[String]>? = nil
+    /// Makes a link to this visit for anyone here who isn't a friend yet. Nil: no links from here (a visit that's just yours).
+    var invite: GuestInvite? = nil
+    /// Already on the shared visit, so there's nobody to invite.
+    var onVisit: (String) -> Bool = { _ in false }
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -115,6 +119,9 @@ struct WhoWasThereSheet: View {
         Self.remembered = picked
     }
 
+    /// Picked, but not a friend: the ones a link is for.
+    private var strangers: [String] { store.guestNames(selected, tagged: friendIds?.wrappedValue ?? []).filter { !onVisit($0) } }
+
     private var typed: String? {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return nil }
@@ -148,6 +155,13 @@ struct WhoWasThereSheet: View {
                         .padding(.vertical, 4)
                         .listRowBackground(Theme.card)
                     }
+                }
+                if let invite, !strangers.isEmpty {
+                    Section {
+                        ForEach(strangers, id: \.self) { n in
+                            GuestSendRow(name: n, invite: invite).listRowBackground(Theme.card)
+                        }
+                    } header: { Text("Not in your friends yet").kicker().textCase(nil) } footer: { Text("The link adds them to this visit.") }
                 }
                 if let typed {
                     Section {
@@ -278,6 +292,43 @@ struct WhoWasThereSheet: View {
             }
             return out.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }.map { ($0, out[$0]!) }
         }.value
+    }
+}
+
+/// Somebody who isn't in your friends yet, with their link one tap away.
+private struct GuestSendRow: View {
+    let name: String
+    let invite: GuestInvite
+    @State private var busy = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Avatar(friend: Friend(id: "contact-" + name, name: name), size: 36).accessibilityHidden(true)
+            Text(name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).frame(maxWidth: .infinity, alignment: .leading)
+            Button { send() } label: {
+                HStack(spacing: 8) {
+                    if busy { ProgressView().controlSize(.small) } else { Image(systemName: "paperplane.fill") }
+                    Text("Send link")
+                }
+            }
+            .buttonStyle(CreamButtonStyle(height: 44))
+            .lineLimit(1).fixedSize()
+            .disabled(busy)
+            .accessibilityLabel("Send \(name) a link")
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func send() {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let r = await OutingStore.shared.guestLink(visitID: invite.visitID, name: name, place: invite.place)
+            busy = false
+            if let e = r.error { Store.shared.fail(e); return }
+            invite.onMade(name)
+            RichShare.present(image: nil, url: r.url, text: r.text ?? "", title: String(localized: "Add your rating on Chili"))
+        }
     }
 }
 

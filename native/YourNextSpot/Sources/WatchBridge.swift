@@ -107,7 +107,7 @@ final class WatchBridge: NSObject {
 
     /// The visit a verdict makes: just the place, the day and the verdict, like a verdict from a notification.
     private func visit(_ meal: Meal, key: String, rating: Rating) -> Visit {
-        Visit(id: key, place: meal.place, visitDate: meal.date, moment: meal.place.experience.moment(at: meal.date),
+        Visit(id: key, place: meal.place, visitDate: meal.date, moment: meal.bookings.first?.moment ?? meal.place.experience.moment(at: meal.date),
               rating: rating, rank: nil, vibes: [], answers: [:], note: "", with: [])
     }
 

@@ -4,7 +4,7 @@
 import http from "node:http";
 const port = Number(process.argv[2] ?? 8098), server = new URL(process.argv[3] ?? "http://localhost:8099");
 const none = { intent: "memory", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0,
-  vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none", time: "", booking: "none" };
+  vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none", time: "", booking: "none", occasion: "", say: "" };
 /** How many questions each account has had read, so a test can see that a no sends nothing. */
 const read = {}, receipts = {};
 const year = new Date().getFullYear();
@@ -30,6 +30,15 @@ const answers = {
   "move my table at odette to 9": { intent: "book", booking: "change", place: "Odette", time: "21:00" },
   "cancel my table at odette": { intent: "book", booking: "cancel", place: "Odette" },
   "odette": { place: "Odette" },
+  // The conversation somebody really had on 31 December 2026.
+  "hi": { intent: "chat", say: "Hello. What do you feel like tonight?" },
+  "thanks": { intent: "chat", say: "Any time." },
+  "i need a place to go for new years dinner": { intent: "places", occasion: "New Year's Eve dinner", where: "Singapore" },
+  "with my wife": { keep: true, party: 2 },
+  "somewhere new": { keep: true, isNew: true },
+  "something else": { keep: true },
+  "how many cafés this year?": { intent: "count", kind: "cafe", measure: "places", from: `${year}-01-01`, to: `${year}-12-31` },
+  "where have i been in singapore?": { where: "Singapore" },
 };
 http.createServer((req, res) => {
   const parts = [];
@@ -41,7 +50,7 @@ http.createServer((req, res) => {
       read[who] = (read[who] ?? 0) + 1;
       let q = {}; try { q = JSON.parse(body.toString()); } catch {}
       const { keep, ...said } = answers[String(q.question ?? "").toLowerCase()] ?? {};
-      const known = Object.keys(said).length > 0;
+      const known = keep || Object.keys(said).length > 0;
       // Null is the server's own way of saying it can't tell; the phone then reads the words itself.
       const answer = JSON.stringify({ filters: known ? { ...(keep && q.previous ? q.previous : none), ...said } : null });
       // About as long as the real reading takes, so the looking line is there to be seen.

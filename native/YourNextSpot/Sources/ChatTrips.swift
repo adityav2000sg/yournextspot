@@ -357,7 +357,8 @@ struct TripAddedByFriends: View {
     @State private var added: [ChatTrip.Added] = []
 
     var body: some View {
-        Group {
+        // A stack, not a Group: an empty Group isn't there, so its task never ran and what friends added never came.
+        VStack(alignment: .leading, spacing: 0) {
             if !added.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Added by friends").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader).padding(.bottom, 8)

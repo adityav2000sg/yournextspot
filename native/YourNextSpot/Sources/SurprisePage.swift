@@ -53,7 +53,7 @@ struct SurprisePage: View {
                 VStack(spacing: 0) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            picture(hero, top: top)
+                            picture(hero, top: max(20, top))   // the clock's room, also while it's away
                             VStack(alignment: .leading, spacing: 0) { rows }
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
                             if !street || footer > 0 { whereabouts(map).modifier(Rise(up: up, place: 2)).padding(.top, 16).padding(.bottom, 24) } else { Color.clear.frame(height: 24) }

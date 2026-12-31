@@ -7,6 +7,8 @@ import EventKitUI
 
 struct ChatView: View {
     let friend: Friend
+    /// A place's card to open at, instead of the newest.
+    var at: String?
     @EnvironmentObject var store: Store
     /// The room between the bar and the box, so a chat with one thing in it fills the page.
     @State private var tall: CGFloat = 0
@@ -52,6 +54,7 @@ struct ChatView: View {
     @State private var going = false
     @State private var edges = Edges()
     @State private var opened = Date.now
+    @State private var openedAt = false
     @State private var sentToEnd = Date.distantPast
     private static let bottom = "chat.bottom"
     @FocusState private var typing: Bool
@@ -88,6 +91,7 @@ struct ChatView: View {
             .onDisappear { if chats.onScreen == friend.id { chats.onScreen = nil } }
             .task(id: phase) { await watch() }
             .task { await bills() }
+            .task { if let at, !openedAt { openedAt = true; await open(at: at) } }
             .modifier(GoesWithTheAccount())
             .onChange(of: waiting.count) { _, _ in toEnd() }
             .onChange(of: room?.messages.last?.id) { old, _ in
@@ -156,6 +160,22 @@ struct ChatView: View {
             try? await Task.sleep(for: .milliseconds(600))
             going = false
         }
+    }
+    /// Opened for one place: its card, wherever it is in the chat. Not there any more: the newest, as always.
+    private func open(at card: String) async {
+        going = true; following = false
+        // The chat itself may still be on its way.
+        for _ in 0..<40 where room == nil { try? await Task.sleep(for: .milliseconds(250)) }
+        func here() -> Bool { entries.contains { $0.id == "card-" + card } }
+        for _ in 0..<40 where !here() { guard await chats.older(friend.id) else { break } }
+        guard here() else { going = false; toEnd(gliding: false); return }
+        for wait in [150, 450] {
+            try? await Task.sleep(for: .milliseconds(wait))
+            guard going else { return }
+            jump = "card-" + card
+        }
+        try? await Task.sleep(for: .milliseconds(600))
+        going = false
     }
     /// Where a message is on the page: a place's own line, or its card when that's where it shows.
     private func spot(_ id: String) -> String {
@@ -406,7 +426,12 @@ struct ChatView: View {
         return out
     }
 
-    private func note(_ m: ChatMessage, _ at: String) -> String { m.what.map { Chats.happened($0, mine: m.mine, who: name(m.by), at: at) } ?? "" }
+    private func note(_ m: ChatMessage, _ at: String) -> String { m.what.map { Chats.happened($0, mine: m.mine, who: name(m.by), at: at, coming: coming(m)) } ?? "" }
+    /// A yes to a day that stood already. A day picked after it has its line further down.
+    private func coming(_ m: ChatMessage) -> Bool {
+        guard m.what == .want, let c = m.cardId, room?.cards[c]?.day != nil else { return false }
+        return room?.messages.contains { $0.what == .day && $0.cardId == c && $0.createdAt > m.createdAt } == false
+    }
 
     /// Nights that have been and gone, still waiting for your verdict.
     private var asks: [ChatCard] {
@@ -834,7 +859,9 @@ struct ChatPlaceCard: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(ChatDay.words(day, card.time, kind: card.place.experience)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                if isCrew { faces(going) }
+                if isCrew { faces(going) } else if iWant, others.isEmpty {
+                    Text("\(FirstName.of(friend.name)) hasn't answered yet").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                }
                 // Also between two: the day can be picked before you've said yes here, and only a yes puts it on your Trips.
                 if !iWant { EmberButton(title: String(localized: "I'll come")) { Task { await Chats.shared.want(card, true, with: friend) } } }
                 pair {

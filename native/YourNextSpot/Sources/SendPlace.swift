@@ -83,12 +83,14 @@ struct PlanRow: View {
     @State private var choosing = false
     @State private var chosen: Friend?
     @State private var chat: Friend?
+    /// The plan's own card, when there is one.
+    @State private var card: String?
 
     var body: some View {
         if Chats.isOn, !chats.partners.isEmpty {
             let plan = chats.planned(place)
             Button {
-                if let plan { chat = plan.chat } else { choosing = true }
+                if let plan { card = plan.card.id; chat = plan.chat } else { choosing = true }
             } label: {
                 if let plan {
                     PlainRowLabel(title: String(localized: "Your plan with \(plan.chat.short)"), subtitle: plan.card.day.map { ChatDay.words($0, plan.card.time, kind: place.experience) })
@@ -98,10 +100,10 @@ struct PlanRow: View {
             }
             .buttonStyle(.row).accessibilityIdentifier("place.plan")
             // The chat opens once the question is out of the way.
-            .sheet(isPresented: $choosing, onDismiss: { if let f = chosen { chosen = nil; chats.offer(place, to: f); chat = f } }) {
+            .sheet(isPresented: $choosing, onDismiss: { if let f = chosen { chosen = nil; card = nil; chats.offer(place, to: f); chat = f } }) {
                 PlanWithSheet(place: place) { chosen = $0; choosing = false }
             }
-            .navigationDestination(item: $chat) { ChatView(friend: $0) }
+            .navigationDestination(item: $chat) { ChatView(friend: $0, at: card) }
         }
     }
 }

@@ -3,7 +3,7 @@ import SwiftUI
 #if !APPCLIP
 // MARK: - What's agreed already: a table booked in Chili, or a day picked with a friend in a chat
 
-/// Trips, its month and a trip's own page all show these, the same way. A table opens its place, a plan opens the chat it's in.
+/// Trips, its month and a trip's own page all show these, the same way. A table opens its place, a plan opens its chat, at its own card.
 struct Ahead: Identifiable, Equatable {
     enum What: Equatable { case table(BookedTable), plan(ChatPlan, Friend) }
     let what: What
@@ -13,9 +13,11 @@ struct Ahead: Identifiable, Equatable {
 
     var id: String { switch what { case .table(let t): "t-" + t.id.uuidString; case .plan(let p, _): "p-" + p.id } }
     var place: Place { switch what { case .table(let t): t.place; case .plan(let p, _): p.card.place } }
-    var route: Route { switch what { case .table(let t): .place(t.place); case .plan(_, let f): .chat(f) } }
+    var route: Route { switch what { case .table(let t): .place(t.place); case .plan(let p, let f): .plan(f, p.card.id) } }
     /// Whose it is, above its name.
-    var label: String { switch what { case .table: String(localized: "Your table"); case .plan(_, let f): String(localized: "Your plan with \(f.short)") } }
+    var label: String { switch what { case .table: String(localized: "Your table"); case .plan(_, let f): waiting ? String(localized: "Your plan with \(f.short), no answer yet") : String(localized: "Your plan with \(f.short)") } }
+    /// The friend hasn't said yes to it.
+    private var waiting: Bool { if case .plan(let p, let f) = what { f.crewId == nil && !p.card.wants.contains(f.id) } else { false } }
     /// "Friday 8 January, 20:00", or the day alone.
     @MainActor var when: String { minutes.map { "\(TableTalk.day(day)), \(TableTalk.clock($0))" } ?? TableTalk.day(day) }
     /// The moment, by the clock on the wall there. With no time picked, when people usually go to a place like that.

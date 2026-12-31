@@ -2,7 +2,6 @@ package com.adityavaidya.chili.kit.art
 
 import android.graphics.BitmapFactory
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -23,16 +22,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.adityavaidya.chili.core.Experience
@@ -48,6 +49,7 @@ import com.adityavaidya.chili.kit.map.MapKitToken
 import com.adityavaidya.chili.kit.map.MapRegion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -68,31 +70,38 @@ val Experience.lightText: Color get() = Color(0xFF000000 or when (this) { Experi
 /** We know where it is, so its street can be shown. */
 val Place.hasStreet: Boolean get() = (lat != 0.0 || lng != 0.0) && lat in -90.0..90.0 && lng in -180.0..180.0
 
-/** The kind's light. [words] is where the words are, in this picture's own space (0 to 1 of width and height). */
+/**
+ * The kind's light. [words] is where the words are, in this picture's own space (0 to 1 of width and height).
+ * Painted small by the processor and stretched: drawn straight on the screen, this gradient hangs some graphics drivers.
+ */
 @Composable
 fun KindLight(kind: Experience, modifier: Modifier = Modifier, words: Rect? = null) {
     val l = kind.light
-    Canvas(modifier.fillMaxSize()) {
-        val w = size.width; val h = size.height
-        if (w <= 0 || h <= 0) return@Canvas
-        // An ellipse 1.2 wide by 1 high, from just above the top right corner.
-        val cx = w * 0.9f; val cy = -h * 0.1f; val rx = w * 1.2f; val ry = h
-        var pull = 1f
-        if (words != null && !words.isEmpty) {
-            val wr = Rect(words.left * w, words.top * h, words.right * w, words.bottom * h)
-            val dx = max(0f, max(wr.left - cx, cx - wr.right)) / rx
-            val dy = max(0f, wr.top - cy) / ry
-            pull = minOf(1f, sqrt(dx * dx + dy * dy) / 0.66f)
+    Box(modifier.fillMaxSize().drawWithCache {
+        val light = if (size.width <= 0 || size.height <= 0) null else lightBitmap(l, size.width, size.height, words)
+        onDrawBehind {
+            if (light != null) drawImage(light, dstSize = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt()), filterQuality = FilterQuality.Medium)
         }
-        translate(cx, cy) {
-            scale(rx / ry, 1f, pivot = Offset.Zero) {
-                drawRect(
-                    Brush.radialGradient(0f to l[0], 0.32f * pull to l[1], 0.6f * pull to l[2], 1f to l[3], center = Offset.Zero, radius = ry),
-                    topLeft = Offset(-cx * ry / rx, -cy), size = androidx.compose.ui.geometry.Size(w * ry / rx, h),
-                )
-            }
-        }
+    })
+}
+
+private fun lightBitmap(l: List<Color>, w: Float, h: Float, words: Rect?): ImageBitmap {
+    // An ellipse 1.2 wide by 1 high, from just above the top right corner.
+    val cx = w * 0.9f; val cy = -h * 0.1f; val rx = w * 1.2f; val ry = h
+    var pull = 1f
+    if (words != null && !words.isEmpty) {
+        val wr = Rect(words.left * w, words.top * h, words.right * w, words.bottom * h)
+        val dx = max(0f, max(wr.left - cx, cx - wr.right)) / rx
+        val dy = max(0f, wr.top - cy) / ry
+        pull = minOf(1f, sqrt(dx * dx + dy * dy) / 0.66f)
     }
+    val k = minOf(1f, 360f / max(w, h))
+    val bw = ceil(w * k).toInt().coerceAtLeast(1); val bh = ceil(h * k).toInt().coerceAtLeast(1)
+    val shader = android.graphics.RadialGradient(0f, 0f, 1f, IntArray(4) { l[it].toArgb() }, floatArrayOf(0f, 0.32f * pull, 0.6f * pull, 1f), android.graphics.Shader.TileMode.CLAMP)
+    shader.setLocalMatrix(android.graphics.Matrix().apply { setScale(rx * bw / w, ry * bh / h); postTranslate(cx * bw / w, cy * bh / h) })
+    val out = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
+    android.graphics.Canvas(out).drawPaint(android.graphics.Paint(android.graphics.Paint.DITHER_FLAG).apply { this.shader = shader })
+    return out.asImageBitmap()
 }
 
 /** A square with no photo: the pin that marks it on every map. */

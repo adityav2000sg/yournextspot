@@ -1,5 +1,6 @@
 package com.adityavaidya.chili.app.place
 
+import kotlinx.coroutines.launch
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -124,6 +125,10 @@ object SpotsSetup {
         com.adityavaidya.chili.app.home.HomeDoors.surprise = { com.adityavaidya.chili.app.surprise.SurpriseDoors.open { com.adityavaidya.chili.app.home.HomeDoors.search(null) } }
         com.adityavaidya.chili.app.home.HomeDoors.recommend = { com.adityavaidya.chili.app.explore.ExploreDoors.open() }
         com.adityavaidya.chili.app.search.SearchDoors.surprise = { com.adityavaidya.chili.app.surprise.SurpriseDoors.open(null) }
+        // Showdown: Home's round button, Friends' card and its "Got a code?".
+        com.adityavaidya.chili.app.home.HomeDoors.showdown = { com.adityavaidya.chili.app.showdown.ShowdownDoors.open() }
+        com.adityavaidya.chili.kit.nav.Slots.showdownEntry = { onCode -> com.adityavaidya.chili.app.showdown.ShowdownEntryCard(onCode) }
+        com.adityavaidya.chili.kit.nav.Slots.showdownJoin = { com.adityavaidya.chili.app.showdown.ShowdownDoors.open(it) }
         // Test builds' pictures: `--es open logform|lognew|visitpage|moment`.
         if (com.adityavaidya.chili.core.AppConfig.demo) com.adityavaidya.chili.app.friends.DemoOpen.more.apply {
             val v = { com.adityavaidya.chili.core.Store.visits.firstOrNull { it.photoFiles.isEmpty() } ?: com.adityavaidya.chili.core.Store.visits.firstOrNull() }
@@ -132,6 +137,13 @@ object SpotsSetup {
             put("visitpage") { v()?.let { com.adityavaidya.chili.app.log.VisitDoors.open(it) } }
             put("explore") { com.adityavaidya.chili.app.explore.ExploreDoors.open() }
             put("surprise") { com.adityavaidya.chili.app.surprise.SurpriseDoors.open(null) }
+            // `--es open showdown-lobby|showdown-swipe|showdown-finals|showdown-done` (plus `showdown-away`: Mei is in Dubai).
+            for (stage in listOf("lobby", "swipe", "finals", "done", "away")) put("showdown-$stage") {
+                val g = com.adityavaidya.chili.app.showdown.Showdown
+                g.demoStage = if (stage == "away") "lobby" else stage; g.demoAway = stage == "away"
+                g.open(); kotlinx.coroutines.MainScope().launch { g.create() }
+            }
+            put("showdown") { com.adityavaidya.chili.app.showdown.Showdown.open() }
             put("moment") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it, moment = true)) } }
         }
         com.adityavaidya.chili.app.map.MapHere.coordinate = { ask -> com.adityavaidya.chili.core.Here.coordinate(ask) }

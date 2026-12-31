@@ -147,6 +147,8 @@ class MainActivity : ComponentActivity() {
     private fun readInvite(i: Intent?) {
         val uri = i?.data ?: return
         if (uri.path?.startsWith("/invite/") == true) pendingInvite = uri.toString()
+        // A Showdown link (https://<server>/showdown/K7MXQ4): straight into that game.
+        if (uri.path?.startsWith("/showdown/") == true) uri.lastPathSegment?.takeIf { it.isNotBlank() }?.let { com.adityavaidya.chili.app.showdown.ShowdownDoors.open(it) }
     }
 }
 

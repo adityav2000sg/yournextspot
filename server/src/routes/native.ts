@@ -491,7 +491,8 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
   if (data.account) {
     const cur = await prisma.user.findUnique({ where: { id: me(req).userId }, select: { account: true } });
     if (cur?.account !== data.account) {
-      if (!accountTries.take(me(req).userId)) return res.status(429).json(TOO_MANY);
+      // Closing an account always works, however often it was opened today. Only going public counts.
+      if (data.account === "public" && !accountTries.take(me(req).userId)) return res.status(429).json(TOO_MANY);
       // Whoever may see your visits sees the photos on them and your lists of people, as on Instagram.
       data.publicProfile = true;
       data.sharePhotos = true;

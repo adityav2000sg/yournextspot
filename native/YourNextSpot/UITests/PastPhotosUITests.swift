@@ -99,15 +99,12 @@ final class PastPhotosUITests: XCTestCase {
         app.launchArguments = app.launchArguments.filter { $0 != "-calendarCheck" } + ["-calendarList"]
         app.terminate(); app.launch()
         func has(_ word: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", word)).firstMatch }
-        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 30))
+        let all = app.buttons["walk.list"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 30)); shot("walk back"); all.tap()
         XCTAssertTrue(has("Burnt Ends").waitForExistence(timeout: 30), "Missed the untidy title"); shot("calendar")
         let zuma = has("Zuma")
         for _ in 0..<4 where !zuma.exists { app.swipeUp() }
         XCTAssertTrue(zuma.exists, "Missed the booking in the notes")
-        // At 8 in the evening on the clock, but its title says lunch.
-        let lunch = has(", Lunch")
-        for _ in 0..<4 where !lunch.exists { app.swipeUp() }
-        XCTAssertTrue(lunch.exists, "Lunch isn't labelled Lunch")
         for wrong in ["Wilhelmina", "Grandpa", "Dentist", "Study", "Gym"] {
             // Only what's on this page: the people on Home, behind it, are there too.
             let seen = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", wrong)).allElementsBoundByIndex

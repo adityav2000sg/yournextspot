@@ -453,7 +453,7 @@ struct SetupPage: View {
             switch which {
             case .lists: ImportHistoryView()
             case .phone: PhoneVerifyView()
-            case .calendar: CalendarInboxView()
+            case .calendar: WalkBackView()
             }
         }
     }

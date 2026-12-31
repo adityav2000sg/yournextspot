@@ -76,6 +76,39 @@ final class CalendarWatch: ObservableObject {
     /// Progress through the chosen range: events checked of all the candidate events in it.
     @Published private(set) var checked = 0
     @Published private(set) var total = 0
+    /// Every entry in the range that has been, newest first, and how many of those have been read back through.
+    @Published private(set) var entries = 0
+    @Published private(set) var entriesRead = 0
+    /// The day it has read back to. Nil when it isn't reading.
+    @Published private(set) var reading: Date?
+    /// The newest find of this run, to show as it comes.
+    @Published private(set) var found: Booking?
+    private var pastDays: [Date] = []
+    private func read(to day: Date?) {
+        reading = day
+        guard let day else { entriesRead = entries; return }
+        // Newest first: how many are at or after this one.
+        var lo = 0, hi = pastDays.count
+        while lo < hi { let mid = (lo + hi) / 2; if pastDays[mid] >= day { lo = mid + 1 } else { hi = mid } }
+        entriesRead = max(entriesRead, lo)
+    }
+    #if DEBUG
+    /// Screenshots: -demo -scanDemo reads a made-up year back, one find now and then.
+    func demoScan(_ finds: [Booking]) {
+        let cal = Calendar.current
+        scanning = true; entries = 936; entriesRead = 0; unlogged = []; searchesLeft = 240
+        Task { @MainActor in
+            for d in 0..<365 {
+                guard let day = cal.date(byAdding: .day, value: -d, to: .now) else { break }
+                reading = day; entriesRead = d * 936 / 365; searchesLeft = 240 - d * 240 / 365
+                if let f = finds.first(where: { cal.isDate($0.date, inSameDayAs: day) }) { found = f; unlogged = (unlogged + [f]).sorted { $0.date > $1.date } }
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+            entriesRead = entries; reading = nil; searchesLeft = 0; scanning = false
+        }
+    }
+    #endif
+
     /// Apple Maps searches still to do (each distinct place text once).
     @Published private(set) var searchesLeft = 0
 
@@ -179,6 +212,8 @@ final class CalendarWatch: ObservableObject {
     private func candidates() async -> (all: [Candidate], ruledOut: Set<String>) {
         let ek = events, months = FreeRules.monthsBack(monthsBack)
         let all = await Task.detached(priority: .utility) { CalendarWatch.fetch(ek, monthsBack: months) }.value
+        pastDays = all.map(\.startDate).filter { $0 < .now }.sorted(by: >)
+        entries = pastDays.count
         // A repeating event (a standing Friday lunch) is one event with many occurrences. Keep its latest past one
         // and its next upcoming one, each under its own id, so a new week's lunch shows up without flooding the list.
         var latestPast: [String: EKEvent] = [:], nextUp: [String: EKEvent] = [:], single: [String: EKEvent] = [:]
@@ -278,7 +313,8 @@ final class CalendarWatch: ObservableObject {
         let me = UUID()
         runID = me
         scanning = true
-        defer { if runID == me { scanning = false } }
+        entriesRead = 0; found = nil
+        defer { if runID == me { scanning = false; reading = nil } }
 
         var seen = Set(UserDefaults.standard.stringArray(forKey: Self.seenKey) ?? [])
         let (all, ruledOut) = await candidates()
@@ -314,6 +350,7 @@ final class CalendarWatch: ObservableObject {
         var strikes = 0
         while !todo.isEmpty, !Task.isCancelled {
             let c = todo.removeFirst()
+            read(to: c.event.startDate)
             var found: Place?
             var retry = false
             for q in c.queries {
@@ -349,8 +386,10 @@ final class CalendarWatch: ObservableObject {
             checked += 1
             updateSearchesLeft(todo)
             if let place = found { handle(c, place, store: store, newPast: &newPast) }
-            if checked % 20 == 0 { persist(seen: seen); flush(&newPast) }
+            if !newPast.isEmpty { flush(&newPast) }
+            if checked % 20 == 0 { persist(seen: seen) }
         }
+        if todo.isEmpty { read(to: nil) }
         persist(seen: seen)
         flush(&newPast, notifyNow: true)
     }
@@ -366,7 +405,7 @@ final class CalendarWatch: ObservableObject {
             guard !known else { return }
             if Self.isLogged(b, in: store) { logged.insert(b, at: 0); save() }
             else if let k = b.sync, accountHidden.contains(k) { hidden.insert(b, at: 0); save() }   // hidden on another phone
-            else { newPast.append(b) }
+            else { newPast.append(b); if !quiet { found = b } }
         } else {
             TableTonight.plan(place, booking: c.id, event: e.eventIdentifier ?? "", start: e.startDate, end: e.endDate)
             guard !quiet else { return }

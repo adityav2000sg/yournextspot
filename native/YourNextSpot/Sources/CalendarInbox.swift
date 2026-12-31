@@ -1,165 +1,380 @@
 import SwiftUI
 import EventKit
 
-/// The bookings to log, a card each, grouped by month, newest first.
-struct CalendarInboxView: View {
+// MARK: - Walking back through your past
+//
+// What the calendar found, one question at a time: the month, the day in it, what the entry was called, and the place.
+// Were you there comes first, and how it was only after a yes. The same place on several days is one question with its days
+// side by side. Nothing already known is asked again, and a place you said yes to and put off comes straight to the verdict.
+
+/// A place the calendar found, with every day it was found on, newest first.
+struct PastFind: Identifiable, Hashable {
+    let place: Place
+    let bookings: [CalendarWatch.Booking]
+    var id: String { place.id }
+    var latest: CalendarWatch.Booking { bookings[0] }
+
+    @MainActor static func all(_ bookings: [CalendarWatch.Booking]) -> [PastFind] {
+        let been = bookings.filter { $0.date < .now && !CalendarWatch.isLogged($0, in: Store.shared) }
+        return Dictionary(grouping: been, by: \.place.id).values
+            .map { PastFind(place: $0[0].place, bookings: $0.sorted { $0.date > $1.date }) }
+            .sorted { $0.latest.date > $1.latest.date }
+    }
+}
+
+struct WalkBackView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var watch = CalendarWatch.shared
-    @State private var logging: CalendarWatch.Booking?
-    @State private var showAll = false
+    @ObservedObject private var answers = WaitingAnswers.shared
     @State private var access = EKEventStore.authorizationStatus(for: .event)
-    /// Asked and said no: "All caught up" would be wrong, there's nothing Chili can read.
+    /// The question on the page. It stays until it's answered, even when an older find arrives.
+    @State private var now: PastFind?
+    @State private var yes = false
+    /// Days of this place you say you weren't there.
+    @State private var off: Set<String> = []
+    @State private var picked: Rating?
+    /// Put off this time: they come back the next time this is opened.
+    @State private var later: Set<String> = []
+    @State private var last: Answer?
+    @State private var days = 0
+    @State private var list = false
+
+    private enum Answer { case hid([CalendarWatch.Booking]), rated([String], hid: [CalendarWatch.Booking]) }
     private var refused: Bool { !AppConfig.demo && access != .fullAccess && access != .notDetermined }
-
-    private struct Month: Identifiable { let id: Date; let title: String; let bookings: [CalendarWatch.Booking] }
-
-    private var months: [Month] {
-        let cal = Calendar.current
-        let groups = Dictionary(grouping: watch.unlogged) { cal.dateInterval(of: .month, for: $0.when)?.start ?? $0.when }
-        let thisYear = cal.component(.year, from: .now)
-        return groups.keys.sorted(by: >).map { start in
-            let title = cal.component(.year, from: start) == thisYear
-                ? start.formatted(.dateTime.month(.wide))
-                : start.formatted(.dateTime.month(.wide).year())
-            return Month(id: start, title: title, bookings: groups[start, default: []].sorted { $0.date > $1.date })
-        }
-    }
+    private var finds: [PastFind] { PastFind.all(watch.unlogged) }
+    private var left: [PastFind] { finds.filter { !later.contains($0.id) } }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12, pinnedViews: .sectionHeaders) {
-                    if watch.unlogged.isEmpty, refused {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("Your calendar could fill this in. Allow it in Settings.").font(Typo.body).foregroundStyle(Ember.ink2)
-                            EmberButton(title: String(localized: "Open Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
-                        }
-                        .padding(.top, 24)
-                    } else if watch.unlogged.isEmpty, AppConfig.demo || access == .fullAccess {
-                        VStack(spacing: 8) {
-                            Image(systemName: "checkmark.circle.fill").scaledFont(34, cap: 1.35).foregroundStyle(Theme.primaryText)
-                            Text(watch.scanning ? "Looking through your calendar…" : "All caught up").font(Typo.headline)
-                        }
-                        .frame(maxWidth: .infinity).padding(.top, 48)
+            GeometryReader { g in
+                ScrollView {
+                    Group {
+                        if let now { question(now, short: g.size.height < 700 || typeSize.isAccessibilitySize).id(now.id).transition(.opacity) } else { rest }
                     }
-                    ForEach(months) { m in
-                        Section {
-                            ForEach(m.bookings) { b in
-                                BookingCard(booking: b, log: { logging = b },
-                                            hide: { withAnimation(Weight.settle) { watch.hide(b) } })
-                                    .transition(.opacity)
-                            }
-                        } header: {
-                            HStack {
-                                Text(m.title).font(Typo.headline)
-                                Spacer()
-                                Text("\(m.bookings.count)").font(Typo.secondary).foregroundStyle(Ember.ink2)
-                            }
-                            .padding(.vertical, 8)
-                            .background(Theme.ground)
-                        }
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 24)
+                    .readableColumn()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Theme.margin)
-                .padding(.bottom, 32)
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .background(Theme.ground.ignoresSafeArea())
-            .navigationTitle("From your calendar")
+            .safeAreaInset(edge: .bottom, spacing: 0) { if let now { dock(now) } }
+            .background(Theme.ground)
+            .navigationTitle(now == nil ? "" : String(localized: "\(left.count) to go"))
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { showAll = true } label: { Image(systemName: "magnifyingglass") }
-                        .accessibilityLabel("Search, logged and hidden bookings")
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if last != nil { Button { undo() } label: { Image(systemName: "arrow.uturn.backward") }.tint(Ember.ink).accessibilityLabel("Undo") }
+                    if refused == false { Button { list = true } label: { Image(systemName: "list.bullet") }.tint(Ember.ink).accessibilityLabel("See them all").accessibilityIdentifier("walk.list") }
                 }
             }
+            .navigationDestination(isPresented: $list) { PastFindsList(open: { f in list = false; show(f) }) }
             .appDestinations()
-            .task {
-                // Opened from Home before Chili was ever allowed to look: this is where it asks.
-                if access == .notDetermined, !AppConfig.demo { await watch.connect(store: store); access = EKEventStore.authorizationStatus(for: .event) }
-                await watch.scan(store: store)
-            }
-            // Back from checking a place: whatever you open next isn't that booking any more.
-            .onAppear { watch.checking = nil }
-            // Logged from the place page instead of Log it: move those bookings along too.
-            .onChange(of: store.visits.count) { _, _ in watch.sweep(store: store) }
-            .sheet(item: $logging) { b in
-                QuickLogView(place: b.place, date: b.when).environmentObject(store).onDisappear { watch.finished(b, store: store) }
-            }
-            .sheet(isPresented: $showAll) { CalendarFindsView() }
         }
         .plainPushes()
         .sessionErrors()
+        .presentationBackground(Theme.ground)
+        .task {
+            // Opened before Chili was ever allowed to look: this is where it asks.
+            if access == .notDetermined, !AppConfig.demo { await watch.connect(store: store); access = EKEventStore.authorizationStatus(for: .event) }
+            next()
+            await watch.scan(store: store)
+        }
+        .onAppear { watch.checking = nil }
+        // The first find while it's still reading, or this one answered from its own page.
+        .onChange(of: watch.unlogged) { _, _ in
+            if now == nil || (picked == nil && !finds.contains { $0.id == now?.id }) { next() }
+        }
+        .onChange(of: store.visits.count) { _, _ in watch.sweep(store: store) }
+    }
+
+    // MARK: The question
+
+    @ViewBuilder private func question(_ f: PastFind, short: Bool) -> some View {
+        if f.bookings.count > 1 { several(f) } else { one(f, short: short) }
+    }
+
+    private func one(_ f: PastFind, short: Bool) -> some View {
+        let b = f.latest
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(b.when.formatted(.dateTime.month(.wide).year())).typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            MonthPage(day: b.when, kind: f.place.experience, short: short)
+            if let t = b.title?.trimmingCharacters(in: .whitespaces), !t.isEmpty { Entry(title: t, booking: b) }
+            tile(f)
+            if yes { verdict(String(localized: "How was it?")) }
+        }
+    }
+
+    /// The entry as it sits in the calendar: a coloured edge, its name and its day.
+    private struct Entry: View {
+        let title: String
+        let booking: CalendarWatch.Booking
+        var body: some View {
+            HStack(spacing: 12) {
+                Capsule().fill(booking.place.experience.flat).frame(width: 4)
+                Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).frame(maxWidth: .infinity, alignment: .leading)
+                Text(booking.when.formatted(.dateTime.weekday(.abbreviated).day())).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(8).padding(.trailing, 8).frame(minHeight: 44)
+            .background(booking.place.experience.flat.opacity(0.13), in: Corner.shape(12))
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func tile(_ f: PastFind) -> some View {
+        ZoomLink(value: Route.place(f.place)) { SpotTile(place: f.place, line: f.place.kindLine) }
+            .buttonStyle(HeavyPressStyle(shrink: false))
+            // Logged from its own page instead: on this day, not today's.
+            .simultaneousGesture(TapGesture().onEnded { watch.checking = f.latest })
+            .accessibilityHint("Opens the spot's page, to check it's the right one")
+    }
+
+    private func several(_ f: PastFind) -> some View {
+        let on = f.bookings.filter { !off.contains($0.id) }.count
+        return VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(f.bookings.count) times at \(f.place.name)?").typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                Text("Tap a day you weren't there.").font(.system(.body)).foregroundStyle(Ember.ink2)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 2 : 3), spacing: 12) {
+                ForEach(f.bookings) { b in
+                    let there = !off.contains(b.id)
+                    Button { withAnimation(Weight.fade) { if there { off.insert(b.id) } else { off.remove(b.id) } } } label: {
+                        DayTile(day: b.when, kind: f.place.experience, big: true, on: there)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityAddTraits(there ? .isSelected : [])
+                    .accessibilityHint(b.title ?? "")
+                    .sensoryFeedback(.selection, trigger: there)
+                }
+            }
+            if on > 0 {
+                verdict(on == f.bookings.count ? String(localized: "Yes to all \(on). How was it?") : String(localized: "Yes to \(on). How was it?"))
+            }
+            tile(f)
+        }
+    }
+
+    private func verdict(_ title: String) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            EmberTitle(title: title)
+            VerdictButtons(picked: picked, lit: true) { rate($0) }
+        }
+        .padding(.top, 12)
+        .transition(.opacity)
+    }
+
+    // MARK: The buttons at the foot
+
+    private func dock(_ f: PastFind) -> some View {
+        Group {
+            if f.bookings.count > 1 {
+                if f.bookings.allSatisfy({ off.contains($0.id) }) {
+                    EmberButton(title: String(localized: "I wasn't there")) { no(f) }
+                } else {
+                    Button("Decide later") { putOff(f) }.buttonStyle(QuietButtonStyle(height: 52))
+                }
+            } else if yes {
+                Button("Rate it later") { putOff(f) }.buttonStyle(QuietButtonStyle(height: 52))
+            } else {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    Button { no(f) } label: { Label("Not there", systemImage: "xmark") }.buttonStyle(QuietButtonStyle(height: 52)).accessibilityIdentifier("walk.no")
+                    EmberButton(title: String(localized: "I was here"), icon: "checkmark") {
+                        answers.confirm(f.bookings.map(WaitingInbox.rateID))
+                        withAnimation(Weight.settle) { yes = true }
+                    }
+                    .accessibilityIdentifier("walk.yes")
+                }
+            }
+        }
+        .disabled(picked != nil)
+        .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 12)
+        .readableColumn()
+        .bottomGround()
+    }
+
+    // MARK: Nothing to ask
+
+    @ViewBuilder private var rest: some View {
+        if refused {
+            VStack(alignment: .leading, spacing: 24) {
+                Text("Your calendar could fill this in. Allow it in Settings.").typo(.title).foregroundStyle(Ember.ink)
+                EmberButton(title: String(localized: "Open Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+            }
+            .padding(.top, 24)
+        } else if watch.scanning, watch.searchesLeft > 0 {
+            CalendarReading()
+        } else {
+            VStack(alignment: .leading, spacing: 24) {
+                Text(days > 0 ? String(localized: "\(days) days back on your map.") : later.isEmpty ? String(localized: "All caught up") : String(localized: "The rest can wait."))
+                    .typo(.hero).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                EmberButton(title: String(localized: "Done")) { dismiss() }
+            }
+            .padding(.top, 48)
+        }
+    }
+
+    // MARK: Answers
+
+    private func show(_ f: PastFind) {
+        withAnimation(Weight.settle) {
+            now = f; off = []; picked = nil
+            yes = f.bookings.count == 1 && answers.confirmed.contains(WaitingInbox.rateID(f.latest))
+        }
+    }
+    private func next() {
+        if let f = left.first(where: { $0.id != now?.id || picked == nil }) ?? left.first { show(f) } else { withAnimation(Weight.settle) { now = nil; picked = nil } }
+    }
+    private func no(_ f: PastFind) {
+        last = .hid(f.bookings)
+        f.bookings.forEach(watch.hide)   // the change to `unlogged` brings the next one
+    }
+    private func putOff(_ f: PastFind) {
+        later.insert(f.id)
+        next()
+    }
+    /// One tap saves every day that's still on.
+    private func rate(_ r: Rating) {
+        guard picked == nil, let f = now else { return }
+        picked = r
+        Haptics.verdictSaved()
+        let gone = f.bookings.filter { off.contains($0.id) }, there = f.bookings.filter { !off.contains($0.id) }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(420))
+            // Oldest first, so the latest one is what the place's own page leads with.
+            let ids = there.reversed().map { b in Trips.quickRate(f.place, r, on: b.when, notify: false).id }
+            there.forEach { watch.finished($0, store: store) }
+            gone.forEach(watch.hide)
+            days += there.count
+            last = .rated(Array(ids), hid: gone)
+            picked = nil
+            next()
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "\(r.word), saved"))
+        }
+    }
+    private func undo() {
+        guard let l = last else { return }
+        last = nil
+        var back: String?
+        switch l {
+        case .hid(let b): b.forEach(watch.restore); back = b.first?.place.id
+        case .rated(let ids, let hid):
+            for id in ids { if let v = store.visits.first(where: { $0.id == id }) { back = v.place.id; store.deleteVisit(v) } }
+            hid.forEach(watch.restore)
+            days -= ids.count
+            watch.reconcile(store: store)
+        }
+        if let f = finds.first(where: { $0.id == back }) { show(f) }
     }
 }
 
-private struct BookingCard: View {
-    let booking: CalendarWatch.Booking
-    var log: () -> Void
-    var hide: () -> Void
+// MARK: - The calendar being read
 
-    private var when: String {
-        let d = booking.when
-        let sameYear = Calendar.current.isDate(d, equalTo: .now, toGranularity: .year)
-        let day = sameYear ? d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                           : d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
-        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
-        let h = c.hour ?? 0
-        // Midnight on the dot is an all-day event: no meal to name.
-        if h == 0 && (c.minute ?? 0) == 0 { return day }
-        // Lunch is lunch when the title says so; otherwise the same names as the visit will have.
-        let meal = loc(booking.moment)
-        return "\(day), \(meal)"
+/// Where it has got to: the month it's in, the year with the days it has read, the newest find, and how far there is to go.
+struct CalendarReading: View {
+    @ObservedObject private var watch = CalendarWatch.shared
+    var body: some View {
+        let day = watch.reading ?? .now
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(day.formatted(.dateTime.month(.wide).year())).typo(.large).foregroundStyle(Ember.ink).contentTransition(.numericText()).accessibilityAddTraits(.isHeader)
+                Text("Reading back through your calendar").font(.system(.body)).foregroundStyle(Ember.ink2)
+            }
+            YearPage(year: Calendar.current.component(.year, from: day), lit: watch.unlogged.map { LitDay(day: $0.when, kind: $0.place.experience) }, readTo: day)
+            VStack(alignment: .leading, spacing: 12) {
+                if let f = watch.found {
+                    HStack(spacing: 12) {
+                        DayLeaf(day: f.when)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(f.place.name).typo(.group).foregroundStyle(Ember.ink)
+                            Text("Found just now").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .id(f.id).transition(.opacity)
+                    .accessibilityElement(children: .combine)
+                }
+                ProgressView(value: Double(min(watch.entriesRead, watch.entries)), total: Double(max(watch.entries, 1))).tint(Ember.ember).scaleEffect(y: 2)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text("\(watch.entriesRead) of \(watch.entries) events").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).monospacedDigit()
+                    Spacer(minLength: 0)
+                    if watch.minutesLeft > 0 { Text("About \(watch.minutesLeft) min left").font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                }
+            }
+        }
+        .animation(Weight.fade, value: watch.found?.id)
+        .accessibilityIdentifier("past.reading")
+    }
+}
+
+// MARK: - All of them
+
+/// Every find still to answer, by year, with a no and a yes on each. A yes goes to its question for the verdict.
+struct PastFindsList: View {
+    let open: (PastFind) -> Void
+    @ObservedObject private var watch = CalendarWatch.shared
+    @ObservedObject private var store = Store.shared
+    @State private var rest = false
+    var body: some View {
+        let all = PastFind.all(watch.unlogged), cal = Calendar.current
+        let years = Dictionary(grouping: all) { cal.component(.year, from: $0.latest.when) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(all.isEmpty ? String(localized: "All caught up") : String(localized: "All \(all.count)")).typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                ForEach(years.keys.sorted(by: >), id: \.self) { y in
+                    EmberTitle(title: String(y)).padding(.top, 32).padding(.bottom, 4)
+                    ForEach(years[y] ?? []) { f in row(f).lineBelow(f.id != years[y]?.last?.id) }
+                }
+                Button { rest = true } label: { PlainRowLabel(title: String(localized: "Logged and hidden"), subtitle: String(localized: "Search them, or bring one back")) }
+                    .buttonStyle(.row).padding(.top, 32)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 48)
+            .readableColumn()
+            .animation(Weight.settle, value: all.map(\.id))
+        }
+        .background(Theme.ground)
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .groundBar()
+        .sheet(isPresented: $rest) { CalendarFindsView().environmentObject(store) }
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Tap the photo or name to check it's the right place before logging.
-            ZoomLink(value: Route.place(booking.place)) {
-                VStack(alignment: .leading, spacing: 0) {
-                    SpotHero(place: booking.place, size: CGSize(width: 720, height: 420))
-                        .frame(maxWidth: .infinity).frame(height: 180).clipped()
-                        .overlay(alignment: .topTrailing) { CheckPlaceTag().padding(12) }
+    private func row(_ f: PastFind) -> some View {
+        HStack(spacing: 12) {
+            Button { open(f) } label: {
+                HStack(spacing: 12) {
+                    DayLeaf(day: f.latest.when)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(f.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        if let s = under(f) { Text(s).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+                    }
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .words()
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            // Logging from that place page then uses this booking's date, not today's.
-            .simultaneousGesture(TapGesture().onEnded { CalendarWatch.shared.checking = booking })
-            .accessibilityHint("Opens the place page")
-            VStack(alignment: .leading, spacing: 4) {
-                Text(when).font(Typo.secondary).foregroundStyle(Ember.ink2)
-                if let t = booking.title?.trimmingCharacters(in: .whitespaces), !t.isEmpty, t.lowercased() != booking.place.name.lowercased() {
-                    Label(t, systemImage: "calendar").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                }
-                HStack(spacing: 12) {
-                    Button(action: log) {
-                        Text("Log it").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
-                            .frame(maxWidth: .infinity, minHeight: 44).emberFill(Capsule())
-                    }
-                    Button(action: hide) {
-                        Text("Not a visit").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.ink)
-                            .frame(maxWidth: .infinity, minHeight: 44).background(Theme.ink.opacity(0.08), in: Capsule())
-                    }
-                }
-                .buttonStyle(.pressable)
-                .padding(.top, 12)
+            .buttonStyle(HeavyPressStyle(shrink: false))
+            YesNoButton(yes: false, label: String(localized: "I wasn't there")) { withAnimation(Weight.settle) { f.bookings.forEach(watch.hide) } }
+            YesNoButton(yes: true, label: String(localized: "I was there")) {
+                if f.bookings.count == 1 { WaitingAnswers.shared.confirm(f.bookings.map(WaitingInbox.rateID)) }
+                open(f)
             }
-            .padding(16)
         }
-        .background(Ember.ink.opacity(0.045))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .padding(.vertical, 8)
     }
-}
-
-/// "Check" on a photo: tap through to the place page to see it's the right spot.
-struct CheckPlaceTag: View {
-    var body: some View {
-        Label("Check", systemImage: "magnifyingglass").scaledFont(13, .semibold)
-            .foregroundStyle(.white).padding(.horizontal, 12).frame(height: 28)
-            .background(.black.opacity(0.55), in: Capsule())
+    private func under(_ f: PastFind) -> String? {
+        if f.bookings.count > 1 {
+            let days = f.bookings.dropFirst().prefix(2).map { $0.when.formatted(.dateTime.month(.abbreviated).year()) }
+            return String(localized: "\(f.bookings.count) times, also \(days.joined(separator: ", "))")
+        }
+        let t = f.latest.title?.trimmingCharacters(in: .whitespaces) ?? ""
+        return t.isEmpty || t.lowercased() == f.place.name.lowercased() ? nil : t
     }
 }

@@ -42,7 +42,7 @@ struct HowChiliWorks: View {
             case .search: String(localized: "Every restaurant, café and bar, in every city. Search a name, a city or a dish.")
             case .rate: String(localized: "From Never again to Obsessed. Have a go, and Chili learns what you like.")
             case .logged: String(localized: "Who came, what you spent, your photos. Add as much or as little as you like.")
-            case .friends: String(localized: "Add them by name or username. Once they say yes, their places show up here.")
+            case .friends: String(localized: "Find them by name or username. Once you're connected, their places show up here.")
             case .board: String(localized: "New places by month, year or all time. It gets competitive.")
             case .ask: String(localized: "In your own words. It only names places somebody rates highly.")
             case .pick: String(localized: "Tap Recommend on Home for one good place near you, and who's behind it.")

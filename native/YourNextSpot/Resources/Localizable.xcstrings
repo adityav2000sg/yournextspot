@@ -139861,31 +139861,31 @@
         }
       }
     },
-    "Add them by name or username. Once they say yes, their places show up here.": {
+    "Find them by name or username. Once you're connected, their places show up here.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Añádelos por nombre o usuario. Cuando acepten, sus sitios aparecen aquí."
+            "value": "Búscalos por nombre o usuario. Cuando estéis conectados, sus sitios aparecen aquí."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adicione pelo nome ou nome de usuário. Quando aceitarem, os lugares deles aparecem aqui."
+            "value": "Procure pelo nome ou nome de usuário. Quando vocês se conectarem, os lugares deles aparecem aqui."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adiciona-os pelo nome ou nome de utilizador. Quando aceitarem, os sítios deles aparecem aqui."
+            "value": "Procura-os pelo nome ou nome de utilizador. Quando estiverem ligados, os sítios deles aparecem aqui."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dodaj ich po imieniu lub nazwie użytkownika. Gdy się zgodzą, ich miejsca pojawią się tutaj."
+            "value": "Znajdź ich po imieniu lub nazwie użytkownika. Gdy się połączycie, ich miejsca pojawią się tutaj."
           }
         }
       }

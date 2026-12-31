@@ -27,6 +27,8 @@ struct AskView: View {
     @FocusState private var writing: Bool
     @State private var text = ""
     @State private var typed = 0
+    /// Goes up with each message: a fresh box, one line tall. Emptied, the old one kept the height of what was in it.
+    @State private var sent = 0
     /// Friends picked from the bubbles for this question.
     @State private var named: [Friend] = []
     @State private var path = NavigationPath()
@@ -134,7 +136,7 @@ struct AskView: View {
                     Group { if naming && !resting { FriendBubbles(text: $text) { pick($0) }.padding(.vertical, 8) } else { followUps } }
                         .animation(Weight.fade, value: naming)
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { if resting { bottom = $0 } }
-                    field
+                    Group { if case .consent = talk.stage { AskConsentButtons { yes in Task { await talk.consent(yes) } } } else { field } }
                         // At rest the names float over the foot of the shape, which stays exactly as it was.
                         .overlay(alignment: .top) {
                             VStack(spacing: 0) { if naming && resting { FriendBubbles(text: $text) { pick($0) }.padding(.vertical, 8) } }
@@ -322,7 +324,7 @@ struct AskView: View {
         Group {
             switch talk.stage {
             case .resting: EmptyView()
-            case .consent: AskConsentWords { yes in Task { await talk.consent(yes) } }.modifier(Rise())
+            case .consent: AskConsentWords().modifier(Rise())
             case .looking(let steps): AskSteps(steps: steps).id(steps)
             case .answered(let r): Group { if locked { holding(r) } else { answer(r) } }.modifier(Rise()).id(talk.turn)
             }
@@ -523,7 +525,7 @@ struct AskView: View {
         // It grows with a long question, so all of it can be read, up to four lines.
         return HStack(alignment: .bottom, spacing: 8) {
             // Named here, before its hint: in very large text the hint answered to the name too.
-            TextField("", text: $text, axis: .vertical).accessibilityIdentifier("ask.field")
+            TextField("", text: $text, axis: .vertical).id(sent).accessibilityIdentifier("ask.field")
                 .hint("Ask Chili a question", empty: text.isEmpty, short: "Ask")
                 .scaledFont(17, .medium, cap: 1.6).foregroundStyle(Ember.ink).tint(Ember.ember)
                 .lineLimit(1...4).focused($writing).submitLabel(.send)
@@ -571,7 +573,7 @@ struct AskView: View {
         guard !q.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         // One whose name was typed away again isn't meant any more.
         let who = named.filter { FriendTyping.fold(q).contains(FriendTyping.fold($0.name)) }
-        writing = false; text = ""; landed = false; picture = nil; named = []
+        writing = false; text = ""; sent += 1; landed = false; picture = nil; named = []
         Task { await talk.ask(q, who) }
     }
 

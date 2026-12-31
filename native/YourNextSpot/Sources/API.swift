@@ -730,6 +730,7 @@ enum LocalData {
         #if !APPCLIP
         BuiltTrips.shared.reset(parkFor: id)
         Tables.shared.reset(parkFor: id); BookCount.shared.reset()
+        OutNow.reset()
         GuideStore.shared.reset(parkFor: id)
         #endif
         Pro.shared.forgetAccount()

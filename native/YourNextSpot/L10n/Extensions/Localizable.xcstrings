@@ -1761,35 +1761,6 @@
         }
       }
     },
-    "Out at": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Em"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Em"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "W"
-          }
-        }
-      }
-    },
     "Logged": {
       "extractionState": "manual",
       "localizations": {
@@ -2859,6 +2830,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Przyszedł tylko link, więc wpisz nazwę."
+          }
+        }
+      }
+    },
+    "Your table at %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu mesa a las %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua mesa às %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tua mesa às %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój stolik: %@"
           }
         }
       }

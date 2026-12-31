@@ -89,6 +89,7 @@ final class Tables: ObservableObject {
         if tried?.id == t.id { tried = nil }
         save()
         guard !AppConfig.demo else { return }
+        OutNow.tables()
         if !store.visited(t.place) { store.setHitList(t.place, on: true) }
         guard let json = try? JSONEncoder().encode(t.place) else { return }
         if Notify.enabled(.howWasIt) {
@@ -103,6 +104,7 @@ final class Tables: ObservableObject {
         all.removeAll { $0.id == id }
         if open?.table.id == id { open = nil }
         save()
+        OutNow.tables()
     }
     private func quiet(_ t: BookedTable) {
         TripNudge.cancel(placeID: t.place.id)

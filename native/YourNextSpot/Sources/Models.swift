@@ -1274,6 +1274,9 @@ final class Store: ObservableObject {
         if rankPosition != nil { enqueue(.putRankings) } else if let before { verdictMoved(visit.place, from: before) }
         Trips.shared.logged(visit.place)
         NudgeBook.logged(visit.place)
+        #if !APPCLIP
+        if old == nil { OutNow.saved(visit) }
+        #endif
         // Logged from anywhere (a place page, a notification): a calendar booking it matches is done too.
         CalendarWatch.shared.sweep(store: self)
         // Visits in the month this visit was in, which isn't always this month (logging last week's dinner on the 1st).

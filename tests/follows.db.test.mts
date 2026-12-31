@@ -11,11 +11,14 @@ async function world() {
   const { followsRouter } = await import("../server/src/routes/follows.ts");
   const { peopleRouter } = await import("../server/src/routes/people.ts");
   const { visitsSocialRouter } = await import("../server/src/routes/visitsSocial.ts");
+  const { pagesRouter } = await import("../server/src/routes/pages.ts");
+  const { publicApiRouter } = await import("../server/src/routes/publicPages.ts");
   const { signToken } = await import("../server/src/lib/auth.ts");
   const { default: express } = await import("express");
   const app = express();
   app.use(express.json());
-  for (const r of [nativeRouter, followsRouter, peopleRouter, visitsSocialRouter]) app.use("/native", r);
+  for (const r of [nativeRouter, followsRouter, peopleRouter, visitsSocialRouter, publicApiRouter]) app.use("/native", r);
+  app.use(pagesRouter);
   const server = app.listen(0);
   await new Promise((r) => server.once("listening", r));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/native`;
@@ -44,7 +47,7 @@ async function world() {
     await new Promise((r) => server.close(r));
     await prisma.user.deleteMany({ where: { email: { startsWith: tag } } });
   };
-  return { prisma, join, done };
+  return { prisma, join, done, web: async (path: string) => { const r = await fetch(base.replace(/\/native$/, "") + path); return { status: r.status, text: await r.text() }; } };
 }
 const ids = (l: Json[]) => l.map((p) => p.id);
 const each = (name: string, run: (w: Awaited<ReturnType<typeof world>>) => Promise<void>) =>
@@ -279,4 +282,33 @@ each("the pulse beats for a request, a yes and a new follower", async ({ join })
   await a.call("POST", `/followers/${b.id}/accept`); await changed("said yes");
   await b.follow(c); await changed("someone else's", false);
   await b.call("DELETE", `/follow/${a.id}`, undefined, 204).catch(() => {}); await changed("stopped following");
+});
+
+each("the best-spots page closes with a private account and with visits hidden, like one that was never there", async ({ prisma, join, web }) => {
+  const a = await join("Ana", "public");
+  await a.log("hidden-gem");
+  await a.call("PATCH", "/me", { publicList: true });
+  const code = (await prisma.user.findUniqueOrThrow({ where: { id: a.id } })).friendCode ?? (await prisma.user.update({ where: { id: a.id }, data: { inviteCode: `ZZ${Date.now().toString(36).toUpperCase()}` } })).inviteCode;
+  const open = await web(`/u/${code}`), never = await web("/u/NOBODYHERE");
+  assert.equal(open.status, 200); assert.match(open.text, /hidden-gem/);
+  assert.equal(never.status, 404);
+  await a.call("PATCH", "/me", { account: "private" });
+  assert.deepEqual(await web(`/u/${code}`), never, "private");
+  await a.call("PATCH", "/me", { account: "public" });
+  await a.call("PATCH", "/me", { shareVisits: false });
+  assert.deepEqual(await web(`/u/${code}`), never, "visits hidden");
+  await a.call("PATCH", "/me", { shareVisits: true });
+  assert.equal((await web(`/u/${code}`)).status, 200, "open again");
+});
+
+each("loved on Chili takes three people, and nobody private or hidden is one of them", async ({ join }) => {
+  const key = `loved-${Date.now()}`, people = [];
+  for (const [n, account] of [["Ana", "public"], ["Ben", undefined], ["Cara", "private"], ["Dev", "public"], ["Ema", "public"]] as const) { const p = await join(n, account); await p.log(key); people.push(p); }
+  const [ana, , , dev, ema] = people;
+  await dev.call("PATCH", "/me", { shareVisits: false });
+  const three = await ana.call("GET", `/places/loved?key=${key}`);
+  assert.deepEqual([three.loved, three.obsessed], [true, 3]);
+  await ema.call("PATCH", "/me", { account: "private" });
+  const two = await ana.call("GET", `/places/loved?key=${key}`);
+  assert.deepEqual([two.loved, two.obsessed, two.url], [false, 0, null], "two people is nobody's business");
 });

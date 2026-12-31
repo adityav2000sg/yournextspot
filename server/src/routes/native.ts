@@ -21,6 +21,7 @@ import { listSchema, rankingsSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
 import { canClean } from "../lib/cleanMedia.js";
 import { mask, unmask } from "../lib/mask.js";
+import { saveThree, threeBody, threeOf } from "../lib/three.js";
 import { acceptEveryone, asAccount, clearFollows, followerIds, followingIds, monthOf, type Closeness } from "../lib/follows.js";
 import { befriend, blockedIds, friendsOfFriend, mutedIds, seesThroughFriend, oneAtATime } from "../lib/social.js";
 import { notifyContactsJoined, watchContacts } from "../lib/contactsJoined.js";
@@ -158,6 +159,8 @@ function serializeMe(user: {
     // "public" or "private", the Instagram way (lib/follows.ts). Null: not chosen, so friends only, as before.
     account: asAccount(user.account),
     follows: env.follows,
+    // Setup ends with sending your three places to friends (lib/three.ts).
+    shareThree: env.shareThree,
     phoneVerified: Boolean((user as { phoneHash?: string | null }).phoneHash),
     homeCity: user.homeCity,
     avatarVersion: user.avatarAt ? user.avatarAt.getTime() : null,
@@ -1364,7 +1367,23 @@ const reportTries = slidingWindow(30, 24 * 3_600_000, "native.reportTries");  //
  */
 nativeRouter.get("/invite/:code", async (req, res) => {
   const inviter = await findInviter(cleanInviteCode(req.params.code), req.ip || "unknown");
-  res.set("Cache-Control", "no-store").json({ name: firstNameOf(inviter?.displayName) });
+  // Their three places, when the link carries them (lib/three.ts).
+  const three = inviter && req.query.t ? await threeOf(inviter.id, req.query.t) : null;
+  res.set("Cache-Control", "no-store").json({ name: firstNameOf(inviter?.displayName), ...(three ? { three } : {}) });
+});
+
+const threeTries = slidingWindow(60, 24 * 3_600_000, "native.threeTries");
+/** Your three places, ready to send: your own invite link, with them on it. */
+nativeRouter.put("/three", requireAuth, async (req, res) => {
+  const userId = me(req).userId, body = threeBody.safeParse(req.body);
+  if (!env.shareThree) return res.status(404).json({ error: "That's switched off for now." });
+  if (!body.success) return res.status(400).json({ error: "Those places didn't come through. Try again." });
+  if (!threeTries.take(userId)) return res.status(429).json(TOO_MANY);
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { friendCode: true, inviteCode: true } });
+  const code = u.friendCode ?? u.inviteCode;
+  if (!code) return res.status(409).json({ error: "Your invite isn't ready yet. Try again in a moment." });
+  const token = await saveThree(userId, body.data.places);
+  res.json({ url: `${env.publicWebBase}/invite/${code}?k=${inviteKey(userId)}&t=${token}` });
 });
 
 /**

@@ -39,7 +39,7 @@ enum Precinct {
     static func name(at c: CLLocationCoordinate2D, street: String?) -> String? {
         if inDubai(c) { return dubai(at: c) }
         if inNewYork(c) { return drawn(at: c, in: newYork, north: 40.5, east: -74.1, slack: 5) }
-        if (51.40...51.60).contains(c.latitude), (-0.33...0.03).contains(c.longitude) { return london(at: c) }
+        if inLondon(c) { return london(at: c) }
         guard inSingapore(c) else { return nil }
         if let s = street?.lowercased(), !s.isEmpty, let z = singapore.first(where: { $0.streets.contains { s.hasPrefix($0) } }) {
             return z.name
@@ -50,6 +50,12 @@ enum Precinct {
             .filter { $0.1 <= $0.0.radius }
             .min { $0.1 < $1.1 }?.0.name
     }
+
+    /// The city of a spot that has a name here.
+    static func city(at c: CLLocationCoordinate2D) -> String? {
+        inDubai(c) ? "Dubai" : inNewYork(c) ? "New York" : inSingapore(c) ? "Singapore" : inLondon(c) ? "London" : nil
+    }
+    private static func inLondon(_ c: CLLocationCoordinate2D) -> Bool { (51.40...51.60).contains(c.latitude) && (-0.33...0.03).contains(c.longitude) }
 
     /// India's districts come as a trail, smallest first: "Trade World, Kamla Mills Compound, Lower Parel" is Lower Parel.
     /// Melbourne's council wards ("Nicholls Ward", which is Fitzroy) are nobody's neighbourhood: empty.

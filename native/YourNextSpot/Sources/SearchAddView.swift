@@ -650,6 +650,8 @@ extension Place {
         let country = pm.isoCountryCode ?? ""
         let skip = Set([pm.locality, name].compactMap { $0?.lowercased() })
         if let t = town(pm) { return t }
+        // Under a council ward, Apple's city is the neighbourhood ("Fitzroy"). Its street would only hide that.
+        if let d = pm.subLocality, !d.isEmpty, Precinct.plain(d, country: country).isEmpty { return "" }
         let options: [String?] = [pm.subLocality] + (pm.areasOfInterest ?? []).map { Optional($0) } + [pm.thoroughfare, pm.subAdministrativeArea]
         for o in options {
             if let a = cleanArea(o, country: country, at: pm.location?.coordinate), !skip.contains(a.lowercased()) { return a }

@@ -104,7 +104,7 @@ enum AreaRepair {
         for p in store.places {
             if let precinct = Precinct.name(at: p.coordinate, street: nil), precinct != p.area {
                 store.setArea(precinct, forPlace: p.id)
-            } else if case let plain = Precinct.plain(p.area, country: p.country), !plain.isEmpty, plain != p.area {
+            } else if case let plain = Precinct.plain(p.area, country: p.country), plain != p.area {
                 store.setArea(plain, forPlace: p.id)
             }
         }

@@ -89,6 +89,7 @@ struct HowChiliWorks: View {
         .background(Ember.bandA.ignoresSafeArea())
         // The same night in both looks, like the film before it.
         .sameInBothModes()
+        .preferredColorScheme(.dark)   // and the clock and battery light, wherever it's opened from
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .sensoryFeedback(.selection, trigger: at)
         .accessibilityAction(.escape) { skip() }
@@ -188,7 +189,7 @@ struct HowChiliWorks: View {
             .clipShape(Corner.shape(Corner.hero))
             .overlay(Corner.shape(Corner.hero).strokeBorder(Ember.line, lineWidth: 1).allowsHitTesting(false))
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Theme.margin)
         // A picture of a screen: its own words stay a picture's size.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
@@ -275,7 +276,7 @@ private struct HowSearch: View {
         let world = max(0, size.height - list)
         ZStack(alignment: .bottom) {
             // Its foot goes under the search bar.
-            CityGlobe(t: FilmBeat.rest, landed: .zero, corner: .zero, top: 8, wordsTop: world + 90, day: false)
+            CityGlobe(t: FilmBeat.rest, landed: .zero, corner: .zero, top: 12 + (world + 90) * 0.05, wordsTop: world + 90, day: false)
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass").scaledFont(17, .medium, cap: 1.35)

@@ -926,7 +926,7 @@ struct ExploreView: View {
         .onAppear { withAnimation(Weight.fade) { shown = true } }
         .task { await m.start() }
         // Settled on one, with its vote: that's a pick. A better one landing a moment later in the same look isn't another.
-        .task(id: PickSeen(id: m.loading ? nil : top?.id, look: m.look, seen: seen == top?.id)) {
+        .task(id: pickSeen(top)) {
             // On a small iPhone the card starts below the screen.
             guard let top, !m.loading, top.vouched, seen == top.id else { return }
             try? await Task.sleep(for: .milliseconds(1200))
@@ -961,7 +961,7 @@ struct ExploreView: View {
         #endif
         .fullScreenCover(isPresented: $surprising) {
             SurpriseReveal(onOpen: { p in open(p) }, onSearch: { typing = true },
-                           among: m.narrowed ? { out in await m.pick(skipping: out) { shownSpots } } : nil)
+                           among: among)
         }
         .fullScreenCover(item: $opened) { p in
             ExploreFade(close: { plain { opened = nil } }) { done in
@@ -1321,6 +1321,12 @@ struct ExploreView: View {
     }
 
     private struct PickSeen: Equatable { let id: String?; let look: Int; let seen: Bool }
+    private func pickSeen(_ top: ExploreSpot?) -> PickSeen { PickSeen(id: m.loading ? nil : top?.id, look: m.look, seen: seen == top?.id) }
+    /// Pick for me, out of what was chosen here. Nil: nothing was, so from everywhere near you.
+    private var among: (@MainActor (Set<String>) async -> TotalSurprise.Outcome)? {
+        guard m.narrowed else { return nil }
+        return { @MainActor (out: Set<String>) async -> TotalSurprise.Outcome in await m.pick(skipping: out, from: { shownSpots }) }
+    }
 
     private func resultsPanel(list: [ExploreSpot], top: ExploreSpot?, locked: Bool, full: CGFloat, bottom: CGFloat) -> some View {
         let vouched = list.filter { $0.vouched && $0.id != top?.id }

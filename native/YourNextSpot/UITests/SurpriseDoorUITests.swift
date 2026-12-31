@@ -49,6 +49,9 @@ final class SurpriseDoorUITests: XCTestCase {
         open(["-surpriseHold", "8"])
         app.buttons["Surprise"].tap()
         XCTAssertTrue(seesDoor(for: 14), "The door never showed")
+        // The page is ready behind it, and not there for VoiceOver yet. Only counts if the door is still shut after looking.
+        let early = another.exists || app.buttons["surprise.go"].exists
+        if door(app.screenshot().image) { XCTAssertFalse(early, "VoiceOver can reach the page behind the shut door") }
         XCTAssertTrue(another.waitForExistence(timeout: 30), "It never opened")
         sleep(4); keep("page")
         XCTAssertFalse(door(app.screenshot().image), "The door is still there")

@@ -486,6 +486,8 @@ struct SurpriseReveal: View {
     /// The page is being made ready behind the shut door, and whether it is.
     @State private var behind = false
     @State private var ready = false
+    /// The shut door hides all of the page: it's clear until the door opens, so VoiceOver can't find it there either.
+    @State private var covered = false
     @State private var exitStart: Date?
     @State private var exitLength = DoorMoment.natural
     @State private var snapshot: UIImage?
@@ -510,7 +512,11 @@ struct SurpriseReveal: View {
                 SurprisePage(pick: pick, through: through, open: stage == .result, onReady: { ready = true },
                              onGo: { go(pick.place) }, onOpen: { open(pick.place) }, onAnother: { another(after: pick) })
                     .id(pick.place.id)
-                    .allowsHitTesting(stage == .result).accessibilityHidden(stage != .result)
+                    .opacity(covered && stage == .shut ? 0 : 1)
+                    .allowsHitTesting(stage == .result)
+                    // Its buttons and words go too: hiding the page alone left them in reach of VoiceOver behind the door.
+                    .accessibilityElement(children: stage == .result ? .contain : .ignore)
+                    .accessibilityHidden(stage != .result)
                     .transition(.asymmetric(insertion: behind ? .identity : .opacity, removal: .opacity))
             }
             // Tap anywhere during the reveal to skip to the spot. A layer of its own: on the whole page, VoiceOver took the X
@@ -607,6 +613,7 @@ struct SurpriseReveal: View {
         minimumDone = d == 0
         outcome = nil
         names = []
+        covered = false
         withAnimation(.easeOut(duration: 0.3)) { stage = .shut; door = d > 0 }
         if d > 0, !reduceMotion { haptics.waiting() }
         let skipping = skipped
@@ -624,7 +631,7 @@ struct SurpriseReveal: View {
                     // On Another the last spot stays up until the door has covered it.
                     try? await Task.sleep(for: .seconds(max(0, 0.7 - Date.now.timeIntervalSince(started))))
                     guard id == run else { return }
-                    ready = false; through = picture.found == true; behind = true; pick = p
+                    ready = false; through = picture.found == true; behind = true; covered = true; pick = p
                     // The page is finished behind the door before it opens. Not in time, and it opens on the calm ground the map fades in on.
                     let by = Date.now + 1.8
                     while !ready, Date.now < by { try? await Task.sleep(for: .milliseconds(50)); guard id == run else { return } }

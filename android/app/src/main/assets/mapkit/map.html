@@ -99,6 +99,29 @@ window.chili = {
       bridge.results(ask, JSON.stringify((data.places || []).map(placeOut)));
     });
   }),
+  // Travel time in minutes (MKDirections' ETA on the iPhone). walk: true walking, false driving.
+  eta: (ask, lat, lng, toLat, toLng, walk) => later(() => {
+    try {
+      new mapkit.Directions().eta({ origin: new mapkit.Coordinate(lat, lng), destinations: [new mapkit.Coordinate(toLat, toLng)],
+        transportType: walk ? mapkit.Directions.Transport.Walking : mapkit.Directions.Transport.Automobile }, (err, data) => {
+        const e = !err && data && data.etas && data.etas[0];
+        bridge.results(ask, e ? String(e.expectedTravelTime / 60) : "null");
+      });
+    } catch (e) { bridge.results(ask, "null"); }
+  }),
+  // What's around a point, by kind (MKLocalPointsOfInterestRequest on the iPhone). cats: Apple's category names.
+  nearby: (ask, lat, lng, radius, cats) => later(() => {
+    try {
+      const C = mapkit.PointOfInterestCategory;
+      const o = { center: new mapkit.Coordinate(lat, lng), radius: radius, language: bridge.language() };
+      const list = (cats || []).map((c) => C[c]).filter(Boolean);
+      if (list.length) o.pointOfInterestFilter = mapkit.PointOfInterestFilter.including(list);
+      new mapkit.PointsOfInterestSearch(o).search((err, data) => {
+        if (err) return bridge.results(ask, "null");
+        bridge.results(ask, JSON.stringify((data.places || []).map(placeOut)));
+      });
+    } catch (e) { bridge.results(ask, "null"); }
+  }),
   // One place by Apple's own id (MKMapItemRequest on the iPhone).
   lookup: (ask, id) => later(() => {
     try {
@@ -106,6 +129,13 @@ window.chili = {
     } catch (e) { bridge.results(ask, "null"); }
   }),
   // A town or area by name, for where to look (never shown on its own).
+  // The city and country at a point (CLGeocoder's reverse lookup on the iPhone).
+  reverse: (ask, lat, lng) => later(() => {
+    new mapkit.Geocoder({ language: bridge.language() }).reverseLookup(new mapkit.Coordinate(lat, lng), (err, data) => {
+      const r = !err && data.results && data.results[0];
+      bridge.results(ask, r ? JSON.stringify([{ name: r.name || "", lat: lat, lng: lng, city: r.locality || r.administrativeArea || "", country: r.countryCode || "", area: r.subLocality || "", region: r.administrativeArea || "" }]) : "[]");
+    });
+  }),
   geocode: (ask, text) => later(() => {
     new mapkit.Geocoder({ language: bridge.language() }).lookup(text, (err, data) => {
       const r = !err && data.results && data.results[0];

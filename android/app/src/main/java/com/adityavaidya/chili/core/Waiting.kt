@@ -50,6 +50,8 @@ class WaitingItem(val id: String, val kind: Kind, val date: Instant?) {
         class Trip(val trip: Social.Trip) : Kind
         /** Rated with no signal: only its name is missing. */
         class Unnamed(val log: WaitingInbox.Nameless) : Kind
+        /** Calendar finds older than a week. */
+        class Past(val past: WaitingInbox.Past) : Kind
     }
     /** Answered with a cross or a tick. */
     val isQuestion get() = kind is Kind.Rate || kind is Kind.Invite || kind is Kind.Request || kind is Kind.Who
@@ -59,12 +61,16 @@ class WaitingItem(val id: String, val kind: Kind, val date: Instant?) {
 
 object WaitingInbox {
     /** A calendar event at a place you know: CalendarWatch.Booking. */
-    data class Booking(val id: String, val place: Place, val date: Instant, val title: String = "", val source: String? = null)
+    data class Booking(val id: String, val place: Place, val date: Instant, val title: String = "", /** "From your calendar “Personal (iCloud)”" */ val source: String? = null)
+    /** Calendar finds older than a week: every day of them, newest first, and which calendars they're from. */
+    class Past(val days: List<Pair<LocalDate, Experience>>, val source: String? = null)
     /** A verdict given where nothing could be looked up (UnnamedLog). */
     data class Nameless(val id: String, val rating: Rating, val date: Instant)
 
     // The calendar (CalendarWatch): bookings not logged yet, never ask again, logged, and looking again.
     var bookings: () -> List<Booking> = { emptyList() }
+    /** The ones older than a week, together. */
+    var past: () -> Past? = { null }
     var hideBooking: (Booking) -> Unit = {}
     var bookingDone: (Booking) -> Unit = {}
     var scan: suspend () -> Unit = {}
@@ -80,7 +86,7 @@ object WaitingInbox {
         Visit(UUID.randomUUID().toString(), p, at, p.experience.moment(at), r).also { Store.log(it, null) }
     }
 
-    /** Every pending item, in order: dated ones newest day first (on one day, a meal before a shared visit, then latest first), then those with no date. */
+    /** Every pending item, in order: people, then this week's meals newest first, then your past, then those with no date. */
     fun items(): List<WaitingItem> {
         val invites = OutingStore.invites
         fun key(id: String, d: Instant) = id + "|" + DayText.day(d).atStartOfDay(ZoneId.systemDefault()).toEpochSecond()
@@ -102,11 +108,14 @@ object WaitingInbox {
             invites.map { WaitingItem("invite|" + it.id, WaitingItem.Kind.Invite(it), it.visitDate) to 1 }
         val all = dated.sortedWith(compareByDescending<Pair<WaitingItem, Int>> { DayText.day(it.first.date!!) }.thenBy { it.second }.thenByDescending { it.first.date }).map { it.first }
         // The ones you said yes to on another day and never rated wait below the questions. Nothing moves while you're looking.
-        val (putOff, asked) = all.partition { it.confirmed && it.id !in WaitingAnswers.kept }
-        val out = asked.toMutableList()
+        fun putOff(i: WaitingItem) = i.confirmed && i.id !in WaitingAnswers.kept
+        val (people, meal) = all.partition { it.kind is WaitingItem.Kind.Invite }
+        val out = people.filter { !putOff(it) }.toMutableList()
         Store.incoming.mapTo(out) { WaitingItem("friend|" + it.id, WaitingItem.Kind.Request(it), null) }
         OutingStore.who.mapTo(out) { WaitingItem("who|" + it.id, WaitingItem.Kind.Who(it), null) }
-        out += putOff
+        out += meal.filter { !putOff(it) }
+        out += (people + meal).filter(::putOff)
+        past()?.takeIf { it.days.isNotEmpty() }?.let { p -> out.add(WaitingItem("past", WaitingItem.Kind.Past(p), p.days[0].first.atStartOfDay(ZoneId.systemDefault()).toInstant())) }
         imports().let { if (it.isNotEmpty()) out.add(WaitingItem("imports", WaitingItem.Kind.Imports(it), null)) }
         Social.trip?.let { out.add(WaitingItem("trip|" + it.city, WaitingItem.Kind.Trip(it), null)) }
         out.addAll(0, unnamed().map { WaitingItem("unnamed|" + it.id, WaitingItem.Kind.Unnamed(it), it.date) })
@@ -124,10 +133,13 @@ object WaitingInbox {
         val made = mutableListOf(Booking("demo-last-night", first, at(1, 20, 0), "Dinner", L("From your calendar “%@”", "Personal (iCloud)"))); var days = 3L
         val stay = mutableListOf(DwellLog.Stay(first, at(1, 20, 45)))
         spots.drop(1).take((n - 2).coerceAtLeast(0)).forEachIndexed { i, p ->
-            if (i == 0) stay.add(DwellLog.Stay(p, at(2, 13, 45))) else { made.add(Booking("demo-pending-$i", p, at(days, 19, 30), "Dinner", L("From your calendar “%@”", if (i % 2 == 0) "Personal (iCloud)" else "Work (Google)"))); days += 2 }
+            if (i == 0) stay.add(DwellLog.Stay(p, at(2, 13, 45))) else { made.add(Booking("demo-pending-$i", p, at(days, 19, 30), "Dinner", L("From your calendar “%@”", "Work (Google)"))); days += 2 }
         }
         val hidden = mutableStateOf(setOf<String>())
-        bookings = { made.filter { it.id !in hidden.value } }; hideBooking = { hidden.value += it.id }; bookingDone = hideBooking
+        val week = Instant.now().minusSeconds(7 * 86_400)
+        bookings = { made.filter { it.id !in hidden.value && it.date > week } }
+        past = { Past(made.filter { it.date <= week }.sortedByDescending { it.date }.map { DayText.day(it.date) to it.place.experience }) }
+        hideBooking = { hidden.value += it.id }; bookingDone = hideBooking
         stay.reversed().forEach { DwellLog.record(it.place, it.at) }
     }
 }

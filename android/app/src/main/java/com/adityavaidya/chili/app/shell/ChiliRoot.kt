@@ -102,7 +102,7 @@ fun ChiliRoot(startTab: String? = null) {
         var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false) || AppConfig.demo) }
         Box(Modifier.fillMaxSize().background(Ember.char)) {
             if (!onboarded) {
-                OnboardingView { _ -> prefs.edit().putBoolean("onboarded", true).apply(); onboarded = true }
+                OnboardingView { _ -> prefs.edit().putBoolean("onboarded", true).apply(); onboarded = true; OpenLink.afterSetup() }
             } else {
                 Tabs(startTab, router)
             }

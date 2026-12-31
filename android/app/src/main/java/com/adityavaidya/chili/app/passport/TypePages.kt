@@ -79,6 +79,31 @@ private fun TypeArt(key: String, art: TypeArtStore.Art?, modifier: Modifier) = B
     }
 }
 
+/** Drawn, and taking no height of its own. */
+fun Modifier.noHeight(up: Dp = 0.dp) = layout { m, c -> val p = m.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity)); layout(p.width, 0) { p.place(0, -up.roundToPx()) } }
+
+/** Whether a type's art is dark, once it's loaded: the words over it follow it. Until then, the phone's mode. */
+@Composable
+fun typeArtDark(card: Archetype.Card?): Boolean { val dark = LocalDark.current; return artUrl(card, dark)?.let { TypeArtStore.kept[it] }?.dark ?: dark }
+
+/** A type's art across the top of a page, quiet behind the words at its left and faded into the page at its foot. */
+@Composable
+fun TypeBackdrop(key: String, card: Archetype.Card?, height: Dp, modifier: Modifier = Modifier) {
+    val dark = LocalDark.current; val url = artUrl(card, dark); LaunchedEffect(url) { url?.let { TypeArtStore.load(it) } }
+    val art = url?.let { TypeArtStore.kept[it] }; val narrow = LocalConfiguration.current.screenWidthDp < 500; val shade = if (art?.dark ?: dark) Color.Black else Color.White
+    Box(modifier.fillMaxWidth().requiredHeight(height).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        // On a phone the ring runs behind the words, so it's quietened there and the words stay readable.
+        if (narrow) {
+            val r = Rect(Offset.Zero, size); drawContext.canvas.saveLayer(r, Paint())
+            drawRect(Brush.horizontalGradient(0f to shade.copy(alpha = 0.72f), 0.45f to shade.copy(alpha = 0.6f), 0.72f to shade.copy(alpha = 0f)))
+            drawRect(Brush.verticalGradient(0.12f to Color.Transparent, 0.34f to Color.Black), blendMode = BlendMode.DstIn); drawContext.canvas.restore()
+        }
+        // Fade the art itself away: the page shows through, no band drawn over it.
+        drawRect(Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+    }) { TypeArt(key, art, Modifier.fillMaxSize()) }
+}
+
 /**
  * The hero: art, faded into the page at the bottom, with the type set over it. [hugs]: the page goes on 32 under the last line, over the
  * foot of the art, however few lines there are. The words go light on dark art and dark on light art, whatever the phone's mode.
@@ -87,23 +112,11 @@ private fun TypeArt(key: String, art: TypeArtStore.Art?, modifier: Modifier) = B
 fun TypeHero(key: String, title: String, card: Archetype.Card?, modifier: Modifier = Modifier, line: String? = null, eyebrow: String = L("Your eating type"), also: String? = null,
              height: Dp = 520.dp, oneLine: Boolean = false, textTop: Dp = 190.dp, hugs: Boolean = false, accessory: (@Composable () -> Unit)? = null) {
     val dark = LocalDark.current; val url = artUrl(card, dark); LaunchedEffect(url) { url?.let { TypeArtStore.load(it) } }
-    val art = url?.let { TypeArtStore.kept[it] }; val onDark = art?.dark ?: dark
-    val narrow = LocalConfiguration.current.screenWidthDp < 500; val shade = if (onDark) Color.Black else Color.White
+    val onDark = url?.let { TypeArtStore.kept[it] }?.dark ?: dark
     val shown = if (oneLine || !title.startsWith("The ") || title.length <= 10) listOf(title) else listOf("The", title.drop(4))
     Box(modifier.fillMaxWidth().then(if (hugs) Modifier else Modifier.clipToBounds().heightIn(min = height))) {
         // Takes no room of its own when the words decide the height: the page's next part runs over its foot.
-        Box(Modifier.then(if (hugs) Modifier.layout { m, c -> val p = m.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity)); layout(p.width, 0) { p.place(0, 0) } } else Modifier)
-            .fillMaxWidth().requiredHeight(height).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-                drawContent()
-                // On a phone the ring runs behind the words, so it's quietened there and the words stay readable.
-                if (narrow) {
-                    val r = Rect(Offset.Zero, size); drawContext.canvas.saveLayer(r, Paint())
-                    drawRect(Brush.horizontalGradient(0f to shade.copy(alpha = 0.72f), 0.45f to shade.copy(alpha = 0.6f), 0.72f to shade.copy(alpha = 0f)))
-                    drawRect(Brush.verticalGradient(0.12f to Color.Transparent, 0.34f to Color.Black), blendMode = BlendMode.DstIn); drawContext.canvas.restore()
-                }
-                // Fade the art itself away: the page shows through, no band drawn over it.
-                drawRect(Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-            }) { TypeArt(key, art, Modifier.fillMaxSize()) }
+        TypeBackdrop(key, card, height, if (hugs) Modifier.noHeight() else Modifier)
         CompositionLocalProvider(LocalDark provides onDark) {
             Column(Modifier.padding(start = Theme.margin.dp, end = Theme.margin.dp, top = textTop, bottom = 32.dp), Arrangement.spacedBy(12.dp)) {
                 Text(eyebrow, style = scaled(15f, FontWeight.SemiBold, 1.8f), color = Ember.ink.copy(alpha = 0.75f))

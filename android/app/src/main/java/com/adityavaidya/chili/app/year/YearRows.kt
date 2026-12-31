@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.adityavaidya.chili.app.passport.HotTakesSeason
 import com.adityavaidya.chili.app.passport.Pairs
+import com.adityavaidya.chili.app.passport.photoShade
 import com.adityavaidya.chili.app.pro.FreeRules
 import com.adityavaidya.chili.app.pro.Pro
 import com.adityavaidya.chili.app.pro.ProPill
@@ -23,6 +24,7 @@ import com.adityavaidya.chili.core.*
 import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.art.KindLight
 import com.adityavaidya.chili.kit.art.PlaceThumb
+import com.adityavaidya.chili.kit.art.ownPhotoFile
 import com.adityavaidya.chili.kit.nav.*
 
 /*
@@ -93,6 +95,7 @@ private fun YearTile(y: Int, height: Dp, step: TypoStep, modifier: Modifier) {
     CompositionLocalProvider(LocalDark provides true) {
         Box(modifier.pressable { pages.push(Route.VisitsIn(y)) }.heightIn(min = height).clip(corner(Corner.card)).semantics(mergeDescendants = true) {}, Alignment.BottomStart) {
             if (best != null) PlaceThumb(best, Modifier.matchParentSize(), side = 390.dp, cornerRadius = 0f, hero = true, words = 0.4f) else Box(Modifier.matchParentSize()) { KindLight(Experience.Restaurant) }
+            if (best != null && ownPhotoFile(best) != null) Box(Modifier.matchParentSize().background(photoShade(0.5f)))
             Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(4.dp)) {
                 Text("$y", style = step.style, color = Ember.paper)
                 Text(if (height > 200.dp) YourYears.counts(vs) else L("%lld visits", vs.size), style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.paper)

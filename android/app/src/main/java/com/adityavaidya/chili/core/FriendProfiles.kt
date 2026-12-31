@@ -92,21 +92,35 @@ data class FriendSummary(
                 p.bothBeen ?: emptyList(), p.tasteRead, p.publicProfile ?: false, p.friendCount, false)
         }
         fun local(friend: Friend): FriendSummary {
-            val vs = Store.friendVisits.filter { it.friend.id == friend.id }.sortedByDescending { it.visitDate }
+            val common = if (AppConfig.demo && friend.id == "f-priya") demoCommon() else emptyList()
+            val seen0 = Store.friendVisits.filter { it.friend.id == friend.id }
+            // What she's been to with you is part of what she's been to.
+            val vs = (seen0 + common.mapIndexedNotNull { i, b -> if (seen0.any { it.place.id == b.place.place.id }) null else { val day = Instant.now().minusSeconds(86_400L * (5 + i * 4)); FriendVisit(id = "fv-both-$i", friend = friend, place = b.place.place, visitDate = day, createdAt = day, rating = Rating.of(b.theirs ?: 4), note = "") } }).sortedByDescending { it.visitDate }
             fun spots(l: List<FriendVisit>) = l.map { Outlet.key(it.place) }.toSet().size
             val cities = vs.filter { it.place.cityKey != "Elsewhere" }.groupBy { it.place.cityKey }
                 .map { FriendProfile.CityRow(it.key, it.value.first().place.country, spots(it.value)) }.sortedWith(compareByDescending<FriendProfile.CityRow> { it.spots }.thenBy { it.name })
             val now = LocalDate.now(); val seen = HashSet<String>()
             return FriendSummary(friend, true, spots(vs), cities.size,
                 spots(vs.filter { val d = it.visitDate.atZone(java.time.ZoneId.systemDefault()); d.year == now.year && d.monthValue == now.monthValue }),
-                vs.lastOrNull()?.visitDate, cities, null,
-                FriendVisit.stillLoved(vs).filter { it.rating == Rating.Obsessed && seen.add(it.place.id) }.map { it.place }, vs, emptyList(),
-                if (AppConfig.demo) demoTaste[friend.id] else null, AppConfig.demo && friend.id == "f-priya",
+                vs.lastOrNull()?.visitDate, cities, if (AppConfig.demo && friend.id == "f-priya") demoType else null,
+                FriendVisit.stillLoved(vs).filter { it.rating == Rating.Obsessed && seen.add(it.place.id) }.map { it.place }, vs, common,
+                if (!AppConfig.demo) null else if (friend.id == "f-priya") demoMatch(common) else demoTaste[friend.id], AppConfig.demo && friend.id == "f-priya",
                 if (AppConfig.demo) (if (friend.id == "f-priya") 6 else 14) else null, true)
         }
-        /** Demo: Priya with a number to show, Arjun one place short of one. */
+        /** Demo: Priya's type, with a cred to show under it. */
+        private val demoType get() = FriendProfile.TypeInfo("cocktail", "The Cocktail Scout",
+            Api.json.parseToJsonElement("""{"name":"Negroni","background":"#150206","foreground":"#FFF0E8","label":"#F0A096","hero":"${AppConfig.apiBase}/brand/cards/cocktail-hero@3x.jpg","heroLight":"${AppConfig.apiBase}/brand/cards/cocktail-herolight@3x.jpg"}"""),
+            Api.json.parseToJsonElement("""[{"key":"bars","level":2,"title":"Cocktail critic","fact":"6 bars off the best-of lists, 4 from Asia's 50 Best Bars 2026.","quip":"You've started judging garnishes.","count":6}]"""))
+        /** Demo: the places you and Priya have both been, with what she thought and how often she went. Yours come from your own visits. */
+        private fun demoCommon(): List<FriendProfile.Both> = listOf(Triple("cicheti", 5, 2), Triple("atlas-bar", 5, 1), Triple("kiln", 5, 1), Triple("jigger", 4, 1), Triple("atlas-coffee", 5, 7), Triple("bao", 5, 1), Triple("common-man", 5, 1), Triple("maxwell", 5, 1)).mapNotNull { (id, verdict, times) ->
+            val p = DemoSpots.place(id); val mine = Store.visits.filter { it.place.id == p.id }.sortedByDescending { it.visitDate }; val last = mine.firstOrNull() ?: return@mapNotNull null
+            FriendProfile.Both(PlaceDTO.of(p), last.rating.raw, verdict, mine.size, times, last.visitDate)
+        }
+        /** The server's own sum (tasteTwin.ts), for the demo. */
+        private fun demoMatch(both: List<FriendProfile.Both>) = FriendProfile.Taste(both.size, if (both.size < TasteMatch.threshold) null else Math.round(both.sumOf { 1 - kotlin.math.abs((it.mine ?: 0) - (it.theirs ?: 0)) / 4.0 } / both.size * 100).toInt(),
+            both.filter { it.mine == 5 && it.theirs == 5 }.take(3).map { TasteTwin.Spot(it.place.name, it.place.city) }, emptyList())
+        /** Demo: Arjun is one place short of a match. */
         private val demoTaste = mapOf(
-            "f-priya" to FriendProfile.Taste(7, 82, listOf(TasteTwin.Spot("Bar Cicheti", "Singapore"), TasteTwin.Spot("Kiln", "London"), TasteTwin.Spot("Atlas", "Singapore")), listOf(TasteTwin.Split("Bao Soho", "London", 2, 5))),
             "f-arjun" to FriendProfile.Taste(2, null, listOf(TasteTwin.Spot("Dishoom Shoreditch", "London")), emptyList()),
         )
     }
@@ -179,11 +193,11 @@ object TasteMatch {
     const val threshold = 3
     data class Verdict(val name: String, val line: String)
     fun verdict(a: Int): Verdict = when {
-        a >= 90 -> Verdict(L("Taste twins"), L("You'd share a tasting menu without a fight."))
-        a >= 75 -> Verdict(L("Same wavelength"), L("You can order for each other and nobody sulks."))
-        a >= 60 -> Verdict(L("Mostly aligned"), L("Agree on dinner, debate dessert."))
-        a >= 40 -> Verdict(L("Agree to disagree"), L("Split the starters. Argue about the mains."))
-        else -> Verdict(L("Opposites attract"), L("One of you is wrong. Dinner will settle it."))
+        a >= 90 -> Verdict(L("Very similar taste"), L("You like almost all the same places."))
+        a >= 75 -> Verdict(L("Similar taste"), L("You like most of the same places."))
+        a >= 60 -> Verdict(L("Fairly similar taste"), L("You agree more often than not."))
+        a >= 40 -> Verdict(L("Mixed taste"), L("You agree about half the time."))
+        else -> Verdict(L("Different taste"), L("You usually like different places."))
     }
     private val prefs get() = ChiliApp.instance.getSharedPreferences("chili.defaults", 0)
     private const val key = "tasteMatch.counted"

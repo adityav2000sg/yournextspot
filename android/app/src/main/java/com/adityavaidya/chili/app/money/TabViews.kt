@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import com.adityavaidya.chili.app.pro.ProAsk
+import com.adityavaidya.chili.app.pro.ProAsking
 import com.adityavaidya.chili.core.*
 import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.art.*
@@ -39,16 +41,12 @@ data class TabPersonPage(val key: String) : Page
 @Composable
 fun TabRow() {
     val pages = LocalPages.current; val s = TabStore.sums.firstOrNull()
-    Box(Modifier.rowPress { pages.push(Route.Tab) }) { PlainRowLabel(L("The tab"), if (s == null) (if (TabStore.unsettled.isEmpty()) L("Everyone's square") else L("What's left from shared bills")) else if (s.amount > 0) L("%@ is coming back to you", s.words) else L("You owe %@", s.words)) }
+    Box(Modifier.rowPress { pages.push(Route.Tab) }) { PlainRowLabel(L("The tab"), if (s == null) (if (TabStore.unsettled.isEmpty()) L("Everyone is settled up") else L("What's left from shared bills")) else if (s.amount > 0) L("%@ is coming back to you", s.words) else L("You owe %@", s.words)) }
 }
-
-/** Opens Pro's plan screen when it's locked, and goes on once it isn't. */
-@Composable
-internal fun ProFor(from: String?, onDone: () -> Unit) { Slots.pro?.let { p -> SheetFor(from, onDone) { p(it) } } }
 
 @Composable
 fun TabPage() {
-    val pages = LocalPages.current; var ask by remember { mutableStateOf<String?>(null) }; var asked by remember { mutableStateOf<TabPerson?>(null) }
+    val pages = LocalPages.current; var ask by remember { mutableStateOf<ProAsk?>(null) }; var asked by remember { mutableStateOf<TabPerson?>(null) }
     LaunchedEffect(Unit) { TabStore.load() }
     ListPage(L("The tab"), refresh = { TabStore.load() }, top = 16.dp) {
         val t = TabStore
@@ -56,22 +54,22 @@ fun TabPage() {
         if (t.people.isEmpty()) { item { Text(if (t.loaded) L("Nothing on the tab. Say who paid on a shared bill and what's left adds up here.") else L("Adding it up…"), style = Typo.body, color = Ember.ink2) }; return@ListPage }
         item { Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
             val sums = t.sums
-            if (sums.isEmpty()) Text(if (t.unsettled.isEmpty()) L("Everyone's square.") else L("It evens out."), style = TypoStep.Title.style, color = Ember.ink)
+            if (sums.isEmpty()) Text(if (t.unsettled.isEmpty()) L("Everyone is settled up.") else L("Nobody owes anything overall."), style = TypoStep.Title.style, color = Ember.ink)
             sums.forEach { s -> FitText(s.words, TypoStep.Hero.style, color = Ember.ink, minScale = 0.5f); Text(if (s.amount > 0) L("is coming back to you.") else L("is yours to pay."), style = TypoStep.Section.style, color = Ember.ink) }
         } }
-        listOf(null to t.unsettled.filter { !it.youOwe }, L("You owe") to t.unsettled.filter { it.youOwe }, L("All square") to t.people.filter { it.square }).forEach { (title, people) ->
+        listOf(null to t.unsettled.filter { !it.youOwe }, L("You owe") to t.unsettled.filter { it.youOwe }, L("Settled up") to t.people.filter { it.square }).forEach { (title, people) ->
             if (people.isNotEmpty()) item { Column(Modifier.padding(top = 32.dp), Arrangement.spacedBy(12.dp)) {
                 if (title != null) EmberTitle(title)
                 Column(Modifier.fillMaxWidth().plate(corner(Corner.card))) { people.forEachIndexed { i, p ->
                     val opens = t.opens(p.key)
-                    TabPersonRow(p, !opens) { if (opens) pages.push(TabPersonPage(p.key)) else { asked = p; ask = "tab" } }
+                    TabPersonRow(p, !opens) { if (opens) pages.push(TabPersonPage(p.key)) else { asked = p; ask = ProAsk.tab(TabStore.freeName) } }
                     if (i < people.size - 1) Hairline(Modifier.padding(start = 12.dp))
                 } }
             } }
         }
         item { Text(L("Pay each other however you usually do. Chili only keeps the sums."), Modifier.padding(top = 32.dp), style = Typo.footnote, color = Ember.ink2) }
     }
-    ProFor(ask) { ask = null; asked?.let { if (ProGate.active()) pages.push(TabPersonPage(it.key)) }; asked = null }
+    ProAsking(ask, { ask = null }) { asked?.let { pages.push(TabPersonPage(it.key)) }; asked = null }
     TabProblem()
 }
 
@@ -117,7 +115,7 @@ fun TabPersonView(key: String, bar: @Composable () -> Unit = { PageBar(TabStore.
                 else if (p.claimed) EmberButton(L("It arrived"), enabled = !busy) { settle(p) }
                 else {
                     link?.let { url -> EmberButton(L("Send %@ the tab", p.first), enabled = !busy) { Leave.share(c, L("What's left from our last few bills") + "\n" + url); TabStore.used(key) } }
-                    QuietButton(if (p.owesYou) L("%@ has paid", p.first) else L("We're square"), enabled = !busy) { settle(p) }
+                    QuietButton(if (p.owesYou) L("%@ has paid", p.first) else L("Mark as settled"), enabled = !busy) { settle(p) }
                 }
             } }
             if (done.isNotEmpty()) item { Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(12.dp)) { EmberTitle(L("Settled")); TabBills(done, p.first) } }
@@ -165,7 +163,7 @@ fun BillTabRows(outing: Outing) {
     val payer = by?.let { b -> seats.firstOrNull { it.first == b }?.second ?: outing.people.firstOrNull { "u:" + it.id == b }?.first }
     // The one it's between: whoever paid, or the only one who still owes you.
     val other = if (by == null) null else if (by != TabKey.me) by.takeIf { seats.any { it.first == TabKey.me } } else seats.map { it.first }.filter { it != by && it !in (outing.paid ?: emptyList()) }.singleOrNull()
-    var showing by remember { mutableStateOf<String?>(null) }; var ask by remember { mutableStateOf<String?>(null) }; var asked by remember { mutableStateOf<String?>(null) }
+    var showing by remember { mutableStateOf<String?>(null) }; var ask by remember { mutableStateOf<ProAsk?>(null) }; var asked by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(outing.id) { TabStore.load() }
     Column(Modifier.fillMaxWidth().emberSurface(corner(Corner.tile))) {
         TapMenu(seats.map { (k, n) -> MenuItem(n, checked = k == by) { Store.scope.launch { TabStore.payer(k, outing.id) } } }, L("Who paid?"), Modifier.fillMaxWidth()) {
@@ -178,14 +176,14 @@ fun BillTabRows(outing: Outing) {
         val p = other?.let { TabStore.person(it) }
         if (p != null) {
             Hairline(Modifier.padding(start = 16.dp))
-            Row(Modifier.rowPress { if (TabStore.opens(p.key)) showing = p.key else { asked = p.key; ask = "tab" } }.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Row(Modifier.rowPress { if (TabStore.opens(p.key)) showing = p.key else { asked = p.key; ask = ProAsk.tab(TabStore.freeName) } }.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Text(L("Your tab with %@", p.first), Modifier.weight(1f), style = Typo.body, color = Ember.ink)
-                Text(p.totals.firstOrNull()?.words ?: L("All square"), style = Typo.headline, color = Ember.ink, maxLines = 1)
+                Text(p.totals.firstOrNull()?.words ?: L("Settled up"), style = Typo.headline, color = Ember.ink, maxLines = 1)
                 EmberChevron()
             }
         }
     }
-    ProFor(ask) { ask = null; if (ProGate.active()) showing = asked; asked = null }
+    ProAsking(ask, { ask = null }) { showing = asked; asked = null }
     SheetFor(showing, { showing = null }) { k -> TabPersonView(k) { SheetBar(TabStore.person(k)?.first ?: "") } }
 }
 
@@ -207,9 +205,9 @@ fun PaidTick(outing: Outing, key: String, name: String) {
 @Composable
 fun TripTabRow(title: String, ids: List<String>) {
     if (ids.isEmpty()) return
-    val free = ProGate.active() || !ProGate.canBuy(); var ask by remember { mutableStateOf<String?>(null) }; var showing by remember { mutableStateOf(false) }
-    Box(Modifier.rowPress { if (free) showing = true else ask = "tab" }) { PlainRowLabel(L("Settle the trip"), L("Every shared bill, in as few payments as possible"), badge = if (free) null else ({ ProPill() })) }
-    ProFor(ask) { ask = null; if (ProGate.active()) showing = true }
+    val free = ProGate.active() || !ProGate.canBuy(); var ask by remember { mutableStateOf<ProAsk?>(null) }; var showing by remember { mutableStateOf(false) }
+    Box(Modifier.rowPress { if (free) showing = true else ask = ProAsk.tab(TabStore.freeName) }) { PlainRowLabel(L("Settle the trip"), L("Every shared bill, in as few payments as possible"), badge = if (free) null else ({ ProPill() })) }
+    ProAsking(ask, { ask = null }) { showing = true }
     Sheet(showing, { showing = false }) { TripTabView(title, ids) }
 }
 
@@ -249,7 +247,7 @@ private fun ColumnScope.TripTabView(title: String, ids: List<String>) {
             val r = got
             if (r == null) { if (failed) LoadFailedRow(title = L("Couldn't add it up.")) { load(false) } else WaitingHere(Modifier.padding(top = 64.dp)) } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (r.payments.isEmpty()) L("Everyone's square.") else if (r.payments.size == 1) L("One payment and it's settled.") else L("%lld payments and it's settled.", r.payments.size), style = TypoStep.Title.style, color = Ember.ink)
+                Text(if (r.payments.isEmpty()) L("Everyone is settled up.") else if (r.payments.size == 1) L("One payment and it's settled.") else L("%lld payments and it's settled.", r.payments.size), style = TypoStep.Title.style, color = Ember.ink)
                 if (r.bills < ids.size) Text(L("Bills that don't say who paid aren't in it."), style = Typo.body, color = Ember.ink2)
             }
             if (r.payments.isNotEmpty()) {

@@ -147,10 +147,10 @@ fun VoteMaker(show: Boolean, chat: Friend, onDismiss: () -> Unit, ask: (List<Pla
 /** The trip in the chat. Tapping it opens its days. */
 @Composable
 fun ChatTripCard(trip: ChatTrip, chat: Friend, onUnsend: (() -> Unit)?) {
-    var open by remember { mutableStateOf(false) }; val faces = (trip.trip.days.flatMap { it.stops }.map { it.place } + trip.stops.map { it.place }).take(3)
+    var open by remember { mutableStateOf(false) }; val stops = trip.trip.days.flatMap { it.stops }
     HoldMenu(if (onUnsend != null) listOf(MenuItem(L("Take it back"), "arrow.uturn.backward", destructive = true, action = onUnsend)) else emptyList()) {
         Column(Modifier.fillMaxWidth().plate(corner(Corner.card)).clip(corner(Corner.card)).rowPress { open = true }.semantics(mergeDescendants = true) {}.alpha(if (trip.off) 0.6f else 1f)) {
-            if (faces.isNotEmpty()) Row(Modifier.fillMaxWidth().height(120.dp).clearAndSetSemantics { }, Arrangement.spacedBy(4.dp)) { faces.forEach { p -> PlaceThumb(p, Modifier.weight(1f).fillMaxHeight(), side = 200.dp, cornerRadius = 0f) } }
+            if (stops.any { it.lat != 0.0 || it.lng != 0.0 }) ChatTripMap(stops, Modifier.fillMaxWidth().height(160.dp).clearAndSetSemantics { })
             Row(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                     Text(trip.trip.title, style = TypoStep.Section.style, color = Ember.ink); Text(trip.dates, style = Typo.subheadline, color = Ember.ink2)
@@ -204,8 +204,8 @@ fun ChatTripPage(show: Boolean, cardId: String, chat: Friend, onDismiss: () -> U
 
 /** From a trip's menu: which chat it goes to. */
 @Composable
-fun SendTripSheet(show: Boolean, trip: ChatTrip.Plan, tripId: String, onDismiss: () -> Unit) = Sheet(show, onDismiss, Detent.Snug) {
-    LaunchedEffect(Unit) { Chats.load() }
+fun SendTripSheet(show: Boolean, trip: ChatTrip.Plan, tripId: String, words: String = "", onDismiss: () -> Unit) = Sheet(show, onDismiss, Detent.Snug) {
+    LaunchedEffect(Unit) { Chats.load() }; val c = LocalContext.current
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 20.dp, bottom = 24.dp).navigationBarsPadding(), Arrangement.spacedBy(20.dp)) {
         IconCircle("xmark", L("Close"), size = 44.dp) { onDismiss() }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -216,7 +216,12 @@ fun SendTripSheet(show: Boolean, trip: ChatTrip.Plan, tripId: String, onDismiss:
             Row(Modifier.fillMaxWidth().rowPress { Chats.send(trip, tripId, f); ChatTrips.wasSent(tripId); Store.banner = L("Sent to %@", f.short); onDismiss() }.heightIn(min = 60.dp).padding(vertical = 12.dp).semantics(mergeDescendants = true) { contentDescription = L("Send it to %@", f.name) }, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 ChatFace(f, 40.dp); Text(f.name, Modifier.weight(1f), style = Typo.headline, color = Ember.ink); EmberChevron()
             }
-        } } } }
+        } } }
+            if (words.isNotEmpty()) Row(Modifier.fillMaxWidth().rowPress { Leave.share(c, words) }.heightIn(min = 60.dp).padding(vertical = 12.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp), Alignment.Center) { Icon(sf("square.and.arrow.up"), null, Modifier.size(20.dp), tint = Ember.ink) }
+                Text(L("Send another way"), Modifier.weight(1f), style = Typo.headline, color = Ember.ink); EmberChevron()
+            }
+        }
     }
 }
 

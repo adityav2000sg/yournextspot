@@ -62,6 +62,7 @@ import com.adityavaidya.chili.kit.art.PlaceThumb
 import com.adityavaidya.chili.kit.art.RatingSlider
 import com.adityavaidya.chili.kit.art.VibeWords
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
@@ -86,6 +87,8 @@ object LogFormParts {
 /** What opens the full form from anywhere: a new log for a place, a visit to edit, or a friend's shared visit to rate. */
 data class LogFormStart(
     val place: Place, val editing: Visit? = null, val date: Instant? = null, val joining: Outing? = null, val splitting: Boolean = false,
+    /** Test builds' pictures only: straight to the moment after saving `editing`. */
+    val moment: Boolean = false,
     val id: String = java.util.UUID.randomUUID().toString(),
 )
 
@@ -101,8 +104,12 @@ fun LogFormHost() {
     FullCover(start != null, { start = null }) {
         val s = start
         if (s != null) key(s.id) {
-            val form = remember { LogForm(s.place, s.editing, s.date, s.joining, s.splitting) }
-            LogFormView(form) { start = null }
+            val v = s.editing
+            if (s.moment && v != null) MomentView(v, LogResult(Store.spotCount, false, true, 1, compared = true)) { start = null }
+            else {
+                val form = remember { LogForm(s.place, s.editing, s.date, s.joining, s.splitting) }
+                LogFormView(form) { start = null }
+            }
         }
     }
 }
@@ -133,7 +140,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
     val tint = e.textColor
     val fresh = f.fresh
 
-    fun close() { f.discardMedia(); dismiss() }
+    fun close() { FormDrafts.finish(f.draftKey, saved = false); f.discardMedia(); dismiss() }
     fun leave() { if (f.changed || f.typingDish) confirmDiscard = true else close() }
     fun save() { f.save { f.over = true; dismiss() } }
 
@@ -142,13 +149,25 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
         f.prefill()
         // After the form settles (a moment picked from the date and so on), that's the starting point.
         if (f.baseline == null) f.baseline = f.fingerprint
+        // What was on it when Chili closed comes back over that.
+        f.bringBack()
         f.refreshShared()
+    }
+    // Written down a moment after each change, on this phone only (FormDraft), until it's saved or thrown away.
+    LaunchedEffect(Unit) {
+        snapshotFlow { f.fingerprint to (f.savedVisit != null || f.over) }.collectLatest { (_, done) ->
+            if (done) { FormDrafts.finish(f.draftKey, saved = true); return@collectLatest }
+            delay(500)
+            val d = f.snap()
+            if (d != null) FormDrafts.save(d, f.draftKey) else if (FormDrafts.exists(f.draftKey)) FormDrafts.finish(f.draftKey, saved = false)
+        }
     }
     DisposableEffect(Unit) {
         onDispose {
-            f.discardMedia()
+            // A draft still being kept holds on to its photos; one that's done with lets them go.
+            if (!FormDrafts.exists(f.draftKey) || f.savedVisit != null || f.over) f.discardMedia()
             // Closed without Done: it's saved all the same, and the way back is offered on the page behind.
-            if (fresh != null && !f.over && f.savedVisit == null) Store.releaseUndo()
+            if (fresh != null && !f.over && f.savedVisit == null) { Store.releaseUndo(); com.adityavaidya.chili.app.past.PastLinks.logScreenClosed() }
         }
     }
     // A different day isn't the same visit: the question goes, and Log it asks again if it needs to.
@@ -185,7 +204,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
 
     val saved = f.savedVisit
     if (saved != null) {
-        LogFormParts.moment(saved, f.result ?: LogResult(Store.spotCount, false, true, 1), f.loadingPhotos) { f.over = true; f.savedVisit = null; dismiss() }
+        LogFormParts.moment(saved, f.result ?: LogResult(Store.spotCount, false, true, 1), f.loadingPhotos) { f.over = true; f.savedVisit = null; dismiss(); com.adityavaidya.chili.app.past.PastLinks.logScreenClosed() }
         return
     }
 
@@ -408,7 +427,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
         }
     }
 
-    WhoWasThereSheet(picking, { picking = false }, f.with, f.withIds) { names, ids ->
+    WhoWasThereSheet(picking, { picking = false }, f.with, f.withIds, f.guestInvite, { n -> members(f).any { it.answers(n) } }) { names, ids ->
         f.with = stays(f, names)
         val keep = hasItToo(f)
         f.withIds = ids + f.withIds.filter { it in keep && it !in ids }

@@ -163,11 +163,11 @@ import kotlin.math.min
 // Nothing here guesses where you've been. No photo library, no microphone and no location question anywhere in it.
 
 enum class OnboardStep(val raw: String) {
-    Welcome("welcome"), Name("name"), Rate("rate"), Reveal("reveal"), Save("save"), Username("username");
+    Welcome("welcome"), Name("name"), Rate("rate"), Reveal("reveal"), Save("save"), Username("username"), Share("share");
     val progress: Float get() = ordinal.toFloat()
     val counted: SetupSteps.Step get() = when (this) {
         Welcome -> SetupSteps.Step.Opening; Name -> SetupSteps.Step.Places; Rate -> SetupSteps.Step.Verdicts
-        Reveal -> SetupSteps.Step.Reveal; Save -> SetupSteps.Step.Keep; Username -> SetupSteps.Step.Username
+        Reveal -> SetupSteps.Step.Reveal; Save -> SetupSteps.Step.Keep; Username -> SetupSteps.Step.Username; Share -> SetupSteps.Step.Share
     }
 }
 
@@ -249,7 +249,7 @@ fun OnboardingView(onFinish: (Boolean) -> Unit) {
     /** The camera pulls back, then the cover fades into Home's map. */
     fun leave() {
         if (leaving) return
-        if (step == OnboardStep.Username) { finish(true); return }
+        if (step == OnboardStep.Username || step == OnboardStep.Share) { finish(true); return }   // no map behind these to pull back into
         leaving = true
         scope.launch { delay(900); finish(true) }
     }
@@ -263,6 +263,11 @@ fun OnboardingView(onFinish: (Boolean) -> Unit) {
             prefs.edit().remove(SAID_YES).apply()
             leave()
         }
+    }
+    /** The places you named that you'd go back to, to share once there's an account. The server can switch it off. */
+    fun toShare(): List<Place> {
+        if (!AppConfig.demo && Session.user?.shareThree != true) return emptyList()
+        return places.filter { (ratings[it.id] ?: Rating.GoBack).raw >= Rating.GoBack.raw }
     }
     /** Spots that didn't come from this setup mean the account isn't new. */
     fun needsUsername(): Boolean {
@@ -334,7 +339,8 @@ fun OnboardingView(onFinish: (Boolean) -> Unit) {
                     OnboardStep.Reveal -> RevealStep(places, ratings) { go(OnboardStep.Save) }
                     OnboardStep.Save -> SaveStep(places.size, if (places.isEmpty()) Store.visits.map { it.place } else places.toList(), leaving,
                         Session.user != null, settling) { if (Session.user != null) signedIn() else leave() }
-                    OnboardStep.Username -> UsernameStandIn { arrive() }
+                    OnboardStep.Username -> com.adityavaidya.chili.app.friends.UsernameStep { if (toShare().isEmpty()) arrive() else go(OnboardStep.Share) }
+                    OnboardStep.Share -> ShareThreeStep(toShare()) { arrive() }
                 }
             }
         }
@@ -815,6 +821,4 @@ private fun SignInSheet(onDismiss: () -> Unit) {
     }
 }
 
-/** UsernameStep.swift comes here; until it does, a new account goes straight in and picks its name in Profile. */
-@Composable
-private fun UsernameStandIn(done: () -> Unit) { LaunchedEffect(Unit) { done() } }
+

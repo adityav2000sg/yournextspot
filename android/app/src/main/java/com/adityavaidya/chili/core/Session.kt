@@ -48,6 +48,8 @@ data class MeUser(
     val account: String? = null,
     /** Following is on. Null or false: friends only, as before. */
     val follows: Boolean? = null,
+    /** Setup ends by sharing the places you named (ShareThree). The server switches it off by itself. */
+    val shareThree: Boolean? = null,
     val followerCount: Int? = null,
     val followingCount: Int? = null,
     val shareCompany: Boolean? = null,

@@ -36,7 +36,8 @@ import com.adityavaidya.chili.app.trips.TripPlanView
 import com.adityavaidya.chili.app.trips.TripPlans
 import com.adityavaidya.chili.app.trips.TripDesk
 import com.adityavaidya.chili.app.trips.TripOrder
-import com.adityavaidya.chili.app.year.CalendarReader
+import com.adityavaidya.chili.app.year.*
+import androidx.compose.runtime.remember
 import com.adityavaidya.chili.core.Dietary
 import com.adityavaidya.chili.core.Links
 import com.adityavaidya.chili.core.PlaceInfoStore
@@ -59,6 +60,13 @@ object MineSetup {
         Destinations.show<GuideSeen> { GuidePreview(it.city) }
         GuideStore.start()
         Destinations.show<AllTypes> { AllTypesView() }
+        Destinations.show<Route.YearGoal> { YearGoalView(it.year) }
+        Destinations.show<Route.YearHabits> { YearHabitsView() }
+        Destinations.show<Route.HotTakes> { HotTakesShelfView() }
+        PassportExtras.final = { YearFinalRow(it) }
+        PassportExtras.recap = { show, close -> WrappedCover(if (show) remember(show) { WrappedData.make(HotTakesSeason.year) } else null, close) }
+        LookBackRows.all = YearRows.all; PassportExtras.over = { YearVideoSheet(YearRows.video.value, com.adityavaidya.chili.core.Facts.thisYear) { YearRows.video.value = false } }
+        Slots.storyShare = { url, text, title -> StoryShareSheet(url, text, title) }
         ProGate.active = { Pro.works }; ProGate.canBuy = { Pro.canBuy }; ProGate.canScan = { FreeRules.canScan }; ProGate.scanned = { FreeRules.scanned() }
         Slots.profile = { ProfileView() }
         Slots.pro = { from -> LocalDismiss.current?.let { close -> CompositionLocalProvider(LocalDark provides true) { ChiliProView(ProFrom.entries.firstOrNull { it.name == from } ?: ProFrom.other, close = close) } } }

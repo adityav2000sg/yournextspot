@@ -114,7 +114,7 @@ fun PassportView() {
         val past = with(LocalDensity.current) { scroll.value.toDp() > 380.dp }; val veil by animateFloatAsState(if (past) 1f else 0f, Weight.fade(), label = "veil")
         Box(Modifier.fillMaxWidth().height(top).alpha(veil).background(Theme.ground))
     }
-    PassportExtras.recap?.invoke(recap) { recap = false }
+    PassportExtras.recap?.invoke(recap) { recap = false }; PassportExtras.over?.invoke()
 }
 private fun since(): String { val first = Store.visits.minOfOrNull { it.visitDate } ?: return L("Your first spot is waiting"); return L("Collecting since %@", Days.say(first.atZone(java.time.ZoneId.systemDefault()).toLocalDate(), "MMMMy")) }
 
@@ -123,6 +123,8 @@ object PassportExtras {
     /** The year's top five, when countries' bests are level and waiting for a winner. Nothing to settle: draws nothing. */
     var final: (@Composable (Modifier) -> Unit)? = null
     var recap: (@Composable (show: Boolean, close: () -> Unit) -> Unit)? = null
+    /** What a row opens over Passport rather than as a page: the year's video. */
+    var over: (@Composable () -> Unit)? = null
 }
 /** Hot Takes shows on Passport in December, with a teaser in November. */
 object HotTakesSeason {

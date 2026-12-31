@@ -592,7 +592,7 @@ struct WorldMap: View {
                 // The busiest last, so it lies on top.
                 ForEach(f.pins.reversed()) { p in
                     Annotation(locCity(p.city.name), coordinate: p.city.center, anchor: .bottom) {
-                        StandingPin(face: .count(p.spots), size: 30 * f.k).overlay(alignment: .bottom) { if p.named { name(p.city, f.k) } }
+                        StandingPin(face: .count(p.spots), size: 30 * f.k).overlay(alignment: .top) { if p.named { name(p.city, f.k).offset(y: StandingPin.height(30 * f.k) + 1) } }
                     }
                     .annotationTitles(.hidden)
                 }
@@ -613,7 +613,7 @@ struct WorldMap: View {
     private func name(_ c: City, _ k: CGFloat) -> some View {
         Text(locCity(c.name)).font(.system(size: 13 * k, weight: .semibold)).foregroundStyle(Ember.ink)   // design-ok: part of the map's picture, drawn at the map's own scale
             .shadow(color: Theme.ground, radius: 1.5 * k).shadow(color: Theme.ground, radius: 1.5 * k)
-            .fixedSize().alignmentGuide(.bottom) { $0[.top] - 1 }
+            .fixedSize()
     }
 
     /// Everything that fits, the busiest first: a city too far round the world for the card is left to the list under it.

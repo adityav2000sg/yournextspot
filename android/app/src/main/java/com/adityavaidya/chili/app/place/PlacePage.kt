@@ -135,6 +135,7 @@ object SpotsSetup {
         com.adityavaidya.chili.app.spots.SpotsPages.register()
         // Visit photos backed up to the account, and brought back on a new phone.
         com.adityavaidya.chili.core.PhotoSync.start()
+        com.adityavaidya.chili.app.onboarding.SetupPages.register()
         // "Pick from the menu" above the dishes on the log form.
         com.adityavaidya.chili.app.log.LogFormParts.pickFromMenu = { place, dishes, onDishes, onSum -> PickFromMenu(place, dishes, onDishes, onSum) }
         com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }

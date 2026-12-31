@@ -154,9 +154,12 @@ fun ExploreView(close: () -> Unit, open: (Place) -> Unit) {
     LaunchedEffect(m.framing) { if (m.framing > 0) frame() }
     LaunchedEffect(m.loading) { if (!m.loading && !moved) frame() }
     // Settled on one, with its vote: that's a pick.
-    LaunchedEffect(if (m.loading) null else top?.id, m.look) {
+    // The top pick whose name has been on the screen: until then it hasn't been given, and doesn't count.
+    var seen by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(if (m.loading) null else top?.id, m.look, seen == top?.id) {
         val t = top ?: return@LaunchedEffect
-        if (m.loading || !t.vouched) return@LaunchedEffect
+        // On a small phone the card starts below the screen.
+        if (m.loading || !t.vouched || seen != t.id) return@LaunchedEffect
         delay(1200)
         if (!surprising && m.counted != m.look && Pro.canPick) {
             m.counted = m.look
@@ -167,7 +170,9 @@ fun ExploreView(close: () -> Unit, open: (Place) -> Unit) {
     }
     BackHandler(typing) { typing = false; m.type(""); focus.clearFocus() }
     BackHandler(!typing) { leave() }
-    if (surprising) com.adityavaidya.chili.app.surprise.SurpriseReveal(onOpen = { p -> openPlace(p) }, onSearch = { typing = true }, close = { surprising = false })
+    if (surprising) com.adityavaidya.chili.app.surprise.SurpriseReveal(onOpen = { p -> openPlace(p) }, onSearch = { typing = true }, close = { surprising = false },
+        // Pick for me, out of what was chosen here. Nothing chosen: from everywhere near you.
+        among = if (m.narrowed) { out -> m.pick(out) { shownSpots } } else null)
 
     BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.background(Theme.ground)) {
         val full = maxHeight
@@ -219,7 +224,8 @@ fun ExploreView(close: () -> Unit, open: (Place) -> Unit) {
                 when {
                     top != null -> item(key = "top." + top.id) {
                         ExploreTopPick(top, m.distanceOrigin, m.ranking, !Pro.canPick, turns, { turns++ }, onOpen = { openPlace(top.place) },
-                            onAnother = { passing = null; m.note = null; m.another(top, shownSpots) }, onNotForMe = { why -> m.notForMe(top, why, shownSpots) }, modifier = Modifier.padding(top = 16.dp))
+                            onAnother = { passing = null; m.note = null; m.another(top, shownSpots) }, onNotForMe = { why -> m.notForMe(top, why, shownSpots) }, modifier = Modifier.padding(top = 16.dp),
+                            onSeen = { on -> if (on) seen = top.id else if (seen == top.id) seen = null })
                     }
                     locked -> item { Box(Modifier.padding(top = 16.dp)) { MorePicksRow { offering = true } } }
                     m.loading || (m.ranking && shownSpots.any { it.vouched }) -> item { Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(210.dp).clip(RoundedCornerShape(Corner.card.dp)).background(Ember.wash).semantics { contentDescription = L("Finding the pick") }) }

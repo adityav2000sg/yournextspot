@@ -28,6 +28,7 @@ object DemoOpen {
             "money" -> push(com.adityavaidya.chili.app.money.MoneyPage)
             "sharein", "shareone" -> com.adityavaidya.chili.app.chats.ShareIn.seedDemo(name == "shareone")
             "send" -> com.adityavaidya.chili.app.chats.ChatStage.sending = Store.visits.firstOrNull()?.place
+            "clink", "clinkhere" -> { Clinking.hold = name == "clinkhere"; Clinking.open = true }
             "pending" -> WaitingInbox.seedDemo(5)
             else -> more[name]?.invoke()
         }

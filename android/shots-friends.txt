@@ -36,3 +36,6 @@ money dark passport money 1
 money-light light passport money
 sharein dark home sharein
 shareone light home shareone
+clinkhere dark friends clinkhere
+clink dark friends clink
+clink-small dark friends clinkhere 0 small

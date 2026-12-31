@@ -105,15 +105,15 @@ struct ModerationAdminView: View {
                 Button("Ban and tell them", role: .destructive) { ban(r) }
                 Button("Ban without telling them", role: .destructive) { ban(r, tell: false) }
             case .rename(let u): Button("Change it") { answer(u, yes: true) }
-            case .police(let r): Button("Keep it") { act(r, "POST", "/admin/reports/\(r.id)/keep") }
+            case .police(let r): Button("Keep it") { act(r, "POST", "/admin/reports/\(r.id)/keep", stays: !["visit", "comment"].contains(r.kind)) }
             case .back(let k): Button("Put it back") { settle(k, "restore") }
             case .release(let k): Button("Stop keeping it", role: .destructive) { settle(k, "release") }
             }
             Button("Cancel", role: .cancel) {}
         } message: { a in
             switch a {
-            case .remove(let r): Text((r.kind == "visit" ? "The whole visit is deleted from their account." : "The \(r.kind) is deleted.") + " You can put it back for 30 days. If the police may need to see it, choose Keep for the police instead.")
-            case .police: Text("Everyone else stops seeing it, and nobody is told. A copy stays for a year, even if the account is deleted. This doesn't report it: call the police yourself.")
+            case .remove(let r): Text((r.kind == "visit" ? "The whole visit is deleted from their account." : "The \(r.kind) is deleted.") + (r.kind == "crew" ? " Its chat goes too, and this can't be undone." : " You can put it back for 30 days.") + " If the police may need to see it, choose Keep for the police instead.")
+            case .police(let r): Text((["visit", "comment"].contains(r.kind) ? "Everyone else stops seeing it, and nobody is told." : "Nobody is told, and it's still there for others: \(r.kind == "user" ? "ban them" : "delete it") next.") + " A copy stays for a year, even if the account is deleted. This doesn't report it: call the police yourself.")
             case .back: Text("It goes back where it was and they're told. Its likes and comments don't come back.")
             case .release: Text("The copy is deleted, and the report opens again so you can delete or dismiss it.")
             case .rename(let u): Text("@\(u.from) stays held, so nobody else can take it. Links to their city guides with the old name stop working.")
@@ -212,9 +212,9 @@ struct ModerationAdminView: View {
                 ForEach(all) { k in
                     VStack(alignment: .leading, spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("\(k.kind.capitalized) by \(k.who)").font(Typo.headline).foregroundStyle(Ember.ink)
+                            Text(k.kind == "crew" ? "Crew" : "\(k.kind.capitalized) by \(k.who)").font(Typo.headline).foregroundStyle(Ember.ink)
                             if let w = k.words, !w.isEmpty { Text("\u{201C}\(w)\u{201D}").font(Typo.body).foregroundStyle(Ember.ink) }
-                            Text([Self.words(k.reason), k.photos > 0 ? "\(k.photos) photos or videos" : nil, k.gone ? "account deleted" : nil, "until \(k.until.prefix(10))"]
+                            Text([Self.words(k.reason), k.photos > 0 ? "\(k.photos) photos or videos" : nil, k.gone && k.kind != "crew" ? "account deleted" : nil, "until \(k.until.prefix(10))"]
                                 .compactMap { $0 }.joined(separator: " · ")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                         }
                         FlowLayout(spacing: 8) {
@@ -248,7 +248,7 @@ struct ModerationAdminView: View {
     }
 
     /// They're emailed what went and how to object, unless `tell` is false.
-    private func act(_ r: ModerationReport, _ method: String, _ path: String, clearing user: String? = nil, keep: Bool = false, tell: Bool = true) {
+    private func act(_ r: ModerationReport, _ method: String, _ path: String, clearing user: String? = nil, keep: Bool = false, stays: Bool = false, tell: Bool = true) {
         guard working == nil else { return }
         working = r.id
         Task {
@@ -256,6 +256,7 @@ struct ModerationAdminView: View {
             do {
                 let _: Done = try await API.call(method, path, body: tell ? nil : (["tell": false] as [String: Bool]))
                 await loadKept()
+                guard !stays else { return }
                 withAnimation(Weight.fade) {
                     if keep { for i in (reports ?? []).indices where reports?[i].reportedUser?.id == r.reportedUser?.id { reports?[i].reportedUser?.banned = false } }
                     else { reports?.removeAll { $0.id == r.id || (user != nil && $0.reportedUser?.id == user) } }

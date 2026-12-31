@@ -73,10 +73,11 @@ final class BuiltTrips: ObservableObject {
     func add(_ t: BuiltTrip, for old: String? = nil) {
         if let old { drop(old) }
         all.insert(t, at: 0); changed(0)
+        if let old { ChatTrips.changed(old, now: t.id) }
     }
-    func remove(_ id: String) { drop(id); save(); Task { await sync() } }
-    func cancel(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = .now; changed(i) }
-    func restore(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = nil; changed(i) }
+    func remove(_ id: String) { drop(id); save(); ChatTrips.changed(id); Task { await sync() } }
+    func cancel(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = .now; changed(i); ChatTrips.changed(id) }
+    func restore(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = nil; changed(i); ChatTrips.changed(id) }
     private func changed(_ i: Int) {
         if keeps { all[i].changed = .now; waiting.insert(all[i].id) }
         save(); Task { await sync() }

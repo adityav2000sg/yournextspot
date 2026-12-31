@@ -155,7 +155,11 @@ struct API {
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         req.setValue(language, forHTTPHeaderField: "Accept-Language")
-        if path.hasPrefix("/chats"), let c = ChatCountry.known { req.setValue(c, forHTTPHeaderField: "X-Store-Country") }
+        // Whether chats and crew links are open where this phone is.
+        if path.hasPrefix("/chats") || path.hasPrefix("/crew") {
+            if let c = ChatCountry.known { req.setValue(c, forHTTPHeaderField: "X-Store-Country") }
+            req.setValue(ChatCountry.clock, forHTTPHeaderField: "X-Time-Zone")
+        }
         let sent = token
         if let sent { req.setValue("Bearer \(sent)", forHTTPHeaderField: "Authorization") }
         if let body {

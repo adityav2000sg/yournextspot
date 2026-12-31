@@ -56,10 +56,11 @@ extension Chats {
             return Store.shared.friends.first { $0.id == r.friend.id } ?? r.friend
         }
     }
-    /// What you haven't read, without the ones you've muted.
+    /// Chats with something you haven't read, without the ones you've muted: the number the Friends tab and the app icon count too.
+    /// How many messages that is stands on each chat's own row.
     var unreadCount: Int {
         let quiet = Set(Store.shared.friends.filter { $0.muted == true }.map(\.id)).union(crews.filter(\.value.muted).map(\.key))
-        return rows.values.filter { !quiet.contains($0.friend.id) }.reduce(0) { $0 + $1.unread }
+        return rows.values.filter { $0.unread > 0 && !quiet.contains($0.friend.id) }.count
     }
     /// Friends and crews you could write to and haven't.
     var fresh: [Friend] {

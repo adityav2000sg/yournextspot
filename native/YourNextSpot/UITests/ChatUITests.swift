@@ -37,6 +37,8 @@ final class ChatUITests: ChatCase {   // CHILI_API: the last ones want a server
         demo()
         let door = app.buttons["chats"]
         ready(door); XCTAssertTrue((door.value as? String ?? "").contains("new"), "Nothing new on Chats: \(door.value ?? "")")
+        // Two chats with something new: the same number here and on the tab, though it's three messages.
+        XCTAssertTrue((door.value as? String ?? "").hasPrefix("2 "), "Chats says \(door.value ?? "")")
         sleep(1); shot("friends-chats"); door.tap()
         let priya = app.buttons.matching(identifier: "chats.talk").matching(NSPredicate(format: "label CONTAINS 'Priya'")).firstMatch
         ready(priya); XCTAssertTrue((priya.value as? String ?? "").contains("new")); XCTAssertTrue(app.buttons["Message Mei"].exists, "Nobody new to write to")

@@ -58,11 +58,11 @@ struct PassportView: View {
                         let wear = CardWear.worn(finishKey, own: a.key)
                         let worn = CardFinish.palette[wear] == nil ? a.key : wear
                         TypeHero(key: worn, title: a.title, line: a.line, card: a.card?.wearing(worn, own: a.key), also: also,
-                                 height: 430 + topInset * 0.4 + (also == nil ? 0 : 56), textTop: 115 + topInset * 0.4) {
+                                 height: 430 + topInset * 0.4 + (also == nil ? 0 : 56), textTop: 115 + topInset * 0.4, hugs: true) {   // no fixed height: it left a hole under the button
                             WhatMakesYouButton()
                         }
                         .overlay(alignment: .top) { topBar.padding(.top, topInset + 8) }
-                        CollectingSinceRow(since: since).padding(.horizontal, Theme.margin).padding(.top, -24)
+                        CollectingSinceRow(since: since).padding(.horizontal, Theme.margin).padding(.top, -16)
                     } else {
                         topBar.padding(.top, topInset + 8)
                     }

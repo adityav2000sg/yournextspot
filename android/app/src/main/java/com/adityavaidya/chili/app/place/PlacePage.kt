@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.dp
 import com.adityavaidya.chili.app.home.EmberTitle
 import com.adityavaidya.chili.core.Experience
 import com.adityavaidya.chili.core.Facts
+import com.adityavaidya.chili.core.MenuReading
+import com.adityavaidya.chili.kit.TextLink
+import com.adityavaidya.chili.kit.QuietButton
 import com.adityavaidya.chili.core.FirstName
 import com.adityavaidya.chili.core.FriendVisit
 import com.adityavaidya.chili.core.Place
@@ -130,6 +133,8 @@ object SpotsSetup {
         com.adityavaidya.chili.core.TotalSurprise.loadFirstPicks = { com.adityavaidya.chili.app.home.FirstPicks.load() }
         com.adityavaidya.chili.core.TotalSurprise.firstPicksEmpty = { com.adityavaidya.chili.app.home.FirstPicks.picks.isEmpty() }
         com.adityavaidya.chili.app.spots.SpotsPages.register()
+        // "Pick from the menu" above the dishes on the log form.
+        com.adityavaidya.chili.app.log.LogFormParts.pickFromMenu = { place, dishes, onDishes, onSum -> PickFromMenu(place, dishes, onDishes, onSum) }
         com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }
         // Home's Surprise and Find a spot's Surprise me.
         com.adityavaidya.chili.app.home.HomeDoors.surprise = { com.adityavaidya.chili.app.surprise.SurpriseDoors.open { com.adityavaidya.chili.app.home.HomeDoors.search(null) } }
@@ -189,6 +194,12 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
     val heroHeight = if (LocalConfiguration.current.screenHeightDp < 700) 348 else 412
     val history = Store.visits(at = place)
     val control = remember { AppleMapControl() }
+    var menuOpen by remember { mutableStateOf(false) }
+    var friendDishes by remember(place.id) { mutableStateOf(emptyList<com.adityavaidya.chili.app.surprise.FriendDishes.Dish>()) }
+    LaunchedEffect(place.id) {
+        MenuStore.look(place)
+        friendDishes = com.adityavaidya.chili.app.surprise.FriendDishes.at(place, Store.friendVisits)
+    }
     var item by remember { mutableStateOf<ApplePlace?>(null) }
     var lookupFailed by remember { mutableStateOf(false) }
     var chooseMaps by remember { mutableStateOf(false) }
@@ -240,8 +251,8 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                 Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.Top) {
                     RoundAction("arrow.triangle.turn.up.right.diamond", L("Directions"), Modifier.weight(1f)) { chooseMaps = true }
                     RoundAction("menucard", L("Menu"), Modifier.weight(1f)) {
-                        val q = Uri.encode(listOf(place.name, place.area, place.city, L("Menu")).filter { it.isNotEmpty() }.joinToString(" "))
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q")))
+                        // Yours to read when there's one; else the web, with its name going out only on this tap.
+                        if (MenuStore.menu(place) != null) menuOpen = true else menuSearch(context, place)
                     }
                     if (place.experience != Experience.Coffee) RoundAction("calendar", L("Book"), Modifier.weight(1f)) {
                         val q = Uri.encode("${place.name} ${item?.city ?: place.area} book a table")
@@ -261,7 +272,10 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                 if (history.isEmpty()) {
                     if (take == null && lead != null) FriendLead(lead, Modifier.padding(top = 32.dp))
                     OtherFriends(friends, take?.friend?.id ?: lead?.friend?.id, titled = (take?.friend?.id ?: lead?.friend?.id) == null, modifier = Modifier.padding(top = 12.dp))
+                    MenuSection(place, history, friendDishes, Modifier.padding(top = 32.dp)) { menuOpen = true }
                 } else {
+                    HadSection(place, history, Modifier.padding(top = 32.dp))
+                    MenuSection(place, history, friendDishes, Modifier.padding(top = 32.dp)) { menuOpen = true }
                     YourVisits(history, Modifier.padding(top = 32.dp), onDelete = { deleting = it })
                     OtherFriends(friends, take?.friend?.id, titled = true, modifier = Modifier.padding(top = 32.dp))
                 }
@@ -327,6 +341,7 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
         DialogButton(L("Google Maps")) { chooseMaps = false; openGoogle() },
         DialogButton(L("Cancel"), ButtonKind.Cancel) { chooseMaps = false },
     ))
+    MenuSheet(menuOpen, place, HadDish.of(history), friendDishes) { menuOpen = false }
     Choice(deleting != null, { deleting = null }, L("Delete this visit and its photos?"), buttons = listOf(
         DialogButton(L("Delete"), ButtonKind.Destructive) { deleting?.let { Store.deleteVisit(it) }; deleting = null },
         DialogButton(L("Cancel"), ButtonKind.Cancel) { deleting = null },
@@ -454,5 +469,66 @@ private fun InfoRow(label: String, value: String, chevron: Boolean = false, tap:
             Text(value, style = Typo.body, color = Ember.ink)
         }
         if (chevron) Icon(sf("chevron.right"), null, tint = Ember.ink3, modifier = Modifier.size(13.dp))
+    }
+}
+
+/** Its name, where it is and "menu", for the web. The name goes out only when you tap. */
+private fun menuSearch(context: android.content.Context, place: Place) {
+    val q = Uri.encode(listOf(place.name, place.area, place.city, L("Menu")).filter { it.isNotEmpty() }.joinToString(" "))
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q"))) }
+}
+
+/** What you've had, your standout first, with today's price beside it when the menu says. */
+@Composable
+private fun HadSection(place: Place, history: List<Visit>, modifier: Modifier = Modifier) {
+    val had = HadDish.of(history)
+    if (had.isEmpty()) return
+    var all by remember(place.id) { mutableStateOf(false) }
+    val m = MenuStore.menu(place); val index = m?.let { MenuIndexes.of(it) }; val code = m?.code(place.country) ?: ""
+    val shown = if (all) had else had.take(5)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        EmberTitle(L("What you've had here"))
+        Column {
+            shown.forEachIndexed { i, d ->
+                if (i > 0) Hairline()
+                MenuDishRow(d.name, d.line, index?.find(d.name)?.shown(code) ?: "")
+            }
+        }
+        if (had.size > shown.size) TextLink(L("See all %lld", had.size)) { all = true }
+    }
+}
+
+/** Friends' dishes you haven't had yet, else the top of the menu; how old it is; and all of it a tap away. */
+@Composable
+private fun MenuSection(place: Place, history: List<Visit>, friendDishes: List<com.adityavaidya.chili.app.surprise.FriendDishes.Dish>, modifier: Modifier = Modifier, open: () -> Unit) {
+    val context = LocalContext.current
+    val m = MenuStore.menu(place); val code = m?.code(place.country) ?: ""; val had = HadDish.of(history)
+    val tips = friendDishes.filter { f -> had.none { MenuReading.same(it.name, f.name) } }.take(4)
+    val index = m?.let { MenuIndexes.of(it) }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (tips.isNotEmpty()) {
+            EmberTitle(if (history.isEmpty()) L("What friends had") else L("Try next time"))
+            Column(Modifier.padding(bottom = 32.dp)) {
+                tips.forEachIndexed { i, f ->
+                    if (i > 0) Hairline()
+                    val d = index?.find(f.name)
+                    MenuDishRow(d?.name ?: f.name, f.menuLine, d?.shown(code) ?: "")
+                }
+            }
+        }
+        EmberTitle(L("Menu"))
+        if (m != null) {
+            Text(m.trust, style = Typo.subheadline, color = Ember.ink2)
+            m.currency?.let { Text(L("Prices in %@.", it), style = Typo.subheadline, color = Ember.ink2) }
+            // With friends' dishes above, the whole menu is one tap; without them, a taste of it.
+            if (tips.isEmpty()) Column {
+                m.dishes.take(4).forEachIndexed { i, d -> if (i > 0) Hairline(); MenuDishRow(d.name, price = d.shown(code)) }
+            }
+            QuietButton(L("See all %lld", m.dishes.size), Modifier.padding(top = 8.dp)) { open() }
+        } else {
+            Text(L("We couldn't find one online."), style = Typo.subheadline, color = Ember.ink2)
+            QuietButton(L("Search the web for their menu"), Modifier.padding(top = 8.dp)) { menuSearch(context, place) }
+            Box(Modifier.padding(top = 8.dp)) { MenuPhotoButton(place) }
+        }
     }
 }

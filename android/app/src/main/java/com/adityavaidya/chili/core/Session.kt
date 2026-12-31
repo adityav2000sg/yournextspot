@@ -306,6 +306,7 @@ object Session {
         com.adityavaidya.chili.app.log.FormDrafts.reset(keepFor = if (keepUnsynced) id else null)
         com.adityavaidya.chili.app.home.FirstPicks.reset()
         com.adityavaidya.chili.app.home.BeenThere.reset()
+        com.adityavaidya.chili.app.place.MenuStore.reset()
     }
 
     /** The server says this sign-in is over. Only if it's still the one in use. */

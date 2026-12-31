@@ -199,7 +199,8 @@ final class AskTalk: ObservableObject {
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         guard me == run else { return }
         // A hello or a thank you in between changes nothing: "cheaper" after it still means the places before it.
-        if !reply.isTalk { last = named ? f : understood ?? (f.intent == .book ? f : nil); asked = f }
+        // Nor does one that couldn't be read: the dinner they were planning is still the dinner.
+        if !reply.isTalk { last = named ? f : understood ?? (f.intent == .book || f.intent == .places ? f : last); if understood != nil || f.intent != .memory { asked = f } }
         stage = .answered(reply)
         turn += 1
     }
@@ -554,13 +555,17 @@ final class AskTalk: ObservableObject {
         body.not = suggested; body.said = said(besidesLast: false); body.today = Visit.dayKey(.now)
         guard let out: PlacesOut = try? await API.call("POST", "/ask/places", body: body, timeout: 20) else { return theirs() ?? trouble() }
         let mine = alone ? Self.mine(f, q, body, s) : nil
-        var picks = [mine].compactMap { $0 }
+        var picks = [mine].compactMap { $0 }, lost: [AskReply.Pick] = []
         // In order, and only until there are three: each one has to be a real place on the map.
         for spot in out.spots where picks.count < 3 && !spot.votes.isEmpty && f.suits(spot.kind) {
             // One Apple Maps doesn't have keeps its name and its city, and no pin. It's never swapped for another.
             let p = await Self.find(spot, body) ?? Place(id: "listed|\(spot.name)|\(body.city)", name: spot.name, experience: Experience(rawValue: spot.kind) ?? .restaurant, cuisine: "", area: "", lat: 0, lng: 0, city: body.city, country: body.country ?? "")
-            if !picks.contains(where: { $0.place.id == p.id || Outlet.same($0.place, p) }) { picks.append(.init(spot: spot, place: p)) }
+            guard !picks.contains(where: { $0.place.id == p.id || Outlet.same($0.place, p) }) else { continue }
+            let one = AskReply.Pick(spot: spot, place: p)
+            if one.onMaps { picks.append(one) } else { lost.append(one) }
         }
+        // One that can't be opened only when there aren't three that can.
+        picks += lost.prefix(max(0, 3 - picks.count))
         let there = f.where.ifEmpty(body.city)
         guard let best = picks.first else {
             if !body.not.isEmpty, !out.spots.contains(where: { f.suits($0.kind) }) {

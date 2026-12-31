@@ -50,7 +50,7 @@ http.createServer((req, res) => {
       read[who] = (read[who] ?? 0) + 1;
       let q = {}; try { q = JSON.parse(body.toString()); } catch {}
       const { keep, ...said } = answers[String(q.question ?? "").toLowerCase()] ?? {};
-      const known = Object.keys(said).length > 0;
+      const known = keep || Object.keys(said).length > 0;
       // Null is the server's own way of saying it can't tell; the phone then reads the words itself.
       const answer = JSON.stringify({ filters: known ? { ...(keep && q.previous ? q.previous : none), ...said } : null });
       // About as long as the real reading takes, so the looking line is there to be seen.

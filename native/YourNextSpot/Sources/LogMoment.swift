@@ -1,5 +1,4 @@
 import SwiftUI
-import PhotosUI
 
 // MARK: - The moment (after saving)
 
@@ -10,9 +9,6 @@ struct MomentView: View {
     var result: LogResult
     /// Photos still on their way in from the library when it was logged.
     var coming = 0
-    /// Saved by the verdict alone (QuickLogView): Undo is on the card, and so is everything there wasn't a form for.
-    struct Quick { let change: UUID; let undo: () -> Void }
-    var quick: Quick? = nil
     var onDone: () -> Void
     @EnvironmentObject var store: Store
     @ObservedObject private var coverPrefs = CoverPrefs.shared
@@ -31,22 +27,8 @@ struct MomentView: View {
     @State private var badgeAt = CGPoint.zero
     @State private var fire = false
     @State private var rows = 0
-    /// The photo you picked for the cover, and any added from here.
+    /// The photo you picked for the cover.
     @State private var cover: String?
-    @State private var added: [String] = []
-    @State private var picking = false
-    /// The last photo you picked couldn't be opened or saved.
-    @State private var failed = false
-    /// The full card, from a visit that only has its verdict so far.
-    @State private var editing: Full?
-    /// The visit as it was when the full card opened over it.
-    @State private var opened: Visit?
-    /// The sheet's own item says whether it's for splitting the bill: beside it, the first sheet was built with the old answer.
-    private struct Full: Identifiable { let visit: Visit; let splitting: Bool; var id: String { visit.id } }
-    @State private var seen: (ids: Set<String>, names: Set<String>) = ([], [])
-    /// Undone or finished: nothing more is sent.
-    @State private var closed = false
-    @Environment(\.scenePhase) private var phase
     @ScaledMetric(relativeTo: .body) private var artBase: CGFloat = UIScreen.main.bounds.height < 700 ? 168 : 190
     /// The screen's height above the buttons, and the three parts around the picture: the words above it, what's written
     /// under it on the card, and the numbers. Measured apart from the picture, so its own height never feeds back into them.
@@ -60,9 +42,6 @@ struct MomentView: View {
     /// keeps the usual height and scrolls.
     /// On a short phone it gives up a little instead, when that's all it takes to show the numbers whole.
     private var artHeight: CGFloat {
-        // The rows under it grow as you fill them in, and the picture stays put.
-        // Lower on a short phone, so the rows you can fill in are all on the first screen.
-        if quick != nil { return UIScreen.main.bounds.height < 700 ? 128 : artBase }
         guard room > 0, head > 0, note > 0, tail > 0 else { return artBase }
         let short = UIScreen.main.bounds.height < 700
         let all = (room - head - note - tail - 40).rounded(.down)
@@ -80,19 +59,15 @@ struct MomentView: View {
         static func < (a: Stage, b: Stage) -> Bool { a.rawValue < b.rawValue }
     }
 
-    /// The visit as it is now: on a quick log it grows while the card is up.
-    private var live: Visit { quick == nil ? visit : store.visits.first { $0.id == visit.id } ?? visit }
-    private var place: Place { live.place }
-    private var low: Bool { VibeWords.low(live.rating) }
-    /// The visit's photos, any added from here, and those that came in after it was logged.
+    private var place: Place { visit.place }
+    private var low: Bool { VibeWords.low(visit.rating) }
+    /// The visit's photos, and those that came in after it was logged.
     private var files: [String] {
-        // Photos come and go on a quick log, so only what's on it now counts.
-        if quick != nil { return live.photoFiles }
-        let known = visit.photoFiles + added
+        let known = visit.photoFiles
         return known + (store.visits.first { $0.id == visit.id }?.photoFiles ?? []).filter { !known.contains($0) }
     }
     private var shown: Visit {
-        var v = live
+        var v = visit
         v.photoFiles = files
         if let cover, let i = v.photoFiles.firstIndex(of: cover), i > 0 { v.photoFiles.remove(at: i); v.photoFiles.insert(cover, at: 0) }
         return v
@@ -145,19 +120,7 @@ struct MomentView: View {
         // Undo waits while this is up. The share page covers it without closing it.
         .onAppear { store.holdUndo() }
         .onDisappear { if !sharing { store.releaseUndo() } }
-        // Put away without Done: whoever's on it is told now, not whenever Chili is opened next.
-        .onChange(of: phase) { _, p in if p == .background { tell() } }
-        .sheet(item: $editing, onDismiss: edited) { f in LogVisitView(place: f.visit.place, editing: f.visit, splitting: f.splitting).environmentObject(store).chosenAppearance() }
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
-        // Whoever shows this screen does it from outside a NavigationStack: iOS refreshes what's in there as the picker opens.
-        .sheet(isPresented: $picking) { OnePhoto { picked in
-            picking = false
-            switch picked {
-            case .none: break
-            case .failed: withAnimation(Weight.fade) { failed = true }
-            case .photo(let data): Task { await add(data) }
-            }
-        }.ignoresSafeArea() }
         #if !APPCLIP
         .sheet(isPresented: $toCritics) {
             NavigationStack {
@@ -201,21 +164,13 @@ struct MomentView: View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 logged.fixedSize()
-                if quick == nil { Spacer(minLength: 16) }
+                Spacer(minLength: 16)
                 Text(when).fixedSize()
-                if let quick { Spacer(minLength: 0); undoButton(quick) }
             }
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) { logged; Text(when) }
-                if let quick { Spacer(minLength: 0); undoButton(quick) }
-            }
+            VStack(alignment: .leading, spacing: 4) { logged; Text(when) }
         }
         .font(.system(.subheadline)).opacity(0.9)
         .padding(.bottom, 16)
-    }
-    private func undoButton(_ q: Quick) -> some View {
-        Button("Undo") { if !closed { closed = true; q.undo() } }
-            .font(.system(.body, weight: .semibold)).fixedSize().tapTarget().buttonStyle(.pressable)
     }
     private var logged: some View {
         HStack(spacing: 8) { Image(systemName: "checkmark").font(.system(.footnote, weight: .bold)); Text("Logged") }
@@ -223,9 +178,9 @@ struct MomentView: View {
     }
     /// "Monday dinner", or the date when it was more than a week ago.
     private var when: String {
-        let d = live.visitDate, recent = Date.now.timeIntervalSince(d) < 6 * 86_400
+        let d = visit.visitDate, recent = Date.now.timeIntervalSince(d) < 6 * 86_400
         let day = d.formatted(recent ? .dateTime.weekday(.wide) : .dateTime.day().month(.wide))
-        let m = loc(live.moment).lowercased()
+        let m = loc(visit.moment).lowercased()
         return m.isEmpty ? day : String(localized: "moment.when", defaultValue: "\(day) \(m)", comment: "Monday dinner: a day, then a time of day")
     }
 
@@ -239,7 +194,7 @@ struct MomentView: View {
                 .padding(8)
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(place.name). \(place.kindLine)")
             VStack(alignment: .leading, spacing: 0) {
-                Text(live.rating.word).typo(.section)
+                Text(visit.rating.word).typo(.section)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.trailing, 88).padding(.top, 8).padding(.bottom, 12)   // design-ok: clears the badge
                 ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
@@ -247,11 +202,7 @@ struct MomentView: View {
                         Hairline()
                         row(e)
                     }
-                    .opacity(rows > i || quick != nil && stage == .done ? 1 : 0)
-                }
-                if let quick {
-                    MomentExtras(visitID: visit.id, change: quick.change, seen: $seen) { splits in opened = live; editing = Full(visit: live, splitting: splits) }
-                        .opacity(stage >= .words ? 1 : 0)
+                    .opacity(rows > i ? 1 : 0)
                 }
             }
             .padding(.horizontal, 20).padding(.bottom, 8)
@@ -268,7 +219,7 @@ struct MomentView: View {
     }
 
     private var badge: some View {
-        RatingMark(rating: live.rating, size: 64)
+        RatingMark(rating: visit.rating, size: 64)
             .padding(4).background(Circle().fill(Ember.paper))
             .onGeometryChange(for: CGPoint.self) { let f = $0.frame(in: .global); return CGPoint(x: f.midX, y: f.midY) } action: { badgeAt = $0 }
             .scaleEffect(stage >= .badge ? 1 : landing.from)
@@ -287,15 +238,13 @@ struct MomentView: View {
     /// Only what was put in, in the order you'd tell it.
     private var entries: [Entry] {
         var out: [Entry] = []
-        let visit = live, quick = self.quick != nil
         let had = visit.orderItems.map(\.label)
-        // On a quick log these four have rows of their own, to fill in.
-        if quick {} else if !had.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(Outing.list(had)))) }
+        if !had.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(Outing.list(had)))) }
         else if let o = visit.answer("order"), !o.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(o))) }
-        if !quick, let c = visit.answer("cost"), !c.isEmpty { out.append(.init(id: "paid", label: String(localized: "You paid"), kind: .value(Money.shown(c, country: visit.place.country)))) }
+        if let c = visit.answer("cost"), !c.isEmpty { out.append(.init(id: "paid", label: String(localized: "You paid"), kind: .value(Money.shown(c, country: visit.place.country)))) }
         // The headline has already said who, when it could name them all.
         let came = store.companyNames(visit)
-        if !quick, !came.isEmpty, !(news.kind == .night && came.count <= 2) {
+        if !came.isEmpty, !(news.kind == .night && came.count <= 2) {
             out.append(.init(id: "with", label: String(localized: "With"), kind: .value(Outing.list(came))))
         }
         if !visit.vibes.isEmpty { out.append(.init(id: "was", label: String(localized: "It was"), kind: .value(visit.vibes.map { loc($0) }.joined(separator: ", ")))) }
@@ -312,7 +261,8 @@ struct MomentView: View {
         if let t = result.ticked { out.append(.init(id: "ticked", kind: .note(t))) }
         if !visit.note.isEmpty { out.append(.init(id: "note", kind: .note("\u{201C}" + visit.note + "\u{201D}"))) }
         if shown.photoFiles.count > 1 { out.append(.init(id: "covers", kind: .covers)) }
-        if !quick, shown.photoFiles.isEmpty { out.append(.init(id: "photo", label: String(localized: "Photo"), kind: .photo)) }
+        // Only while one is still coming in: adding things belongs on the form, and this is the card to share.
+        if coming > 0, shown.photoFiles.isEmpty { out.append(.init(id: "photo", label: String(localized: "Photo"), kind: .photo)) }
         return out
     }
 
@@ -332,17 +282,8 @@ struct MomentView: View {
                 pair(e.label) { Text(v).fontWeight(.semibold).foregroundStyle(guides == 0 ? Ember.ink : Ember.link).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }.contentShape(Rectangle())
             }
             .buttonStyle(.row).accessibilityIdentifier("moment.critics")
-        case .photo where coming > 0:
-            pair(e.label) { ProgressView().accessibilityLabel("Loading") }
         case .photo:
-            Button { picking = true } label: {
-                pair(e.label) { Text("Add one").fontWeight(.semibold).foregroundStyle(Ember.link) }.contentShape(Rectangle())
-            }
-            .buttonStyle(.row)
-            if failed {
-                Text("That photo couldn't be added. Try another.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, 12).transition(.opacity)
-            }
+            pair(e.label) { ProgressView().accessibilityLabel("Loading") }
         }
     }
     @ViewBuilder private func pair(_ label: String, @ViewBuilder _ value: () -> some View) -> some View {
@@ -389,18 +330,6 @@ struct MomentView: View {
                 }
             }
         }
-    }
-
-    private func add(_ data: Data) async {
-        withAnimation(Weight.fade) { failed = false }
-        guard let img = await PhotoLoad.image(data), let file = await Task.detached(priority: .userInitiated, operation: { Photos.save(img) }).value else {
-            withAnimation(Weight.fade) { failed = true }
-            return
-        }
-        var v = store.visits.first { $0.id == visit.id } ?? visit
-        v.photoFiles.append(file)
-        store.log(v, rankPosition: nil)
-        withAnimation(Weight.settle) { added.append(file) }
     }
 
     // MARK: Numbers
@@ -484,8 +413,8 @@ struct MomentView: View {
     private var buttons: some View {
         VStack(spacing: 4) {
             // Just me: nothing here asks you to show it to anyone.
-            if live.isJustMe {
-                Button(action: finish) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)
+            if visit.isJustMe {
+                Button(action: onDone) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)
             } else {
                 // It talks about friends, so never after a visit you kept to yourself.
                 NudgeAsk()
@@ -494,7 +423,7 @@ struct MomentView: View {
                 let pair = beside ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
                 pair {
                     Button { sharing = true } label: { mainLabel(low ? store.friends.isEmpty ? String(localized: "Share it") : String(localized: "Warn your friends") : String(localized: "Show it off")) }.buttonStyle(.pressable)
-                    Button(action: finish) {
+                    Button(action: onDone) {
                         Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: beside ? 96 : .infinity, minHeight: 50).contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)
@@ -515,48 +444,11 @@ struct MomentView: View {
             }
                 .ignoresSafeArea()
         }
-        // On a quick log you can leave at once: the verdict is all you came to say.
-        .opacity(stage >= (quick == nil ? .done : .card) ? 1 : 0)
+        .opacity(stage >= .done ? 1 : 0)
     }
     private func mainLabel(_ t: String) -> some View {
         Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(place.experience.deep)
             .frame(maxWidth: .infinity, minHeight: 54).background(Ember.paper, in: Capsule())
-    }
-
-    // MARK: Closing it
-
-    private func finish() {
-        guard !closed else { return }
-        closed = true
-        tell()
-        // Asked on the way out, not over what's being added.
-        if quick != nil, ReviewAsk.due(rating: live.rating, logs: store.visits.count) { ReviewAsk.asked(); requestReview() }
-        onDone()
-    }
-
-    /// Sends who came. Only here, so a face tapped by mistake never tells anybody.
-    private func tell() {
-        guard quick != nil, let v = store.visits.first(where: { $0.id == visit.id }), !v.isJustMe, !seen.ids.isEmpty || !seen.names.isEmpty else { return }
-        guard !v.withIds.isEmpty || v.outingId != nil || store.sharedPartWaiting(v.id) else { return }
-        store.shareOuting(v.id)
-        seen = ([], [])
-        if !v.withIds.isEmpty { PastVisits.shared.offerAfterTagging(v.withIds) }
-    }
-
-    /// Back from the full card: the verdict may be another one, or the visit gone.
-    private func edited() {
-        guard store.visits.contains(where: { $0.id == visit.id }) else {
-            // Deleted there, with an Undo of its own.
-            store.dropHeldUndo()
-            closed = true; onDone()
-            return
-        }
-        // The form sends who came itself. The same people as when it opened may be a Cancel, and then they've still to be
-        // told on the way out; telling them twice changes nothing.
-        if let o = opened, live.with != o.with || live.withIds != o.withIds { seen = ([], []) }
-        let s = store.standing(of: place, place.experience)
-        withAnimation(Weight.fade) { frozen = (s, work(s)) }
-        rows = entries.count
     }
 
     // MARK: The news
@@ -570,11 +462,11 @@ struct MomentView: View {
         // A ranking only counts as news when you said so yourself.
         let s = result.compared ? s : nil
         return MomentHeadline.make(.init(
-            rating: live.rating, firstTime: result.firstTime, newOutlet: result.newOutlet, spotNumber: result.spotNumber,
+            rating: visit.rating, firstTime: result.firstTime, newOutlet: result.newOutlet, spotNumber: result.spotNumber,
             newArea: result.newArea, area: place.area, city: c.name, spotsInCity: store.spots(in: c), experience: place.experience,
             rankPos: s?.pos, rankedCount: s?.list.count ?? 0, rankedIn: s?.country,
             here: store.visits(at: place).filter { $0.id != visit.id }.count + 1,
-            moment: live.moment, with: store.companyNames(live), vibes: live.vibes))
+            moment: visit.moment, with: store.companyNames(visit), vibes: visit.vibes))
     }
 
     /// The line under the headline. A visit only you can see isn't told to tell everyone.
@@ -646,37 +538,11 @@ struct MomentView: View {
         }
         if Launch.once("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true; return }
         // A visit they loved, about a second and a half after saving: the one moment a rating ask feels earned.
-        if quick == nil, ReviewAsk.due(rating: visit.rating, logs: store.visits.count) {
+        if ReviewAsk.due(rating: visit.rating, logs: store.visits.count) {
             try? await Task.sleep(for: .milliseconds(900))
             guard !Task.isCancelled, !sharing else { return }
             ReviewAsk.asked()
             requestReview()
-        }
-    }
-}
-
-/// Apple's photo picker, one picture.
-private struct OnePhoto: UIViewControllerRepresentable {
-    /// Closed without one, one that wouldn't open, or its data.
-    enum Picked { case none, failed, photo(Data) }
-    var done: (Picked) -> Void
-    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
-    func makeUIViewController(context: Context) -> PHPickerViewController {
-        var c = PHPickerConfiguration()
-        c.filter = .images; c.selectionLimit = 1
-        let v = PHPickerViewController(configuration: c)
-        v.delegate = context.coordinator
-        return v
-    }
-    func updateUIViewController(_ v: PHPickerViewController, context: Context) {}
-    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
-        let done: (Picked) -> Void
-        init(done: @escaping (Picked) -> Void) { self.done = done }
-        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-            guard let p = results.first?.itemProvider else { done(.none); return }
-            guard p.hasItemConformingToTypeIdentifier("public.image") else { done(.failed); return }
-            let done = self.done
-            p.loadDataRepresentation(forTypeIdentifier: "public.image") { data, _ in DispatchQueue.main.async { done(data.map { .photo($0) } ?? .failed) } }
         }
     }
 }

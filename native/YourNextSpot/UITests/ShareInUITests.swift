@@ -30,7 +30,7 @@ final class ShareInUITests: XCTestCase {
         XCTAssertTrue(text("Added Burnt Ends to your Hit list").waitForExistence(timeout: 6), "Not on the Hit list"); shot("sharein-kept")
     }
 
-    /// "I've been" closes this and opens the log card on that place: the verdict saves it, and Done ends it. The place
+    /// "I've been" closes this and opens the log card on that place: the verdict saves it, Done brings the card to share, and Done on that ends it. The place
     /// isn't asked about again.
     func testBeenOpensTheLogCard() {
         launch(["-shareIn", "one"])
@@ -40,7 +40,8 @@ final class ShareInUITests: XCTestCase {
         XCTAssertTrue(text("Burnt Ends").exists)
         app.say("Would go back")
         let done = app.buttons["Done"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 10), "The verdict didn't save it"); sleep(3); shot("sharein-logged")
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "The verdict didn't save it"); sleep(1); shot("sharein-logged"); done.tap()
+        XCTAssertTrue(app.buttons["Show it off"].firstMatch.waitForExistence(timeout: 20), "No card at the end"); sleep(4)
         done.tap(); sleep(3); shot("sharein-after")
         XCTAssertFalse(app.buttons["I've been"].exists, "Asked about the same place again")
         XCTAssertTrue(app.buttons["Log it"].firstMatch.isHittable, "Not back on Home")

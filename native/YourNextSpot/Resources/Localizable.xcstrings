@@ -112163,34 +112163,6 @@
         }
       }
     },
-    "Add one": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir una"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adicionar"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adicionar"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dodaj"
-          }
-        }
-      }
-    },
     "Pick the cover": {
       "localizations": {
         "es": {
@@ -113964,35 +113936,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ty: %@, %@"
-          }
-        }
-      }
-    },
-    "That photo couldn't be added. Try another.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudo añadir esa foto. Prueba con otra."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não deu para adicionar essa foto. Tente outra."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não deu para adicionar essa foto. Experimenta outra."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie udało się dodać tego zdjęcia. Spróbuj z innym."
           }
         }
       }
@@ -145869,6 +145812,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Há algo no teu calendário"
+          }
+        }
+      }
+    },
+    "Saved. Add anything you like, or just tap Done.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado. Añade lo que quieras o toca Listo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvo. Adicione o que quiser ou toque em Pronto."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado. Acrescenta o que quiseres ou toca em Concluído."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisane. Dodaj, co chcesz, albo stuknij Gotowe."
           }
         }
       }

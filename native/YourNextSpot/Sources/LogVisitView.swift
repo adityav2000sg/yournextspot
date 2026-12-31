@@ -14,6 +14,12 @@ struct LogVisitView: View {
     var joining: Outing? = nil
     /// Opened to split the bill: the whole table's is picked, and in view.
     var splitting = false
+    /// The verdict saved it a moment ago (QuickLogView), and this is the rest of it: nothing here has to be filled in, Undo
+    /// takes the whole visit back, and Done ends on the card to share.
+    struct Fresh { let result: LogResult?; let undo: () -> Void }
+    var fresh: Fresh? = nil
+    /// Undone, or ended on the card: closing it has nothing more to offer.
+    @State private var over = false
     @State private var splitShown = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -139,7 +145,7 @@ struct LogVisitView: View {
     }
 
     private var fingerprint: String {
-        [String(visitDate.timeIntervalSince1970.rounded()), String(rating?.rawValue ?? 0), String(rank ?? -1), moment, vibes.sorted().joined(separator: ","),
+        [String(visitDate.timeIntervalSince1970.rounded()), String(rating?.rawValue ?? 0), String(compared ? rank ?? -1 : -1), moment, vibes.sorted().joined(separator: ","),
          answers.joined(separator: "\u{1}"), OrderItem.text(dishes), dishes.map { $0.star ? "1" : "0" }.joined(), note, with.joined(separator: ","), String(photos.count + loadingPhotos), keptPhotos.joined(separator: ","),
          (keptVideos + videos).joined(separator: ",") + "/\(loadingVideos)",
          String(costIsTable), String(tableSize), splitMode.rawValue, splitValues.sorted { $0.key < $1.key }.map { $0.key + "=" + $0.value }.joined(separator: ","), kind?.rawValue ?? "", justMe == true ? "me" : ""].joined(separator: "\u{2}")
@@ -522,17 +528,22 @@ struct LogVisitView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: UIScreen.main.bounds.height < 700 ? 16 : 24) {
                     header.staggerIn(0)
+                    if fresh != nil {
+                        Text("Saved. Add anything you like, or just tap Done.").font(.system(.body)).foregroundStyle(Ember.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if restored {
                         Text("Picked up where you left off.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    // The verdict was the last thing you did, so it's still where you left it.
+                    if fresh != nil { verdictCard(proxy) }
                     if let joining, !changingWho, !joining.names.isEmpty {
                         field(String(localized: "Who came")) { alreadyThere(joining) }.staggerIn(1)
                     } else {
                         field(String(localized: "Who came along?")) { withRow }.staggerIn(1)
                     }
-                    scoreCard.staggerIn(2).id("verdict")
-                        .onChange(of: asked) { _, _ in withAnimation(Weight.settle) { proxy.scrollTo("verdict", anchor: .center) } }
+                    if fresh == nil { verdictCard(proxy) } else { field(String(localized: "Pics or it didn't happen")) { photoRow } }
                     field(String(localized: "When'd you go?")) {
                         // The day is enough; the meal below says when in the day. A proper field, opening a calendar.
                         Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
@@ -671,7 +682,7 @@ struct LogVisitView: View {
                             }
                         }
                     }
-                    field(String(localized: "Pics or it didn't happen")) { photoRow }
+                    if fresh == nil { field(String(localized: "Pics or it didn't happen")) { photoRow } }
                     field(String(localized: "Notes to future you")) {
                         TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
                             .lineLimit(3...6)
@@ -695,7 +706,7 @@ struct LogVisitView: View {
                             }
                         }
                     }
-                    if isEdit {
+                    if isEdit, fresh == nil {
                         Button("Delete this visit", role: .destructive) { confirmDelete = true }
                             .font(Typo.body).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 44)
                             // On the button, so the question opens from it (on the whole sheet it floated mid-screen).
@@ -715,7 +726,7 @@ struct LogVisitView: View {
             }
             .background(Theme.ground)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(isEdit ? "Edit visit" : joining != nil ? "Your rating" : "How'd it go?")
+            .navigationTitle(fresh != nil ? "Logged" : isEdit ? "Edit visit" : joining != nil ? "Your rating" : "How'd it go?")
             .navigationBarTitleDisplayMode(.inline)
             // A solid bar: nothing on the form shows through the title as it scrolls under.
             .toolbarBackground(Theme.ground, for: .navigationBar)
@@ -723,11 +734,23 @@ struct LogVisitView: View {
             .solidTopEdge()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if changed { confirmDiscard = true } else { keeper.finish(draftKey, saved: false); dismiss() } }
+                    Group {
+                        if fresh != nil { CloseButton { leave() } } else { Button("Cancel") { leave() } }
+                    }
                         .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                             Button("Discard changes", role: .destructive) { keeper.finish(draftKey, saved: false); dismiss() }
                             Button("Keep editing", role: .cancel) {}
                         }
+                }
+                if let fresh {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Undo") {
+                            guard !saving, !over else { return }
+                            over = true
+                            keeper.finish(draftKey, saved: false)
+                            fresh.undo()
+                        }
+                    }
                 }
             }
             .onPreferenceChange(NumberPadUp.self) { up in Task { @MainActor in numberPad = up } }
@@ -749,7 +772,7 @@ struct LogVisitView: View {
                     if let sameDay {
                         sameDayStep(sameDay)
                     } else {
-                        PrimaryButton(title: saving ? String(localized: "Saving…") : (isEdit ? String(localized: "Save changes") : String(localized: "Log it"))) { save() }
+                        PrimaryButton(title: saving ? String(localized: "Saving…") : (fresh != nil ? String(localized: "Done") : isEdit ? String(localized: "Save changes") : String(localized: "Log it"))) { save() }
                             .disabled(saving || splitProblem != nil)
                     }
                 }
@@ -832,7 +855,11 @@ struct LogVisitView: View {
                 Task { await keeper.now(draftKey, snap); more() }
             }
             .onChange(of: changed || savedVisit != nil, initial: true) { _, open in OpenLog.unfinished = open }
-            .onDisappear { OpenLog.unfinished = false }
+            .onDisappear {
+                OpenLog.unfinished = false
+                // Closed without Done: it's saved all the same, and the way back is offered on the page behind.
+                if fresh != nil, !over, savedVisit == nil { store.releaseUndo(); PastVisits.shared.logScreenClosed() }
+            }
             .task { await refreshShared() }
             #if !APPCLIP
             // Asked now, shown only after the verdict is in.
@@ -840,6 +867,7 @@ struct LogVisitView: View {
             #endif
             .onAppear {
                 late.cancelled = false
+                if fresh != nil { store.holdUndo() }
                 OpenLog.unfinished = changed || savedVisit != nil
                 prefill()
                 // After the form settles (a moment picked from the date and so on), that's the starting point.
@@ -851,7 +879,7 @@ struct LogVisitView: View {
                       matching: videoRoom > 0 ? .any(of: [.images, .videos]) : .images)
         .fullScreenCover(item: $savedVisit) { v in
             MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1), coming: loadingPhotos) {
-                savedVisit = nil; dismiss()
+                over = true; savedVisit = nil; dismiss()
                 PastVisits.shared.logScreenClosed()
             }
         }
@@ -1319,6 +1347,14 @@ struct LogVisitView: View {
         Task {
             // The fields that hand theirs over once they've lost the keyboard get their turn.
             try? await Task.sleep(for: .milliseconds(80))
+            // Nothing added since the verdict: there's nothing to save again.
+            if let fresh, let editing, !changed {
+                keeper.finish(draftKey, saved: false)
+                result = fresh.result
+                clipsSaved = true; saving = false
+                savedVisit = store.visits.first { $0.id == editing.id } ?? editing
+                return
+            }
             let written = await Task.detached(priority: .userInitiated) { picked.compactMap(Photos.save) }.value
             finishSave(files: keptPhotos + written)
         }
@@ -1386,10 +1422,17 @@ struct LogVisitView: View {
         }
         let tag = (!tagged.isEmpty || visit.outingId != nil) && tagFingerprint != initialTag || sentLink || unsent
         clipsSaved = true
-        result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)"), held: !isEdit) {
+        let write: () -> LogResult = {
             // You changed the kind here: every visit and list with this place follows.
             if let kind { store.setExperience(kind, forPlace: place.id); KindRepair.picked(place.id) }
             return store.log(visit, rankPosition: rank, from: editing)
+        }
+        if let fresh {
+            // Part of the same log: Undo still takes the whole visit back, and the news is what the verdict made.
+            let now = write()
+            result = fresh.result ?? now
+        } else {
+            result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)"), held: !isEdit, write)
         }
         late.saved(visit.id, store, change: store.newestChange)
         keeper.finish(draftKey, saved: true)
@@ -1404,7 +1447,7 @@ struct LogVisitView: View {
         // Logged somewhere today in another city: you're there, so Home follows you.
         if !isEdit, Calendar.current.isDateInToday(visitDate), store.city.id != spot.cityKey { store.cityID = spot.cityKey }
         saving = false
-        if isEdit {
+        if isEdit, fresh == nil {
             Haptics.verdictSaved()
             dismiss()
             PastVisits.shared.logScreenClosed()
@@ -1431,6 +1474,15 @@ struct LogVisitView: View {
                 }
             }
         }
+    }
+
+    private func verdictCard(_ proxy: ScrollViewProxy) -> some View {
+        scoreCard.staggerIn(2).id("verdict")
+            .onChange(of: asked) { _, _ in withAnimation(Weight.settle) { proxy.scrollTo("verdict", anchor: .center) } }
+    }
+
+    private func leave() {
+        if changed { confirmDiscard = true } else { keeper.finish(draftKey, saved: false); dismiss() }
     }
 
     private var scoreCard: some View {

@@ -323,8 +323,7 @@ fun MomentView(visit: Visit, result: LogResult, coming: Int = 0, onDone: () -> U
                     Text(whenLine(visit), style = Typo.subheadline, color = ink)
                 }
                 Column(Modifier.alpha(if (stage >= Stage.Words) 1f else 0f)) {
-                    Text(news.title, style = (if (short) TypoStep.Title else TypoStep.Large).style.copy(lineBreak = LineBreak.Heading), color = ink, maxLines = 3,
-                        modifier = Modifier.semantics { heading() })
+                    com.adityavaidya.chili.kit.PosterText(news.title, if (short) TypoStep.Title else TypoStep.Large, Modifier.semantics { heading() }, color = ink)
                     if (!tight || line != visit.rating.line) Text(line, style = Typo.body.copy(lineBreak = LineBreak.Heading), color = ink.copy(alpha = 0.92f), modifier = Modifier.padding(top = 8.dp))
                 }
                 // MARK: The card: solid from its first frame, it comes up from below the screen.

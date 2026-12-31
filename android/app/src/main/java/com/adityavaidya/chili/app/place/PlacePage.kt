@@ -243,7 +243,7 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                 PlaceThumb(place, Modifier.fillMaxSize(), side = 800.dp, cornerRadius = 0f, hero = true, words = 0.5f)
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal = Theme.margin.dp).padding(bottom = 20.dp).semantics(mergeDescendants = true) { heading() },
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FullName(place.name, step = TypoStep.Large, color = if (onStreet) Ember.ink else Ember.paper)
+                    com.adityavaidya.chili.kit.BigName(place.name, TypoStep.Large, color = if (onStreet) Ember.ink else Ember.paper)
                     Text(facts(place), style = scaled(15f, cap = 1.5f), color = if (onStreet) Ember.ink2 else Color.White.copy(alpha = 0.8f))
                 }
                 // A photo belongs to a visit: your last one here, or the one you're about to log.

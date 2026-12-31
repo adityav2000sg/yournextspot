@@ -1,6 +1,10 @@
 package com.adityavaidya.chili.kit
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.WineBar
+import androidx.compose.material.icons.outlined.BookmarkRemove
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.AccountCircle
@@ -219,6 +223,10 @@ object Sf {
         "bell.badge" to Icons.Rounded.NotificationsActive,
         "bolt.fill" to Icons.Filled.Bolt,
         "book.closed.fill" to Icons.Filled.Book,
+        "bell" to Icons.Outlined.Notifications,
+        "bell.slash" to Icons.Outlined.NotificationsOff,
+        "bookmark.slash" to Icons.Outlined.BookmarkRemove,
+        "wineglass.fill" to Icons.Filled.WineBar,
         "bookmark" to Icons.Outlined.BookmarkBorder,
         "bookmark.fill" to Icons.Filled.Bookmark,
         "bubble.left" to Icons.Outlined.ChatBubbleOutline,

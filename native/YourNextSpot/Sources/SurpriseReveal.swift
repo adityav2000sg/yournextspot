@@ -798,7 +798,7 @@ private struct ResultCard: View {
 
                 VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Ember.emberHi)
+                    Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Self.cream)
                     Text(pick.reason).font(Typo.body).foregroundStyle(Self.cream)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -840,7 +840,7 @@ private struct ResultCard: View {
             HStack(spacing: 12) {
                 Button { store.setHitList(place, on: !saved) } label: {
                     Label(saved ? "Saved" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark")
-                        .font(Typo.headline).foregroundStyle(saved ? Ember.emberHi : Self.cream)
+                        .font(Typo.headline).foregroundStyle(Self.cream)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(Color.white.opacity(0.08), in: Capsule())
                         .contentTransition(.opacity)

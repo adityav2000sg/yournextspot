@@ -155,7 +155,7 @@ struct SharedListView: View {
                     dismiss()
                     Task { try? await Task.sleep(for: .milliseconds(400)); AppRouter.shared.openList = ListRef(id: id) }
                 }
-                .buttonStyle(.glass(height: 40))
+                .buttonStyle(.glass(height: 44))
             }
             .frame(minHeight: 52)
             .transition(.opacity)
@@ -202,7 +202,7 @@ struct SharedListView: View {
             } label: {
                 Image(systemName: store.wantToGo.contains(p) ? "bookmark.fill" : (store.visited(p) ? "checkmark" : "plus"))
                     .scaledFont(16, .semibold, cap: 1.35)
-                    .foregroundStyle(on ? Ember.kicker : Ember.ink)
+                    .foregroundStyle(Ember.ink)
                     .frame(width: 44, height: 44)
                     .contentTransition(.symbolEffect(.replace))
             }

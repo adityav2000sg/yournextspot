@@ -147,7 +147,7 @@ struct MoneyEntryCard: View {
                                 .fill(m == peak && months[m] > 0 ? Ember.yes : months[m] > 0 ? Ember.yes.opacity(0.4) : Ember.ink.opacity(0.12))
                                 .frame(height: 6 + 84 * months[m] / maxM)
                             Text(cal.veryShortStandaloneMonthSymbols[m]).scaledFont(11, m == peak ? .semibold : .regular, cap: 1.3)
-                                .foregroundStyle(m == peak ? Ember.link : Ember.ink2)
+                                .foregroundStyle(m == peak ? Ember.mark : Ember.ink2)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -276,7 +276,7 @@ struct MoneyView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(Locale.current.localizedString(forRegionCode: r.country) ?? (r.country.isEmpty ? String(localized: "Somewhere") : r.country))
                                     .font(Typo.headline).lineLimit(1)
-                                Text(r.local).font(Typo.caption).opacity(0.6).lineLimit(1).minimumScaleFactor(0.8)
+                                Text(r.local).font(Typo.secondary).opacity(0.6).lineLimit(1).minimumScaleFactor(0.87)
                             }
                             Spacer(minLength: 8)
                             if r.needsHome {
@@ -289,7 +289,7 @@ struct MoneyView: View {
                 }
                 if rows.count > 5 {
                     Button(allCountries ? "Show fewer" : "Show all \(rows.count)") { withAnimation(Weight.settle) { allCountries.toggle() } }
-                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText).frame(minHeight: 44)
+                        .font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 44)
                 }
             }
         }
@@ -326,7 +326,7 @@ struct MoneyView: View {
                         // Counts up and down when you switch currency or tap a month, like the total.
                         Text(s.isEmpty ? "–" : Money.format(c.symbol, avg))
                             .typo(.group).foregroundStyle(s.isEmpty ? Theme.ink.opacity(0.4) : e.textColor)
-                            .lineLimit(1).minimumScaleFactor(0.6)
+                            .lineLimit(1).minimumScaleFactor(0.65)
                             .contentTransition(.numericText(value: avg))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

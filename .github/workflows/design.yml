@@ -1,0 +1,19 @@
+# Type sizes, gaps and buttons in the iPhone app, held to docs/ember/SYSTEM.md. Seconds on an ordinary Linux runner, so it runs
+# on every push that touches the app. What was off on 30 December 2026 is counted in design-exceptions.json and can only shrink.
+name: Design system
+on:
+  push:
+    branches: ["**"]
+    paths: ["native/YourNextSpot/Sources/**", "native/YourNextSpot/scripts/design-*", ".github/workflows/design.yml"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: python3 native/YourNextSpot/scripts/design-check.py --count
+      - name: The counts only went down
+        run: python3 native/YourNextSpot/scripts/design-ratchet.py

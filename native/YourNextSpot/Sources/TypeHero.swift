@@ -339,7 +339,7 @@ struct TypePageView: View {
     private func stat(_ n: Int, _ label: String) -> some View {
         VStack(spacing: 4) {
             Text(n.formatted()).typo(.section).foregroundStyle(Ember.ink)
-            Text(label).font(Typo.caption).foregroundStyle(Ember.ink2)
+            Text(label).font(Typo.secondary).foregroundStyle(Ember.ink2)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)

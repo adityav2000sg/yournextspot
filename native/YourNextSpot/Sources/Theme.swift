@@ -9,7 +9,7 @@ enum Theme {
     static let primary = dynamic(light: 0x8E0F1E, dark: 0xD0303D)   // Ember: the chili in the heat spectrum      // burgundy chilli: buttons, links, the brand
     /// Chilli red for text, icons and links. The burgundy fill is too dark to read on charred black
     /// (about 2.5:1), so dark mode lifts text to a brighter red that clears 4.5:1 on the ground and on cards.
-    static let primaryText = dynamic(light: 0x8E0F1E, dark: 0xFF8A8A)   // Ember link
+    static let primaryText = dynamic(light: 0x8E0F1E, dark: 0xFF8A8A)   // Ember mark: never on something you tap
     /// Red text on a surface that stays white in both modes.
     static let primaryOnWhite = Color(uiColor: UIColor(hex: 0x8E0F1E))
     static let green = dynamic(light: 0x2F7D32, dark: 0x35803D)        // chilli stem green, the partner colour

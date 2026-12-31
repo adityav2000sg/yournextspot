@@ -141,7 +141,7 @@ struct VerdictsView: View {
             .accessibilityLabel(Rating.allCases.map { "\($0.word): \(counts[$0.rawValue - 1])" }.joined(separator: ", "))
 
             Text(focus == nil ? "Hold and slide along the bars, or tap one to keep it." : locked != nil && scrubbed == nil ? "Tap the bar again to see everything." : " ")
-                .font(Typo.caption).foregroundStyle(Ember.ink2)
+                .font(Typo.secondary).foregroundStyle(Ember.ink2)
         }
         .padding(.top, 4)
     }
@@ -172,9 +172,9 @@ struct VerdictsView: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(s.place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
                                         Text(s.place.kindLine)
-                                            .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                                            .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                                         Text([String(localized: "\(s.visits) visits"), MySpotsView.lastLine(s.last)].joined(separator: ", "))
-                                            .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                                            .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                                     }
                                     Spacer(minLength: 0)
                                     Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
@@ -309,7 +309,7 @@ struct VerdictsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(share >= 0.5 ? "You pick well before you even sit down." : "Plenty of maybes. That's what second visits are for.")
-                    .font(Typo.caption).foregroundStyle(Ember.ink2)
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             .padding(.top, 4)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -321,7 +321,7 @@ struct BackupRestoreView: View {
 
     private func line(_ icon: String, _ title: String, _ note: String?) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(Ember.ember).frame(width: 28)
+            Image(systemName: icon).foregroundStyle(Ember.link).frame(width: 28)
             Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
             Spacer(minLength: 8)
             if let note { Text(note).font(Typo.caption.weight(.semibold)).foregroundStyle(Ember.ink2) }

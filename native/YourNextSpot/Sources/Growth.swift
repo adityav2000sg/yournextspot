@@ -140,7 +140,7 @@ struct ChiliStatsView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(n.formatted()).typo(.title).foregroundStyle(Theme.ink)
             Text(label).font(Typo.secondary).foregroundStyle(Theme.ink)
-            Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
+            Text(sub).font(Typo.secondary).foregroundStyle(Ember.ink2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -354,7 +354,7 @@ struct AppNewsCards: View {
 
     private func card<C: View>(icon: String, title: String, close: @escaping () -> Void, @ViewBuilder content: () -> C) -> some View {
         HStack(alignment: .top, spacing: 16) {
-            Image(systemName: icon).scaledFont(22, cap: 1.35).foregroundStyle(Theme.primaryText)
+            Image(systemName: icon).scaledFont(22, cap: 1.35).foregroundStyle(Ember.link)
             VStack(alignment: .leading, spacing: 8) {
                 Text(title).font(Typo.headline)
                 content()

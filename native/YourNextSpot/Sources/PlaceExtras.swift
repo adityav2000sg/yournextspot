@@ -324,6 +324,8 @@ final class PlaceImages {
     let changed = PassthroughSubject<String, Never>()
 
     enum Source: String { case own, website, wikimedia }
+    /// Added to a place's ID to keep its own photo beside yours: under the place itself there's one, and yours comes first.
+    static let beside = "|theirs"
 
     private static let dir: URL = {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -486,6 +488,9 @@ final class PlaceImages {
 
     /// The photo on the spot's own website; whether everyone we asked answered, and whether Apple did.
     private func sitePhoto(_ p: Place, item: MKMapItem?, big: Bool) async -> (SitePhotos.Found?, answered: Bool, told: Bool) {
+        var p = p
+        // Apple and OpenStreetMap know it by its real ID.
+        if p.id.hasSuffix(Self.beside) { p.id.removeLast(Self.beside.count) }
         let (apple, told) = await address(p, item: item)
         var answered = told
         let whose = SpotSite(name: p.name, area: p.area, city: p.city)
@@ -765,6 +770,9 @@ struct SpotHero: View {
     /// Your own photo of it, when the caller has it at full size.
     var own: UIImage? = nil
     var credited = false
+    /// All your photos of it, by file, to swipe through: yours first, then the spot's own (or the other way round, when its
+    /// photo is the cover you chose).
+    var photos: [String] = []
     /// Told whether there's a real photo behind the words.
     var hasPhoto: Binding<Bool>? = nil
     var onAddPhoto: (() -> Void)? = nil
@@ -773,43 +781,81 @@ struct SpotHero: View {
     var step: Steps? = nil
     var clearing: CGFloat = 0
     @State private var image: UIImage?
+    /// The spot's own photo, looked for as well when yours comes first.
+    @State private var second: UIImage?
+    @State private var at = 0
+    /// Any of the spot's own photo is in sight, so the line that says whose it is shows too.
+    @State private var theirsInSight = false
 
     init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 900, height: 1000), detail: String? = nil, topInset: CGFloat = 0, bottomInset: CGFloat = 0,
-         own: UIImage? = nil, credited: Bool = false, hasPhoto: Binding<Bool>? = nil, step: Steps? = nil, clearing: CGFloat = 0, onAddPhoto: (() -> Void)? = nil) {
+         own: UIImage? = nil, credited: Bool = false, photos: [String] = [], hasPhoto: Binding<Bool>? = nil, step: Steps? = nil, clearing: CGFloat = 0, onAddPhoto: (() -> Void)? = nil) {
         self.place = place; self.item = item; self.size = size; self.detail = detail; self.topInset = topInset; self.bottomInset = bottomInset
-        self.own = own; self.credited = credited; self.hasPhoto = hasPhoto; self.step = step; self.clearing = clearing; self.onAddPhoto = onAddPhoto
+        self.own = own; self.credited = credited; self.photos = photos; self.hasPhoto = hasPhoto; self.step = step; self.clearing = clearing; self.onAddPhoto = onAddPhoto
         _image = State(initialValue: PlaceImages.shared.ready(place, size: size, credited: credited))
     }
 
+    /// The spot's photo under a name of its own, so that yours and theirs are both kept (PlaceImages keeps one for each place).
+    private var beside: Place { var p = place; p.id += PlaceImages.beside; return p }
+    private var pages: [HeroPage] {
+        guard !photos.isEmpty else { return [] }
+        let mine = photos.map { HeroPage(id: $0, theirs: nil) }
+        if own != nil { return mine + (second.map { [HeroPage(id: "theirs", theirs: $0)] } ?? []) }
+        let found = PlaceImages.shared.source(place, credited: credited) == .own ? nil : image
+        return (found.map { [HeroPage(id: "theirs", theirs: $0)] } ?? []) + mine
+    }
+
     var body: some View {
+        let pages = self.pages
         ZStack {
-            if let shown = own ?? image {
+            if !pages.isEmpty {
+                let whose = theirsInSight ? credit : nil
+                KindLightArt(place: place, detail: detail, topInset: topInset, bottomInset: bottomInset, album: HeroAlbum(pages: pages, first: own, at: $at, theirsInSight: $theirsInSight),
+                             credit: whose, creditPage: whose == nil ? nil : page, step: step?.photo, clearing: clearing)
+                    .transition(.opacity)
+            } else if let shown = own ?? image {
                 KindLightArt(place: place, detail: detail, topInset: topInset, bottomInset: bottomInset, photo: shown, credit: own == nil && credited ? credit : nil, creditPage: own == nil && credited ? page : nil, step: step?.photo, clearing: clearing)
                     .transition(.opacity)
             } else {
                 KindLightArt(place: place, detail: detail, topInset: topInset, bottomInset: bottomInset, step: step?.plain, clearing: clearing, onAddPhoto: onAddPhoto).transition(.opacity)
             }
         }
-        .onChange(of: own != nil || image != nil, initial: true) { _, on in withAnimation(Weight.fade) { hasPhoto?.wrappedValue = on } }
-        .task(id: place.id + (item == nil ? "" : "+")) {
+        .onChange(of: own != nil || image != nil || !photos.isEmpty, initial: true) { _, on in withAnimation(Weight.fade) { hasPhoto?.wrappedValue = on } }
+        .task(id: place.id + (item == nil ? "" : "+") + (own == nil ? "" : "own")) {
             guard own == nil else { return }
+            // You just chose the spot's photo as the cover: what's here may still be cut from yours.
+            if PlaceImages.shared.source(place) == .own { image = nil }
             if image == nil { image = PlaceImages.shared.cached(place, size: size, credited: credited) }
             let img = await PlaceImages.shared.image(for: place, item: item, size: size, open: true, credited: credited)
             guard img != nil, !Task.isCancelled else { return }
             withAnimation(Weight.fade) { image = img }
         }
+        .task(id: "\(place.id)\(item != nil)\(own != nil)\(photos.isEmpty)") {
+            #if DEBUG
+            // -heroTheirs: a made-up photo stands in for the spot's own; no website is asked.
+            if own != nil, !photos.isEmpty, Launch.has("-heroTheirs") { second = HeroAlbum.madeUp(0); return }
+            #endif
+            guard credited, own != nil, !photos.isEmpty else { second = nil; return }
+            let img = await PlaceImages.shared.image(for: beside, item: item, size: size, open: true, credited: true)
+            guard !Task.isCancelled, let img else { return }
+            withAnimation(Weight.fade) { second = img }
+        }
     }
+    /// The place whose photo from elsewhere we're showing.
+    private var lent: Place { own == nil ? place : beside }
     /// Whose photo it is, on the page itself: "Photo from pastadini.com", or who took it and the licence.
     private var credit: String? {
-        guard let c = PlaceImages.shared.credit(place) else { return nil }
-        switch PlaceImages.shared.source(place, credited: true) {
+        #if DEBUG
+        if own != nil, Launch.has("-heroTheirs") { return String(localized: "Photo from \("example.com")") }
+        #endif
+        guard let c = PlaceImages.shared.credit(lent) else { return nil }
+        switch PlaceImages.shared.source(lent, credited: true) {
         case .website?: return String(localized: "Photo from \(c.by)")
         case .wikimedia?: return String(localized: "Photo: \(c.by), \(c.licence), cropped")
         default: return nil
         }
     }
     /// Where a tap on that goes: the place's site, or the photo's page on Wikimedia with the whole picture.
-    private var page: URL? { credit == nil ? nil : PlaceImages.shared.credit(place)?.page }
+    private var page: URL? { credit == nil ? nil : PlaceImages.shared.credit(lent)?.page }
 }
 
 /// A gentle moving highlight, for anything still loading.

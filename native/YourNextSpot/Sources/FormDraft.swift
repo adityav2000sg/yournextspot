@@ -73,6 +73,9 @@ struct FormDraft: Codable {
     /// Two copies of a visit are the same one, bill and people included (Visit's own == leaves those out).
     static func same(_ a: Visit?, _ b: Visit?) -> Bool {
         let e = JSONEncoder(); e.outputFormatting = .sortedKeys
+        // Visits are kept to the whole second. Compared any closer, every edit brought back after Chili was closed looked
+        // changed on another phone, and lost who came and the bill.
+        e.dateEncodingStrategy = .iso8601
         return (try? e.encode(a)) == (try? e.encode(b))
     }
     @MainActor static func stamp(_ o: Outing?) -> String {

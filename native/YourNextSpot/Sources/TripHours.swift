@@ -9,11 +9,12 @@ struct TripHours: View {
     var went: [String: Visit] = [:]
     @ObservedObject private var diary = TripDiary.shared
     @ObservedObject private var tables = Tables.shared
+    @ObservedObject private var chats = Chats.shared
     /// An hour, taller with bigger text so a name still fits in its place.
     @ScaledMetric(relativeTo: .headline) private var hour: CGFloat = 64
     @ScaledMetric(relativeTo: .footnote) private var side: CGFloat = 52
 
-    private enum What { case spot(TripMeal, TripSpot), event, table(BookedTable) }
+    private enum What { case spot(TripMeal, TripSpot), event, ahead(Ahead) }
     private struct Block: Identifiable { let id: String, name: String, line: String, from: Double, to: Double, what: What }
     private var zone: TimeZone { day.cities.last?.zone ?? .current }
     /// As the calendar is now, or as it was when the trip was made.
@@ -21,8 +22,8 @@ struct TripHours: View {
     private func clock(_ d: Date) -> Double { d.timeIntervalSince(day.day.at(0, zone)) / 3600 }
 
     private var blocks: [Block] {
-        // Booked through Chili. The same table in their calendar isn't a second one, and the meal it takes the place of goes.
-        let mine = trip.cancelled != nil || !Tables.isOn ? [] : tables.all.filter { $0.want.day == day.day }
+        // Booked through Chili, or agreed in a chat. The same table in their calendar isn't a second one, and the meal it takes the place of goes.
+        let mine = trip.cancelled != nil ? [] : Ahead.on(day.day)
         let known = Set(self.events.map(\.id)), city = day.cities.last
         let events = self.events.filter { e in !(e.table && mine.contains { AskDiary.sameName($0.place.name, e.name) }) }
         var out = events.filter { $0.days == nil }.map { e in
@@ -33,11 +34,11 @@ struct TripHours: View {
             case .booked(let id, let name, let at): if !known.contains(id), !mine.contains(where: { AskDiary.sameName($0.place.name, name) }) { out.append(Block(id: "e-" + id, name: name, line: TripWords.time(at, m.city), from: clock(at), to: clock(at) + 2, what: .event)) }
             case .spot(let s):
                 let w = TripFit.window(m.slot), a = m.at.map(clock) ?? w.likes
-                if went[s.id] == nil, mine.contains(where: { $0.takes(s.name, at: m.at ?? day.day.at(w.likes, zone)) }) { continue }
+                if went[s.id] == nil, mine.contains(where: { $0.takes(s.name, at: m.at ?? day.day.at(w.likes, zone), zone) }) { continue }
                 out.append(Block(id: m.id, name: s.name, line: TripWords.when(m), from: a, to: a + w.length, what: .spot(m, s)))
             }
         }
-        for t in mine { out.append(Block(id: "t-" + t.id.uuidString, name: t.place.name, line: TableTalk.when(t), from: clock(t.date), to: clock(t.ends), what: .table(t))) }
+        for a in mine { out.append(Block(id: a.id, name: a.place.name, line: a.label, from: clock(a.at(zone)), to: clock(a.at(zone)) + 2, what: .ahead(a))) }
         return out.map { b in Block(id: b.id, name: b.name, line: b.line, from: max(0, min(23.5, b.from)), to: max(0.5, min(24, b.to)), what: b.what) }.sorted { ($0.from, $0.id) < ($1.from, $1.id) }
     }
 
@@ -82,7 +83,7 @@ struct TripHours: View {
     @ViewBuilder private func block(_ b: Block) -> some View {
         switch b.what {
         case .spot(let m, let s): NavigationLink(value: Route.place(went[s.id]?.place ?? s.place(in: m.city))) { face(b, mine: false) }.buttonStyle(.plain).accessibilityIdentifier("trip.hours.spot")
-        case .table(let t): NavigationLink(value: Route.place(t.place)) { face(b, mine: true) }.buttonStyle(.plain).accessibilityIdentifier("trip.hours.table")
+        case .ahead(let a): NavigationLink(value: a.route) { face(b, mine: true) }.buttonStyle(.plain).accessibilityIdentifier("trip.hours.table")
         case .event: face(b, mine: true).accessibilityIdentifier("trip.hours.event")
         }
     }

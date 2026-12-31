@@ -101,7 +101,7 @@ struct TripsView: View {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Trips").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader).accessibilityIdentifier("trips.title")
-                    ComingTables()
+                    ComingUp()
                     let offer = diary.offers.first
                     if next == nil, let offer { TripOfferCard(trip: offer) }
                     if let t = next {
@@ -359,47 +359,29 @@ struct SentLine: View {
     }
 }
 
-/// The trip to come: its own map, and how long to go.
-/// The tables they've booked, soonest first. Each opens its place, where the table can be changed or cancelled.
-private struct ComingTables: View {
+/// Tables booked and days agreed with friends, soonest first.
+private struct ComingUp: View {
     @ObservedObject private var tables = Tables.shared
+    @ObservedObject private var chats = Chats.shared
+    @State private var all = false
     var body: some View {
-        let soon = Tables.isOn ? tables.all.filter { $0.ends > .now } : []
-        if !soon.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Your tables").typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                ForEach(soon.prefix(3)) { t in
-                    NavigationLink(value: Route.place(t.place)) { TableRow(table: t) }.buttonStyle(.plain)
+        let soon = Ahead.coming
+        VStack(alignment: .leading, spacing: 4) {
+            if !soon.isEmpty {
+                Text("Your plans").typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                ForEach(all ? soon : Array(soon.prefix(3))) { a in
+                    NavigationLink(value: a.route) { AheadRow(ahead: a) }.buttonStyle(.plain)
                 }
+                if soon.count > 3, !all { Button("All \(soon.count)") { withAnimation(Weight.fade) { all = true } }.buttonStyle(.textLink).frame(minHeight: 44) }
             }
-            .accessibilityElement(children: .contain).accessibilityIdentifier("trips.tables")
         }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("trips.tables")
+        // Days agreed since Friends was last open.
+        .task { await chats.load() }
     }
 }
 
-/// One booked table: its picture, when, and the name.
-struct TableRow: View {
-    let table: BookedTable
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 16) {
-                PlaceThumb(place: table.place, size: CGSize(width: 150, height: 150), corner: 12).frame(width: 52, height: 52).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(TableTalk.when(table)).font(Typo.caption).foregroundStyle(Ember.ink2)
-                    Text(table.place.name).font(Typo.headline).foregroundStyle(Ember.ink)
-                }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                EmberChevron()
-            }
-            .frame(minHeight: 76)
-            HStack(spacing: 16) { Color.clear.frame(width: 52, height: 0); Hairline() }
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
-
+/// The trip to come: its own map, and how long to go.
 private struct NextTripCard: View {
     let trip: BuiltTrip
     @StateObject private var scene = TripSceneModel()

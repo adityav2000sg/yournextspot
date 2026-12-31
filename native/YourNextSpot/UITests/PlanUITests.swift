@@ -53,6 +53,16 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'You called off'")).firstMatch.exists, "No line in the chat")
     }
 
+    /// A day agreed in a chat is on Trips too, and opens that chat.
+    func testAPlanIsOnTrips() {
+        let app = open("-city", "singapore", "-store", "SGP", "-tab", "trips", "-chatPlan")
+        let row = app.descendants(matching: .any)["trips.tables"].buttons.firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 25), "The plan isn't on Trips"); sleep(2); look(app, "plan on Trips")
+        XCTAssertTrue(row.label.contains("Your plan with Priya"), row.label)
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chat.plan.change"].firstMatch.waitForExistence(timeout: 10), "It didn't open the chat"); look(app, "its chat")
+    }
+
     /// A table booked in Chili is at the top of Trips, and opens its place.
     func testATableIsOnTrips() {
         let app = open("-tab", "trips", "-outBooked", "-outTable", "7200")

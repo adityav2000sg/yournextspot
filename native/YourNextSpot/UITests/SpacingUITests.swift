@@ -9,11 +9,17 @@ final class SpacingUITests: XCTestCase {
     private let most: CGFloat = 64
     override func setUp() { continueAfterFailure = true; app = XCUIApplication() }
 
-    private func look(_ page: String, _ args: [String], screens: Int = 3) {
+    private func look(_ page: String, _ args: [String], screens: Int = 3, tap: String? = nil) {
         app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9"] + args
             + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         app.launch()
         _ = app.staticTexts.firstMatch.waitForExistence(timeout: 25); sleep(4)
+        if let tap {
+            let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", tap)).firstMatch
+            for _ in 0..<4 where !(b.exists && b.isHittable) { app.swipeUp(); sleep(1) }
+            guard b.exists else { XCTFail("\(page): couldn't get there"); return }
+            b.tap(); sleep(3)
+        }
         var said = Set<String>()
         for n in 1...screens {
             for f in faults() where said.insert(f.kind + "\(Int(f.size))").inserted { XCTFail("\(page), screen \(n): \(f.kind) \(Int(f.size)) at \(Int(f.y))") }
@@ -31,7 +37,15 @@ final class SpacingUITests: XCTestCase {
         guard let root = try? app.snapshot() else { return [Fault(kind: "nothing to measure", size: 0, y: 0)] }
         let w = root.frame.width, floor = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : root.frame.maxY - 34
         var leaves: [(XCUIElement.ElementType, CGRect)] = []
+        var edges: [Fault] = []
         func walk(_ e: any XCUIElementSnapshot) {
+            // Words against the line above their row, or the card's edge under it: a row of two lines or more leaves room for both.
+            if [.button, .switch].contains(e.elementType), e.frame.width > w * 0.6, e.frame.maxY < floor {
+                let words = e.children.filter { $0.elementType == .staticText && $0.frame.height > 1 }.map(\.frame)
+                if words.count > 1, let a = words.map(\.minY).min(), let b = words.map(\.maxY).max(), b - a > 34, min(a - e.frame.minY, e.frame.maxY - b) < 8 {
+                    edges.append(Fault(kind: "words against their row's edge, room", size: min(a - e.frame.minY, e.frame.maxY - b), y: a))
+                }
+            }
             if e.elementType == .tabBar || e.elementType == .statusBar || e.elementType == .scrollBar { return }
             let leaf = e.children.isEmpty || e.elementType == .map
             if leaf, e.frame.width > 1, e.frame.height > 1, e.frame.minX < w, e.frame.maxX > 0, e.frame.maxY > 50, e.frame.minY < floor,
@@ -39,7 +53,7 @@ final class SpacingUITests: XCTestCase {
             if e.elementType != .map { e.children.forEach(walk) }
         }
         walk(root)
-        var out: [Fault] = []
+        var out = edges
         // Room between what follows each other, top to bottom, only where there's something after it.
         var foot: CGFloat?
         for f in leaves.map(\.1).sorted(by: { $0.minY < $1.minY }) {
@@ -65,5 +79,11 @@ final class SpacingUITests: XCTestCase {
         look("A spot", ["-place", "cicheti"], screens: 4); look("A visit", ["-place", "cicheti", "-visit"]); look("Logging", ["-place", "cicheti", "-log"])
         look("Hit list", ["-hitlist"], screens: 2); look("Your spots", ["-spotsList"], screens: 2); look("Your visits", ["-visits"], screens: 2)
         look("Search", ["-search"], screens: 2); look("Profile", ["-profile"], screens: 3)
+    }
+    /// The four Boss found on 31 December 2026, which nothing here opened.
+    func testPagesBehindATap() {
+        look("Get set up", ["-profile"], screens: 1, tap: "Get set up")
+        look("Year on year", ["-tab", "passport", "-habits", "-pro"], screens: 2)
+        look("The type page", ["-tab", "passport"], screens: 3, tap: "What makes you one")
     }
 }

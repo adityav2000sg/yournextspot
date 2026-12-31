@@ -117,6 +117,8 @@ struct TypeHero<Accessory: View>: View {
     /// The title on one line (the type page) or wrapping after "The" (Passport).
     var oneLine = false
     var textTop: CGFloat = 190
+    /// The page goes on 32 under the last line, over the foot of the art, however few lines there are.
+    var hugs = false
     @ViewBuilder var accessory: Accessory
     @Environment(\.colorScheme) private var scheme
     /// The art's own tone once it's loaded: the words go light on dark art and dark on light art, whatever the mode.
@@ -128,7 +130,18 @@ struct TypeHero<Accessory: View>: View {
     }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        if hugs {
+            words.frame(maxWidth: .infinity, alignment: .leading).background(alignment: .top) { art }
+        } else {
+            ZStack(alignment: .topLeading) { art; words }
+                // At least this tall, and taller when the name and its lines need it, so they never run into what's under them.
+                .frame(minHeight: height, alignment: .top)
+                .frame(maxWidth: .infinity)
+                .clipped()
+        }
+    }
+
+    private var art: some View {
             TypeArt(key: key, card: card, onTone: { artDark = $0 })
                 .frame(height: height)
                 // On every phone the ring runs behind the words, so it's quietened there and the words stay readable.
@@ -144,6 +157,9 @@ struct TypeHero<Accessory: View>: View {
                 // Fade the art itself away: the page shows through, no band drawn over it.
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62),
                                              .init(color: .black.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom))
+    }
+
+    private var words: some View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(eyebrow).scaledFont(15, .semibold, cap: 1.8).opacity(0.75)
                 // Wraps after "The", as before, but set tight and never shrunk.
@@ -168,19 +184,14 @@ struct TypeHero<Accessory: View>: View {
             .padding(.top, textTop)
             .padding(.bottom, 32)
             .environment(\.colorScheme, artDark.map { $0 ? ColorScheme.dark : ColorScheme.light } ?? scheme)
-        }
-        // At least this tall, and taller when the name and its lines need it, so they never run into what's under them.
-        .frame(minHeight: height, alignment: .top)
-        .frame(maxWidth: .infinity)
-        .clipped()
     }
 }
 
 extension TypeHero where Accessory == EmptyView {
     init(key: String, title: String, line: String? = nil, card: TypeCard?, eyebrow: String = String(localized: "Your eating type"),
-         also: String? = nil, height: CGFloat = 520, oneLine: Bool = false, textTop: CGFloat = 190) {
+         also: String? = nil, height: CGFloat = 520, oneLine: Bool = false, textTop: CGFloat = 190, hugs: Bool = false) {
         self.init(key: key, title: title, line: line, card: card, eyebrow: eyebrow, also: also, height: height, oneLine: oneLine,
-                  textTop: textTop) { EmptyView() }
+                  textTop: textTop, hugs: hugs) { EmptyView() }
     }
 }
 
@@ -239,9 +250,9 @@ struct TypePageView: View {
             if let a = types.current {
                 VStack(alignment: .leading, spacing: 0) {
                     TypeHero(key: a.key, title: a.title, line: a.line, card: a.card, height: 240 + min(max(heroText, 200), 360),
-                             oneLine: true, textTop: 240)
-                    // One gap between sections, all the way down.
-                    VStack(alignment: .leading, spacing: 48) {
+                             oneLine: true, textTop: 240, hugs: true)
+                    // One gap between sections, all the way down, and the same one under the words on the art.
+                    VStack(alignment: .leading, spacing: 32) {
                         why(a)
                         let creds = Cred.clean(a.creds)
                         if !creds.isEmpty { credRows(creds) }

@@ -88,4 +88,20 @@ final class SpacingUITests: XCTestCase {
         look("The type page", ["-tab", "passport"], screens: 3, tap: "What makes you one")
         look("All eating types", ["-tab", "passport", "-allTypes"], screens: 4, tap: "What makes you one")
     }
+
+    /// Boss, 31 December 2026: once the card was in Wallet, a hole opened between "What makes you one" and "Collecting since".
+    /// The demo has no pass, so the row looks the way it does once the card is added.
+    func testNoHoleAtTheTopOfPassport() {
+        for (size, name) in [("UICTContentSizeCategoryL", "usual text"), ("UICTContentSizeCategoryAccessibilityXXXL", "largest text")] {
+            app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-tab", "passport", "-UIPreferredContentSizeCategoryName", size]
+            app.launch()
+            let link = app.staticTexts["What makes you one"].firstMatch
+            let since = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Collecting since'")).firstMatch
+            XCTAssertTrue(link.waitForExistence(timeout: 25), "\(name): no way into the type page")
+            XCTAssertTrue(since.waitForExistence(timeout: 5), "\(name): no date"); sleep(2)
+            let room = since.frame.minY - link.frame.maxY
+            XCTAssertTrue((12...48).contains(room), "\(name): \(Int(room)) between the two")
+            app.terminate()
+        }
+    }
 }

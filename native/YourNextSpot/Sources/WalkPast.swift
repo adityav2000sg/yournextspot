@@ -249,6 +249,9 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
     nonisolated func locationManager(_ m: CLLocationManager, didVisit visit: CLVisit) {
         Task { @MainActor in
             let bg = UIApplication.shared.beginBackgroundTask(withName: "visit")
+            #if !APPCLIP
+            OutNow.tidy()
+            #endif
             await self.arrived(at: visit)
             UIApplication.shared.endBackgroundTask(bg)
         }

@@ -78,15 +78,10 @@ enum ShareCard {
         #endif
         if !AppConfig.demo { ShareAccess.set(API.token) }   // signed in before this version
         var feed = ShareCardFeed(owner: me)
-        let rows = Chats.shared.rows
-        feed.friends = store.friends.filter { Chats.shared.canChat?.contains($0.id) == true }
-            .sorted { a, b in
-                let x = rows[a.id]?.last.createdAt ?? .distantPast, y = rows[b.id]?.last.createdAt ?? .distantPast
-                return x != y ? x > y : a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
-            }
-            .prefix(30).map { f in
+        feed.store = ChatCountry.known
+        feed.friends = Chats.shared.partners.prefix(30).map { f in
                 let face = AvatarStore.shared.image(for: f.id, version: f.avatarVersion)?.preparingThumbnail(of: CGSize(width: 180, height: 180))
-                return .init(id: f.id, name: f.name, first: FirstName.of(f.name), disc: min(4, max(0, Int(f.hue * 5))), face: face?.jpegData(compressionQuality: 0.7))
+                return .init(id: f.id, name: f.name, first: f.short, disc: min(4, max(0, Int(f.hue * 5))), face: face?.jpegData(compressionQuality: 0.7))
             }
         feed.been = Array(Set(store.visits.map(\.place.id))).sorted()
         feed.wants = store.wantToGo.map(\.id)
@@ -132,7 +127,7 @@ final class ShareIn: ObservableObject {
     /// Or the chat, after sending it to a friend.
     private var talkNext: Friend?
     /// Who it's for, when their face was tapped in the iPhone's share row.
-    var to: Friend? { current?.to.flatMap { id in Store.shared.friends.first { $0.id == id } }.flatMap { Chats.shared.canChat?.contains($0.id) == true ? $0 : nil } }
+    var to: Friend? { current?.to.flatMap { Chats.shared.partner($0) } }
     private var queue: [SharedThing] = []
     private var city: String?
 

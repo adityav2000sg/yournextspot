@@ -8,8 +8,8 @@ import CoreHaptics
 // One tap, no questions. The pick always has a vote behind it (a friend's Obsessed or Go back, your own hit list,
 // or a best-of list), is somewhere you haven't logged, and is near you or in the city you're in. The server ranks
 // the vouched ones the same way Recommend me's are ranked (`/recs/rank`); without it, a local score does.
-// Then a reveal: the screen drops to coal, rings of ember light stream out of the centre while a rumble builds,
-// and on one hard thud the rings stop and the spot fades in.
+// Then a reveal: a shut door with somebody walking past behind it, which opens onto the spot (SurpriseDoor.swift), and its
+// page (SurprisePage.swift).
 
 @MainActor
 enum TotalSurprise {
@@ -89,6 +89,8 @@ enum TotalSurprise {
         if !inReach { for f in FirstPicks.shared.open(store) { add(f.place, Vote(kind: .other, line: f.why)) } }
         #endif
         if AppConfig.demo {
+            // The demo has no lists, and its friends have been everywhere else: two finds.
+            if !Launch.early { for id in ["find-one", "find-two"] { add(DemoSpots.place(id), Vote(kind: .other, line: String(localized: "\(6) people on Chili logged it lately"))) } }
             for (id, e) in votes { if let g = demoGuides[id] { votes[id] = (e.0, e.1 + [Vote(kind: .guide, source: g, line: "On \(g)")]) } }
         }
         let t = TastePrefs.shared
@@ -98,6 +100,30 @@ enum TotalSurprise {
                   RightNow.today(p) != .shut else { return nil }
             return Candidate(place: p, votes: v, metres: metres)
         }
+    }
+
+    /// Everywhere you or your friends already have: where a friend has been (whatever they thought of it), and your own hit
+    /// list. Any outlet counts. A find is somewhere outside all of it.
+    private struct Circle {
+        private var ids = Set<String>(), brands = Set<String>()
+        @MainActor init(_ store: Store) {
+            for p in store.wantToGo { add(p) }
+            for v in store.friendVisits { add(v.place) }
+            for c in TotalSurprise.cityFavourites { for p in c.places { add(p.place.place) } }
+            for s in HotRightNow.shared.spots(in: store.city) where s.friends?.isEmpty == false { add(s.place.place) }
+        }
+        private mutating func add(_ p: Place) { ids.insert(p.id); brands.insert(Outlet.key(p)) }
+        func has(_ p: Place) -> Bool { ids.contains(p.id) || brands.contains(Outlet.key(p)) }
+    }
+
+    /// Whether a friend has logged this place, whenever that was: the feed on the phone only goes back so far. Nil when there's
+    /// no telling, or nobody to ask about.
+    private static func friendsBeen(_ p: Place, _ store: Store) async -> Bool? {
+        guard !store.friends.isEmpty else { return nil }
+        if AppConfig.demo { return Circle(store).has(p) }
+        struct Near: Decodable { let places: [BeenThere.Spot] }
+        guard API.token != nil, let r: Near = try? await API.call("GET", "/friends/nearby", query: ["lat": String(p.lat), "lng": String(p.lng), "km": "0.2"]) else { return nil }
+        return r.places.contains { let q = $0.place.place; return q.id == p.id || Outlet.key(q) == Outlet.key(p) }
     }
 
     /// Friends' favourites per city, from the server: asked once, kept while the app runs.
@@ -110,7 +136,7 @@ enum TotalSurprise {
     static func reset() { cityFavourites = [] }
 
     /// Races `work` against a deadline; nil when the deadline wins.
-    private static func capped<T>(_ seconds: Double, _ work: @escaping @MainActor () async -> T?) async -> T? {
+    static func capped<T>(_ seconds: Double, _ work: @escaping @MainActor () async -> T?) async -> T? {
         guard seconds > 0.05 else { return nil }
         return await withTaskGroup(of: T?.self) { g in
             g.addTask { @MainActor in await work() }
@@ -145,6 +171,15 @@ enum TotalSurprise {
         }
     }
 
+    /// Whether every list has been asked for.
+    @MainActor private final class Lists { var ready = false }
+    private static func loadGuides(_ city: City, first: [Experience], then: [Experience]) async {
+        async let one: Void = GuidePicks.shared.load(city: city, kinds: Array(first.prefix(1)))
+        async let two: Void = GuidePicks.shared.load(city: city, kinds: Array(first.dropFirst()))
+        _ = await (one, two)
+        await GuidePicks.shared.load(city: city, kinds: then)
+    }
+
     /// Gather, rank, pick. `names` gets the real candidate names straight away, for the scan during the reveal.
     /// Answers within about 6 s of the tap: past that, the best of what's vouched on the phone.
     static func find(store: Store, skipping: Set<String>, names: @escaping ([String]) -> Void) async -> Outcome {
@@ -153,8 +188,11 @@ enum TotalSurprise {
         // Best-of lists resolve in the background; give them a moment, then use whatever's ready.
         let hour = RightNow.hour
         let city = store.city
+        // The kinds that suit the hour side by side, then the rest: one after another, bars waited for sixty restaurants.
+        let now = Array(RightNow.order(hour).prefix(2)), later = Experience.allCases.filter { !now.contains($0) }
+        let lists = Lists()
         let loader = Task {
-            async let guides: Void = GuidePicks.shared.load(city: city, kinds: Experience.allCases)
+            async let guides: Void = loadGuides(city, first: now, then: later)
             async let hot: Void = HotRightNow.shared.load(city)
             async let talked: Void = TalkedAbout.shared.load(city: city, store: store)
             async let loved: Void = loadFavourites(city)
@@ -163,18 +201,28 @@ enum TotalSurprise {
             if store.justStarted, store.friends.isEmpty, FirstPicks.shared.picks.isEmpty { await FirstPicks.shared.load(store) }
             #endif
             _ = await (guides, hot, talked, loved)
+            lists.ready = true
         }
         _ = await capped(1.0) { await loader.value; return true }
         let here = await here(store)
         // Places you were shown in the last few days sit out, unless that leaves nothing.
         let recent = Set(RecentPick.load().filter { ($0.at ?? .distantPast) > Date.now.addingTimeInterval(-4 * 86_400) }.map(\.place.id))
-        var all = candidates(store: store, here: here, skipping: skipping.union(recent))
-        if all.isEmpty {
-            // Nothing ready, or you've seen everything that was: wait for the lists still loading before giving up on them.
-            _ = await capped(min(2.5, left())) { await loader.value; return true }
-            all = candidates(store: store, here: here, skipping: skipping.union(recent))
+        // Somewhere nobody you know has been, four times in five; a friend's favourite or one off your hit list otherwise.
+        let familiar = SurpriseMix.familiar(history: SurpriseMix.history, roll: .random(in: 0..<1))
+        func gather() -> [Candidate] {
+            let circle = Circle(store)
+            return candidates(store: store, here: here, skipping: skipping.union(recent)).filter { circle.has($0.place) == familiar }
         }
-        if all.isEmpty { all = candidates(store: store, here: here, skipping: skipping) }
+        // Asked for now, while the lists come in: there's a second or two to spare here and none later.
+        let around = Task { await capped(4) { await nearby(here, radius: 8_000, store: store) } ?? [] }
+        var all = gather()
+        // Friends' visits are on the phone already and the lists aren't, so whatever was ready first used to be a friend's.
+        // Wait for a handful of finds, while the lists are still coming in.
+        while all.count < (familiar ? 1 : 5), !lists.ready, left() > 3.6 {
+            try? await Task.sleep(for: .milliseconds(200))
+            all = gather()
+        }
+        let circle = Circle(store)
         names(all.map(\.place.name).shuffled())
 
         // The kinds of place that suit the hour first (coffee by day, bars from 5 pm); anything if none do.
@@ -194,11 +242,12 @@ enum TotalSurprise {
         // Chili can vouch for them too.
         let t = TastePrefs.shared
         let out = t.rejected.union(skipping).union(recent)
-        let found = await capped(min(2, left())) { await nearby(here, radius: radius, store: store) } ?? []
+        let found = await capped(min(2, left())) { await around.value } ?? []
         let extras = found.filter { p in !out.contains(p.id) && !t.rejectedNames.contains(p.name) && suits.contains(p.experience)
-            && !pool.contains { $0.place.id == p.id } }
+            && !pool.contains { $0.place.id == p.id } && !circle.has(p)
+            && here.distance(from: CLLocation(latitude: p.lat, longitude: p.lng)) <= radius }
         if all.count < 6, !extras.isEmpty { names((all.map(\.place.name) + extras.prefix(8).map(\.name)).shuffled()) }
-        let sent = pool.map { ($0.place, false) } + extras.prefix(max(0, 40 - pool.count)).map { ($0, false) }
+        let sent = pool.map { ($0.place, false) } + (familiar && !pool.isEmpty ? [] : extras.prefix(max(0, 40 - pool.count)).map { ($0, false) })
         var ranked: [SmartPicks.Ranked]?
         if !sent.isEmpty {
             ranked = await capped(left()) {
@@ -212,15 +261,28 @@ enum TotalSurprise {
         }
         // The server's order (it already chose its lead from the best five); only ones with a vote, from it or us.
         var chosen: (Candidate, SmartPicks.Ranked?)?
+        /// The server was asked about this very place, and no friend has shared a visit there.
+        var unseen = false, asked = 0
         for r in ranked ?? [] {
             guard let c = byID[r.key], !store.visited(c.place), r.vouch != nil || !c.votes.isEmpty else { continue }
+            // The server knows more of what your friends have logged than the feed here does.
+            if !familiar, ["friend", "favourite"].contains(r.vouch?.kind) { continue }
+            // Asked however late it is: the door can wait a second longer, and saying it wrongly, or not at all, is worse.
+            if !familiar, asked == 0 || (asked == 1 && left() > 0.5) {
+                asked += 1
+                let been = await capped(max(1, min(1.2, left()))) { await friendsBeen(c.place, store) }
+                if been == true { continue }
+                unseen = been == false
+            }
             chosen = (c, r); break
         }
         // No answer in time (or no server, as in demo): the best of the phone's own vouched places. Nothing for this
         // hour in reach? Any hour, anywhere in the city, then ones you were shown this week: all before saying there's none.
         if chosen == nil {
+            // No finds left: a friend's favourite after all, then the ones you were shown lately, finds first.
+            let others = candidates(store: store, here: here, skipping: skipping.union(recent))
             let seen = candidates(store: store, here: here, skipping: skipping)
-            let pool = [pool, pool0, all, seen].first { !$0.isEmpty } ?? []
+            let pool = [pool, pool0, all, others, seen.filter { !circle.has($0.place) }, seen].first { !$0.isEmpty } ?? []
             let radius = max(radius, pool.map(\.metres).max() ?? 0)
             let taste = Surprise.Taste(store)
             let local = pool.map { c -> (Candidate, Double) in
@@ -263,13 +325,20 @@ enum TotalSurprise {
             SmartPicks.Vouch(kind: r?.vouch?.kind ?? ($0.kind == .friend ? "friend" : $0.kind == .mine ? "favourite" : $0.kind == .other ? "chili" : "guide"),
                              line: line, source: $0.source, url: $0.url)
         }
-        let pick = Surprise.Pick(place: c.place, reason: line, rating: r?.rating, ratingCount: r?.ratingCount, tags: r?.tags,
+        var pick = Surprise.Pick(place: c.place, reason: line, rating: r?.rating, ratingCount: r?.ratingCount, tags: r?.tags,
                                  signature: r?.signature, buzz: r?.buzz, mapsUri: r?.google?.mapsUri, priceLevel: r?.google?.priceLevel, vouch: vouch)
+        pick.familiar = circle.has(c.place)
+        if !pick.familiar, !unseen, asked == 0 {
+            let been = await capped(max(1, min(1.2, left()))) { await friendsBeen(c.place, store) }
+            unseen = been == false
+            pick.familiar = been == true
+        }
+        pick.unseen = unseen && !pick.familiar
         return .found(pick, votes)
     }
 
     /// One line for why: a friend's verdict leads, then where it's listed, then any other vote in its own words
-    /// (Google's crowd, people on Chili). "Priya's Obsessed, and it's on Asia's 50 Best Bars"; "On your hit list,
+    /// (Google's crowd, people on Chili). "Priya is Obsessed, and it's on Asia's 50 Best Bars"; "On your hit list,
     /// and in the MICHELIN Guide"; "4.7 on Google from 2,300 people".
     static func reason(_ votes: [Vote]) -> String {
         let friends = votes.filter { $0.kind == .friend }.sorted { ($0.rating?.rawValue ?? 0) > ($1.rating?.rawValue ?? 0) }
@@ -278,7 +347,7 @@ enum TotalSurprise {
             if friends.count > 1, let other = friends[1].who {
                 lead = friends.prefix(2).allSatisfy({ $0.rating == .obsessed }) ? String(localized: "\(who) and \(other) are Obsessed") : String(localized: "\(who) and \(other) would go back")
             } else {
-                lead = f.rating == .obsessed ? String(localized: "\(who)'s Obsessed") : String(localized: "\(who) would go back")
+                lead = f.rating == .obsessed ? String(localized: "\(who) is Obsessed") : String(localized: "\(who) would go back")
             }
         }
         // Where it's listed: a best-of list, then your own hit list.
@@ -381,100 +450,6 @@ final class RevealHaptics {
     }
 }
 
-// MARK: - The wormhole
-
-/// The reveal: the screen you were on is pulled into a lens at the centre, then a tunnel of ember light rushes
-/// past (Wormhole.metal), then an aperture opens at the far end onto the spot and floods the screen.
-struct WormholeView: View {
-    let start: Date
-    /// When the build-up has run its course: from here the tunnel cruises until the answer is in.
-    let build: Double
-    /// Set when the answer is in and the exit begins.
-    let exitStart: Date?
-    let exitLength: Double
-    /// The screen underneath at the moment you tapped, for the pull-in. Nil on Another.
-    let snapshot: UIImage?
-    let place: Place?
-    var paused = false
-
-    var body: some View {
-        GeometryReader { g in
-            let size = g.size
-            TimelineView(.animation(minimumInterval: nil, paused: paused)) { tl in
-                let f = Frame(now: tl.date, start: start, build: build, exitStart: exitStart, exitLength: exitLength,
-                              pulling: snapshot != nil)
-                ZStack {
-                    if let place, exitStart != nil {
-                        ExitView(place: place, size: size)
-                    }
-                    if let snapshot, f.pull < 1 {
-                        Image(uiImage: snapshot).resizable().frame(width: size.width, height: size.height)
-                            .layerEffect(ShaderLibrary.wormLens(.float2(size), .float(f.pull)), maxSampleOffset: .zero)
-                    }
-                    Rectangle().fill(.black)
-                        .colorEffect(ShaderLibrary.wormhole(.float2(size), .float(f.t), .float(f.travel), .float(f.speed),
-                                                            .float(f.open), .float(f.hole), .float(f.flash)))
-                }
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
-
-    /// Everything the shaders need at one moment.
-    struct Frame {
-        var t = 0.0, pull = 1.0, open = 2.0, travel = 0.0, speed = 0.0, hole = 0.0, flash = 0.0
-
-        init(now: Date, start: Date, build: Double, exitStart: Date?, exitLength: Double, pulling: Bool) {
-            t = max(0, now.timeIntervalSince(start))
-            let lead = pulling ? 0.5 : 0.25
-            pull = min(1, t / lead)
-            let o = min(1, max(0, (t - lead * 0.3) / (lead * 0.9)))
-            open = 2.2 * o * o
-            // Speed builds with the square of time, then cruises: travel is its integral, so the flow never jumps.
-            let T = max(build, 0.5), tt = min(t, T)
-            speed = 0.25 + 0.75 * (tt / T) * (tt / T)
-            travel = 0.25 * tt + 0.75 * tt * tt * tt / (3 * T * T) + max(0, t - T)
-            if let exitStart {
-                let x = max(0, now.timeIntervalSince(exitStart)), L = max(exitLength, 0.2)
-                let e = min(1, x / L)
-                speed += 1.4 * e
-                travel += 0.7 * x * x / L
-                hole = 1.7 * pow(e, 2.4)
-                flash = e < 0.75 ? 0 : sin((e - 0.75) / 0.25 * .pi) * 0.9
-            }
-        }
-    }
-
-    /// What the aperture opens onto: the spot's real photo, full-bleed, or (with none) its colour as warm light.
-    /// Never a giant icon or a street view.
-    private struct ExitView: View {
-        let place: Place
-        let size: CGSize
-        @State private var photo: UIImage?
-        var body: some View {
-            ZStack {
-                // With no photo, the aperture opens onto the light of its kind.
-                KindLight(kind: place.experience)
-                if let photo {
-                    Image(uiImage: photo).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
-                }
-            }
-            .frame(width: size.width, height: size.height)
-            .task(id: place.id) {
-                // The same picture the card shows, started as soon as the pick came in.
-                photo = await PlaceImages.shared.image(for: place, size: CGSize(width: 900, height: 700), open: true)
-            }
-        }
-    }
-
-    /// What is on screen right now, under the reveal (which is still invisible when this runs).
-    @MainActor static func screen() -> UIImage? {
-        guard let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return nil }
-        return UIGraphicsImageRenderer(bounds: w.bounds).image { _ in _ = w.drawHierarchy(in: w.bounds, afterScreenUpdates: false) }
-    }
-}
-
 // MARK: - The screen
 
 /// Full screen: the reveal, then the spot. Home's Surprise and Find a spot's Surprise me both open this.
@@ -495,23 +470,26 @@ struct SurpriseReveal: View {
     static var launchFlag: Bool { false }
     #endif
 
-    private enum Stage: Equatable { case tunnel, exit, result, nothing }
-    @State private var stage: Stage = .tunnel
+    private enum Stage: Equatable { case shut, opening, result, nothing }
+    @State private var stage: Stage = .shut
     @State private var pick: Surprise.Pick?
-    @State private var votes: [TotalSurprise.Vote] = []
     /// With nothing in reach: the nearest vouched place, to go to anyway.
     @State private var nearest: Surprise.Nearest?
     @State private var outcome: TotalSurprise.Outcome?
     @State private var names: [String] = []
     @State private var started = Date.now
-    @State private var length = 1.9
+    @State private var length = 1.0
+    /// The door is on screen: until it has faded away over the page.
+    @State private var door = true
+    /// The page is taking over from the door, so its picture starts as big as the screen.
+    @State private var through = false
     @State private var exitStart: Date?
-    @State private var exitLength = 0.7
+    @State private var exitLength = DoorMoment.natural
     @State private var snapshot: UIImage?
     @State private var minimumDone = false
     @State private var skipped: Set<String> = []
     @State private var run = 0
-    @State private var haptics = RevealHaptics()
+    @State private var haptics = DoorHaptics()
     /// Out of free picks: the offer first, and once bought, straight on to what was asked for.
     @State private var offering = false
     @State private var then: (() -> Void)?
@@ -525,32 +503,32 @@ struct SurpriseReveal: View {
     var body: some View {
         ZStack {
             Self.coal.ignoresSafeArea()
-            if !reduceMotion, length > 0 {
-                WormholeView(start: started, build: length, exitStart: exitStart, exitLength: exitLength,
-                             snapshot: snapshot, place: stage == .exit || stage == .result ? pick?.place : nil,
-                             paused: stage != .tunnel && stage != .exit)
-                    .opacity(stage == .tunnel || stage == .exit ? 1 : 0)
-                    .animation(.easeOut(duration: 0.45), value: stage)
-            }
             // Tap anywhere during the reveal to skip to the spot. A layer of its own: on the whole page, VoiceOver took the X
             // to be as big as the screen.
-            if stage == .tunnel {
+            if stage == .shut {
                 Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture { skip() }
                     .accessibilityElement().accessibilityLabel("Skip").accessibilityAddTraits(.isButton)
                     .accessibilityAction { skip() }
             }
             if stage == .result, let pick {
-                ResultCard(pick: pick, votes: votes, onGo: { go(pick.place) }, onOpen: { open(pick.place) },
-                           onAnother: { another(after: pick) })
-                    .transition(.opacity)
+                SurprisePage(pick: pick, through: through, onGo: { go(pick.place) }, onOpen: { open(pick.place) },
+                             onAnother: { another(after: pick) })
+                    .id(pick.place.id)
+                    .transition(.asymmetric(insertion: through ? .identity : .opacity, removal: .opacity))
             }
             if stage == .nothing { nothing.transition(.opacity) }
+            if door, !reduceMotion, length > 0 {
+                SurpriseDoor(start: started, exitStart: exitStart, exitLength: exitLength, snapshot: snapshot,
+                             place: stage == .shut ? nil : pick?.place, leaving: stage == .result)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
         }
         .overlay(alignment: .topLeading) {
             Button { close() } label: {
                 Image(systemName: "xmark").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Self.cream)
                     .frame(width: 44, height: 44)
-                    .background(Color.white.opacity(0.1), in: Circle()).contentShape(Rectangle())
+                    .background(stage == .result ? Color.black.opacity(0.45) : Color.white.opacity(0.1), in: Circle()).contentShape(Rectangle())
             }
             .buttonStyle(HeavyPressStyle())
             .accessibilityLabel("Close")
@@ -559,7 +537,7 @@ struct SurpriseReveal: View {
         .opacity(shown ? 1 : 0)
         .presentationBackground(.clear)
         .alwaysDarkScreen()
-        .statusBarHidden(stage == .tunnel || stage == .exit)
+        .statusBarHidden(stage == .shut || stage == .opening)
         .onAppear {
             guard run == 0 else { return }
             Task {
@@ -573,17 +551,17 @@ struct SurpriseReveal: View {
         #if !APPCLIP
         .fullScreenCover(isPresented: $offering, onDismiss: offered) { ChiliProView(carriesOn: true, from: .picks) }
         #endif
-        .onDisappear { haptics.stop() }
+        .onDisappear { haptics.stop(); DoorArt.forget() }
     }
 
     private func appear() {
-        // The pull-in starts from exactly what was on screen, so the cover can appear at once without a seam.
-        if !reduceMotion { snapshot = WormholeView.screen() }
+        // It starts from exactly what was on screen, so the cover can appear at once without a seam.
+        if !reduceMotion { snapshot = SurpriseDoor.screen() }
         if snapshot != nil { shown = true } else { withAnimation(.easeOut(duration: 0.3)) { shown = true } }
         #if DEBUG
         if Launch.has("-surpriseResult") { snapshot = nil; start(length: 0); return }
         #endif
-        start(length: 1.9)
+        start(length: 1.0)
     }
 
     private func offer(_ next: @escaping () -> Void) { then = next; offering = true }
@@ -596,7 +574,14 @@ struct SurpriseReveal: View {
     /// On screen, with its vote: that's a pick.
     private func landed(_ p: Surprise.Pick) {
         Pro.shared.usedPick(p.place)
+        through = !reduceMotion && length > 0 && stage == .opening
         withAnimation(settle) { stage = .result }
+        // The open door fades off the page a moment later.
+        let id = run
+        Task {
+            guard id == run else { return }
+            withAnimation(.easeOut(duration: 0.35)) { door = false }
+        }
     }
 
     // MARK: Running the reveal
@@ -608,18 +593,22 @@ struct SurpriseReveal: View {
         self.length = d
         started = .now
         exitStart = nil
-        exitLength = 0.7
+        exitLength = DoorMoment.natural
         minimumDone = d == 0
         outcome = nil
         names = []
-        withAnimation(.easeOut(duration: 0.3)) { stage = .tunnel }
-        if d > 0, !reduceMotion { haptics.rumble(over: d) }
+        withAnimation(.easeOut(duration: 0.3)) { stage = .shut; door = d > 0 }
+        if d > 0, !reduceMotion { haptics.waiting() }
         let skipping = skipped
         Task {
             let o = await TotalSurprise.find(store: store, skipping: skipping) { n in if id == run { names = n } }
             guard id == run else { return }
-            // Start the spot's picture now, so the aperture opens onto it.
-            if case .found(let p, _) = o { Task { _ = await PlaceImages.shared.image(for: p.place, size: CGSize(width: 900, height: 700), open: true, credited: true) } }
+            // The spot's picture, for the door to open onto: a moment for it at most, then it fades in when it comes.
+            if case .found(let p, _) = o {
+                let picture = Task { await PlaceImages.shared.image(for: p.place, size: RoomPicture.size, open: true, credited: true) }
+                _ = await TotalSurprise.capped(1) { await picture.value }
+                guard id == run else { return }
+            }
             outcome = o
             land(id)
         }
@@ -635,23 +624,25 @@ struct SurpriseReveal: View {
 
     /// The thud: when the pick is in and the build-up has run (or you tapped to skip). Nothing to show lands at once.
     private func land(_ id: Int) {
-        guard id == run, stage == .tunnel, let outcome else { return }
+        guard id == run, stage == .shut, let outcome else { return }
         switch outcome {
-        case .found(let p, let v):
+        case .found(let p, _):
             guard minimumDone else { return }
-            pick = p; votes = v
+            pick = p
             _ = RecentPick.remember(p)
+            SurpriseMix.remember(familiar: p.familiar)
             guard !reduceMotion, length > 0 else {
                 haptics.thud()
                 landed(p)
                 return
             }
-            // Out through the aperture onto the spot, then the thud as it fills the screen.
+            // The handle goes down and it opens onto the spot, with the thud as it stops.
             exitStart = .now
-            stage = .exit
+            stage = .opening
+            haptics.opening(over: exitLength)
             Task {
                 try? await Task.sleep(for: .seconds(exitLength))
-                guard id == run, stage == .exit else { return }
+                guard id == run, stage == .opening else { return }
                 haptics.thud()
                 snapshot = nil
                 landed(p)
@@ -660,12 +651,12 @@ struct SurpriseReveal: View {
             nearest = n
             haptics.stop()
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
-            withAnimation(settle) { stage = .nothing }
+            withAnimation(settle) { stage = .nothing; door = false }
         }
     }
 
     private func skip() {
-        exitLength = 0.4
+        exitLength = 0.9
         minimumDone = true
         land(run)
     }
@@ -674,8 +665,7 @@ struct SurpriseReveal: View {
         guard Pro.shared.canPick else { offer { another(after: p) }; return }
         skipped.insert(p.place.id)
         snapshot = nil
-        exitLength = 0.7
-        start(length: 1.0)
+        start(length: 0.6)
     }
 
     private func go(_ p: Place) {
@@ -724,7 +714,7 @@ struct SurpriseReveal: View {
             }
             Spacer()
             if !skipped.isEmpty {
-                Button { skipped = []; started = .now; start(length: 1.0) } label: {
+                Button { skipped = []; start(length: 0.6) } label: {
                     Label("Go round again", systemImage: "arrow.clockwise").font(Typo.headline).foregroundStyle(Self.cream)
                         .frame(maxWidth: .infinity, minHeight: 50).background(Color.white.opacity(0.1), in: Capsule())
                 }
@@ -734,9 +724,11 @@ struct SurpriseReveal: View {
                 if let n = nearest {
                     // That one, as the pick.
                     haptics.thud()
-                    pick = n.pick; votes = []
-                    _ = RecentPick.remember(n.pick)
-                    landed(n.pick)
+                    var p = n.pick
+                    p.familiar = ["friend", "favourite"].contains(p.vouch?.kind)
+                    pick = p
+                    _ = RecentPick.remember(p)
+                    landed(p)
                 } else {
                     close { onSearch?() }
                 }
@@ -749,115 +741,5 @@ struct SurpriseReveal: View {
             .buttonStyle(HeavyPressStyle())
         }
         .padding(Theme.margin)
-    }
-}
-
-private struct ResultCard: View {
-    let pick: Surprise.Pick
-    let votes: [TotalSurprise.Vote]
-    var onGo: () -> Void
-    var onOpen: () -> Void
-    var onAnother: () -> Void
-    @EnvironmentObject var store: Store
-
-    private var place: Place { pick.place }
-    private static let cream = Ember.cream
-    private static let card = Ember.nightCard
-    @State private var room: CGFloat = 0
-    @State private var bar: CGFloat = 0
-    @State private var words: CGFloat = 0
-    /// The picture takes the room that's left, so the card ends just above the buttons; the words come first when it's tight.
-    private var photo: CGFloat {
-        guard room > 0, words > 0 else { return UIScreen.main.bounds.height < 700 ? 280 : 420 }
-        return max(200, room - bar - 68 - 24 - 40 - words)
-    }
-
-    private var icon: String {
-        switch votes.map(\.kind).min(by: { $0.rawValue < $1.rawValue }) {
-        case .friend: "person.2.fill"
-        case .mine: "bookmark.fill"
-        case .guide: "book.closed.fill"
-        case .other: pick.vouch?.kind == "crowd" ? "chart.line.uptrend.xyaxis" : pick.vouch?.kind == "chili" ? "flame.fill" : "checkmark.seal.fill"
-        case nil: "checkmark.seal.fill"
-        }
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Button(action: onOpen) {
-                    SpotHero(place: place, size: CGSize(width: 900, height: 700), detail: place.kindLine, credited: true)
-                        // A small iPhone: the reason and what follows it stay above the buttons.
-                        .frame(height: photo)
-                        .frame(maxWidth: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(HeavyPressStyle(shrink: false))
-                .accessibilityHint("Opens the full page")
-
-                VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Image(systemName: icon).scaledFont(15, .semibold, cap: 1.35).foregroundStyle(Self.cream)
-                    Text(pick.reason).font(Typo.body).foregroundStyle(Self.cream)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, 8)
-                .padding(.top, 16)
-                if Pro.shared.wasLastFree(place) {
-                    Text("That was your last free pick this month.").font(Typo.secondary).foregroundStyle(Self.cream.opacity(0.65))
-                        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8).padding(.top, 12)
-                }
-                }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .padding(.bottom, 8)
-            .background(Self.card, in: RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous).strokeBorder(Ember.ember.opacity(0.22), lineWidth: 1))
-            .padding(.horizontal, Theme.margin)
-            // The X, then 16; and 24 above the buttons.
-            .padding(.top, 68).padding(.bottom, 24)   // design-ok: 8 and 44 of the X, and 16
-        }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
-        .safeAreaInset(edge: .bottom) { actions.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bar = $0 } }
-    }
-
-    private var actions: some View {
-        let saved = store.wantToGo.contains(place)
-        return VStack(spacing: 12) {
-            Button(action: onGo) {
-                Label("Go", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
-                    .font(Typo.headline).foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 56)
-                    .emberFill(Capsule())
-            }
-            .buttonStyle(HeavyPressStyle())
-            .accessibilityHint("Directions in Maps")
-            HStack(spacing: 12) {
-                Button { store.setHitList(place, on: !saved) } label: {
-                    Label(saved ? "Saved" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark")
-                        .font(Typo.headline).foregroundStyle(Self.cream)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Color.white.opacity(0.08), in: Capsule())
-                        .contentTransition(.opacity)
-                }
-                .buttonStyle(HeavyPressStyle())
-                .accessibilityValue(saved ? "On your hit list" : "")
-                Button(action: onAnother) {
-                    Label("Another", systemImage: "arrow.clockwise")
-                        .font(Typo.headline).foregroundStyle(Self.cream)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Color.white.opacity(0.08), in: Capsule())
-                }
-                .buttonStyle(HeavyPressStyle())
-            }
-        }
-        .padding(.horizontal, Theme.margin)
-        .padding(.top, 12).padding(.bottom, 8)
-        .background(Ember.night)
     }
 }

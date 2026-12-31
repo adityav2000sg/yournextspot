@@ -7,7 +7,7 @@ final class PastPhotosUITests: XCTestCase {
     private func go(_ args: [String], _ language: String = "en") -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(\(language))", "-AppleLocale", language, "-import", "-pastOn"] + args
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-AppleLanguages", "(\(language))", "-AppleLocale", language, "-import"] + args
         app.launch()
         return app
     }
@@ -52,27 +52,35 @@ final class PastPhotosUITests: XCTestCase {
 
     /// Swiped away halfway, opened again, answered, taken back, and the app closed: the question is always still there.
     func testNothingIsLostOnTheWay() {
-        let app = go(["-pastDemo"])
+        let stalls = NSTemporaryDirectory() + "stalls.txt"
+        // Where the time goes, and whether the app itself was stuck: this one has timed out on GitHub's Macs.
+        func step(_ s: String) { print("STREET past \(Date.now.formatted(date: .omitted, time: .standard)) \(s)") }
+        addTeardownBlock {
+            let log = ((try? String(contentsOfFile: stalls, encoding: .utf8)) ?? "no log").split(separator: "\n")
+            step("app stuck \(log.filter { $0.hasPrefix("STUCK") }.count) times")
+            for l in log.prefix(260) { print("STREET   " + l.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ").prefix(220)) }
+        }
+        let app = go(["-pastDemo", "-stallLog", stalls])
         let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'is in your photo, and in your calendar'")).firstMatch
         XCTAssertTrue(said.waitForExistence(timeout: 30)); sleep(1)
-        let name = String(said.label.components(separatedBy: " is in your photo")[0])
+        step("first question"); let name = String(said.label.components(separatedBy: " is in your photo")[0])
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         reach(row, in: app, "The place"); row.tap()
         XCTAssertTrue(obsessed(app).waitForExistence(timeout: 10))
         let bar = app.navigationBars["From your photos"]
         func away() { bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))) }
         for n in 1...3 {
-            away(); XCTAssertTrue(bar.waitForNonExistence(timeout: 10), "Didn't close, time \(n)")
+            step("swipe \(n)"); away(); step("swiped"); XCTAssertTrue(bar.waitForNonExistence(timeout: 10), "Didn't close, time \(n)")
             let open = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Some are still waiting for your answer'")).firstMatch
-            reach(open, in: app, "Your photos"); open.tap()
+            step("closed"); reach(open, in: app, "Your photos"); step("row found"); open.tap(); step("row tapped")
             XCTAssertTrue(said.waitForExistence(timeout: 10), "The question was gone, time \(n)"); sleep(1)
         }
-        reach(row, in: app, "The place"); row.tap(); reach(obsessed(app), in: app, "Obsessed"); obsessed(app).tap()
+        reach(row, in: app, "The place"); row.tap(); reach(obsessed(app), in: app, "Obsessed"); obsessed(app).tap(); step("rated")
         let undo = app.buttons["Undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "A slip of the thumb can't be taken back"); undo.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "A slip of the thumb can't be taken back"); undo.tap(); step("undone")
         XCTAssertTrue(said.waitForExistence(timeout: 10), "Undo didn't bring the question back")
         app.terminate()
-        app.launchArguments = app.launchArguments.filter { $0 != "-pastDemo" }; app.launch()
+        app.launchArguments = app.launchArguments.filter { $0 != "-pastDemo" }; step("closing the app"); app.launch(); step("open again")
         let open = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Some are still waiting for your answer'")).firstMatch
         reach(open, in: app, "Your photos"); open.tap()
         XCTAssertTrue(said.waitForExistence(timeout: 10), "Closing the app lost the question")

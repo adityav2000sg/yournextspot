@@ -388,8 +388,10 @@ struct SearchAddView: View {
                 }
             }
           }
-            Text("Somewhere else? Add the city: \u{201C}\(apple.query) \(store.city.name == "London" ? "Paris" : "London")\u{201D}.")
-                .font(Typo.caption).foregroundStyle(Ember.ink2)
+            if !namesCity {
+                Text("Somewhere else? Add the city: \u{201C}\(apple.query) \(store.city.name == "London" ? "Paris" : "London")\u{201D}.")
+                    .font(Typo.caption).foregroundStyle(Ember.ink2)
+            }
         } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty && history.isEmpty && apple.items.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 if !Connectivity.shared.online || apple.unheard {
@@ -461,6 +463,15 @@ struct SearchAddView: View {
                     .buttonStyle(.pressable)
             }
         }
+    }
+
+    /// "Zuma Dubai" says where already.
+    private var namesCity: Bool {
+        #if APPCLIP
+        false
+        #else
+        !TripCities.find(in: apple.query).isEmpty
+        #endif
     }
 
     private var emptyState: some View {
@@ -613,6 +624,9 @@ extension Place {
     static func cleanArea(_ raw: String?, country: String = "", at spot: CLLocationCoordinate2D? = nil) -> String? {
         guard let s = raw.map({ Precinct.plain($0, country: country).trimmingCharacters(in: .whitespacesAndNewlines) }), !s.isEmpty else { return nil }
         if let spot, Precinct.tooWide(s, at: spot) { return nil }
+        // Indonesia's regencies are as wide as a county.
+        if country.uppercased() == "ID", s.hasPrefix("Kabupaten ") { return nil }
+        if country.uppercased() == "ID", s.hasPrefix("Kecamatan ") { return cleanArea(String(s.dropFirst(10)), country: country, at: spot) }
         let words = s.split(whereSeparator: \.isWhitespace).map(String.init)
         func isName(_ w: String) -> Bool {
             let l = w.lowercased().trimmingCharacters(in: .punctuationCharacters)

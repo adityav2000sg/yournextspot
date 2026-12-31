@@ -15,6 +15,9 @@ struct ProfileView: View {
     @State private var deleting = false
     @State private var copiedName = false
     @State private var copied = false
+    #if !APPCLIP
+    @State private var how = false
+    #endif
     /// DEBUG `-demo -profile -growthAdmin`: opens straight on the Growth screen.
     @State private var openGrowth = GrowthAdminView.demoData && Launch.once("-growthAdmin")
     /// DEBUG `-demo -profile -signIns`: opens straight on Sign-in methods.
@@ -126,6 +129,13 @@ struct ProfileView: View {
                             page("play.rectangle.fill", String(localized: "Instagram"), reels.connected ? String(localized: "Connected") : String(localized: "Send Reels to @chili.app")) { ReelInboxPage(close: { dismiss() }) }
                         }
                         #endif
+                        #if !APPCLIP
+                        Button { how = true } label: {
+                            EmberRowLabel(icon: "rectangle.stack.fill", title: String(localized: "How Chili works"), subtitle: String(localized: "Eight quick cards"))
+                        }
+                        .buttonStyle(.row)
+                        .accessibilityIdentifier("profile.how")
+                        #endif
                         Link(destination: ShareLinks.writeReview) {
                             EmberRowLabel(icon: "star.fill", title: String(localized: "Rate Chili"), subtitle: String(localized: "Leave a review on the App Store"))
                         }
@@ -168,6 +178,9 @@ struct ProfileView: View {
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
             .navigationDestination(isPresented: $openGrowth) { GrowthAdminView() }
             .navigationDestination(isPresented: $openSignIns) { SignInMethodsPage() }
+            #if !APPCLIP
+            .fullScreenCover(isPresented: $how) { HowChiliWorks(finish: { how = false }, skip: { how = false }, close: { how = false }).alwaysDarkScreen() }
+            #endif
             .onAppear { name = session.user?.displayName ?? "" }
             .task(id: session.user?.id) { await card.load() }
             .onChange(of: session.user?.displayName) { _, n in name = n ?? "" }

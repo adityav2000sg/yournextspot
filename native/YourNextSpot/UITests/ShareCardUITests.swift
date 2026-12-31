@@ -41,10 +41,10 @@ final class ShareCardUITests: XCTestCase {
         XCTAssertTrue(been.waitForExistence(timeout: 30)); sleep(1); been.tap()
         XCTAssertTrue(text("Kept for you").waitForExistence(timeout: 5)); shot("card-been")
         app.terminate(); launch([])
-        XCTAssertTrue(app.staticTexts["So, how was it?"].waitForExistence(timeout: 20), "Not asked how it was"); shot("card-asked")
+        XCTAssertTrue(app.asksHowItWas(20), "Not asked how it was"); shot("card-asked")
         XCTAssertTrue(text("Burnt Ends").exists)
         app.terminate(); launch([]); sleep(6)
-        XCTAssertFalse(app.staticTexts["So, how was it?"].exists, "Asked twice")
+        XCTAssertFalse(app.asksHowItWas(0), "Asked twice")
     }
 
     /// Two places it could be, then a friend.

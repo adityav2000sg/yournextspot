@@ -16,6 +16,8 @@ struct TripEvent {
     var lat: Double? = nil, lng: Double? = nil
     /// On a calendar other people write in too, or an invitation somebody else made: the flight may be theirs.
     var shared = false
+    /// Marked "free" in the calendar: it's a note, not somewhere to be.
+    var free = false
 }
 
 /// A flight or a train.
@@ -40,9 +42,15 @@ struct TripStay: Hashable {
     /// First night, and the morning they leave. `checkOut` nil: only the check-in is in the calendar.
     var checkIn: TripDay
     var checkOut: TripDay?
+    var lat: Double? = nil, lng: Double? = nil
+    /// A place to sleep by its words. "Web Summit, Lisbon" for three days places the nights too, but it's where they spend the days.
+    var sleeps = true
 }
 struct TripTable: Hashable { var id: String; var name: String; var start: Date; var end: Date; var city: TripCity?; var lat: Double?; var lng: Double? }
-struct TripBusy: Hashable { var id: String; var start: Date; var end: Date }
+struct TripBusy: Hashable { var id: String; var start: Date; var end: Date; var name = ""; var lat: Double? = nil; var lng: Double? = nil
+    /// Set when it has no hours: the days it's on.
+    var days: [TripDay]? = nil
+}
 
 /// A day with no time and no zone: "2027-01-03".
 struct TripDay: Hashable, Comparable, Codable, CustomStringConvertible {
@@ -86,7 +94,21 @@ struct TripFound: Equatable {
     var stays: [TripStay] = []
     var tables: [TripTable] = []
     var busy: [TripBusy] = []
+    /// Where an event is, when they said so themselves because the event doesn't. By the event's id, and never off this phone.
+    var placed: [String: TripPoint] = [:]
     var maybeNotYours: Bool { rides.contains(where: \.maybeNotYours) }
+    /// Everything with a time in it: what the days are planned around.
+    var fixed: [TripFixed] {
+        func at(_ id: String, _ a: Double?, _ b: Double?) -> TripPoint? { placed[id] ?? a.flatMap { a in b.map { TripPoint(lat: a, lng: $0) } } }
+        return tables.map { TripFixed(id: $0.id, name: $0.name, start: $0.start, end: $0.end, at: at($0.id, $0.lat, $0.lng), table: true) }
+            + busy.map { TripFixed(id: $0.id, name: $0.name, start: $0.start, end: $0.end, at: at($0.id, $0.lat, $0.lng), days: $0.days) }
+            + stays.compactMap { s in
+                // Woken up there: from the morning after the first night to the morning they leave.
+                guard s.sleeps, let p = at(s.id, s.lat, s.lng) else { return nil }
+                let n = max(1, s.checkIn.days(to: s.checkOut ?? s.checkIn.adding(1)))
+                return TripFixed(id: s.id, name: s.title, start: .distantPast, end: .distantPast, at: p, days: (1...n).map { s.checkIn.adding($0) }, stay: true)
+            }
+    }
 }
 
 enum TripCalendar {
@@ -107,11 +129,22 @@ enum TripCalendar {
         for e in events {
             if let ride = ride(e, home: home, also: also) { r.rides.append(ride); continue }
             if isCheckOut(e) { outs.append((TripDay(e.start, e.allDay ? home : (cityOf(e, also: also)?.zone ?? home)), cityOf(e, also: also), TripCities.fold(e.title))); continue }
-            if let s = stay(e, home: home, also: also) { r.stays.append(s); continue }
-            guard !e.allDay, e.end > e.start, e.end.timeIntervalSince(e.start) < 16 * 3600 else { continue }
-            if let name = tableName(e) {
+            if let s = stay(e, home: home, also: also) {
+                r.stays.append(s)
+                if !s.sleeps, e.allDay, !e.shared, let d = wholeDays(e, home) { r.busy.append(d) }
+                continue
+            }
+            // A conference with no hours says where they'll be. Phones mark every all-day event "free", so that isn't read here;
+            // one with no pin is a birthday or a note.
+            if e.allDay, !e.shared, let d = wholeDays(e, home) { r.busy.append(d); continue }
+            guard !e.allDay, !e.free, e.end > e.start, e.end.timeIntervalSince(e.start) < 16 * 3600 else { continue }
+            // Drinks and coffee leave the meal beside them open; dinner is dinner.
+            if let name = tableName(e), !isDrinks(e.title) {
                 r.tables.append(TripTable(id: e.id, name: name, start: e.start, end: e.end, city: cityOf(e, also: also), lat: e.lat, lng: e.lng))
-            } else { r.busy.append(TripBusy(id: e.id, start: e.start, end: e.end)) }
+            } else if !e.shared {
+                // The match on a fixtures calendar and a partner's dentist don't take up this person's lunch.
+                r.busy.append(TripBusy(id: e.id, start: e.start, end: e.end, name: tableName(e) ?? e.title.trimmingCharacters(in: .whitespaces), lat: e.lat, lng: e.lng))
+            }
         }
         // "Check out" is its own event for some hotels: it closes the latest stay still open.
         for o in outs.sorted(by: { $0.day < $1.day }) {
@@ -124,6 +157,12 @@ enum TripCalendar {
         r.rides = r.rides.filter { seen.insert("\($0.to.key)|\(Int($0.leaves.timeIntervalSince1970 / 900))").inserted }
         r.stays.sort { $0.checkIn < $1.checkIn }
         return r
+    }
+
+    private static func wholeDays(_ e: TripEvent, _ home: TimeZone) -> TripBusy? {
+        guard e.lat != nil, e.lng != nil else { return nil }
+        let a = TripDay(e.start, home), b = max(a, TripDay(e.end.addingTimeInterval(-1), home)), n = min(30, a.days(to: b))
+        return TripBusy(id: e.id, start: e.start, end: e.end, name: e.title.trimmingCharacters(in: .whitespaces), lat: e.lat, lng: e.lng, days: (0...n).map { a.adding($0) })
     }
 
     private static func words(_ s: String) -> [String] { TripCities.fold(s).split(separator: " ").map(String.init) }
@@ -223,8 +262,14 @@ enum TripCalendar {
             let l = TripDay(e.end.addingTimeInterval(-1), zone)
             last = l > first ? l : (named && !t.contains("check") ? first.adding(1) : nil)
         } else if long { last = TripDay(e.end, zone) }
-        return TripStay(id: e.id, title: e.title, city: city, checkIn: first, checkOut: last)
+        return TripStay(id: e.id, title: e.title, city: city, checkIn: first, checkOut: last, lat: e.lat, lng: e.lng, sleeps: named)
     }
+
+    private static let drinkWords: Set<String> = ["drinks", "copas", "coffee", "cafe", "drinki", "kawa", "aperitivo"]
+    private static let sitDownWords: Set<String> = ["dinner", "lunch", "brunch", "breakfast", "supper", "cena", "almuerzo", "comida", "desayuno", "jantar", "almoco", "obiad", "kolacja", "sniadanie", "pranzo",
+        // "Table at Café Kitsuné" is a table.
+        "table", "mesa", "tavolo", "stolik", "reservation", "reserva", "rezerwacja", "prenotazione", "restaurant", "restaurante", "ristorante"]
+    static func isDrinks(_ title: String) -> Bool { let w = Set(words(title)); return !w.isDisjoint(with: drinkWords) && w.isDisjoint(with: sitDownWords) }
 
     /// A table: a meal word, or a place in the title the way booking emails write it.
     private static func tableName(_ e: TripEvent) -> String? {
@@ -315,13 +360,48 @@ enum TripCalendar {
             let until = t.last ?? t.stays.map { $0.checkOut ?? $0.checkIn.adding(1) }.max()
             let zone = t.rides.first?.to.zone ?? t.stays.first?.city?.zone ?? home
             func inside(_ d: Date) -> Bool { let x = TripDay(d, zone); return x >= t.first && x <= (until ?? t.first.adding(60)) }
-            t.tables = r.tables.filter { inside($0.start) && ($0.city == nil || $0.city?.country == country) }
-            t.busy = r.busy.filter { inside($0.start) }
+            t = around(t, r, inside)
             place(&t, home: home)
             return t
         }
         if let city { out = out.filter { $0.cities.contains(city) || $0.cities.isEmpty } }
         return out.sorted { $0.first < $1.first }
+    }
+
+    private static func around(_ t: TripFound, _ r: Read, _ inside: (Date) -> Bool) -> TripFound {
+        var t = t
+        t.tables = r.tables.filter { inside($0.start) && ($0.city == nil || $0.city?.country == t.country) }
+        t.busy = r.busy.filter { b in b.days.map { $0.contains { $0 >= t.first && $0 <= (t.last ?? t.first.adding(60)) } } ?? inside(b.start) }
+        return t
+    }
+    /// A trip whose days they said themselves, with what the calendar has on those days. "Delhi and Mumbai this weekend" has
+    /// no flight to find it by, and Friday's dinner is still on Friday.
+    static func attach(_ r: Read, to t: TripFound, home: TimeZone) -> TripFound {
+        guard let last = t.last else { return t }
+        let zone = t.nights.sorted { $0.key < $1.key }.first?.value.zone ?? t.cities.first?.zone ?? home
+        var t = around(t, r) { let x = TripDay($0, zone); return x >= t.first && x <= last }
+        // Their hotel, when it has a pin: the nights are as they said, and the mornings start from there.
+        if t.stays.isEmpty { t.stays = r.stays.filter { s in s.sleeps && s.lat != nil && s.checkIn < last && (s.checkOut ?? s.checkIn.adding(1)) > t.first && (s.city.map { t.nights.values.contains($0) } ?? true) } }
+        return t
+    }
+
+    /// The nights in a row, each city with its first night and how many.
+    static func legs(_ t: TripFound) -> [(city: TripCity, from: TripDay, nights: Int)] {
+        var out: [(city: TripCity, from: TripDay, nights: Int)] = []
+        for d in t.nights.keys.sorted() {
+            guard let c = t.nights[d] else { continue }
+            if let l = out.last, l.city == c, l.from.adding(l.nights) == d { out[out.count - 1].nights += 1 } else { out.append((c, d, 1)) }
+        }
+        return out
+    }
+    /// The night a city gives to the next one, or takes from it: nobody loses their last night.
+    static func move(_ t: TripFound, after i: Int, by n: Int) -> TripFound {
+        let l = legs(t)
+        guard l.indices.contains(i), l.indices.contains(i + 1), n != 0 else { return t }
+        let n = max(1 - l[i].nights, min(l[i + 1].nights - 1, n)), edge = l[i + 1].from
+        var t = t
+        if n > 0 { for k in 0..<n { t.nights[edge.adding(k)] = l[i].city } } else if n < 0 { for k in 1...(-n) { t.nights[edge.adding(-k)] = l[i + 1].city } }
+        return t
     }
 
     /// Which city each night is in, by what the calendar says and nothing else.

@@ -130,11 +130,34 @@ final class ProPicksUITests: XCTestCase {
         XCTAssertTrue(another.waitForExistence(timeout: 25), "Restore didn't go on to the pick")
     }
 
+    /// Find a spot's top pick counts once its photo and name are on the screen: on a small iPhone they start below it.
+    private func showTopPick() {
+        let next = app.buttons["Another pick"]
+        for _ in 0..<5 where next.exists && next.frame.minY + 270 > app.frame.maxY {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.88)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.66)))
+            sleep(1)
+        }
+    }
+
+    /// A pick nobody has seen yet isn't used up: look at Find a spot without scrolling to the card, then open it again.
+    func testAPickBelowTheScreenIsFree() throws {
+        open("2")
+        app.buttons["Find a spot"].tap()
+        let next = app.buttons["Another pick"]
+        XCTAssertTrue(next.waitForExistence(timeout: 40), "No top pick")
+        sleep(3)
+        try XCTSkipIf(next.frame.minY + 256 <= app.frame.maxY, "The whole card is on the screen here")
+        XCTAssertFalse(last.exists, "Counted before it was seen")
+        showTopPick()
+        XCTAssertTrue(last.waitForExistence(timeout: 8), "Seen, but not counted")
+    }
+
     /// Recommend counts too, and once they're used up only the top pick's place changes.
     func testRecommendSharesThem() {
         open("2")
         app.buttons["Find a spot"].tap()
         XCTAssertTrue(app.buttons["Another pick"].waitForExistence(timeout: 40), "No top pick")
+        showTopPick()
         XCTAssertTrue(last.waitForExistence(timeout: 8))
         look("recommend, the last free one")
         app.buttons["Another pick"].tap()
@@ -161,6 +184,7 @@ final class ProPicksUITests: XCTestCase {
                 let words = app.staticTexts.allElementsBoundByIndex.prefix(40).map(\.label).joined(separator: " | ")
                 return XCTFail("No top pick after \(what). On screen: \(words)")
             }
+            showTopPick()
             sleep(4)
             XCTAssertFalse(app.buttons["morePicks"].exists, "Locked after \(what)")
         }

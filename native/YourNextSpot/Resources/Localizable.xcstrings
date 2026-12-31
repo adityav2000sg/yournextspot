@@ -149989,6 +149989,64 @@
           }
         }
       }
+    },
+    "Nothing new with a vote for what you chose": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada nuevo con un voto para lo que elegiste"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada novo com um voto para o que você escolheu"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada de novo com um voto para o que escolheste"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nic nowego z głosem dla tego, co wybierasz"
+          }
+        }
+      }
+    },
+    "Try a wider area or another kind.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba una zona más amplia u otro tipo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tente uma área maior ou outro tipo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimenta uma zona maior ou outro tipo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spróbuj większego obszaru albo innego rodzaju."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

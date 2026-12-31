@@ -3,6 +3,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { slidingWindow } from "../lib/rateLimit.js";
+import { readTrip } from "../lib/askTrip.js";
 import { filtersSchema, understand, withoutBooking } from "../lib/askChili.js";
 import { KIND_OF, ate, crowdQuery, isKind, priceFits, unproven, wantOf } from "../lib/askPlaces.js";
 import { buildPlan, citiesNear, isStarred, type PlanInput } from "../lib/cityPlan.js";
@@ -42,6 +43,18 @@ askRouter.post("/ask/understand", requireAuth, async (req, res) => {
   if (!asks.take(userId)) return res.json({ filters: null });
   const filters = await understand(question, today, previous);
   res.json({ filters: filters && !booking ? withoutBooking(filters) : filters });
+});
+
+const tripAsks = slidingWindow(30, 24 * 3_600_000, "ask.trip");
+const tripBody = z.object({ sentence: z.string().trim().min(1).max(300), today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
+/** Where a trip's sentence goes and when. `trip: null` means: go by what the phone read itself. The sentence isn't kept. */
+askRouter.post("/ask/trip", requireAuth, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  const b = tripBody.safeParse(req.body);
+  if (!b.success || !(Math.abs(Date.parse(`${b.data.today}T12:00:00Z`) - Date.now()) < 48 * 3_600_000)) return res.status(400).json({ error: "Say it in a few words." });
+  const { userId } = (req as typeof req & { auth: AuthPayload }).auth;
+  if (!tripAsks.take(userId)) return res.json({ trip: null });
+  res.json({ trip: await readTrip(b.data.sentence, b.data.today) });
 });
 
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);

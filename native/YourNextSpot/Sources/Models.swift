@@ -849,9 +849,6 @@ final class Store: ObservableObject {
         undo()
     }
 
-    /// The log it was for is gone already, so there's nothing to offer when the screen closes.
-    func dropHeldUndo() { heldUndo = nil }
-
     /// Undo for a change that isn't your visits or lists (a place flagged as closed): `revert` takes it back.
     func offerUndo(_ text: String, revert: @escaping () -> Void) {
         holdDeletes([])

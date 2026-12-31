@@ -157,7 +157,8 @@ final class AloneUITests: XCTestCase {
         XCTAssertTrue(app.asksHowItWas(12)); sleep(1); shot("first-verdict")
         app.say("Would go back")
         let done = app.buttons["Done"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 12), "No finished card"); sleep(6); shot("first-done")
+        XCTAssertTrue(done.waitForExistence(timeout: 12), "The verdict didn't save it"); sleep(1); shot("first-form"); done.tap()
+        XCTAssertTrue(app.buttons["Show it off"].firstMatch.waitForExistence(timeout: 20), "No finished card"); sleep(6); shot("first-done")
         XCTAssertTrue(done.exists && done.isHittable, "The finished card left by itself")
         done.tap(); sleep(2); shot("first-after")
         for _ in 0..<3 where app.buttons["Close"].firstMatch.exists { app.buttons["Close"].firstMatch.tap(); sleep(1) }

@@ -162,7 +162,7 @@ private struct TripCityCard: View {
                 if let f = friends.first {
                     HStack(spacing: 8) {
                         FaceStack(people: friends, size: 24).accessibilityHidden(true)
-                        Text(friends.count == 1 ? String(localized: "\(f.first) has been.") : friends.count == 2 ? String(localized: "\(f.first) and \(friends[1].first) have been.") : String(localized: "\(friends.count) friends have been.")).font(Typo.secondary).foregroundStyle(Ember.ink2)
+                        Text(friends.count == 1 ? String(localized: "\(FirstName.of(f.name)) has been.") : friends.count == 2 ? String(localized: "\(FirstName.of(f.name)) and \(FirstName.of(friends[1].name)) have been.") : String(localized: "\(friends.count) friends have been.")).font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     .padding(.top, 4)
                 }

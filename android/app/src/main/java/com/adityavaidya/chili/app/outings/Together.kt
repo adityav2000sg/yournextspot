@@ -36,7 +36,7 @@ import com.adityavaidya.chili.app.money.*
 @Composable
 fun TogetherSection(visit: Visit, modifier: Modifier = Modifier) {
     val o = visit.outingId?.let { OutingStore.byId[it] }
-    var take by remember { mutableStateOf<FriendVisit?>(null) }; var opening by remember { mutableStateOf<Int?>(null) }; var reporting by remember { mutableStateOf<Outing.Media?>(null) }
+    val pages = com.adityavaidya.chili.kit.nav.LocalPages.current; var opening by remember { mutableStateOf<Int?>(null) }; var reporting by remember { mutableStateOf<Outing.Media?>(null) }
     LaunchedEffect(visit.outingId) { visit.outingId?.let { OutingStore.get(it) } }
     fun theirs(m: Outing.Member, o: Outing) = m.visitId?.let { FriendVisit(it, m.friend, o.place.place, o.visitDate, o.visitDate, m.rating ?: Rating.Solid, "") }
     // Everyone else has deleted theirs: nobody to show, so no heading over nothing.
@@ -48,12 +48,15 @@ fun TogetherSection(visit: Visit, modifier: Modifier = Modifier) {
                 Column(Modifier.fillMaxWidth().emberSurface(corner(Corner.tile))) {
                     o.people.forEachIndexed { i, m ->
                         val open = m.joined && m.visitId != null; val r = m.rating.takeIf { m.joined }
-                        Row((if (open) Modifier.rowPress { take = theirs(m, o) } else Modifier).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).clearAndSetSemantics {
-                            contentDescription = if (m.joined) L("%@: %@. See their take", m.first, r?.word ?: L("rated")) else L("%@ hasn't rated it yet", m.first) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                            Avatar(m.friend, 40.dp)
-                            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(m.first, style = Typo.headline, color = Ember.ink); Text(r?.word ?: L("Hasn't rated it yet"), style = Typo.subheadline, color = Ember.ink2) }
-                            if (r != null) RatingMark(r, 26.dp)
-                            if (open) EmberChevron()
+                        // The name opens the person, the verdict what they said about it.
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).rowPress { pages.push(Route.Person(Store.friends.firstOrNull { it.id == m.id } ?: m.friend)) }.padding(start = 16.dp, top = 12.dp, bottom = 12.dp).semantics(mergeDescendants = true) {
+                                contentDescription = if (m.joined) m.first else L("%@ hasn't rated it yet", m.first) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                                Avatar(m.friend, 40.dp)
+                                Column(Modifier.weight(1f).clearAndSetSemantics { }, Arrangement.spacedBy(4.dp)) { Text(m.first, style = Typo.headline, color = Ember.ink); Text(r?.word ?: L("Hasn't rated it yet"), style = Typo.subheadline, color = Ember.ink2) }
+                            }
+                            if (open) Row(Modifier.pressable { theirs(m, o)?.let { pages.push(Route.TheirVisit(it)) } }.heightIn(min = 64.dp).padding(horizontal = 16.dp).clearAndSetSemantics { contentDescription = L("%@: %@. See their take", m.first, r?.word ?: L("rated")) },
+                                Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { if (r != null) RatingMark(r, 26.dp); EmberChevron() }
                         }
                         if (i < o.people.size - 1) Hairline(Modifier.padding(start = 16.dp))
                     }
@@ -78,7 +81,6 @@ fun TogetherSection(visit: Visit, modifier: Modifier = Modifier) {
             if (o.bill != null) OutingBillCard(o)
         }
     }
-    SheetFor(take, { take = null }) { fv -> SheetPages { FriendVisitView(fv, inSheet = true) } }
     MediaViewer(remember(o?.media) { mediaItems(o?.media ?: emptyList()) }, opening) { opening = null }
     val report = { reason: String -> val m = reporting; if (m != null && o != null) o.people.firstOrNull { it.id == m.userId }?.let { theirs(it, o) }?.let { v -> Store.scope.launch { Store.report(v, null, reason) } }; Unit }
     Choice(reporting != null, { reporting = null }, L("Report this photo?"), null, listOf(DialogButton(L("Shows me without my permission")) { report(ReportReason.showsMe) }, DialogButton(L("Report"), ButtonKind.Destructive) { report("inappropriate") }))

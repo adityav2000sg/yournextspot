@@ -95,7 +95,7 @@ fun ChatPlaceCard(card: ChatCard, friend: Friend, onDay: () -> Unit, onBook: () 
                             faces(if (all.isEmpty()) L("Nobody has said they're coming yet") else if (all.size == 1 && !iWant) L("%@ is going", all[0]) else L("Going: %@", Outing.list(all)))
                             if (!iWant) EmberButton(L("I'll come")) { want(true) }
                         }
-                        Pair({ m -> if (card.place.experience != Experience.Coffee) CreamButton(L("Book a table"), m) { onBook() } }, { m -> QuietButton(L("Add to calendar"), m, height = 46.dp) { addToCalendar(c, card, if (isCrew) names else first) } }, card.place.experience != Experience.Coffee)
+                        Pair({ m -> if (card.place.experience != Experience.Coffee) CreamButton(L("Book a table"), m, height = 52.dp) { onBook() } }, { m -> QuietButton(L("Add to calendar"), m) { addToCalendar(c, card, if (isCrew) names else first) } }, card.place.experience != Experience.Coffee)
                     }
                     iWant && theyWant -> { faces(if (isCrew) L("%@ want to go", Outing.list(others.map { FirstName.of(it.name) } + L("you"))) else L("You both want to go")); CreamButton(L("Pick a day"), Modifier.fillMaxWidth()) { onDay() } }
                     iWant -> faces(if (isCrew) L("You want to go. Waiting for the others.") else L("Waiting for %@", first))
@@ -114,7 +114,9 @@ fun ChatPlaceCard(card: ChatCard, friend: Friend, onDay: () -> Unit, onBook: () 
 private fun Pair(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -> Unit, both: Boolean) {
     if (!both) b(Modifier.fillMaxWidth())
     else if (LocalDensity.current.fontScale >= 1.2f) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { a(Modifier.fillMaxWidth()); b(Modifier.fillMaxWidth()) }
-    else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { a(Modifier.weight(1f)); b(Modifier.weight(1f)) }
+    // Side by side when both labels fit on one line each, otherwise one above the other.
+    else com.adityavaidya.chili.app.outings.FirstThatFits(Modifier.fillMaxWidth(), { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { a(Modifier.weight(1f)); b(Modifier.weight(1f)) } },
+        { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { a(Modifier.fillMaxWidth()); b(Modifier.fillMaxWidth()) } })
 }
 
 /** Been: both verdicts, once yours is in. Until then only the question under the chat asks. */

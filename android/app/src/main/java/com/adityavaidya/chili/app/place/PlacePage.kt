@@ -118,6 +118,7 @@ object SpotsSetup {
         if (done) return
         done = true
         Destinations.show<Route.Place> { PlacePage(it.place) }
+        Destinations.show<com.adityavaidya.chili.app.log.VisitRoute> { com.adityavaidya.chili.app.log.VisitPage(it.id) }
         com.adityavaidya.chili.app.map.MapPages.register()
         // Half-filled forms two weeks old go.
         com.adityavaidya.chili.app.log.FormDrafts.tidy()
@@ -381,11 +382,12 @@ private fun OtherFriends(friends: List<FriendVisit>, led: String?, titled: Boole
 
 @Composable
 private fun YourVisits(history: List<Visit>, modifier: Modifier = Modifier, onDelete: (Visit) -> Unit) {
+    val pages = LocalPages.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Theme.inside.dp)) {
         EmberTitle(L("Your visits"))
         Column {
             history.forEachIndexed { i, v ->
-                Row(Modifier.fillMaxWidth().rowPress { PlaceDoors.visit(v) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                Row(Modifier.fillMaxWidth().rowPress { pages.push(com.adityavaidya.chili.app.log.VisitRoute(v.id)) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     RatingMark(v.rating, 22.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -90,7 +90,9 @@ struct TripHours: View {
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
+        // Solid under the wash, or the hour lines run through the words.
         .background(mine ? Ember.wash : Ember.deckB)
+        .background(Theme.ground)
         .clipShape(Corner.shape(Corner.small))
         .contentShape(Corner.shape(Corner.small))
         .accessibilityElement(children: .combine)

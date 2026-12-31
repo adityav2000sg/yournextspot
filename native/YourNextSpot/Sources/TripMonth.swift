@@ -47,7 +47,8 @@ struct TripMonth: View {
                     // Seven side by side: past this size the numbers don't fit, and every day says itself in full to VoiceOver.
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
-                TripMonthDay(day: picked, trip: trips.first { $0.first <= picked && picked <= $0.last })
+                // Another month on show: the day picked isn't in it.
+                if picked.y == month.y, picked.m == month.m { TripMonthDay(day: picked, trip: trips.first { $0.first <= picked && picked <= $0.last }) }
             }
             .accessibilityElement(children: .contain)
         }

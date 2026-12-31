@@ -114,16 +114,20 @@ struct TripDaysView: View {
         }
     }
     private func chips(_ trip: BuiltTrip) -> some View {
+        ScrollViewReader { row in
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 if !hours { Button { withAnimation(Weight.fade) { only = nil } } label: { Chip(text: String(localized: "All"), selected: only == nil) }.accessibilityIdentifier("trip.day.all") }
                 ForEach(trip.days) { d in
                     Button { withAnimation(Weight.fade) { only = only == d.day && !hours ? nil : d.day } } label: { Chip(text: d.day == today ? String(localized: "Today") : d.day.chip, selected: only == d.day) }
-                        .accessibilityLabel(d.day.heading).accessibilityIdentifier("trip.day")
+                        .accessibilityLabel(d.day.heading).accessibilityIdentifier("trip.day").id(d.day)
                 }
             }
             .buttonStyle(.plain)
             .padding(.horizontal, Theme.margin)
+        }
+        // The day picked is whole on the screen, also at the end of the row.
+        .onChange(of: only) { _, d in if let d { withAnimation(Weight.fade) { row.scrollTo(d, anchor: .center) } } }
         }
         .padding(.vertical, -8)
     }

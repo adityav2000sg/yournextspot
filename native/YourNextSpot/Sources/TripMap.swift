@@ -170,13 +170,16 @@ struct TripMap: View {
         .multilineTextAlignment(.leading)
     }
     private var chips: some View {
+        ScrollViewReader { row in
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Button { own = nil } label: { Chip(text: String(localized: "All"), selected: day == nil) }
-                ForEach(days, id: \.self) { d in Button { own = d } label: { Chip(text: d.chip, selected: day == d) }.accessibilityLabel(d.heading).accessibilityIdentifier("trip.map.day") }
+                ForEach(days, id: \.self) { d in Button { own = d } label: { Chip(text: d.chip, selected: day == d) }.accessibilityLabel(d.heading).accessibilityIdentifier("trip.map.day").id(d) }
             }
             .buttonStyle(.plain)
             .padding(.horizontal, Theme.margin).padding(.vertical, 8)
+        }
+        .onChange(of: day) { _, d in if let d { withAnimation(Weight.fade) { row.scrollTo(d, anchor: .center) } } }
         }
         .background(Theme.ground)
     }

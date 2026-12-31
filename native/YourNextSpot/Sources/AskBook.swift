@@ -212,7 +212,8 @@ extension AskTalk {
 
     /// Every place of that name they could mean, nearest first: their own spots and their friends', then the map.
     private static func named(_ name: String, _ city: String, _ s: Store) async -> [Place] {
-        let here = await TripMaker.within(4, { await Whereabouts.shared.current() }) != nil ? Whereabouts.shared.here : nil
+        // No clock on this: the first time, iOS is asking them whether Chili may know.
+        let here = await Whereabouts.shared.current() != nil ? Whereabouts.shared.here : nil
         var centre = here ?? (s.city.id.isEmpty ? nil : s.city.center)
         var known = (s.visits.map(\.place) + s.wantToGo + s.friendVisits.map(\.place)).filter { AskDiary.sameName($0.name, name) && $0.lat != 0 && !ClosedPlaces.shared.isClosed($0) }
         if !city.isEmpty {

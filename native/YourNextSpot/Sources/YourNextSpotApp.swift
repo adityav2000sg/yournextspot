@@ -120,7 +120,7 @@ enum Route: Hashable {
     case trip(String)
     /// One that built itself, day by day.
     case built(String)
-    /// "40 in 2027": the year's goal and the places so far.
+    /// "27 in 2027": the year's challenge and the places so far.
     case yearGoal(Int)
     /// Your habits, year on year (Chili Pro).
     case yearHabits
@@ -530,7 +530,7 @@ struct RootView: View {
             // story-match.png, story-list.png).
             if Launch.has("-storyCard") {
                 try? await Task.sleep(for: .seconds(2))
-                let d = StoryData.current(session).with(goalYear: YearGoal.shared.showing ?? YearGoal.firstYear)
+                let d = StoryData.current(session).with(goalYear: YearGoal.showing ?? YearGoal.firstYear)
                 for k in StoryKind.allCases {
                     if let png = d.render(k)?.pngData() { try? png.write(to: FileManager.default.temporaryDirectory.appending(path: "story-\(k.rawValue).png")) }
                 }

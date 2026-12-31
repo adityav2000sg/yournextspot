@@ -2,7 +2,7 @@
 import Combine
 import SwiftUI
 
-/// What you set in Chili that a new phone should have too: the year goal, taste, "Not for me" and what you chose for a
+/// What you set in Chili that a new phone should have too: taste, "Not for me" and what you chose for a
 /// guide. The phone's copy is the one in use; this carries changes up, and brings down what this phone doesn't have or
 /// what another phone changed. Nothing here is ever taken away because it's missing: a missing value is a new phone.
 @MainActor
@@ -67,7 +67,6 @@ final class Kept {
 
     private func here() -> [String: String] {
         var out: [String: String] = [:]
-        for (y, v) in YearGoal.shared.kept { out["goal.\(y)"] = v }
         for k in Parked.tasteKeys {
             switch UserDefaults.standard.object(forKey: k) {
             case let v as String: out[k] = "s:" + v
@@ -82,7 +81,6 @@ final class Kept {
 
     /// False when this version can't read it: then it's left alone, here and there.
     private func put(_ k: String, _ v: String) -> Bool {
-        if k.hasPrefix("goal."), let y = Int(k.dropFirst(5)) { return YearGoal.shared.take(v, for: y) }
         if k.hasPrefix("guide.") { return GuideStore.shared.take(v, for: String(k.dropFirst(6))) }
         guard Parked.tasteKeys.contains(k) else { return false }
         let rest = String(v.dropFirst(2)), d = UserDefaults.standard

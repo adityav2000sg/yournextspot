@@ -50,8 +50,8 @@ final class YearGoal: ObservableObject {
     private func noKey(_ year: Int) -> String { "yeargoal.no.\(account).\(year)" }
 
     func goal(_ year: Int) -> Int? {
-        if AppConfig.demo, let n = Launch.value("-goal").flatMap(Int.init), demoGoal == nil { return n }
-        if AppConfig.demo { return demoGoal.flatMap { $0 > 0 ? $0 : nil } }
+        if AppConfig.demo, let n = Launch.value("-goal").flatMap(Int.init), demoGoals[year] == nil { return n }
+        if AppConfig.demo { return demoGoals[year].flatMap { $0 > 0 ? $0 : nil } }
         // Set before signing in: it's this account's from then on.
         if account != "local", d.object(forKey: key(year, account)) == nil, let early = d.object(forKey: key(year, "local")) as? Int {
             d.set(early, forKey: key(year, account))
@@ -61,11 +61,11 @@ final class YearGoal: ObservableObject {
         return n > 0 ? n : nil
     }
     /// Demo goals live for one launch. 0: taken off.
-    private var demoGoal: Int?
+    private var demoGoals: [Int: Int] = [:]
 
     func set(_ n: Int?, for year: Int) {
         let n = n.map { min(max($0, Self.range.lowerBound), Self.range.upperBound) }
-        if AppConfig.demo { demoGoal = n ?? 0 }
+        if AppConfig.demo { demoGoals[year] = n ?? 0 }
         else if let n { d.set(n, forKey: key(year, account)) }
         else {
             d.removeObject(forKey: key(year, account))

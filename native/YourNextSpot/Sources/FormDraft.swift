@@ -89,6 +89,19 @@ struct FormDraft: Codable {
     }
 }
 
+/// Visits with something added that was never saved, for Home to say so.
+@MainActor
+final class UnfinishedVisits: ObservableObject {
+    static let shared = UnfinishedVisits()
+    fileprivate var owner: String?
+    fileprivate var ids: Set<String> = []
+    fileprivate func put(_ new: Set<String>) {
+        guard new != ids else { return }
+        objectWillChange.send()
+        ids = new
+    }
+}
+
 @MainActor
 enum FormDrafts {
     private static let keep: TimeInterval = 14 * 86_400
@@ -115,9 +128,28 @@ enum FormDrafts {
         (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(FormDraft.self, from: $0) }
     }
 
+    /// The visits whose form was left with something on it. Read from the files once for each person, and kept up as they change.
+    static var unfinished: Set<String> {
+        guard on else { return [] }
+        let all = UnfinishedVisits.shared
+        if all.owner != owner {
+            all.owner = owner
+            all.ids = Set(((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }.compactMap { url in
+                guard let d = read(url), d.owner == owner, let v = d.base, Date.now.timeIntervalSince(d.at) < keep, !spent.contains("edit|" + v.id) else { return nil }
+                return v.id
+            })
+        }
+        return all.ids
+    }
+    private static func note(_ key: String, _ waiting: Bool) {
+        guard key.hasPrefix("edit|") else { return }
+        let id = String(key.dropFirst(5)), now = unfinished
+        UnfinishedVisits.shared.put(waiting ? now.union([id]) : now.subtracting([id]))
+    }
+
     static func load(_ key: String) -> FormDraft? {
         guard on, !spent.contains(key), let d = read(file(key)), d.owner == owner else { return nil }
-        guard Date.now.timeIntervalSince(d.at) < keep else { drop(file(key), d); return nil }
+        guard Date.now.timeIntervalSince(d.at) < keep else { drop(file(key), d); note(key, false); return nil }
         return d
     }
 
@@ -128,6 +160,7 @@ enum FormDrafts {
         guard let data = try? JSONEncoder().encode(d) else { return }
         spent.remove(key)
         try? data.write(to: file(key), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        note(key, true)
     }
 
     static func exists(_ key: String) -> Bool { on && !spent.contains(key) && FileManager.default.fileExists(atPath: file(key).path) }
@@ -138,6 +171,7 @@ enum FormDrafts {
         guard on else { return }
         let url = file(key)
         spent.insert(key)
+        note(key, false)
         guard FileManager.default.fileExists(atPath: url.path) else { return }
         guard saved else { drop(url, read(url)); return }
         Task {
@@ -159,6 +193,7 @@ enum FormDrafts {
     /// Signed out: the drafts stay for that person (each is under its owner's name, and only they get it back), for two weeks at
     /// most. With nobody to keep them for, an account that was deleted, they all go.
     static func reset(keepFor id: String? = nil) {
+        UnfinishedVisits.shared.owner = nil   // read again for whoever signs in
         if let id {
             for k in spent { drop(file(k, id), read(file(k, id))) }
             spent = []

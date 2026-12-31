@@ -112,6 +112,32 @@ final class LogWalkUITests: XCTestCase {
 
     // MARK: Chili closed over the form, at each step
 
+    /// Home says it's waiting, and opens it. Saved, or thrown away, it stops saying so.
+    func testHomeSaysAVisitIsUnfinished() {
+        open(ana); twoTaps("Solid")
+        XCTAssertFalse(unfinished.exists, "It says so with nothing added")
+        tag(); note("Sit by the window"); shut(); again()
+        XCTAssertTrue(unfinished.waitForExistence(timeout: 15), "Home says nothing about it: \(words())")
+        find(unfinished).tapWhenReady()
+        XCTAssertTrue(app.staticTexts["Picked up where you left off."].waitForExistence(timeout: 10), "It opened without what was added")
+        XCTAssertTrue(app.buttons[ben.name].firstMatch.isSelected, "Ben is off it")
+        reach(app.buttons.matching(identifier: "Save changes")).tapWhenReady()
+        XCTAssertTrue(app.navigationBars["Edit visit"].waitForNonExistence(timeout: 20), "It didn't save")
+        XCTAssertTrue(unfinished.waitForNonExistence(timeout: 8), "Saved, and Home still says it isn't")
+        until("Ben told") { self.invites(self.ben).count == 1 }
+        saved(verdict: 3, dish: nil, note: "Sit by the window", total: nil, with: ben, photos: 0)
+
+        // Changed again, closed, and this time thrown away.
+        logIt(); addToIt(); dish("Burrata"); shut(); again()
+        XCTAssertTrue(unfinished.waitForExistence(timeout: 15), "Home says nothing the second time")
+        find(unfinished).tapWhenReady()
+        app.buttons["Cancel"].firstMatch.tapWhenReady(); app.buttons["Discard changes"].firstMatch.tapWhenReady()
+        XCTAssertTrue(unfinished.waitForNonExistence(timeout: 8), "Thrown away, and Home still offers it")
+        again(); sleep(4); XCTAssertFalse(unfinished.exists, "It came back")
+        XCTAssertEqual(answer("dishes"), "", "What was thrown away was saved")
+    }
+    private var unfinished: XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Finish your visit to'")).firstMatch }
+
     func testClosedAfterTheFriend() { closed { self.tag() } check: { XCTAssertTrue(self.app.buttons[self.ben.name].firstMatch.isSelected, "Ben is off it") }
         saved(verdict: 3, dish: nil, note: "", total: nil, with: ben, photos: 0) }
     func testClosedAfterThePhoto() { closed { self.photo() } check: { self.find(self.app.buttons["Remove photo"].firstMatch) }

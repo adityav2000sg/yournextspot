@@ -974,7 +974,8 @@ nativeRouter.get("/pulse", requireAuth, async (req, res) => {
     ), o AS (SELECT "outingId" FROM "OutingMember" WHERE "userId" = ${id} AND status IN ('invited', 'joined'))
     SELECT md5(concat_ws('|',
       (SELECT string_agg(k, ',' ORDER BY k) FROM f),
-      (SELECT concat(count(*), '/', count(*) FILTER (WHERE status = 'pending'), '/', max("createdAt")) FROM "Follow" WHERE "followerId" = ${id} OR "followeeId" = ${id}),
+      -- Your own yes isn't news to you: a beat for it reloads the page under the Follow back it just showed.
+      (SELECT concat(count(*), '/', count(*) FILTER (WHERE status = 'pending' AND "followerId" = ${id}), '/', max("createdAt")) FROM "Follow" WHERE "followerId" = ${id} OR "followeeId" = ${id}),
       (SELECT count(*)::text || max(m."updatedAt")::text FROM "OutingMember" m JOIN o USING ("outingId")),
       (SELECT count(*)::text || max(x."updatedAt")::text FROM "Outing" x JOIN o ON o."outingId" = x.id),
       (SELECT count(*)::text || max(v."updatedAt")::text FROM "VisitEntry" v JOIN f ON f.other = v."userId" AND f.status = 'accepted' WHERE v.verdict IS NOT NULL AND NOT v."justMe")

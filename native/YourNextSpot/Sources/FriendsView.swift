@@ -259,7 +259,7 @@ struct FriendsView: View {
 
     /// Held on a friend's row: their Passport, their latest spot, then mute, remove, report and block.
     @ViewBuilder private func friendActions(_ f: Friend) -> some View {
-        Button("See \(first(f.name))'s Passport", systemImage: "person.crop.circle") { path.append(Route.friend(f)) }
+        Button("See \(first(f.name))'s profile", systemImage: "person.crop.circle") { path.append(Route.friend(f)) }
         if Chats.isOn { Button("Message \(first(f.name))", systemImage: "bubble.left") { path.append(Route.chat(f)) } }
         if let v = store.friendVisits.filter({ $0.friend.id == f.id }).max(by: { $0.createdAt < $1.createdAt }) {
             Button("\(first(f.name))'s take on \(v.place.name)", systemImage: "text.bubble") { path.append(FriendTake(visit: v)) }

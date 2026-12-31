@@ -1502,7 +1502,7 @@ struct ExploreTopPick: View {
                     m.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
                 }
                 let saved = store.wantToGo.contains(place)
-                GlassButton(title: saved ? String(localized: "Saved") : String(localized: "Save"), icon: saved ? "bookmark.fill" : "bookmark", height: 44) {
+                GlassButton(title: String(localized: "Hit list"), icon: saved ? "bookmark.fill" : "bookmark", height: 44) {
                     store.undoable(saved ? String(localized: "Took \(place.name) off your Hit list") : String(localized: "Added \(place.name) to your Hit list")) { store.setHitList(place, on: !saved) }
                 }
                 Menu {

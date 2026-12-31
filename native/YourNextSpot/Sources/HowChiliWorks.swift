@@ -472,7 +472,7 @@ private struct HowFriends: View {
                 Text(verbatim: "\(r.friend.name), \(FriendListRow.ago(Calendar.current.date(byAdding: .day, value: -r.days, to: .now) ?? .now))").font(.system(.footnote)).foregroundStyle(Ember.ink2)
             }
             .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
-            Text(saved ? String(localized: "Saved") : String(localized: "I want to go")).font(.system(.subheadline, weight: .semibold))
+            Text(saved ? String(localized: "On your Hit list") : String(localized: "Add to Hit list")).font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(saved ? Ember.emberLo : Ember.ink).lineLimit(1).fixedSize()
                 .padding(.horizontal, 12).frame(height: 40)
                 .background(saved ? Ember.cream : Ember.wash, in: Capsule())

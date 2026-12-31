@@ -452,7 +452,7 @@ struct FriendVisitView: View {
             // Their take sold you: one tap puts the place on your Hit list.
             if !store.visited(visit.place) {
                 let on = store.wantToGo.contains(visit.place)
-                CreamButton(title: on ? String(localized: "On your Hit list") : String(localized: "I want to go"), icon: on ? "checkmark" : "plus") {
+                CreamButton(title: on ? String(localized: "On your Hit list") : String(localized: "Add to Hit list"), icon: on ? "checkmark" : "plus") {
                     // Saved as from them: the Hit list row says "From Priya".
                     store.wantFrom(visit)
                 }

@@ -144,7 +144,7 @@ final class BecauseUITests: XCTestCase {
     func testProfileHasRateChili() {
         launch(["-profile"])
         let row = element("Rate Chili")
-        XCTAssertTrue(app.navigationBars["You"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15))
         for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp() }
         XCTAssertTrue(row.exists && row.isHittable)
         shot("rate")

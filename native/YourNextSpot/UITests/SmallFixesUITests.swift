@@ -46,7 +46,7 @@ final class SmallFixesUITests: XCTestCase {
     func testAnAreaOpensYourSpotsThere() {
         open(["-tab", "passport"])
         let rows = app.buttons.matching(identifier: "area.row"), first = rows.firstMatch
-        XCTAssertTrue(app.buttons["Profile"].firstMatch.waitForExistence(timeout: 30)); sleep(2)
+        XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 30)); sleep(2)
         for _ in 0..<20 where !(first.exists && first.frame.midY < app.frame.height * 0.7) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(first.exists, "No areas on Passport"); sleep(1)
         XCTAssertLessThanOrEqual(rows.count, 5)

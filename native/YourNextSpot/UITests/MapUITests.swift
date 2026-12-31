@@ -25,7 +25,7 @@ final class MapUITests: XCTestCase {
         let map = app.buttons["Your map"].firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 40), "Home never opened"); sleep(4); shot("m1 home")
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "You're in ", "Showing Dubai")).firstMatch.exists, "The city name is still on Home")
-        let search = app.buttons["Search and add"].firstMatch, face = app.buttons["Profile"].firstMatch
+        let search = app.buttons["Search and add"].firstMatch, face = app.buttons["Settings"].firstMatch
         XCTAssertEqual(search.frame.midY, face.frame.midY, accuracy: 2, "Search and your picture aren't on one line")
         XCTAssertLessThanOrEqual(search.frame.maxX, face.frame.minX - 8)
         map.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.72)).tap()

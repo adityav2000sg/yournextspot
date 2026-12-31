@@ -167,6 +167,21 @@ struct PlacePage: View {
                         Button("Share a card", systemImage: "rectangle.portrait.on.rectangle.portrait") {
                             sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store)
                         }
+                    }
+                } label: { HeroBarLabel(icon: "square.and.arrow.up", quiet: quietBar, past: pastHero, street: onStreet) }
+                    .accessibilityLabel("Share")
+                    .offset(x: HeroBarLabel.inset)
+            }
+            HeroBarItem(placement: .topBarTrailing) {
+                Button { sheet = .lists } label: { HeroBarLabel(icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", quiet: quietBar, past: pastHero, street: onStreet) }
+                    .accessibilityLabel(store.isSaved(place) ? "Saved. Change lists" : "Save to a list")
+                    .sensoryFeedback(.selection, trigger: store.isSaved(place))
+                    .contentTransition(.symbolEffect(.replace))
+                    .offset(x: HeroBarLabel.inset)
+            }
+            HeroBarItem(placement: .topBarTrailing) {
+                Menu {
+                    MenuItems {
                         // For the venue: print it, or send it to them. It points people to Chili.
                         Button("Table card for the venue", systemImage: "qrcode") {
                             RichShare.present(image: VenueTableCard.image(enriched, rating: history.first?.rating), url: nil,
@@ -192,15 +207,8 @@ struct PlacePage: View {
                             Button("Closed for good?", systemImage: "xmark.circle") { Task { await closedPlaces.flag(place) } }
                         }
                     }
-                } label: { HeroBarLabel(icon: "square.and.arrow.up", quiet: quietBar, past: pastHero, street: onStreet) }
-                    .accessibilityLabel("Share and more")
-                    .offset(x: HeroBarLabel.inset)
-            }
-            HeroBarItem(placement: .topBarTrailing) {
-                Button { sheet = .lists } label: { HeroBarLabel(icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", quiet: quietBar, past: pastHero, street: onStreet) }
-                    .accessibilityLabel(store.isSaved(place) ? "Saved. Change lists" : "Save to a list")
-                    .sensoryFeedback(.selection, trigger: store.isSaved(place))
-                    .contentTransition(.symbolEffect(.replace))
+                } label: { HeroBarLabel(icon: "ellipsis", quiet: quietBar, past: pastHero, street: onStreet) }
+                    .accessibilityLabel("More")
                     .offset(x: HeroBarLabel.inset)
             }
         }

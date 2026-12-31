@@ -344,7 +344,7 @@ struct ProfileCircle: View {
             .contentShape(Circle())
         }
         .buttonStyle(.circle)
-        .accessibilityLabel("Profile")
+        .accessibilityLabel("Settings")
     }
 }
 

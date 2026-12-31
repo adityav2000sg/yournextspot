@@ -30,7 +30,7 @@ struct AllFriendsView: View {
                                 .buttonStyle(.row)
                                 .contextMenu {
                                     MenuItems {
-                                        Button("See their Passport", systemImage: "person.crop.circle") { onOpen(r.friend) }
+                                        Button("See their profile", systemImage: "person.crop.circle") { onOpen(r.friend) }
                                         MuteButton(friend: r.friend)
                                         Button("Report", systemImage: "flag") { reporting = r.friend }
                                         Button("Remove friend", systemImage: "person.badge.minus", role: .destructive) { removing = r.friend }.tint(.red)

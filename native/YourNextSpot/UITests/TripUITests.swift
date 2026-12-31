@@ -802,7 +802,7 @@ final class TripUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8))
     }
     private func signOut() {
-        app.tabBars.buttons["Home"].tap(); app.buttons["Profile"].firstMatch.tap()
+        app.tabBars.buttons["Home"].tap(); app.buttons["Settings"].firstMatch.tap()
         let account = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Account'")).firstMatch
         for _ in 0..<8 where !account.isHittable { app.swipeUp(velocity: .slow) }
         account.tap(); let out = app.buttons["Sign out"].firstMatch; XCTAssertTrue(out.waitForExistence(timeout: 8)); sleep(1); out.tap()

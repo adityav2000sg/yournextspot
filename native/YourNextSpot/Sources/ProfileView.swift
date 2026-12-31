@@ -170,7 +170,7 @@ struct ProfileView: View {
             }
             .background(Theme.ground)
             .tint(Theme.ink)
-            .navigationTitle("You")
+            .navigationTitle("Settings")
             .presentationBackground(Theme.ground)
             // Sheets keep the look they opened with, and "nil" doesn't reset them, so System is resolved to the
             // phone's actual setting (the screen's trait isn't affected by the app's own override).

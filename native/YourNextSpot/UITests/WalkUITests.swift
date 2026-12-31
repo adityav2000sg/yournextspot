@@ -33,7 +33,7 @@ final class WalkUITests: XCTestCase {
             XCTAssertFalse(app.buttons["Continue with Google"].exists, "\(band): a way to sign up")
             app.buttons["Later"].firstMatch.tapWhenReady()
             home()
-            app.buttons["Profile"].firstMatch.tapWhenReady()
+            app.buttons["Settings"].firstMatch.tapWhenReady()
             XCTAssertTrue(app.staticTexts.matching(Self.too).firstMatch.waitForExistence(timeout: 12), "\(band): Profile doesn't say why")
             XCTAssertFalse(app.buttons["Continue with Google"].exists, "\(band): Profile signs them up")
             // Asked for as too young, a made-up person who has an account gets in: so nobody was made above.
@@ -297,7 +297,7 @@ final class WalkUITests: XCTestCase {
     }
     /// Past the one offer after setup.
     private func home() {
-        let home = app.buttons["Profile"].firstMatch
+        let home = app.buttons["Settings"].firstMatch
         for _ in 0..<20 where !(home.exists && home.isHittable) {
             for x in [app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
             sleep(1)

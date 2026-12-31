@@ -168,7 +168,7 @@ final class MenuUITests: XCTestCase {
             if foot == 0 { foot = name.frame.maxY } else { XCTAssertEqual(name.frame.maxY, foot, accuracy: 1) }
             print("NAME", n, name.frame, "of", app.frame)
             // Scrolled a little: Add photo is gone before it slides under the round buttons.
-            let add = app.buttons["Add photo"], share = app.buttons["Share and more"].firstMatch
+            let add = app.buttons["Add photo"], share = app.buttons["Share"].firstMatch
             XCTAssertTrue(add.isHittable, "No way to add a photo")
             for k in 0..<6 where add.exists && add.isHittable {
                 XCTAssertGreaterThan(add.frame.minY, share.frame.maxY, "Add photo is under the round buttons")

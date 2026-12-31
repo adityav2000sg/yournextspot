@@ -47,7 +47,7 @@ extension SwipeAction {
     /// A friend's visit, swiped: onto your Hit list (or off it), from them.
     @MainActor static func iWantToGo(_ v: FriendVisit, store: Store) -> SwipeAction {
         let on = store.wantToGo.contains(v.place)
-        return SwipeAction(title: on ? String(localized: "Saved") : String(localized: "I want to go"), icon: on ? "bookmark.slash" : "bookmark", tint: Ember.stem) { store.wantFrom(v) }
+        return SwipeAction(title: String(localized: "Hit list"), icon: on ? "bookmark.slash" : "bookmark", tint: Ember.stem) { store.wantFrom(v) }
     }
 }
 

@@ -278,12 +278,16 @@ enum FriendWatch {
         let new = store.friends.filter { !s.friends.contains($0.id) }
         guard let f = new.first else { return }
         let name = first(f.name)
+        // Only promise their places when there are some to see: `spots` is missing for somebody who keeps theirs private.
+        let shown = new.allSatisfy { ($0.spots ?? 0) > 0 }
         if new.count > 1 {
-            store.banner = String(localized: "\(name) and \(new.count - 1) more are now your friends. Go see where they've been.")
+            store.banner = shown ? String(localized: "\(name) and \(new.count - 1) more are now your friends. Go see where they've been.")
+                                 : String(localized: "\(name) and \(new.count - 1) more are now your friends.")
         } else if (s.outgoing ?? []).contains(f.id) {
-            store.banner = String(localized: "\(name) accepted your friend request. You can see each other's spots now.")
+            store.banner = shown && Session.shared.user?.shareVisits == true ? String(localized: "\(name) accepted your friend request. You can see each other's spots now.")
+                                                                              : String(localized: "\(name) accepted your friend request.")
         } else {
-            store.banner = String(localized: "\(name) added you on Chili. Go see where they've been.")
+            store.banner = shown ? String(localized: "\(name) added you on Chili. Go see where they've been.") : String(localized: "\(name) added you on Chili")
         }
     }
 

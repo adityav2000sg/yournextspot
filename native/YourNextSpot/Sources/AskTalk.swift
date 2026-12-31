@@ -113,6 +113,17 @@ final class AskTalk: ObservableObject {
     private var lastSuggested: [String] { turns.dropLast().suffix(3).reversed().map { Self.suggested($0.reply) }.first { !$0.isEmpty } ?? [] }
     private var suggested: [String] { Array(turns.flatMap { Self.suggested($0.reply) }.suffix(60)) }
 
+    /// Every place suggested in this conversation that they got to see and that suits what they're after now.
+    private var shown: [AskReply.Pick] {
+        var all: [AskReply.Pick] = []
+        for t in turns where t.isOpen {
+            for p in t.reply?.picks ?? [] where p.spot.vote.kind != "own" && asked?.suits(p.spot.kind) != false && !all.contains(where: { $0.id == p.id }) { all.append(p) }
+        }
+        return all
+    }
+    static var those: String { String(localized: "Show those again") }
+    static var anyPrice: String { String(localized: "Any price") }
+
     /// Goes up when an answer lands.
     @Published var turn = 0
     private var last: AskFilters?
@@ -152,8 +163,16 @@ final class AskTalk: ObservableObject {
         begin(q)
         // Offline there's nothing to send, so nothing to ask about yet.
         if AskConsent.shared.said == nil, Self.canSend { stage = .consent; return }
+        // The two ways on when a list has run out. Chili wrote these words, so there's nothing to work out.
+        if q == Self.those, !shown.isEmpty {
+            stage = .answered(AskReply(pose: .holding(.pin), title: q, before: String(localized: "Here's everything I suggested, first to last."), picks: shown))
+            turn += 1
+            return
+        }
         stage = .looking([String(localized: "Reading that")])
-        let understood = await Self.understand(q, last, said: said(besidesLast: true), shown: lastSuggested)
+        let understood: AskFilters?
+        if q == Self.anyPrice, var was = asked, was.intent == .places { was.price = "any"; was.isNew = false; understood = was }
+        else { understood = await Self.understand(q, last, said: said(besidesLast: true), shown: lastSuggested) }
         guard me == run else { return }
         var f = understood ?? AskFilters()
         // A day, an hour or a number they plainly said is never lost, whoever read the rest.
@@ -576,7 +595,9 @@ final class AskTalk: ObservableObject {
         let there = f.where.ifEmpty(body.city)
         guard let best = picks.first else {
             if !body.not.isEmpty, !out.spots.contains(where: { f.suits($0.kind) }) {
-                return AskReply(pose: .holding(.ring), title: String(localized: "Those were all I'd vouch for."), lines: [String(localized: "Anything else would be a guess. Try another dish, another area or another city.")])
+                return AskReply(pose: .holding(.ring), title: String(localized: "Those were all I'd vouch for."), lines: [String(localized: "Anything else would be a guess. Try another dish, another area or another city.")],
+                                action: out.nearby.map { (.tryCity($0.city, $0.country), String(localized: "Try \($0.city)")) },
+                                more: (f.price == "any" ? [] : [Self.anyPrice]) + (shown.isEmpty ? [] : [Self.those]))
             }
             return AskReply(pose: .holding(.ring), title: String(localized: "No votes in \(there)."),
                             lines: [f.dishes.first.map { String(localized: "Nobody I'd trust has vouched for \($0) there, so I won't guess.") } ?? String(localized: "Nobody I'd trust has been yet, so I won't guess.")],

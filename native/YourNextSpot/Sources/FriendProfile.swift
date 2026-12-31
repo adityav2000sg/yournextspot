@@ -679,7 +679,8 @@ struct FriendProfileView: View {
 
     private func recent(_ s: FriendSummary) -> some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
-            let visits = s.visits.filter { inCity($0.place) }
+            // By the day they went, which is the day each row says.
+            let visits = s.visits.filter { inCity($0.place) }.sorted { $0.visitDate > $1.visitDate }
             Text(city.map { String(localized: "Recent in \(locCity($0))") } ?? String(localized: "Recent spots")).typo(.group).foregroundStyle(Ember.ink)
                 .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             if visits.isEmpty {
@@ -712,11 +713,10 @@ struct CompactVisitRow: View {
     let visit: FriendVisit
     private var shortWhen: String {
         if visit.month != nil { return visit.when }
-        let s = Date.now.timeIntervalSince(visit.createdAt)
-        if s < 60 { return String(localized: "Now") }
-        if s < 3600 { return String(localized: "\(Int(s / 60))m") }
-        if s < 86400 { return String(localized: "\(Int(s / 3600))h") }
-        return visit.when
+        // The day they went, as the feed says it, never when they got round to logging it.
+        let cal = Calendar.current, d = visit.visitDate
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: .now)).day ?? 0
+        return days < 2 ? MySpotsView.dayTitle(d) : days < 7 ? d.formatted(.dateTime.weekday(.abbreviated)) : MySpotsView.shortDay(d)
     }
     /// "Obsessed, with you", "Would go back, Singapore".
     private var line: String {
@@ -801,7 +801,8 @@ struct BothBeenRow: View {
         if let v, let r = Rating(rawValue: v) {
             HStack(spacing: 8) {
                 RatingMark(rating: r, size: 18)
-                Text(verbatim: "\(who): \(r.word)" + ((n ?? 0) > 1 ? " ×\(n!)" : "")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                // The last verdict, then how often: "Obsessed ×8" would say it was that every time.
+                Text(verbatim: "\(who): " + ((n ?? 0) > 1 ? String(localized: "\(r.word), \(n!) visits") : r.word)).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
         }
     }

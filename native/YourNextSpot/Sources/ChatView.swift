@@ -70,6 +70,7 @@ struct ChatView: View {
     }
     private var room: Chats.Room? { chats.rooms[friend.id] }
     private var waiting: [ChatOutgoing] { chats.outbox.filter { $0.friendId == friend.id } }
+    private var fromTheTop: Bool { !started && (room != nil || outside) }
     private var started: Bool { !(room?.messages.isEmpty ?? true) || !waiting.isEmpty }
     /// The box is there as soon as we know they can read it, or once loading failed: with no signal the words wait and go later.
     private var canWrite: Bool { isCrew ? crew?.joined == true : room != nil || started || chats.canChat != nil || chats.failed.contains(friend.id) }
@@ -121,7 +122,8 @@ struct ChatView: View {
         chats.refused = nil
     }
 
-    private func toEnd(gliding: Bool = true) { below = 0; going = false; following = true; sentToEnd = .now; self.gliding = gliding; ends += 1 }
+    /// Nothing written yet has no newest: that page is read from its top.
+    private func toEnd(gliding: Bool = true) { guard started else { return }; below = 0; going = false; following = true; sentToEnd = .now; self.gliding = gliding; ends += 1 }
 
     private var settledIn: Bool { Date.now.timeIntervalSince(opened) > 2 }
 
@@ -219,8 +221,8 @@ struct ChatView: View {
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY.rounded() } action: { endMoved($0) }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.down) } action: { tall = $0 }
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        .defaultScrollAnchor(fromTheTop ? .top : .bottom, for: .initialOffset)
+        .defaultScrollAnchor(fromTheTop ? .top : .bottom, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
         .modifier(KeepsToTheEnd(changed: keepUp,
                                 touched: { following = false; going = false },
@@ -228,7 +230,7 @@ struct ChatView: View {
         .overlay(alignment: .bottomTrailing) { if started, !atEnd { downButton } }
         .background(Theme.ground)
         #if !APPCLIP
-        .safeAreaInset(edge: .top, spacing: 0) { if started, !isCrew { ChatTabLine(friend: person) } }
+        .safeAreaInset(edge: .top, spacing: 0) { if !isCrew { ChatTabLine(friend: person) } }
         #endif
         .safeAreaInset(edge: .bottom, spacing: 0) { if canWrite, canChat {
             composer.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY.rounded() } action: { boxMoved($0) }
@@ -848,9 +850,17 @@ struct ChatPlaceCard: View {
         return names.isEmpty ? "Nobody has said they're coming yet" : names.count == 1 && !iWant ? "\(names[0]) is going" : "Going: \(Outing.list(names))"
     }
 
-    private func pair(@ViewBuilder _ buttons: () -> some View) -> some View {
-        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout { buttons() }
+    /// Side by side when both labels fit on one line each, otherwise one above the other.
+    @ViewBuilder private func pair(@ViewBuilder _ buttons: () -> some View) -> some View {
+        let both = buttons()
+        if typeSize >= .xxLarge {
+            VStack(spacing: 12) { both }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { both }
+                VStack(spacing: 12) { both }
+            }
+        }
     }
 
     private func faces(_ words: LocalizedStringKey) -> some View {

@@ -27,6 +27,8 @@ struct AskSpot: Decodable, Equatable {
     static func == (a: AskSpot, b: AskSpot) -> Bool { a.name == b.name && a.votes == b.votes }
 }
 
+private extension String { var nonEmpty: String? { isEmpty ? nil : self } }
+
 /// Everything the screen needs for one answer.
 struct AskReply {
     enum Do: Equatable { case openVisit(String), addPlace, signIn, plan(String), tryCity(String, String) }

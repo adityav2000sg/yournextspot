@@ -165,6 +165,8 @@ test("when the police are done, the report opens again and it stays hidden until
     const who = ((await t.editor.call("GET", "/admin/reports")).reports as Json[]).find((r) => r.kind === "user" && r.reportedUser?.id === t.ana.id)!;
     await t.editor.call("POST", `/admin/reports/${who.id}/keep`);
     assert.equal((await t.kept())[0].kind, "user");
+    // A person isn't hidden by it, so they're still in the list, to be banned.
+    assert.ok(((await t.editor.call("GET", "/admin/reports")).reports as Json[]).some((r) => r.id === who.id));
   } finally { await t.done(); }
 });
 
@@ -182,10 +184,11 @@ test("a message is kept with what was said around it", { skip }, async () => {
     const data = (await t.prisma.keptThing.findUniqueOrThrow({ where: { id: k.id } })).data as Json;
     assert.deepEqual(data.chat.map((m: Json) => m.text), ["line 0", "line 1", "line 2", "line 3", "line 4"]);
     assert.equal(data.people.length, 2);
-    // Taken down later, it can go back.
-    await t.editor.call("POST", `/admin/kept/${k.id}/release`);
-    await t.editor.call("POST", `/admin/reports/${r.id}/hide`, { tell: false });
+    // The other one can still read it, so its report stays, to delete it next. The copy outlives that.
+    assert.equal((await t.editor.call("POST", `/admin/reports/${r.id}/hide`, { tell: false })).reports, 1);
     assert.equal(await t.prisma.chatMessage.count({ where: { id: `${t.tag}-2` } }), 0);
+    assert.equal(await t.prisma.keptThing.count({ where: { id: k.id } }), 1);
+    await t.editor.call("POST", `/admin/kept/${k.id}/release`);
     await t.editor.call("POST", `/admin/kept/${(await t.kept())[0].id}/restore`);
     assert.equal((await t.prisma.chatMessage.findUniqueOrThrow({ where: { id: `${t.tag}-2` } })).text, "line 2");
   } finally { await t.prisma.chatRoom.deleteMany({ where: { id: roomId } }); await t.done(); }

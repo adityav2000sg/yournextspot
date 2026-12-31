@@ -178,7 +178,7 @@ adminRouter.post("/admin/reports/:id/hide", requireAuth, async (req, res) => {
 });
 
 /**
- * Keep for the police: nobody else sees it, a copy is held for a year even if the account is deleted, and its owner isn't
+ * Keep for the police: a visit or comment is hidden from everyone else, a copy is held for a year even if the account is deleted, and its owner isn't
  * told and sees nothing change. Nothing here sends it anywhere.
  */
 adminRouter.post("/admin/reports/:id/keep", requireAuth, async (req, res) => {
@@ -187,8 +187,11 @@ adminRouter.post("/admin/reports/:id/keep", requireAuth, async (req, res) => {
   if (!t) return res.status(404).json({ error: "That report isn't there any more." });
   const kept = await keep(t.r, true);
   if (!kept) return res.status(409).json({ error: "There's nothing left to keep: it has been deleted. The report stays, with the words on it." });
-  const done = await prisma.contentReport.updateMany({ where: t.where, data: { status: "held" } });
-  res.json({ ok: true, reports: done.count, photos: kept.photos, missed: kept.missed });
+  // Held, a visit or comment is hidden from everyone else. A chat message, a crew and a person aren't: their report stays open,
+  // so an editor deletes it or bans them next. The copy stays either way.
+  const hides = !t.r.crewId && !t.r.messageId && !!(t.r.visitId || t.r.commentId);
+  const done = hides ? await prisma.contentReport.updateMany({ where: t.where, data: { status: "held" } }) : { count: 0 };
+  res.json({ ok: true, reports: done.count, photos: kept.photos, missed: kept.missed, stillUp: !hides });
 });
 
 /** What's being kept, newest first: whose it is, and the start of the words. Photos are only counted, never shown. */

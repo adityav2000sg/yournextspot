@@ -62,6 +62,8 @@ import com.adityavaidya.chili.kit.TypoStep
 import com.adityavaidya.chili.kit.Typo
 import com.adityavaidya.chili.kit.Weight
 import com.adityavaidya.chili.kit.iosShadow
+import com.adityavaidya.chili.kit.nav.AppRouter
+import com.adityavaidya.chili.kit.nav.PageStackView
 import com.adityavaidya.chili.kit.reduceMotion
 import com.adityavaidya.chili.kit.sf
 import dev.chrisbanes.haze.HazeState
@@ -78,6 +80,7 @@ import java.time.Instant
 
 /** Which tab is showing, for anything inside that needs to switch it (Router.tab on the iPhone). */
 class Router { var tab by mutableStateOf<ChiliTab?>(null) }
+/** Pages, and asking for one from anywhere, are in kit/nav: LocalPages.current.push(Route.Chat(friend)), AppRouter.open(...). */
 val LocalRouter = staticCompositionLocalOf { Router() }
 
 /** The appearance you chose: 0 as the phone, 1 light, 2 dark (the iPhone's default). Same key as the iPhone's. */
@@ -121,6 +124,8 @@ private fun Tabs(startTab: String?, router: Router) {
     LaunchedEffect(Unit) { Session.refresh(); Store.pullEverything() }
     // Something inside asked for another tab.
     LaunchedEffect(router) { snapshotFlow { router.tab }.collect { t -> if (t != null) { tab = t.key; router.tab = null } } }
+    LaunchedEffect(Unit) { snapshotFlow { AppRouter.tab }.collect { t -> if (t != null) { tab = ChiliTab.of(t).key; AppRouter.tab = null } } }
+    AppRouter.showing = selected.key
     // Friends is on screen: requests that arrive now have been seen.
     LaunchedEffect(selected, resumed) { Store.friendsOpen = selected == ChiliTab.Friends && resumed }
 
@@ -164,18 +169,23 @@ private fun Tabs(startTab: String?, router: Router) {
             for (t in ChiliTab.entries) {
                 val on = t == selected
                 Box(Modifier.fillMaxSize().then(if (on) Modifier else Modifier.size(0.dp))) {
-                    if (on || visited(t, selected)) when (t) {
-                        ChiliTab.Home -> HomeView()
-                        ChiliTab.Ask -> AskView()
-                        ChiliTab.Trips -> TripsTab()
-                        ChiliTab.Friends -> FriendsView()
-                        ChiliTab.Passport -> PassportView()
+                    // Every tab has its own pages, and keeps them when you go to another.
+                    if (on || visited(t, selected)) PageStackView(AppRouter.stack(t.key), active = on) {
+                        when (t) {
+                            ChiliTab.Home -> HomeView()
+                            ChiliTab.Ask -> AskView()
+                            ChiliTab.Trips -> TripsTab()
+                            ChiliTab.Friends -> FriendsView()
+                            ChiliTab.Passport -> PassportView()
+                        }
                     }
                 }
             }
         }
-        ChiliTabBar(selected, badge = Store.incoming.size + Store.chatsWaiting, haze = haze, onSelect = { tab = it.key },
-            modifier = Modifier.align(Alignment.BottomCenter))
+        // A page can take the whole screen (HideTabBar). Tapping the tab you're on goes back to its first page.
+        AnimatedVisibility(!AppRouter.stack(selected.key).hidesTabBar, Modifier.align(Alignment.BottomCenter), enter = fadeIn(Weight.fade()), exit = fadeOut(Weight.fade())) {
+            ChiliTabBar(selected, badge = Store.incoming.size + Store.chatsWaiting, haze = haze, onSelect = { if (it == selected) AppRouter.stack(it.key).popToRoot() else tab = it.key })
+        }
     }
 }
 

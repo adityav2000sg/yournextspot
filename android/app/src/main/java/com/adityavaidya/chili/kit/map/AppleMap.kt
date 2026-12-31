@@ -126,6 +126,10 @@ class AppleMapControl {
     suspend fun geocode(text: String): ApplePlace? =
         runCatching { json.decodeFromString<List<ApplePlace>>(ask { n -> "chili.geocode($n,${q(text)})" } ?: "[]").firstOrNull() }.getOrNull()
 
+    /** Minutes from one point to another, walking or driving. Null when Apple didn't answer. */
+    suspend fun eta(lat: Double, lng: Double, toLat: Double, toLng: Double, walk: Boolean): Double? =
+        ask { n -> "chili.eta($n,$lat,$lng,$toLat,$toLng,$walk)" }?.toDoubleOrNull()
+
     /** Everything of some kinds around a point ([cats]: Apple's category names, such as Restaurant or Cafe). Null when Apple didn't answer. */
     suspend fun nearby(lat: Double, lng: Double, radius: Double, cats: List<String>): List<ApplePlace>? {
         val list = Json.encodeToString(kotlinx.serialization.builtins.ListSerializer(String.serializer()), cats)

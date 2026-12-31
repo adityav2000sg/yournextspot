@@ -99,6 +99,16 @@ window.chili = {
       bridge.results(ask, JSON.stringify((data.places || []).map(placeOut)));
     });
   }),
+  // Travel time in minutes (MKDirections' ETA on the iPhone). walk: true walking, false driving.
+  eta: (ask, lat, lng, toLat, toLng, walk) => later(() => {
+    try {
+      new mapkit.Directions().eta({ origin: new mapkit.Coordinate(lat, lng), destinations: [new mapkit.Coordinate(toLat, toLng)],
+        transportType: walk ? mapkit.Directions.Transport.Walking : mapkit.Directions.Transport.Automobile }, (err, data) => {
+        const e = !err && data && data.etas && data.etas[0];
+        bridge.results(ask, e ? String(e.expectedTravelTime / 60) : "null");
+      });
+    } catch (e) { bridge.results(ask, "null"); }
+  }),
   // What's around a point, by kind (MKLocalPointsOfInterestRequest on the iPhone). cats: Apple's category names.
   nearby: (ask, lat, lng, radius, cats) => later(() => {
     try {

@@ -35,6 +35,7 @@ object AppleSearch {
     suspend fun search(text: String, near: MapRegion, span: Double, food: Boolean = true): List<ApplePlace>? = control?.search(text, near, span, food)
     /** What's around a point, by kind (MKLocalPointsOfInterestRequest). */
     suspend fun nearby(lat: Double, lng: Double, radius: Double, cats: List<String>): List<ApplePlace>? = control?.nearby(lat, lng, radius, cats)
+    suspend fun eta(lat: Double, lng: Double, toLat: Double, toLng: Double, walk: Boolean): Double? = control?.eta(lat, lng, toLat, toLng, walk)
 }
 
 // MARK: - Your taste (SmartPicks.swift's TastePrefs)

@@ -56,3 +56,6 @@ dark big visitpage 10 --es tab home --es open visitpage
 light big visitpage 10 --es tab home --es open visitpage
 dark big moment 12 --es tab home --es open moment
 light small moment 12 --es tab home --es open moment
+dark big surprise-door 4 --es tab home --es open surprise
+dark big surprise 14 --es tab home --es open surprise
+light small surprise 14 --es tab home --es open surprise

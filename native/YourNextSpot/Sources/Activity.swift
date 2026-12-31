@@ -367,6 +367,8 @@ struct FriendFeedView: View {
         }
         // One page past what the phone already has, so the button is only there when it has something to show.
         .task { if cursor == nil { await more() } }
+        // A friend who removed you while this is open: their visits go by themselves, not at the next pull.
+        .onChange(of: store.friends.map(\.id)) { if Follows.on { Task { await more(fresh: true) } } }
         .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
             ForEach(ReportReason.all, id: \.1) { label, reason in
                 Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }

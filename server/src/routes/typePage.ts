@@ -80,20 +80,20 @@ function askPage(base: string, counted: boolean) {
   return `${STYLE}
 <div id="v0" class="view">
 <h1>Name three places you <span class="hot">love</span></h1>
-<p>A restaurant, a café, a bar. Anywhere in the world. Chili will tell you what they say about you.</p>
+<p>Search for three restaurants, cafés or bars you love, anywhere in the world. Chili will tell you your eating type.</p>
 <form id="names" autocomplete="off">
-${["The one you take everyone to", "The one you go to alone", "The one you still think about"].map((hint, i) =>
-    `<div class="f" id="f${i}"><label for="p${i}">${["First", "Second", "Third"][i]}</label><input id="p${i}" maxlength="80" placeholder="${hint}" enterkeyhint="search" autocapitalize="words" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="s${i}" aria-autocomplete="list">
+${["Search for a place", "Search for a place", "Search for a place"].map((hint, i) =>
+    `<div class="f" id="f${i}"><label for="p${i}">${["First place", "Second place", "Third place"][i]}</label><input id="p${i}" maxlength="80" placeholder="${hint}" enterkeyhint="search" autocapitalize="words" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="s${i}" aria-autocomplete="list">
 <p class="where" id="w${i}" hidden></p><ul class="sug" id="s${i}" role="listbox" hidden></ul></div>`).join("\n")}
-<div class="f name"><label for="me">Your name</label><input id="me" maxlength="40" placeholder="For the card" autocomplete="given-name" enterkeyhint="done"></div>
-<button class="btn ember" type="submit" disabled>Show me my type</button>
+<div class="f name"><label for="me">Your name</label><input id="me" maxlength="40" placeholder="Shown on your card" autocomplete="given-name" enterkeyhint="done"></div>
+<button class="btn ember" type="submit" disabled>See my eating type</button>
 </form>
 </div>
 <div id="v1" class="view" hidden>
 <div class="step" id="step"></div>
 <h1>What keeps you going back to <span class="hot" id="place"></span>?</h1>
 <div class="kinds" role="group" aria-label="What kind of place it is">${WEB_KINDS.map((k) => `<button type="button" value="${k.key}" aria-pressed="false">${esc(k.label)}</button>`).join("")}</div>
-<p class="ask">Pick the truest one.</p>
+<p class="ask">Pick one.</p>
 <div class="whys">${WEB_WHYS.map((w) => `<button type="button" value="${w.key}">${esc(w.label)}</button>`).join("")}</div>
 <p class="oops" role="alert"></p>
 <button class="link" type="button" id="back">Back</button>
@@ -171,22 +171,22 @@ function typeHtml(key: string, base: string, android: boolean, counted: boolean)
   const t = TYPES[key], c = CARD_2[key];
   const store = android
     ? `<p>Chili is on iPhone for now.</p>`
-    : `<a class="btn ember" id="get" href="${storeLink("type")}">Keep it on Chili</a>`;
+    : `<a class="btn ember" id="get" href="${storeLink("type")}">Get Chili, it's free</a>`;
   return `${STYLE}
 <div class="view">
 ${card(key)}
 <p class="kick" id="kick">A friend's eating type</p>
 <h2 class="line">${esc(t.line)}</h2>
 <div id="friend">
-<p>Chili reads it from the restaurants, cafés and bars someone loves. Name three of yours and see what you are.</p>
-<a class="btn ember" href="${base}">Find mine</a>
+<p>Chili works out your eating type from the restaurants, cafés and bars you love. Search for three of yours to see it.</p>
+<a class="btn ember" href="${base}">See my eating type</a>
 </div>
 <div id="mine" hidden>
 <p class="places" id="places"></p>
-<p>That's a first read, from three places. Chili works out the real one from where you actually go, and it changes as you do.</p>
+<p>This is from three places. In the app, Chili works out your eating type from everywhere you go, and keeps all your places in one list.</p>
 ${store}
-<button class="btn glass" type="button" id="save">Save my card</button>
-<button class="btn glass" type="button" id="send">Ask a friend what theirs is</button>
+<button class="btn glass" type="button" id="save">Save as a picture</button>
+<button class="btn glass" type="button" id="send">Send to a friend</button>
 <p class="note" id="note" role="status"></p>
 <a class="link" href="${base}" style="text-align:center;text-decoration:none">Start again</a>
 </div>
@@ -202,7 +202,7 @@ $("friend").hidden=true;$("mine").hidden=false;$("kick").textContent="Your eatin
 $("who").textContent=s.name||"";$("cities").textContent=where;
 $("places").textContent=(s.places||[]).filter(Boolean).join(", ")+".";
 var get=$("get");if(get)get.addEventListener("click",function(){count("store")});
-var url=location.origin+base+"/"+key,text="I'm "+title+" on Chili. Name three places you love and see what you are.";
+var url=location.origin+base+"/"+key,text="My eating type is "+title+". Find yours here.";
 $("send").addEventListener("click",function(){count("share");
   if(navigator.share){navigator.share({title:"What's your eating type?",text:text,url:url}).catch(function(){});return}
   var done=function(){note.textContent="Copied. Paste it to a friend."};
@@ -212,23 +212,31 @@ $("send").addEventListener("click",function(){count("share");
 function wrap(x,str,max){var words=str.split(" "),lines=[],cur="";words.forEach(function(w){var t=cur?cur+" "+w:w;if(cur&&x.measureText(t).width>max){lines.push(cur);cur=w}else cur=t});if(cur)lines.push(cur);return lines}
 function draw(img){var W=1080,H=1920,cv=document.createElement("canvas");cv.width=W;cv.height=H;var x=cv.getContext("2d");
   x.fillStyle=col.bg;x.fillRect(0,0,W,H);
-  var cw=840,ch=Math.round(cw*448/358),cx=120,cy=230,r=62;
+  // Instagram covers about the top 250 and the bottom 340 of a story, so everything sits between them.
+  var cw=760,ch=Math.round(cw*448/358),cx=160,cy=270,r=56;
   x.save();x.beginPath();x.moveTo(cx+r,cy);x.arcTo(cx+cw,cy,cx+cw,cy+ch,r);x.arcTo(cx+cw,cy+ch,cx,cy+ch,r);x.arcTo(cx,cy+ch,cx,cy,r);x.arcTo(cx,cy,cx+cw,cy,r);x.closePath();
   x.shadowColor="rgba(0,0,0,.45)";x.shadowBlur=70;x.shadowOffsetY=30;x.fillStyle=col.bg;x.fill();x.shadowColor="transparent";x.clip();x.drawImage(img,cx,cy,cw,ch);x.restore();
-  x.textBaseline="alphabetic";x.fillStyle=col.fg;x.font="600 56px Bric, sans-serif";x.fillText("Chili",cx+52,cy+96);
-  if(where){x.font="600 36px -apple-system, 'Segoe UI', sans-serif";x.textAlign="right";x.fillText(where,cx+cw-52,cy+92,cw/2);x.textAlign="left"}
-  x.font="600 78px Bric, sans-serif";x.fillText(title,cx+52,cy+ch-(s.name?124:64),cw-104);
-  if(s.name){x.fillStyle=col.label;x.font="600 38px -apple-system, 'Segoe UI', sans-serif";x.fillText(s.name,cx+52,cy+ch-58,cw-104)}
-  x.fillStyle=col.fg;x.font="600 56px Bric, sans-serif";var y=cy+ch+120;wrap(x,line,cw).forEach(function(l){x.fillText(l,cx,y);y+=68});
-  x.fillStyle=col.label;x.font="600 44px Bric, sans-serif";x.fillText("What's your eating type?",cx,H-190);
-  x.font="600 34px -apple-system, 'Segoe UI', sans-serif";x.fillText("Chili, free on the App Store",cx,H-132,cw);
+  x.textBaseline="alphabetic";x.fillStyle=col.fg;x.font="600 50px Bric, sans-serif";x.fillText("Chili",cx+48,cy+88);
+  if(where){x.font="600 32px -apple-system, 'Segoe UI', sans-serif";x.textAlign="right";x.fillText(where,cx+cw-48,cy+84,cw/2);x.textAlign="left"}
+  x.font="600 70px Bric, sans-serif";x.fillText(title,cx+48,cy+ch-(s.name?112:58),cw-96);
+  if(s.name){x.fillStyle=col.label;x.font="600 34px -apple-system, 'Segoe UI', sans-serif";x.fillText(s.name,cx+48,cy+ch-52,cw-96)}
+  x.fillStyle=col.fg;x.font="600 46px Bric, sans-serif";var y=cy+ch+92;wrap(x,line,cw).slice(0,2).forEach(function(l){x.fillText(l,cx,y,cw);y+=56});
+  var names=(s.places||[]).filter(Boolean);
+  if(names.length){x.fillStyle=col.label;x.font="600 32px -apple-system, 'Segoe UI', sans-serif";y+=10;wrap(x,"My three: "+names.join(", "),cw).slice(0,2).forEach(function(l){x.fillText(l,cx,y,cw);y+=42})}
+  x.fillStyle=col.fg;x.font="600 36px Bric, sans-serif";x.fillText("What's your eating type? Find out on Chili.",cx,1560,cw);
   return cv}
+var inApp=/Instagram|FBAN|FBAV|TikTok|Snapchat|Line\\//i.test(navigator.userAgent);
+function showHere(blob){var old=document.getElementById("pic");if(old)old.remove();var im=document.createElement("img");im.id="pic";im.alt="Your eating type card";
+  im.style.cssText="display:block;width:100%;height:auto;border-radius:20px;margin-top:16px";im.src=URL.createObjectURL(blob);note.after(im);
+  note.textContent="Press and hold the picture, then save it.";im.scrollIntoView({behavior:"smooth",block:"center"})}
 $("save").addEventListener("click",function(){var b=this;b.disabled=true;note.textContent="";count("save");
   var img=new Image();img.onerror=function(){b.disabled=false;note.textContent="The card didn't load. Try again."};
-  img.onload=function(){(document.fonts&&document.fonts.load?document.fonts.load("600 78px Bric"):Promise.resolve()).catch(function(){}).then(function(){
-    draw(img).toBlob(function(blob){b.disabled=false;if(!blob){note.textContent="The card didn't save. Try again.";return}
+  img.onload=function(){(document.fonts&&document.fonts.load?document.fonts.load("600 70px Bric"):Promise.resolve()).catch(function(){}).then(function(){
+    draw(img).toBlob(function(blob){b.disabled=false;if(!blob){note.textContent="The picture didn't save. Try again.";return}
       var file=null;try{file=new File([blob],"my-eating-type.png",{type:"image/png"})}catch(e){}
-      if(file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file]}).catch(function(){});return}
+      if(!inApp&&file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file]}).catch(function(e){if(!e||e.name!=="AbortError")showHere(blob)});return}
+      // Apps like Instagram open links in their own browser, which can't download a file: show the picture to save by hand.
+      if(inApp||/iPhone|iPad|iPod/.test(navigator.userAgent)){showHere(blob);return}
       var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="my-eating-type.png";document.body.appendChild(a);a.click();a.remove();
       note.textContent="Saved to your downloads."},"image/png")})};
   img.src="/brand/cards2/"+key+"-poster@3x.png"});
@@ -248,9 +256,9 @@ function mount(base: string, on: () => boolean, counted: boolean) {
     if (!gate(res)) return;
     const o = origin(req);
     res.set("Cache-Control", "no-store").type("html").send(brandPage("What's your eating type?", askPage(base, counted), `
-<meta name="description" content="Name three places you love. Chili tells you what they say about you.">
+<meta name="description" content="Search for three places you love and Chili tells you your eating type.">
 <meta property="og:site_name" content="Chili"><meta property="og:title" content="What's your eating type?">
-<meta property="og:description" content="Name three places you love. Chili tells you what they say about you.">
+<meta property="og:description" content="Search for three places you love and Chili tells you your eating type.">
 <meta property="og:image" content="${o}${base}/card/ask.png"><meta property="og:image:width" content="800"><meta property="og:image:height" content="420">
 <meta property="og:type" content="website"><meta property="og:url" content="${o}${base}"><meta name="twitter:card" content="summary_large_image">${robots}`));
   });
@@ -309,9 +317,9 @@ function mount(base: string, on: () => boolean, counted: boolean) {
     const o = origin(req);
     const android = /android/i.test(req.get("user-agent") ?? "");
     res.set("Cache-Control", "no-store").type("html").send(brandPage(t.title, typeHtml(key, base, android, counted), `
-<meta name="description" content="${esc(t.line)} Name three places you love and see what you are.">
+<meta name="description" content="${esc(t.line)} Search for three places you love to see yours.">
 <meta property="og:site_name" content="Chili"><meta property="og:title" content="${esc(t.title)}. What's your eating type?">
-<meta property="og:description" content="${esc(t.line)} Name three places you love and see what you are.">
+<meta property="og:description" content="${esc(t.line)} Search for three places you love to see yours.">
 <meta property="og:image" content="${o}${base}/card/${key}.png"><meta property="og:image:width" content="800"><meta property="og:image:height" content="420">
 <meta property="og:type" content="website"><meta property="og:url" content="${o}${base}/${key}"><meta name="twitter:card" content="summary_large_image">
 <meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">${robots}`));

@@ -34,8 +34,6 @@ struct StreetMap: View {
     let place: Place
     /// Covered at the top: the clock and the page's buttons.
     var topInset: CGFloat = 0
-    /// The page's own pull-down, for a map at the top of a page.
-    var stretching = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var scale
     /// With whose it is and which look, so a row that's used again never shows the last one's street.
@@ -66,7 +64,6 @@ struct StreetMap: View {
                 StandingPin(face: .been(place.experience), size: pin).position(x: at.x, y: at.y - StandingPin.height(pin) / 2)
             }
             .frame(width: size.width, height: size.height)
-            .stretches(height: stretching ? size.height : nil, from: .bottomLeading)   // where Apple's name is: it stays on screen
             .preference(key: StreetUp.self, value: true)
             .preference(key: StreetDrawn.self, value: shown != nil)
             .task(id: "\(want)|\(Int(size.width))x\(Int(size.height))") {

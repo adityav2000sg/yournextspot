@@ -1,9 +1,9 @@
 import XCTest
 import StoreKitTest
 
-/// Buying Pro when it doesn't go straight: backed out, failed, waiting for a parent's yes, over.
-/// A parent's no can't be tried: the test store hands Chili the purchase all the same. And each free limit, from
-/// meeting it to having what's behind it. Apple's test store: nothing is charged.
+/// Buying Pro when it doesn't go straight: refused, no signal, waiting for a parent's yes, over. And each free limit, from
+/// meeting it to having what's behind it. Apple's test store: nothing is charged. Two things it can't show: a parent's no
+/// (it hands Chili the purchase all the same) and backing out (it reports an unknown error; Apple's own sheet doesn't).
 final class ProBuyUITests: XCTestCase {
     private var app: XCUIApplication!
     private var store: SKTestSession!

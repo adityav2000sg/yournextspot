@@ -442,7 +442,7 @@ struct RootView: View {
         .sheet(isPresented: $past.presented) { PastVisitsSheet().environmentObject(store).environmentObject(session) }
         // The first time 1.3.3 opens, signed in and past onboarding: past visits that look like times out with friends.
         .task(id: session.user?.id) { await offerPastVisits() }
-        .sheet(isPresented: $router.openCalendar) { CalendarInboxView().environmentObject(store).environmentObject(session) }
+        .fullScreenCover(isPresented: $router.openCalendar) { WalkBackView().environmentObject(store).environmentObject(session) }
         .sheet(item: $router.restoreFile) { f in BackupRestoreView(url: f.url).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.importFile) { f in ImportHistoryView(file: f.url).environmentObject(store).environmentObject(session) }
         .modifier(RevealHost(router: router))

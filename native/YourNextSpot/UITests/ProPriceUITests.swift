@@ -106,10 +106,10 @@ final class ProPriceUITests: XCTestCase {
         open("-friendsOffer", "2", "-profile", "-paywall")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'One more friend takes 25% off'")).firstMatch.waitForExistence(timeout: 12), "The plan screen doesn't say one more friend"); look("d1 one more friend")
         open("-friendsOffer", "3", "-profile", "-paywall")
-        let title = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'A quarter off'")).firstMatch
+        let title = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '25% off is ready'")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 12), "Earned, but not offered"); look("d2 a quarter off")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Apple shows your exact price'")).firstMatch.exists)
-        XCTAssertEqual(app.buttons["pro.buy"].label, "Give me the year")
+        XCTAssertEqual(app.buttons["pro.buy"].label, "Get the yearly plan")
         open("-profile", "-paywall")
         XCTAssertTrue(app.buttons["pro.buy"].waitForExistence(timeout: 12))
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '25% off'")).firstMatch.exists, "The discount shows with the server's switch off")

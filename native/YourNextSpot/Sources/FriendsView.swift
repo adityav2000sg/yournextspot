@@ -43,7 +43,7 @@ struct FriendsView: View {
                     .padding(.top, 8)
 
                     if !session.signedIn {
-                        FriendsEmpty(title: String(localized: "Eating's better with friends"), text: String(localized: "Sign in to swap spots with friends."),
+                        FriendsEmpty(title: String(localized: "Add your friends"), text: String(localized: "Sign in to swap spots with friends."),
                                      button: String(localized: "Sign in")) { showProfile = true }
                             .padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
@@ -288,7 +288,7 @@ struct FriendCodeCard: View {
     @State private var copied = false
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Poster(line: String(localized: "Bring your people."))
+            Poster(line: String(localized: "Invite your friends"))
             if let code = session.user?.inviteCode {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Your friend code").font(.system(.subheadline)).foregroundStyle(Ember.ink2)

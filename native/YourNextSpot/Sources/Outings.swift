@@ -792,7 +792,7 @@ struct TableTake: Identifiable {
         let rated = all.compactMap(\.rating)
         guard rated.count >= 2, let first = rated.first, all.contains(where: { $0.isMe && $0.rating != nil }) else { return nil }
         if rated.allSatisfy({ $0 == first }) { return rated.count == 2 ? String(localized: "You both said \(first.word).") : String(localized: "You all said \(first.word).") }
-        return String(localized: "Split decision.")
+        return String(localized: "You rated it differently.")
     }
 }
 

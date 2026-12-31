@@ -81,7 +81,7 @@ struct ShareThreeStep: View {
         guard !busy else { return }
         busy = true
         Task {
-            if link == nil { link = await Self.makeLink(places) }
+            if link == nil, Connectivity.shared.online { link = await Self.makeLink(places) }   // with no signal it took six silent seconds to give up
             busy = false
             guard let url = link ?? session.user?.inviteUrl.flatMap(URL.init(string:)) else { return Store.shared.fail(APIError.busy) }
             go(message, url)

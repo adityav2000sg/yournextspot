@@ -145,7 +145,7 @@ struct MessagesRoot: View {
                     .font(.system(.body)).padding(12)
                     .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 Button { Task { await model.start() } } label: {
-                    Text(model.busy ? "Setting the table…" : "Start a Showdown").font(.system(.body, weight: .semibold))
+                    Text(model.busy ? "Loading…" : "Start a Showdown").font(.system(.body, weight: .semibold))
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .foregroundStyle(.white).background(red, in: Capsule())
                 }

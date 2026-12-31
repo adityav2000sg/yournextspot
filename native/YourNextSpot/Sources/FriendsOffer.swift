@@ -70,11 +70,11 @@ struct FriendsOfferRow: View {
         Group {
             if offer.redeem != nil {
                 Button { picking = true } label: {
-                    row(String(localized: "Three friends. A quarter off."), String(localized: "Your first year of Pro is 25% off. Pick it up here."), 3, 3)
+                    row(String(localized: "Your 25% off is ready"), String(localized: "Your first year of Pro is 25% off. Pick it up here."), 3, 3)
                 }
                 .buttonStyle(.row).accessibilityIdentifier("friendsOffer.earned")
             } else if offer.coming {
-                row(String(localized: "You've earned it."), String(localized: "Your 25% off is on its way."), 3, 3)
+                row(String(localized: "You got 25% off."), String(localized: "Your 25% off is on its way."), 3, 3)
                     .accessibilityElement(children: .combine).accessibilityIdentifier("friendsOffer.coming")
             } else if let o = offer.underway {
                 row(String(localized: "\(o.need - o.joined) more friends and your first year of Pro is 25% off."),

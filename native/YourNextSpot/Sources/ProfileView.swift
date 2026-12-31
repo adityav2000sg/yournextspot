@@ -113,7 +113,7 @@ struct ProfileView: View {
                         }
                     }
                     // Three groups, not a title over every row.
-                    EmberSection(title: String(localized: "Make it yours")) {
+                    EmberSection(title: String(localized: "Choose your card and icon")) {
                         #if !APPCLIP
                         ProProfileRow()
                         #endif
@@ -440,22 +440,6 @@ private struct SettingsToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Toggle(isOn: configuration.$isOn) { configuration.label.fixedSize(horizontal: false, vertical: true).padding(.vertical, 12) }
             .toggleStyle(.switch)
-    }
-}
-
-struct SetupPage: View {
-    @State private var sheet: SetupSheet?
-    var body: some View {
-        SettingsPage(String(localized: "Get set up")) {
-            SetupSection(sheet: $sheet)
-        }
-        .sheet(item: $sheet) { which in
-            switch which {
-            case .lists: ImportHistoryView()
-            case .phone: PhoneVerifyView()
-            case .calendar: CalendarInboxView()
-            }
-        }
     }
 }
 

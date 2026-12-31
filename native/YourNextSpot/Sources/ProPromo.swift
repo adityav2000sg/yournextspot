@@ -17,11 +17,11 @@ struct ProPromo: Equatable {
 
     @MainActor static var all: [ProPromo] {
         [.init(photo: "nigiri", up: 30, big: String(localized: "Tokyo"), size: 140,
-               then: String(localized: "Every day, planned."), line: String(localized: "Say where and when. Chili does the rest.")),
+               then: String(localized: "Every day, planned."), line: String(localized: "Tell Chili where you're going and it plans where to eat.")),
          .init(photo: "fried-chicken", up: 50, big: String(localized: "“Rooftop, four of us, nothing fancy.”"), size: 62,
-               then: nil, line: String(localized: "Ask Chili. It knows what you like.")),
+               then: nil, line: String(localized: "Chili suggests places based on what you've liked.")),
          .init(photo: "yakitori", up: 40, big: String(localized: "Where\ntonight?"), size: 98,
-               then: nil, line: String(localized: "Answered, as often as you ask."))]
+               then: nil, line: String(localized: "Ask Chili for a place as often as you like."))]
     }
     /// The next one in turn.
     @MainActor static func next() -> ProPromo {

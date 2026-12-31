@@ -833,60 +833,60 @@
         }
       }
     },
-    "Nothing to read in that.": {
+    "We couldn't find a place in that.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ahí no hay nada que leer."
+            "value": "No hemos encontrado ningún sitio ahí."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não há nada para ler aí."
+            "value": "Não encontramos nenhum lugar aí."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não há nada para ler aí."
+            "value": "Não encontrámos nenhum sítio aí."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nie ma tu nic do odczytania."
+            "value": "Nie udało się znaleźć w tym miejsca."
           }
         }
       }
     },
-    "Nothing waiting on a verdict. Nicely done.": {
+    "You have nothing left to rate.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nada pendiente de veredicto. Muy bien."
+            "value": "No te queda nada por puntuar."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nenhum veredito pendente. Mandou bem."
+            "value": "Você não tem mais nada para avaliar."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nenhum veredito pendente. Muito bem."
+            "value": "Não tens mais nada para avaliar."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nic nie czeka na werdykt. Dobra robota."
+            "value": "Nie masz już nic do oceny."
           }
         }
       }
@@ -1152,31 +1152,31 @@
         }
       }
     },
-    "Quiet so far": {
+    "Nothing here yet": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Todo tranquilo"
+            "value": "Aún no hay nada"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tudo quieto"
+            "value": "Nada por aqui ainda"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tudo calmo"
+            "value": "Ainda não há nada"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Na razie cisza"
+            "value": "Na razie nic tu nie ma"
           }
         }
       }
@@ -1268,31 +1268,31 @@
         }
       }
     },
-    "Setting the table…": {
+    "Loading…": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Poniendo la mesa…"
+            "value": "Cargando…"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pondo a mesa…"
+            "value": "Carregando…"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "A pôr a mesa…"
+            "value": "A carregar…"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nakrywamy do stołu…"
+            "value": "Wczytuję…"
           }
         }
       }
@@ -1500,31 +1500,31 @@
         }
       }
     },
-    "The group has spoken": {
+    "The group chose": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El grupo ha hablado"
+            "value": "El grupo ha elegido"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O grupo decidiu"
+            "value": "O grupo escolheu"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O grupo decidiu"
+            "value": "O grupo escolheu"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grupa zdecydowała"
+            "value": "Wybór grupy"
           }
         }
       }

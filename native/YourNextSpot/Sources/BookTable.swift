@@ -312,13 +312,13 @@ final class TableTalk: ObservableObject, Identifiable {
             return leaving ? String(localized: "Did they cancel it?") : String(localized: "Did they change it?")
         case .full:
             guard let m = want.minutes else { return String(localized: "They're full.") }
-            if m >= 17 * 60, place.experience == .restaurant { return String(localized: "\(clock) is gone. Dinner isn't.") }
-            if m >= 11 * 60, m < 16 * 60, place.experience == .restaurant { return String(localized: "\(clock) is gone. Lunch isn't.") }
-            return String(localized: "\(clock) is gone.")
+            if m >= 17 * 60, place.experience == .restaurant { return String(localized: "There's no table at \(clock). Try another time.") }
+            if m >= 11 * 60, m < 16 * 60, place.experience == .restaurant { return String(localized: "There's no table at \(clock). Try another time.") }
+            return String(localized: "There's no table at \(clock).")
         case .booked:
             guard let d = want.day else { return place.name }
-            if d == today { return (want.minutes ?? 0) >= 17 * 60 ? String(localized: "Tonight, sorted.") : String(localized: "Today, sorted.") }
-            return String(localized: "\(Self.weekday(d)), sorted.")
+            if d == today { return (want.minutes ?? 0) >= 17 * 60 ? String(localized: "You have a table tonight.") : String(localized: "You have a table today.") }
+            return String(localized: "You have a table on \(Self.weekday(d)).")
         case .changing: return String(localized: "What should change?")
         case .cancelling: return String(localized: "Cancel \(place.name)?")
         case .gone: return String(localized: "Cancelled.")

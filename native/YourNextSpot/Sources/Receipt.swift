@@ -415,7 +415,7 @@ struct ReceiptButton: View {
             Button("Just enter the total") { open(.typed(in: country)) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Curled paper and flash glare are the usual culprits. Lay it flat on the table, turn the flash off and fill the frame.")
+            Text("Lay the receipt flat, turn the flash off and fill the frame.")
         }
         .sheet(item: Binding(get: { read.map(ReadBox.init) }, set: { if $0 == nil { read = nil } })) { box in
             ReceiptSheet(read: box.read, draft: draft, people: people, shared: shared, tint: tint) { res in
@@ -719,7 +719,7 @@ struct ReceiptSheet: View {
     @ViewBuilder private var checkSection: some View {
         switch check {
         case .good where unsureCount == 0:
-            Section { Label("Adds up. Nice clean receipt.", systemImage: "checkmark.seal.fill").font(Typo.secondary).foregroundStyle(Theme.green) }
+            Section { Label("The receipt adds up.", systemImage: "checkmark.seal.fill").font(Typo.secondary).foregroundStyle(Theme.green) }
         case .short(let have, let want):
             Section {
                 VStack(alignment: .leading, spacing: 8) {

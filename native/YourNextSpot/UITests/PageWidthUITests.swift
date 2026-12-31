@@ -31,7 +31,7 @@ final class PageWidthUITests: XCTestCase {
     func testPagesThatOpenEmpty() {
         let pages: [(String, [String], String)] = [
             ("hit list", ["-hitlist"], "Nothing here yet."), ("your spots", ["-spotsList"], "Your spots"), ("your visits", ["-visits"], "Your visits"),
-            ("friends", ["-tab", "friends"], "Take on the critics."),
+            ("friends", ["-tab", "friends"], "Compare your ratings with the critics."),
             ("passport", ["-tab", "passport"], "Passport"), ("trips", ["-tab", "trips"], "Trips"),
         ]
         for (name, args, words) in pages {
@@ -59,7 +59,7 @@ final class PageWidthUITests: XCTestCase {
         let no = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Not now, '")), cancel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cancel your request to'"))
         for _ in 0..<8 where no.firstMatch.exists { no.firstMatch.tap(); sleep(1) }
         for _ in 0..<8 where cancel.firstMatch.exists { cancel.firstMatch.tap(); sleep(1) }
-        XCTAssertTrue(text("Nobody's waiting on you.").waitForExistence(timeout: 5), "The page didn't run empty"); wide("requests run empty")
+        XCTAssertTrue(text("You have no requests.").waitForExistence(timeout: 5), "The page didn't run empty"); wide("requests run empty")
     }
 
     /// A search with nothing to show, on a page of rows.

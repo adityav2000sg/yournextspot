@@ -103,7 +103,7 @@ final class FreeLimitsUITests: XCTestCase {
             if !pro { theAsk("A tab with one friend is free.", "trip ask"); app.terminate(); continue }
             XCTAssertTrue(app.staticTexts["trip.payments"].waitForExistence(timeout: 8)); sleep(1); shot("trip settled")
             reach(app.buttons["trip.settled"], "Everyone has paid").tap()
-            XCTAssertTrue(app.staticTexts["Everyone's square."].waitForExistence(timeout: 6))
+            XCTAssertTrue(app.staticTexts["Everyone is settled up."].waitForExistence(timeout: 6))
         }
     }
 

@@ -10,7 +10,7 @@ enum StoryKind: String, CaseIterable, Identifiable {
     case type, match, list, year
     var id: String { rawValue }
     var name: String {
-        switch self { case .type: String(localized: "Your type"); case .match: String(localized: "Taste match"); case .list: String(localized: "Steal my list"); case .year: String(localized: "Your year") }
+        switch self { case .type: String(localized: "Your type"); case .match: String(localized: "Taste match"); case .list: String(localized: "See my list"); case .year: String(localized: "Your year") }
     }
 }
 
@@ -216,7 +216,7 @@ struct StoryCard: View {
         let more = max(d.rated - 3, 0)
         return VStack(spacing: 0) {
             Who(first: d.first)
-            Text("Steal my list.").font(S.bric(40)).tracking(-1.6).padding(.top, 16)
+            Text("See my list.").font(S.bric(40)).tracking(-1.6).padding(.top, 16)
             Text("My \(d.rated) favourite spots in \(String(localized: "\(d.cities) cities")), ranked.")
                 .font(S.sans(11.3)).opacity(0.72).padding(.top, 6)
             VStack(spacing: 0) {
@@ -510,7 +510,7 @@ struct StoryShareSheet: View {
                     // Steal my list: your biggest shared list's page, when you have one, in place of the invite.
                     if page == .list, let l = Store.shared.bestSharedList, let u = l.shareUrl.flatMap(URL.init(string:)) {
                         RichShare.present(image: images[page] ?? data.render(page), url: u,
-                                          text: String(localized: "Steal my list on Chili: \(l.name)."), title: String(localized: "\(l.name) on Chili"), counts: .other)
+                                          text: String(localized: "See my list on Chili: \(l.name)."), title: String(localized: "\(l.name) on Chili"), counts: .other)
                     } else {
                         RichShare.present(image: images[page] ?? data.render(page), url: url, text: text, title: title, counts: goalYear == nil ? .type : .goal)
                     }

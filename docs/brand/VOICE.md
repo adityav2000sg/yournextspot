@@ -1,8 +1,24 @@
 # How Chili speaks
 
-Status: second version, 30 December 2026, waiting for Boss's yes. Built into 1.3.6 so it can be tried (every word is in
-`Sources/Say.swift`, the limits in `Sources/NudgeRules.swift`). Nothing reaches the App Store or the live server before the yes.
-Once approved, every line people read follows this: the app, notifications, emails, the App Store, Reels and messages to creators.
+Status: 31 December 2026. The first rule below is new and beats everything else on this page. The notifications are the wording Boss
+approved on 30 December (every word is in `Sources/Say.swift`, the limits in `Sources/NudgeRules.swift`). The app, notifications, emails,
+the App Store, Reels and messages to creators all follow this page.
+
+## The first rule: plain words
+
+**A title says what the screen is. A button says what it does. Use the words you would text a friend.**
+
+- No slogans, no short paired or balanced phrases, no playing with numbers, no clever fragments, no headline that makes people guess.
+- No jokes in errors, empty screens or anything about money.
+- When two lines both work, take the plainer one.
+- Jokes live in two places only: the Hot Takes pages and the eating types. Their alerts and buttons are plain.
+
+| Not this | This |
+|---|---|
+| Five friends, fifteen places. | Share your favourites with friends |
+| Three friends. A quarter off. | Invite three friends and get 25% off Pro. |
+| Tell everyone. Or no one. | One of your favourites. |
+| Nothing called that. Yet. | We couldn't find a place with that name. |
 
 ## Who Chili is
 
@@ -26,7 +42,7 @@ one thing worth knowing. They only write when they have something.
 - No jokes about money, errors, privacy, allergies or deleting.
 - What's free, the price and the date are always there: small, plain and exact, at the bottom. The price comes from the App Store.
 - Restaurants, cafés and bars. "Dinner" only when it was dinner.
-- "Chili", never "we", except in legal text. "I" only when Ask Chili is answering.
+- "Chili" rather than "we", except in legal text and in errors where "we" is plainer. "I" only when Ask Chili is answering.
 - British spelling. No emoji, exclamation marks, shouting capitals or long dashes.
 - Never: unlock, upgrade, premium, exclusive, hidden gem, must-try, foodie, culinary, vibe, brekkie, oops, hurry, last chance.
 - Each language is written fresh. A line that only works in English is rewritten, not translated.
@@ -81,17 +97,17 @@ The people, notes and visits below are made up. The real line uses the person's 
   after a week by 2% ([KDD 2020](https://research.duolingo.com/papers/yancey.kdd20.pdf)).
 - Relevance: LBB reports three to five times the taps when place, time and budget fit the person.
 
-## Screen titles, the same way
+## Screen titles
 
 | Screen | Title | Then |
 |---|---|---|
-| First place | Start with the place you tell everyone about. | Just the name. Chili finds the rest. |
-| Empty hit list | Save the one your friends keep mentioning. | |
-| Three picks used | Kinoya, Orfali Bros, Moonrise. That's December's three. | Three more on 1 January. Pro has no limit: [price], after your free month. |
-| A place you'd never go back to | Noted. Chili won't pick it for you again. | Before it ships, check that every kind of pick leaves these out. |
-| No friends in a city | Nobody you know has logged Lisbon yet. | Here's where the guides would go. |
-| Something broke | That didn't save. | It's still on this phone. Try again when you have signal. |
-| Before the first payment | Your free month ends on 29 January. | Then US$49.99 a year, unless you change your mind. |
+| First place | Add a place you love | Type its name and Chili finds it. |
+| Empty hit list | Save places you want to try | |
+| Three picks used | You've used your three free picks for December | You get three more on 1 January. Pro has no limit: [price], after your free month. |
+| A place you'd never go back to | Chili won't suggest this place again | Before it ships, check that every kind of pick leaves these out. |
+| No friends in a city | None of your friends has logged a place in Lisbon | Here are places from the guides. |
+| Something broke | Your visit didn't save | It's still on this phone. Try again when you have signal. |
+| Before the first payment | Your free month ends on 29 January | Then it's US$49.99 a year, unless you cancel. |
 | Deleting for good | Delete your account for good? | Your visits, lists, friends and photos will be gone. |
 
 ## Where else
@@ -104,8 +120,10 @@ The people, notes and visits below are made up. The real line uses the person's 
 
 **No (30 December 2026: "what the frick is this nonsense"):** One dinner. That's what a whole year costs. Never sell the year by comparing its price to a meal.
 
-**Yes:** Where tonight? / "Rooftop, four of us, nothing fancy." / Tokyo. Every day, planned. /
+**Yes, from before the first rule (keep these until Boss says otherwise, and don't copy their style):** Where tonight? / "Rooftop, four of us, nothing fancy." / Tokyo. Every day, planned. /
 What are you craving? Tell Chili. It knows a place. / You had taste before Chili. / Pick your Pro.
+
+**No (31 December 2026):** Five friends, fifteen places. / Send them your three.
 
 **No:** short teasers that could go to anyone ("Who had the oysters?", "Japan next?", "Kinoya won the week.", "Been anywhere good
 lately?"). / We found 214 places from before 2026. / Describe it badly. / Imagine a year. / I had a salad. I paid $70. / vibe check /

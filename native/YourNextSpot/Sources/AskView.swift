@@ -391,7 +391,7 @@ struct AskView: View {
     /// Found, but the three free ones are spent.
     private func holding(_ r: AskReply) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(r.visit != nil ? "Found it." : "I have an answer.").typo(.title).foregroundStyle(Ember.ink)
+            Text(r.visit != nil ? "Chili found the visit" : "Chili found an answer").typo(.title).foregroundStyle(Ember.ink)
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.held")
             line(String(localized: "You've had your three free ones this month."))
             EmberButton(title: String(localized: "Open with Chili Pro")) { offering = .ask }.padding(.top, 20).accessibilityIdentifier("ask.pro")

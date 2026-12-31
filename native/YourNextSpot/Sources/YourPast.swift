@@ -24,7 +24,11 @@ struct YourPastView: View {
     @ObservedObject private var watch = CalendarWatch.shared
     @ObservedObject private var queue = RateQueue.shared
     @ObservedObject private var router = AppRouter.shared
-    @State private var logging: CalendarWatch.Booking?
+    /// Nil until a year is picked: the newest one with a day in it.
+    @State private var picked: Int?
+    @State private var walking = false
+    /// A lit day tapped that's on your map already.
+    @State private var opened: Place?
     @State private var rating = false
     @State private var importing = false
     @State private var adding = false
@@ -34,82 +38,162 @@ struct YourPastView: View {
 
     /// The whole calendar has been asked for.
     private var allTheWay: Bool { FreeRules.open && watch.monthsBack >= (CalendarWatch.ranges.last?.months ?? 60) }
+    private var allowed: Bool { calendar == .fullAccess || AppConfig.demo }
+    private var reading: Bool { watch.scanning && watch.searchesLeft > 0 }
+
+    /// Every day you went somewhere: the visits on your map and what the calendar found.
+    private var lit: [LitDay] {
+        Array(Set(store.visits.map { LitDay(day: Calendar.current.startOfDay(for: $0.visitDate), kind: $0.place.experience) }
+            + watch.unlogged.filter { $0.date < .now }.map { LitDay(day: Calendar.current.startOfDay(for: $0.when), kind: $0.place.experience) }))
+    }
 
     var body: some View {
+        let lit = lit, finds = CalendarFind.all(watch.unlogged), cal = Calendar.current
+        let this = cal.component(.year, from: .now)
+        let years = Set(lit.map { cal.component(.year, from: $0.day) }).union([this]).sorted(by: >)
+        let year = picked ?? years.first { y in lit.contains { cal.component(.year, from: $0.day) == y } } ?? this
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
-                Text("Chili looks through your calendar for the restaurants, cafés and bars you went to, and you say which to keep.")
-                    .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                found
-                VStack(spacing: 0) {
-                    if calendar == .fullAccess || AppConfig.demo {
-                        if !allTheWay {
-                            row(String(localized: "Look further back"), String(localized: "Up to five years of your calendar"), pro: !FreeRules.open, id: "past.further") {
-                                if FreeRules.open { further() } else { ask = .past(nil) }
-                            }
-                            Hairline()
+                if reading { CalendarReading() } else {
+                    VStack(alignment: .leading, spacing: 24) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Your past").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                            chips(years, year, days: Set(lit.filter { cal.component(.year, from: $0.day) == year }.map(\.day)).count)
                         }
-                    } else {
-                        row(String(localized: "Look in your calendar"), String(localized: "It's read on this iPhone"), id: "past.calendar") { router.openCalendar = true }
-                        Hairline()
+                        VStack(alignment: .leading, spacing: 12) {
+                            YearPage(year: year, lit: lit) { open($0) }
+                            let on = Set(lit.filter { cal.component(.year, from: $0.day) == year }.map(\.kind))
+                            if !on.isEmpty { YearKey(kinds: Experience.allCases.filter(on.contains)) }
+                        }
                     }
-                    if PastFinds.on {
-                        row(String(localized: "Start from your photos"), String(localized: "Pick a few and say where they were"), id: "past.photos") { photos = true }
-                        Hairline()
-                    }
-                    if !queue.places.isEmpty {
-                        row(String(localized: "Rate the places you brought in"), String(localized: "One tap each"), id: "past.rate") { rating = true }
-                        Hairline()
-                    }
-                    row(String(localized: "Bring in a list"), String(localized: "From Notes, Google Maps or Apple Maps"), id: "past.list") { importing = true }
-                    Hairline()
-                    row(String(localized: "Add a place by hand"), String(localized: "However long ago it was"), id: "past.hand") { adding = true }
                 }
+                if !finds.isEmpty || !allowed {
+                    VStack(alignment: .leading, spacing: 24) {
+                        if let f = finds.first { lead(finds.count, f) }
+                        if !allowed { ways(first: true) }
+                    }
+                }
+                ways(first: false)
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 48)
+            .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 48)
             .readableColumn()
+            .animation(Weight.settle, value: reading)
         }
         .background(Theme.ground)
-        .navigationTitle("Your past")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline).groundBar()
         .toolbar(.hidden, for: .tabBar)
         .task { await watch.scan(store: store) }
         .onChange(of: router.openCalendar) { calendar = EKEventStore.authorizationStatus(for: .event) }
         .proAsk($ask, then: further)
-        .sheet(item: $logging) { b in LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) } }
+        .navigationDestination(item: $opened) { PlacePage(place: $0) }
+        .fullScreenCover(isPresented: $walking) { WalkBackView().environmentObject(store) }
         .sheet(isPresented: $photos) { PastPhotosView().environmentObject(store) }
         .sheet(isPresented: $rating) { QuickRateView() }
         .sheet(isPresented: $importing) { ImportHistoryView() }
         .fullScreenCover(isPresented: $adding) { SearchAddView() }
+        #if DEBUG
+        .task { if Launch.once("-scanDemo") { watch.demoScan(PastDemo.finds(store)) } else if Launch.once("-pastFinds") { watch.seedDemo(PastDemo.finds(store)); if Launch.has("-walk") { walking = true } } }
+        #endif
     }
 
     private func further() { watch.monthsBack = CalendarWatch.ranges.last?.months ?? 60 }
 
-    @ViewBuilder private var found: some View {
-        if !watch.unlogged.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                EmberTitle(title: String(localized: "Were you here?"))
-                VStack(spacing: 0) {
-                    ForEach(watch.unlogged) { b in
-                        CalendarBookingRow(booking: b, log: { logging = b }, hide: { withAnimation(Weight.settle) { watch.hide(b) } })
-                        if b.id != watch.unlogged.last?.id { Hairline().padding(.horizontal, 12) }
+    private func open(_ d: LitDay) {
+        let cal = Calendar.current
+        if watch.unlogged.contains(where: { cal.isDate($0.when, inSameDayAs: d.day) }) { walking = true }
+        else if let v = store.visits.first(where: { cal.isDate($0.visitDate, inSameDayAs: d.day) }) { opened = v.place }
+    }
+
+    private func chips(_ years: [Int], _ year: Int, days: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(years, id: \.self) { y in
+                        Button { picked = y } label: { Chip(text: String(y), selected: y == year, inset: 16) }.buttonStyle(.pressable)
                     }
                 }
-                .plate(Corner.shape(Corner.card))
+                .padding(.horizontal, Theme.margin)
             }
+            .scrollIndicators(.hidden).padding(.horizontal, -Theme.margin)
+            Text(days == 0 ? String(localized: "No visits this year") : String(localized: "Visits on \(days) days")).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
         }
-        if watch.scanning {
-            HStack(spacing: 12) {
-                ProgressView()
-                Text("Looking through your calendar…").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+    }
+
+    /// What there is to do here, in the colour of the first one.
+    private func lead(_ n: Int, _ f: CalendarFind) -> some View {
+        Button { walking = true } label: {
+            HStack(alignment: .bottom, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(n) places to check").typo(.title)
+                    Text("Next: \(f.place.name)").font(.system(.subheadline)).opacity(0.88)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").scaledFont(17, .bold, cap: 1.2).foregroundStyle(Theme.inkOnLight)
+                    .frame(width: 44, height: 44).background(Ember.paper, in: Circle())
+            }
+            .foregroundStyle(Ember.paper).padding(16)
+            .frame(maxWidth: .infinity, minHeight: 128, alignment: .bottom)
+            .background { KindLight(kind: f.place.experience) }
+            .clipShape(Corner.shape(Corner.card))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityIdentifier("past.walk")
+    }
+
+    /// `first`: only the calendar, while it hasn't been allowed. It leads until it is.
+    @ViewBuilder private func ways(first: Bool) -> some View {
+        if first {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Chili can find past visits in your calendar. It's read on this iPhone and stays here.").font(.system(.body)).foregroundStyle(Ember.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                EmberButton(title: String(localized: "Look in your calendar")) { router.openCalendar = true }.accessibilityIdentifier("past.calendar")
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                EmberTitle(title: String(localized: "Other ways to add visits"))
+                VStack(spacing: 0) {
+                    if allowed, !allTheWay {
+                        row("clock.arrow.circlepath", String(localized: "Look further back"), String(localized: "Up to five years of your calendar"), pro: !FreeRules.open, id: "past.further") {
+                            if FreeRules.open { further() } else { ask = .past(nil) }
+                        }
+                    }
+                    if !queue.places.isEmpty {
+                        row("checkmark.circle", String(localized: "Rate the places you brought in"), String(localized: "One tap each"), id: "past.rate") { rating = true }
+                    }
+                    row("map", String(localized: "Bring in a list"), String(localized: "From Notes, Google Maps or Apple Maps"), id: "past.list") { importing = true }
+                    if PastFinds.on {
+                        row("camera", String(localized: "Start from your photos"), String(localized: "Pick a few and say where they were"), id: "past.photos") { photos = true }
+                    }
+                    row("plus", String(localized: "Add a place by hand"), String(localized: "Choose any date"), id: "past.hand", last: true) { adding = true }
+                }
             }
         }
     }
 
-    private func row(_ title: String, _ sub: String, pro: Bool = false, id: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { PlainRowLabel(title: title, subtitle: sub, pro: pro) }.buttonStyle(.row).accessibilityIdentifier(id)
+    private func row(_ icon: String, _ title: String, _ sub: String, pro: Bool = false, id: String, last: Bool = false, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) { IconTile(icon: icon, glyph: 20); PlainRowLabel(title: title, subtitle: sub, pro: pro).words() }
+                .lineBelow(!last)
+        }
+        .buttonStyle(.row).accessibilityIdentifier(id)
     }
 }
+
+#if DEBUG
+/// Screenshots: finds made up from the demo's own places, one of them on three days.
+@MainActor enum PastDemo {
+    static func finds(_ store: Store) -> [CalendarWatch.Booking] {
+        let cal = Calendar.current, spots = Array((store.wantToGo + store.visits.map(\.place)).reduce(into: [Place]()) { a, p in if !a.contains(where: { $0.id == p.id }) { a.append(p) } }.prefix(6))
+        let days: [(Int, Int, String)] = [(40, 0, "Lunch with Sam"), (75, 1, "Catch up"), (120, 1, ""), (200, 1, "Coffee"), (160, 2, "Dinner with the team"), (240, 3, "Birthday"), (300, 4, "Drinks")]
+        return days.enumerated().compactMap { i, d in
+            guard d.1 < spots.count, let day = cal.date(byAdding: .day, value: -d.0, to: .now) else { return nil }
+            return .init(id: "demo-past-\(i)", place: spots[d.1], date: cal.date(bySettingHour: 13, minute: 0, second: 0, of: day) ?? day, title: d.2)
+        }
+    }
+}
+#endif
 #endif
 
 import SwiftUI

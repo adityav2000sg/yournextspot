@@ -140,9 +140,9 @@ struct ChiliProView: View {
 
     /// The moment's one button: back to what they were buying.
     private var after: String {
-        guard carriesOn else { return fromPicker ? String(localized: "Back to your card") : String(localized: "Make it yours") }
+        guard carriesOn else { return fromPicker ? String(localized: "Back to your card") : String(localized: "Choose your card and icon") }
         return switch from {
-        case .trip: String(localized: "On with the trip")
+        case .trip: String(localized: "Back to my trip")
         case .picks: String(localized: "Get my pick")
         case .guide: String(localized: "Back to the guide")
         case .ask: String(localized: "Show me the answer")
@@ -157,7 +157,7 @@ struct ChiliProView: View {
     private var elsewhere: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("It's all yours for now.").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader).accessibilityIdentifier("pro.elsewhere")
+                Text("Everything is free in your country for now").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader).accessibilityIdentifier("pro.elsewhere")
                 Text("Chili Pro isn't on sale in your country yet. Until it is, trips, Ask Chili, picks and your guide have no limits here.")
                     .font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Button("Restore") { Task { busy = true; restored = true; problem = await pro.restore(); restored = pro.active; busy = false } }
@@ -177,7 +177,7 @@ struct ChiliProView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if !short, !big { photo(under: g.safeAreaInsets.top) }
-                    Text(friends.redeem != nil ? "Three friends.\nA quarter off." : "Pick your Pro.").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text(friends.redeem != nil ? "Your 25% off is ready" : "Pick your Pro.").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                         // design-ok: beside the close button on a small iPhone, under it on the rest
                         .fixedSize(horizontal: false, vertical: true).frame(minHeight: short ? 40 : nil).padding(.leading, short ? 52 : 0).padding(.top, short ? 8 : big ? 64 : 0)
                     perks.padding(.top, short ? 12 : 16)
@@ -215,7 +215,7 @@ struct ChiliProView: View {
     }
 
     private var perks: some View {
-        var all = [String(localized: "Trips that plan themselves"), String(localized: "Ask Chili anything, any time")]
+        var all = [String(localized: "Trip plans made for you"), String(localized: "Ask Chili as often as you like")]
         if let lead { all.insert(lead, at: 0) }
         if lead == nil || !short { all.append(String(localized: "As many picks as you like")) }
         all.append(String(localized: "Your own guide, metal cards, new icons"))
@@ -269,7 +269,7 @@ struct ChiliProView: View {
         } else if friends.coming {
             HStack(spacing: 12) {
                 FriendSlots(joined: 3, need: 3, height: 28)
-                Text("You've earned it. Your 25% off is on its way.").font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
+                Text("You got 25% off. We'll send it to you soon.").font(.system(.subheadline)).foregroundStyle(Ember.ink.opacity(0.82)).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
@@ -348,7 +348,7 @@ struct ChiliProView: View {
             VStack(alignment: .leading, spacing: short ? 0 : 4) {
                 Text(p.lifetime ? "For good" : "Monthly").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink.opacity(0.85))
                 Text(p.price).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6)
-                Text(p.lifetime ? String(localized: "once, never again") : p.trial ? p.free.note : String(localized: "every month")).font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                Text(p.lifetime ? String(localized: "pay once") : p.trial ? p.free.note : String(localized: "every month")).font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 16).padding(.vertical, short ? 8 : 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -389,8 +389,8 @@ struct ChiliProView: View {
 
     /// The button says what the chosen plan does.
     private func word(_ p: Pro.Plan) -> String {
-        if p.yearly, friends.redeem != nil { return String(localized: "Give me the year") }
-        return p.trial ? p.free.button : p.lifetime ? String(localized: "Keep it for good") : p.yearly ? String(localized: "Give me the year") : String(localized: "Start for \(p.price)")
+        if p.yearly, friends.redeem != nil { return String(localized: "Get the yearly plan") }
+        return p.trial ? p.free.button : p.lifetime ? String(localized: "Keep it for good") : p.yearly ? String(localized: "Get the yearly plan") : String(localized: "Start for \(p.price)")
     }
     private func terms(_ p: Pro.Plan) -> String {
         if p.yearly, friends.redeem != nil { return String(localized: "Apple shows your exact price before you pay. After the first year, \(p.price) a year.") }
@@ -434,7 +434,7 @@ struct ProWelcome: View {
         ScrollView {
             VStack(spacing: 0) {
                 CurrentIcon().padding(.top, 48)
-                Text("Make it yours.").typo(.large).foregroundStyle(Ember.ember).multilineTextAlignment(.center)
+                Text("Choose your app icon").typo(.large).foregroundStyle(Ember.ember).multilineTextAlignment(.center)
                     .padding(.top, 24).accessibilityAddTraits(.isHeader)
                 Text("Start with the icon on your Home Screen.").font(.system(.body)).foregroundStyle(Ember.ink2)
                     .multilineTextAlignment(.center).padding(.top, 8)
@@ -478,7 +478,7 @@ struct FinishPicker: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Pick your finish.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text("Choose how your card looks").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Group {
                         if let a = types.current {
                             MetalCard(a: a, name: session.user?.displayName ?? "", spots: Store.shared.spotCount, wearing: key, solid: solid(key))
@@ -534,12 +534,12 @@ struct FinishPicker: View {
     private func action(_ key: String) -> some View {
         VStack(spacing: 8) {
             if locked(key) {
-                EmberButton(title: String(localized: "Wear it with Pro")) { offering = true }
+                EmberButton(title: String(localized: "Use this card with Pro")) { offering = true }
             } else if key == worn {
                 Label("On your card", systemImage: "checkmark.circle.fill").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink2)
                     .frame(maxWidth: .infinity, minHeight: 52)
             } else {
-                EmberButton(title: String(localized: "Wear it")) {
+                EmberButton(title: String(localized: "Use this card")) {
                     withAnimation(Weight.fade) { pro.wear(CardWear.choice(for: key, own: own)) }
                     Haptics.unlocked()
                 }

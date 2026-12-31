@@ -82,8 +82,10 @@ final class SpacingUITests: XCTestCase {
     }
     /// The four Boss found on 31 December 2026, which nothing here opened.
     func testPagesBehindATap() {
-        look("Get set up", ["-profile"], screens: 1, tap: "Get set up")
+        look("Get set up", ["-profile", "-pending", "9"], screens: 1, tap: "Get set up")
         look("Year on year", ["-tab", "passport", "-habits", "-pro"], screens: 2)
+        look("Hot Takes", ["-hotTakesShelf", "-pro"], screens: 2); look("Share", ["-tab", "passport", "-passportShare"], screens: 1)
         look("The type page", ["-tab", "passport"], screens: 3, tap: "What makes you one")
+        look("All eating types", ["-tab", "passport", "-allTypes"], screens: 4, tap: "What makes you one")
     }
 }

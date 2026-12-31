@@ -103,9 +103,9 @@ final class ProNudgeUITests: XCTestCase {
             XCTAssertTrue(text(says).waitForExistence(timeout: i == 0 ? 15 : 8), "No scene with: \(says)"); usleep(1_800_000); look("film \(i + 1)")
             if app.buttons["proFilm.scene"].exists, text(says).exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap() }
         }
-        XCTAssertTrue(text("What a month").waitForExistence(timeout: 8)); sleep(3); look("film end")
+        XCTAssertTrue(text("Your free month is ending").waitForExistence(timeout: 8)); sleep(3); look("film end")
         XCTAssertTrue(text("Change your mind any time before").exists)
-        XCTAssertTrue(app.buttons["Not this time"].isHittable)
+        XCTAssertTrue(app.buttons["No thanks"].isHittable)
         app.buttons["week.keep"].tap()
         XCTAssertTrue(app.tabBars.buttons["Friends"].waitForExistence(timeout: 8)); sleep(1); XCTAssertTrue(app.tabBars.buttons["Friends"].isHittable)
     }
@@ -119,7 +119,7 @@ final class ProNudgeUITests: XCTestCase {
         launch(["-pro", "-proNudge", "leaving", "-proTally", "none"])
         XCTAssertTrue(text("Pro ends on").waitForExistence(timeout: 15), "No reminder"); sleep(3); look("film leaving")
         XCTAssertFalse(app.buttons["proFilm.scene"].exists)
-        app.buttons["Chili is plenty"].tap()
+        app.buttons["Go back to free Chili"].tap()
         XCTAssertTrue(app.tabBars.buttons["Friends"].waitForExistence(timeout: 8)); sleep(1); XCTAssertTrue(app.tabBars.buttons["Friends"].isHittable)
     }
 }

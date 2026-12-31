@@ -82,7 +82,7 @@ final class DishTypingUITests: XCTestCase {
 
     private func field() {
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 20))
-        let f = app.textFields.matching(NSPredicate(format: "label IN {\"The dish you'd fight someone for\", 'Add a dish', 'The dish'} OR label CONTAINS 'dish'")).firstMatch
+        let f = app.textFields.matching(NSPredicate(format: "label IN {'Your favourite dish', 'Add a dish', 'The dish'} OR label CONTAINS 'dish'")).firstMatch
         for _ in 0..<8 where !(f.exists && f.isHittable && f.frame.maxY < app.frame.height * 0.8) { app.swipeUp(velocity: .slow) }
         f.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8)); sleep(1)
     }

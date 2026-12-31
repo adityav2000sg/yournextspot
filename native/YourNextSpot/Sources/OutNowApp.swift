@@ -9,14 +9,11 @@ import UIKit
 enum OutNow {
     /// How close two finds of one place can be.
     private static let near: CLLocationDistance = 120
-    private static let lasts: TimeInterval = 4 * 3600
-    /// Off in 1.3.6: it hasn't passed on both sizes. Its own tests (-outTable) still run it.
-    private static var on: Bool {
+    private static var lasts: TimeInterval {
         #if DEBUG
-        AppConfig.demo && Launch.has("-outTable")
-        #else
-        false
+        if AppConfig.demo, let s = Launch.value("-outLasts").flatMap(Double.init) { return s }
         #endif
+        return 4 * 3600
     }
 
     /// At launch: verdicts from the Lock Screen log through the same one-tap path as Home's "Waiting on you".
@@ -43,7 +40,8 @@ enum OutNow {
     private static func next() -> Coming? {
         #if DEBUG
         // -outTable 90: a table in the demo, that many seconds from launch.
-        if AppConfig.demo {
+        // With -outBooked it's kept as a booking made in Chili, so it can be cancelled.
+        if AppConfig.demo, Launch.has("-outBooked") { demoBooked() } else if AppConfig.demo {
             guard let p = Store.shared.place("level33"), let at = demoTable, at > .now else { return nil }
             return logged(p, at: at) ? nil : Coming(place: p, at: at, clock: at.formatted(date: .omitted, time: .shortened))
         }
@@ -59,6 +57,14 @@ enum OutNow {
     }
     #if DEBUG
     private static let demoTable: Date? = Launch.value("-outTable").flatMap(Double.init).map { Date.now.addingTimeInterval($0) }
+    private static func demoBooked() {
+        guard Launch.once("-outBooked"), var p = Store.shared.place("level33"), let at = demoTable else { return }
+        if Launch.has("-outLong") { p.name = "The Kitchen at Marina Bay Financial Centre Brewery & Bar" }
+        Tables.shared.all.forEach { Tables.shared.drop($0.id) }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: at)
+        let want = TableWant(day: TripDay(at, .current), minutes: (c.hour ?? 0) * 60 + (c.minute ?? 0), party: 2)
+        Tables.shared.keep(BookedTable(id: UUID(), place: p, want: want, zone: TimeZone.current.identifier), store: Store.shared)
+    }
     #endif
 
     private static let before: TimeInterval = 3600
@@ -71,7 +77,13 @@ enum OutNow {
     /// The Lock Screen follows the bookings: a new one is set, one that moved or went is taken down. Safe to call any time;
     /// iOS only lets a new one be set while Chili is open.
     static func tables() {
-        let coming = on ? next() : nil
+        // One at a time: taking one down and putting the next up in the same moment can leave neither showing.
+        let last = turn
+        turn = Task { await last?.value; await follow() }
+    }
+    private static var turn: Task<Void, Never>?
+    private static func follow() async {
+        let coming = next()
         var standing = false
         for a in Activity<OutNowAttributes>.activities {
             // Once its time has come it's no longer about the booking: tidy() decides.
@@ -79,10 +91,11 @@ enum OutNow {
             if let c = coming, c.place.id == a.attributes.placeID, abs(c.at.timeIntervalSince(at)) < 1 { standing = true }
             else {
                 shown.removeAll { $0 == key(a.attributes.placeID, at) }
-                Task { await a.end(nil, dismissalPolicy: .immediate) }
+                await a.end(nil, dismissalPolicy: .immediate)
             }
         }
-        guard !standing, let c = coming, UIApplication.shared.applicationState != .background,
+        // Read again: it may have been logged or cancelled while the old one was going.
+        guard !standing, let c = next(), UIApplication.shared.applicationState != .background,
               ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let k = key(c.place.id, c.at)
         guard !shown.contains(k) else { return }
@@ -90,6 +103,10 @@ enum OutNow {
         let attrs = OutNowAttributes(placeID: p.id, name: p.name, area: p.area, kind: p.experience.rawValue, since: max(.now, starts), table: c.at, clock: c.clock)
         // Out of date at the time of the table: iOS draws it again then, without Chili running, and it asks how it is.
         let content = ActivityContent(state: OutNowAttributes.ContentState(verdict: nil), staleDate: c.at)
+        if starts <= .now {
+            // Lunch was never answered and dinner is next: one table on the Lock Screen, the one that's coming.
+            for a in Activity<OutNowAttributes>.activities where a.activityState != .ended && a.activityState != .dismissed { await a.end(nil, dismissalPolicy: .immediate) }
+        }
         do {
             if starts > .now {
                 // Before iOS 26 it can't be set for later. Opening Chili in the last hour still puts it up.

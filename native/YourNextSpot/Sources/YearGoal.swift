@@ -415,7 +415,7 @@ struct YearGoalSheet: View {
     private var pace: String {
         guard let n = picked else { return String(localized: "Anything from 1 to 366.") }
         if found >= 5, n == found { return String(localized: "As many as you found in \(String(year - 1)).") }
-        if n < 12 { return String(localized: "No rush at all.") }
+        if n < 12 { return String(localized: "Less than one a month.") }
         if n >= 330 { return String(localized: "Nearly one a day.") }
         return n < 52 ? String(localized: "About \(Int((Double(n) / 12).rounded())) a month.") : String(localized: "About \(Int((Double(n) / 52).rounded())) a week.")
     }
@@ -548,10 +548,10 @@ struct YearGoalMoment: View {
     private func done(_ h: (count: Int, goal: Int, year: Int)) -> some View {
         VStack(spacing: 12) {
             Text(goalName(h.goal, h.year)).typo(.title).multilineTextAlignment(.center)
-            Text("Done. \(h.goal) places you'd never been to before this year.").font(.system(.subheadline, weight: .medium)).opacity(0.85)
+            Text("You reached your goal of \(h.goal) new places this year.").font(.system(.subheadline, weight: .medium)).opacity(0.85)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if let bigger {
-                Text("\(bigger) it is.").font(.system(.body, weight: .semibold)).frame(minHeight: 44)
+                Text("Your goal is \(bigger) places").font(.system(.body, weight: .semibold)).frame(minHeight: 44)
             } else if let n = next(h.goal) {
                 Button { goals.set(n, for: h.year); withAnimation(Weight.settle) { bigger = n } } label: {
                     Text("Go for \(n)?")

@@ -311,7 +311,7 @@ struct MakeItYoursPills: View {
         let alerts = notifications == .notDetermined || notifications == .denied
         let wallet = !walletAdded && session.user != nil && card.pass != nil && card.canAdd && !card.inWallet && !card.otherInWallet
         VStack(alignment: .leading, spacing: 8) {
-            EmberTitle(title: String(localized: "Make it yours"))
+            EmberTitle(title: String(localized: "Choose your card and icon"))
             EmberRowGroup {
                 if importing {
                     Button { onImport() } label: {

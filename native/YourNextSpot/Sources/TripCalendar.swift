@@ -69,7 +69,9 @@ struct TripDay: Hashable, Comparable, Codable, CustomStringConvertible {
     var weekday: Int { Self.utc.component(.weekday, from: noon) }
     func at(_ hour: Double, _ zone: TimeZone) -> Date {
         var c = Calendar(identifier: .gregorian); c.timeZone = zone
-        return c.date(from: DateComponents(year: y, month: m, day: d, hour: Int(hour), minute: Int((hour - Double(Int(hour))) * 60)))!
+        // Rounded: 8:20 as a part of an hour is a hair under, and came out as 8:19.
+        let mins = Int((hour * 60).rounded())
+        return c.date(from: DateComponents(year: y, month: m, day: d, hour: mins / 60, minute: mins % 60))!
     }
     static func < (a: TripDay, b: TripDay) -> Bool { (a.y, a.m, a.d) < (b.y, b.m, b.d) }
     var description: String { String(format: "%04d-%02d-%02d", y, m, d) }

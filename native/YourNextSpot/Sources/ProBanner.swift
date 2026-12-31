@@ -22,8 +22,8 @@ struct ProBanner: View {
         return session.user?.proBanner ?? ProBannerSetting()
     }
     private var words: (title: String, line: String) {
-        let own: [(title: String, line: String)] = [(String(localized: "Where tonight?"), String(localized: "Ask Chili. It knows what you like.")),
-                   (String(localized: "Going somewhere?"), String(localized: "Say where and when. Get the trip.")),
+        let own: [(title: String, line: String)] = [(String(localized: "Where tonight?"), String(localized: "Chili suggests places based on what you've liked.")),
+                   (String(localized: "Going somewhere?"), String(localized: "Tell Chili where you're going and it plans where to eat.")),
                    (String(localized: "Can't decide?"), String(localized: "As many picks as you want."))]
         let all: [(title: String, line: String)] = setting.words(Bundle.main.preferredLocalizations.first ?? "en") ?? own
         if let v = Launch.value("-proBanner").flatMap(Int.init), all.indices.contains(v) { return all[v] }

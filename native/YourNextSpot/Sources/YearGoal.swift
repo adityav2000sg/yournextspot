@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - "27 in 2027": the year's challenge
 // 27 new places in 2027, 28 in 2028: the number is the year's, the same for everyone, and nobody picks or changes it.
-// Never a streak: it only counts up, and nothing breaks or runs out. A place counts once, in the year of your first ever visit.
+// One card, earned at the number, and nothing smaller on the way: no bar, no levels, no streak. It only counts up. A place counts once, in the year of your first ever visit.
 
 enum YearGoal {
     /// The first year with a challenge at all.
@@ -21,7 +21,11 @@ enum YearGoal {
         return year >= firstYear ? year : nil
     }
     static func current(_ now: Date = .now, calendar: Calendar = .current) -> Int {
-        gregorian(calendar).component(.year, from: now)
+        #if DEBUG
+        // -demo -goalCount 11: as if it were 2027, with 11 new places.
+        if AppConfig.demo, demoCount != nil { return firstYear }
+        #endif
+        return gregorian(calendar).component(.year, from: now)
     }
     /// Visits keep their day as "2027-03-14", so years are counted the same way whatever calendar the phone is on.
     private static func gregorian(_ c: Calendar) -> Calendar {
@@ -32,6 +36,11 @@ enum YearGoal {
 
     /// The year Home shows: the one you're in (the last week of December included), else the one about to start.
     static var showing: Int? { goal(current()) != nil ? current() : open() }
+
+    #if DEBUG
+    static let demoCount = Launch.value("-goalCount").flatMap(Int.init)
+    @MainActor static var demoHad: [Visit]?
+    #endif
 
     // MARK: The count
 
@@ -90,79 +99,112 @@ enum YearGoal {
 
 extension Store {
     /// The places that count for a year's goal, oldest first.
-    func newSpots(in year: Int) -> [Visit] { YearGoal.spots(firstVisits, in: year) }
+    func newSpots(in year: Int) -> [Visit] {
+        #if DEBUG
+        // The demo's own places, and any logged since it opened.
+        if AppConfig.demo, let n = YearGoal.demoCount {
+            let now = firstVisits, had = YearGoal.demoHad ?? now
+            YearGoal.demoHad = had
+            let ids = Set(had.map(\.id))
+            // The demo hasn't 27 places, so they go round again.
+            let made = had.isEmpty ? [] : (0..<n).map { i in
+                let v = had[i % had.count]
+                return i < had.count ? v : Visit(id: "goal-\(i)", place: v.place, visitDate: v.visitDate, moment: "", rating: v.rating, vibes: [], answers: [:], note: "", with: [], day: v.day)
+            }
+            return made + now.filter { !ids.contains($0.id) }
+        }
+        #endif
+        return YearGoal.spots(firstVisits, in: year)
+    }
 }
 
 /// "27 in 2027". The year goes in as text, so it never reads "2,027".
 @MainActor private func goalName(_ goal: Int, _ year: Int) -> String { String(localized: "goal.year", defaultValue: "\(goal) in \(String(year))", comment: "27 in 2027: places to try in a year, not in a city.") }
 
-/// How far along, as a filling ember bar.
-private struct GoalBar: View {
-    let count: Int, goal: Int
-    var height: CGFloat = 8
+/// The day the card was earned: the day of the visit that made the number.
+@MainActor private func earnedOn(_ spots: [Visit], _ goal: Int) -> String? {
+    guard goal > 0, spots.count >= goal else { return nil }
+    return spots[goal - 1].visitDate.formatted(.dateTime.day().month(.wide))
+}
+
+/// What it takes, in a line: how many to go, or the day it was earned.
+@MainActor private func goalNext(_ spots: [Visit], _ goal: Int) -> String {
+    if let day = earnedOn(spots, goal) { return String(localized: "You earned this card on \(day).") }
+    if spots.isEmpty { return String(localized: "Go to \(goal) new places and this card is yours.") }
+    return String(localized: "\(goal - spots.count) more new places and this card is yours.")
+}
+
+/// The year's card, laid out like the Chili card (MetalCard) in its own wine and gold. Your name goes on it once it's yours.
+struct YearCard: View {
+    let year: Int, goal: Int
+    /// Nil until it's earned.
+    var name: String?
+    private static let finish = CardFinish(top: Ember.bandB, base: Ember.bandA, glow: Ember.honey, ink: Ember.paper, sub: Ember.paper)
+
     var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Ember.wash)
-                if count > 0 {
-                    Capsule().fill(Ember.yes)
-                        .frame(width: max(height, g.size.width * min(1, Double(count) / Double(max(goal, 1)))))
-                }
-            }
+        Color.clear
+            .aspectRatio(MetalCard.ratio, contentMode: .fit)
+            .overlay { GeometryReader { g in face(g.size.width / MetalCard.size.width).frame(width: g.size.width, height: g.size.height) } }
+            .shadow(color: .black.opacity(0.18), radius: 10, y: 6)
+            .accessibilityHidden(true)
+    }
+
+    private func face(_ k: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: MetalCard.corner * k, style: .continuous)
+        return ZStack {
+            if UIImage(named: "Card-year") != nil { CrispImage(name: "Card-year") } else { Self.finish.background(endRadius: 260) }
+            CardPrint(finish: Self.finish, title: goalName(goal, year), corner: "", name: name ?? "", k: k, titleSize: 56, nameSize: 24)
         }
-        .frame(height: height)
-        .animation(Weight.settle, value: count)
-        .accessibilityHidden(true)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(.white.opacity(0.11), lineWidth: 1))
     }
 }
 
-/// What's next, in a line: when it starts, how many to go, or that it's done.
-@MainActor private func goalNext(_ count: Int, _ goal: Int, _ year: Int) -> String {
-    if year > YearGoal.current() { return String(localized: "Starts 1 January") }
-    if count == 0 { return String(localized: "The next new place you log is number one") }
-    if count < goal { return String(localized: "\(goal - count) to go") }
-    return count == goal ? String(localized: "You did it") : String(localized: "\(count - goal) past \(goal)")
-}
-
-// MARK: - Home: one compact card
+// MARK: - Home: the card, and how many
 
 struct YearGoalCard: View {
     var onOpen: (Int) -> Void
     @EnvironmentObject var store: Store
+    @ObservedObject private var session = Session.shared
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        if let year = YearGoal.showing, let goal = YearGoal.goal(year) { progress(year, goal) }
+        if let year = YearGoal.showing, let goal = YearGoal.goal(year) { row(year, goal) }
     }
 
-    private func progress(_ year: Int, _ goal: Int) -> some View {
-        let count = store.newSpots(in: year).count
+    private func row(_ year: Int, _ goal: Int) -> some View {
+        let spots = store.newSpots(in: year)
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 20))
         return Button { onOpen(year) } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text("\(count) of \(goal)").typo(.section).monospacedDigit().foregroundStyle(Ember.ink)
-                        .contentTransition(.numericText())
-                    Text("new spots in \(String(year))").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    Text(goalName(goal, year)).typo(.section).foregroundStyle(Ember.ink)
                     Spacer(minLength: 4)
                     EmberChevron()
                 }
-                GoalBar(count: count, goal: goal)
-                Text(goalNext(count, goal, year)).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                layout {
+                    YearCard(year: year, goal: goal, name: earnedOn(spots, goal) == nil ? nil : session.user?.displayName ?? "")
+                        .frame(width: 150)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(spots.count, format: .number).typo(.hero).monospacedDigit().contentTransition(.numericText())
+                        Text("of \(goal)").typo(.section)
+                        Text(goalNext(spots, goal)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).padding(.top, 12)
+                        if spots.isEmpty, year > YearGoal.current() {
+                            Text("Starts 1 January").font(.system(.subheadline)).foregroundStyle(Ember.ink2).padding(.top, 4)
+                        }
+                    }
+                    .foregroundStyle(Ember.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            .goalSurface()
+            .multilineTextAlignment(.leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.row)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Opens the challenge")
-    }
-
-}
-
-private extension View {
-    func goalSurface() -> some View {
-        padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .plate(Corner.shape(Corner.card))
-            .contentShape(Rectangle())
     }
 }
 
@@ -179,12 +221,17 @@ struct YearGoalView: View {
         let goal = YearGoal.goal(year) ?? 0
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("\(spots.count) of \(goal)").typo(.hero).monospacedDigit().foregroundStyle(Ember.ember)
-                        .lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader)
-                    GoalBar(count: spots.count, goal: goal, height: 10)
-                    Text(goalNext(spots.count, goal, year)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                    Text("A place counts once, the first time you ever go.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                VStack(alignment: .leading, spacing: 0) {
+                    YearCard(year: year, goal: goal, name: earnedOn(spots, goal) == nil ? nil : session.user?.displayName ?? "")
+                        .frame(width: 240).frame(maxWidth: .infinity)
+                    Text("\(spots.count) of \(goal)").typo(.hero).monospacedDigit().foregroundStyle(Ember.ink)
+                        .lineLimit(1).minimumScaleFactor(0.5).padding(.top, 32).accessibilityAddTraits(.isHeader)
+                    Text(goalNext(spots, goal)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).padding(.top, 8)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if spots.isEmpty, year > YearGoal.current() {
+                        Text("Starts 1 January").font(.system(.subheadline)).foregroundStyle(Ember.ink2).padding(.top, 4)
+                    }
+                    Text("A place counts once, the first time you ever go.").font(.system(.subheadline)).foregroundStyle(Ember.ink2).padding(.top, 4)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !spots.isEmpty { tiles(spots) }
@@ -207,11 +254,14 @@ struct YearGoalView: View {
         .toolbarBackground(.visible, for: .navigationBar)
         .solidTopEdge()
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                EmberButton(title: String(localized: "Share it"), icon: "square.and.arrow.up") { sharing = true }
-                    .padding(.horizontal, Theme.margin).padding(.vertical, 12)
+            // Nothing to share before the first one.
+            if !spots.isEmpty {
+                VStack(spacing: 0) {
+                    EmberButton(title: String(localized: "Share it"), icon: "square.and.arrow.up") { sharing = true }
+                        .padding(.horizontal, Theme.margin).padding(.vertical, 12)
+                }
+                .bottomGround()
             }
-            .bottomGround()
         }
         .sheet(isPresented: $sharing) { YearGoalShare(year: year).environmentObject(session) }
     }
@@ -256,14 +306,16 @@ struct YearGoalShare: View {
 
 // MARK: - After logging a new spot
 
-/// "Spot 9 of 27" on the Logged screen. On the goal itself, a card that says so.
+/// "9 of 27 new places in 2027" on the Logged screen. On the 27th, the card itself, and your name comes onto it.
 struct YearGoalMoment: View {
     let visit: Visit
     /// The rest of the screen has landed: the haptic comes after the verdict's own.
     let go: Bool
     @EnvironmentObject var store: Store
+    @ObservedObject private var session = Session.shared
     /// Worked out once, so what you log next doesn't change what this visit did.
     @State private var hit: (count: Int, goal: Int, year: Int)?
+    @State private var named = false
 
     private func work() -> (count: Int, goal: Int, year: Int)? {
         let year = YearGoal.current()
@@ -277,7 +329,7 @@ struct YearGoalMoment: View {
             // Straight from the visits the first time: waiting for `hit`, nothing was here to appear, so it was never set.
             if let h = hit ?? work() {
                 if h.count == h.goal { done(h) } else {
-                    Text(h.count < h.goal ? "Spot \(h.count) of \(h.goal)" : "Spot \(h.count), past \(h.goal)")
+                    Text(h.count < h.goal ? "\(h.count) of \(h.goal) new places in \(String(h.year))" : "\(h.count) new places in \(String(h.year))")
                         .font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -285,18 +337,17 @@ struct YearGoalMoment: View {
         .onAppear { if hit == nil { hit = work() } }
         .onChange(of: go) { _, now in
             guard now, let h = hit, h.count == h.goal else { return }
-            Task { try? await Task.sleep(for: .milliseconds(500)); Haptics.unlocked() }
+            Task { try? await Task.sleep(for: .milliseconds(500)); Haptics.unlocked(); withAnimation(Weight.settle) { named = true } }
         }
     }
 
     private func done(_ h: (count: Int, goal: Int, year: Int)) -> some View {
-        VStack(spacing: 12) {
-            Text(goalName(h.goal, h.year)).typo(.title).multilineTextAlignment(.center)
-            Text("You've been to \(h.goal) new places this year.").font(.system(.subheadline, weight: .medium)).opacity(0.85)
+        VStack(spacing: 16) {
+            YearCard(year: h.year, goal: h.goal, name: named ? session.user?.displayName ?? "" : nil).frame(width: 200)
+            Text("You've been to \(h.goal) new places this year. This card is yours.").font(.system(.body, weight: .semibold))
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(Ember.cream)
-        .padding(20).frame(maxWidth: .infinity)
-        .background(Ember.yes, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }

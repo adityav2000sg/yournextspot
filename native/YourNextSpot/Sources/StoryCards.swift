@@ -103,7 +103,7 @@ struct StoryCard: View {
     }
 
     private var hook: String {
-        switch kind { case .type: String(localized: "What's your type?"); case .match: String(localized: "Find out on Chili"); case .list: String(localized: "Get my list on Chili"); case .year: String(localized: "Set yours on Chili") }
+        switch kind { case .type: String(localized: "What's your type?"); case .match: String(localized: "Find out on Chili"); case .list: String(localized: "Get my list on Chili"); case .year: String(localized: "Count yours on Chili") }
     }
 
     // MARK: Backdrops
@@ -249,7 +249,12 @@ struct StoryCard: View {
             VStack(spacing: 0) {
                 Who(first: d.first)
                 Spacer(minLength: 10)
-                if g.count == 0 {
+                if g.count >= g.target {
+                    YearCard(year: g.year, goal: g.target, name: d.name).frame(width: 230)
+                    Text("\(g.count) new restaurants, cafés and bars in \(String(g.year))").font(S.sans(14)).lineSpacing(3).opacity(0.8)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 230).padding(.top, 24)
+                    Spacer(minLength: 10)
+                } else if g.count == 0 {
                     // Before the first one: the dare.
                     Text("\(g.target)").font(S.bric(150)).tracking(-7).goalInk().lineLimit(1).minimumScaleFactor(0.6)
                     Text("in \(String(g.year))").font(S.bric(50)).tracking(-2).lineLimit(1).minimumScaleFactor(0.6).padding(.top, -14)
@@ -261,12 +266,6 @@ struct StoryCard: View {
                     Text("of \(g.target)").font(S.bric(38)).tracking(-1.4).padding(.top, -12)
                     Text("new restaurants, cafés and bars in \(String(g.year))").font(S.sans(12)).opacity(0.76)
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 230).padding(.top, 10)
-                    GeometryReader { r in
-                        Capsule().fill(.white.opacity(0.16))
-                        Capsule().fill(LinearGradient(colors: [S.c(0xFFB347), S.c(0xF0433A)], startPoint: .leading, endPoint: .trailing))
-                            .frame(width: max(6, r.size.width * min(1, Double(g.count) / Double(max(g.target, 1)))))
-                    }
-                    .frame(width: 230, height: 6).padding(.top, 16)
                     Spacer(minLength: 10)
                     VStack(spacing: 0) {
                         ForEach(Array(g.latest.enumerated()), id: \.offset) { i, s in

@@ -225,7 +225,7 @@ enum GoingProWord {
         return (CGPoint(x: x, y: 34 - tall / 2 + CTFontGetAscent(f) - b.midY), size)
     }()
 
-    private static func font(_ size: CGFloat) -> CTFont { CTFontCreateWithName("BricolageDisplay-SemiBold" as CFString, size, nil) }
+    private static func font(_ size: CGFloat) -> CTFont { CTFontCreateWithName(BrandFace.name(for: size) as CFString, size, nil) }
     private static func line(_ s: String, _ size: CGFloat, _ tracking: CGFloat) -> CTLine {
         CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font(size), .kern: tracking]))
     }

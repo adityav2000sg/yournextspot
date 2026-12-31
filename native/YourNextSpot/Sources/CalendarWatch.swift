@@ -11,7 +11,8 @@ import CryptoKit
 // accounts added in Settings). All on the phone, nothing uploaded. An event counts only when its title ("Dinner at
 // X", "Reservation: X", "X reservation") or its Location names a restaurant, café or bar on Apple Maps, by name:
 // - past ones you haven't logged show on Home as "From your calendar", with one notification to say they're there,
-// - upcoming ones go on your hit list, with a note two hours before if there's something to add (TableTonight), and one
+// - upcoming ones stay on this phone (your hit list is saved to your account, and a friend who wants to go to the same
+//   place is told), with a note two hours before if there's something to add (TableTonight), and one
 //   "How was it?" an hour after the booking ends, or the next morning when that's late.
 // Each event is looked at once. Ones you hide stay in "Hidden" and can be brought back.
 // Apple Maps allows about 50 searches a minute, so the scan paces itself, remembers each search, and keeps going
@@ -417,7 +418,6 @@ final class CalendarWatch: ObservableObject {
         } else {
             TableTonight.plan(place, booking: c.id, event: e.eventIdentifier ?? "", start: e.startDate, end: e.endDate)
             guard !quiet else { return }
-            if !store.visited(place) { store.setHitList(place, on: true) }
             TableTonight.ask(place, booking: c.id, start: e.startDate, end: e.endDate)
         }
     }

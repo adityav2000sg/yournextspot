@@ -153,8 +153,9 @@ final class MapName: ObservableObject {
     private func say(_ n: MapWords?) { if let n, n != name { name = n } }
 }
 
-/// The name over a map: a heading in one size and one weight, "Al Wasl, Dubai", in the clock's own ink. Never a plate, fade, halo or
-/// shadow under it, and never two sizes on the line (Boss turned down each of them).
+/// The name over a map: a heading in one size and one weight, "Al Wasl, Dubai", in the clock's own ink. Never a plate, fade, glow or
+/// shadow under it, and never two sizes on the line (Boss turned down each of them). Its letters have the thin hard edge Apple's own
+/// map names have: without it a road name running behind them tangles with the words.
 /// Observed in here, so a new name draws these words again and never the map or its pins.
 struct MapTitle: View {
     @ObservedObject var named: MapName
@@ -165,15 +166,23 @@ struct MapTitle: View {
         if let n = named.name ?? MapWords(before) {
             // All of it, a step smaller, or the place alone: never cut off.
             ViewThatFits(in: .horizontal) {
-                Text(n.said).typo(step).fixedSize()
-                Text(n.said).typo(.group).fixedSize()
-                Text(n.title).typo(step).fixedSize()
-                Text(n.title).typo(.group).minimumScaleFactor(0.8)
+                edged(Text(n.said).typo(step)).fixedSize()
+                edged(Text(n.said).typo(.group)).fixedSize()
+                edged(Text(n.title).typo(step)).fixedSize()
+                edged(Text(n.title).typo(.group).minimumScaleFactor(0.8))
             }
-            .lineLimit(1).foregroundStyle(Ember.ink)
+            .lineLimit(1)
             .contentTransition(.opacity).animation(Weight.fade, value: n)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(n.said).accessibilityAddTraits([.isHeader, .isStaticText]).accessibilityIdentifier(id)
+        }
+    }
+    /// The words over eight copies of themselves in the page's colour, each a point and a half out: an edge, with nothing soft in it.
+    private func edged(_ t: some View) -> some View {
+        t.foregroundStyle(Ember.ink).background {
+            ForEach(0..<8, id: \.self) { i in
+                t.foregroundStyle(Theme.ground).offset(x: 1.5 * cos(Double(i) * .pi / 4), y: 1.5 * sin(Double(i) * .pi / 4))
+            }
         }
     }
 }

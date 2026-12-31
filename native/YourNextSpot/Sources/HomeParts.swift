@@ -152,10 +152,10 @@ struct HomeHero: View {
                 // The size is part of it: the first pass can come before there is one.
                 .onChange(of: seen(few, city.id, fitted, g.size.width, top), initial: true) {
                     guard g.size.width > 0 else { return }
-                    camera = .rect(PinFrame.under(top, of: rect, open.height))
+                    camera = .rect(rect)
                 }
                 // The pick arrived: the pins make room for it.
-                .onChange(of: picked) { withAnimation(.smooth(duration: 0.7)) { camera = .rect(PinFrame.under(top, of: rect, open.height)) } }
+                .onChange(of: picked) { withAnimation(.smooth(duration: 0.7)) { camera = .rect(rect) } }
                 .frame(height: Self.height + Self.lip - 12)
                 // The page lies over the map: its rounded top edge, and the soft shadow it throws.
                 .overlay(alignment: .bottom) {
@@ -287,13 +287,6 @@ enum PinFrame {
         return CGRect(x: 48, y: start, width: max(80, size.width - 96), height: end - start)
     }
 
-    /// A map fits what it's given under the status bar, and shows more than was asked: give it only the part that goes there.
-    static func under(_ top: CGFloat, of r: MKMapRect, _ height: CGFloat) -> MKMapRect {
-        guard height > top else { return r }
-        let cut = r.height * Double(top / height)
-        return MKMapRect(x: r.origin.x, y: r.origin.y + cut, width: r.width, height: r.height - cut)
-    }
-
     /// The streets around you, with you in the middle of the clear part: 2.5 km from side to side, or up to 4.6 to have three of your
     /// spots in sight. Under 5 the map is a neighbourhood and says so (MapSense.nearTo). When even the nearest is further than that,
     /// as far as it takes to see that one.
@@ -307,7 +300,8 @@ enum PinFrame {
         let wide = metre / Double(max(1, size.width)), least = 2_500 * wide, most = 4_600 * wide, farthest = 25_000 * wide
         var scale = least
         if let third = needs.prefix(3).last { scale = min(most, max(least, third * 1.08)) }
-        if let first = needs.first, first > most { scale = min(farthest, first * 1.08) }
+        // A little further still shows, nearer the edge: not worth losing the neighbourhood for.
+        if let first = needs.first, first > most * 1.15 { scale = min(farthest, first * 1.08) }
         return MKMapRect(x: at.x - Double(clear.midX) * scale, y: at.y - Double(clear.midY) * scale, width: Double(size.width) * scale, height: Double(size.height) * scale)
     }
 

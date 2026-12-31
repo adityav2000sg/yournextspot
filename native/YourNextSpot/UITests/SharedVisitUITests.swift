@@ -297,7 +297,9 @@ final class SharedVisitUITests: XCTestCase {
     func testTypedAndTaggedIsNamedOnce() {
         log(ana, Self.cafe, with: ["Ben", ben.name], tag: [ben])
         open(as: ana, "-visits")
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
+        toVisit("Tanjong Beans", moment: nil)
+        // Its name on the visit leads to the place's page.
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady()
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
         // Said twice on the page: under the verdict ("Last went ..., with Ben.") and on the visit's card ("..., With Ben").
         for q in [app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Last went '")), app.buttons.matching(NSPredicate(format: "label CONTAINS ', With '"))] {
@@ -582,7 +584,8 @@ final class SharedVisitUITests: XCTestCase {
         for (p, now, old) in [(ana!, "S$38", "S$50"), (ben!, "S$62", "S$38")] {
             open(as: p, "-visits")
             if p.id == ben.id { closeInvite() }   // he's asked about the bar, on top of everything
-            app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady(20)
+            toVisit("Tanjong Beans", moment: nil)
+            app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady()
             XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
             find(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "You spent " + now + ".")).firstMatch)
             XCTAssertFalse(says(old).firstMatch.exists, "The old amount is still there")
@@ -1041,7 +1044,6 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons["Save changes"].tapWhenReady()
         XCTAssertTrue(app.buttons["Save changes"].waitForNonExistence(timeout: 15))
         sleep(2)
-        toCard()   // saving goes back to the place's page
         app.buttons["Edit"].firstMatch.tapWhenReady()
         find(app.textFields["share.You"])
         XCTAssertEqual(outings(ana).count, 0, "Shared before the link, so this didn't check a split that's only on the phone")
@@ -1052,7 +1054,6 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Save changes"].waitForNonExistence(timeout: 15))
         sleep(3)
         XCTAssertEqual(savedShares(ana).sorted(), [30, 50])
-        toCard()
         app.buttons["Edit"].firstMatch.tapWhenReady()
         find(app.textFields["share.You"])
         XCTAssertEqual(share("You"), "50.00"); XCTAssertEqual(share("Yan"), "30.00")
@@ -1523,23 +1524,9 @@ final class SharedVisitUITests: XCTestCase {
         toVisit(name, moment: moment)
     }
 
-    /// From every visit to this one's page.
+    /// From every visit straight to this one's own page (31 December 2026: it used to open the place first).
     private func toVisit(_ name: String, moment: String?) {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.tapWhenReady(20)
-        // The place's page, then the visit's card on it. Its day is "29 Dec" or "Dec 29", as the phone's region writes it.
-        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
-        toCard(moment: moment)
-    }
-
-    /// From the place's page to the visit, by its card.
-    private func toCard(moment: String? = "Dinner") {
-        let card = app.buttons.matching(NSPredicate(format: moment == nil ? "label MATCHES '.* ([0-9]+ [A-Z][a-z]+|[A-Z][a-z]+ [0-9]+), .*'" : "label ENDSWITH %@ OR label CONTAINS %@", ", " + (moment ?? ""), ", " + (moment ?? "") + ", ")).firstMatch
-        // Made-up people and places, so what is there instead can be printed.
-        if !card.waitForExistence(timeout: 8) {
-            app.swipeUp(); app.swipeUp()
-            if !card.exists { XCTFail("No visit on the page. Buttons: " + app.buttons.allElementsBoundByIndex.prefix(40).map(\.label).joined(separator: " | ")) }
-        }
-        find(card).tapWhenReady()
         XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 10), "The visit didn't open")
         sleep(2)
     }

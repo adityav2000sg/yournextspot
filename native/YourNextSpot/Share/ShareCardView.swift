@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The card over the other app: the place, "I want to go", "I've been", and your friends. One tap and it's done.
+/// The card over the other app: the place, "Add to Hit list", "I've been", and your friends. One tap and it's done.
 struct HandOverSheet: View {
     @ObservedObject var model: HandOver
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -105,7 +105,7 @@ struct HandOverSheet: View {
             }
             layout {
                 Button { taps += 1; Task { await model.want(p) } } label: {
-                    Text(wanted ? String(localized: "On your Hit list") : String(localized: "I want to go")).font(.headline).foregroundStyle(wanted ? SE.ink2 : .white).multilineTextAlignment(.center)
+                    Text(wanted ? String(localized: "On your Hit list") : String(localized: "Add to Hit list")).font(.headline).foregroundStyle(wanted ? SE.ink2 : .white).multilineTextAlignment(.center)
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .background { if wanted { Capsule().fill(SE.wash) } else { Capsule().fill(SE.fill) } }

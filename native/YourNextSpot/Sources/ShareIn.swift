@@ -377,7 +377,7 @@ struct ShareInSheet: View {
                 }
             }
             layout {
-                EmberButton(title: saved ? String(localized: "On your Hit list") : String(localized: "I want to go"), icon: saved ? "checkmark" : nil) { add(p) }
+                EmberButton(title: saved ? String(localized: "On your Hit list") : String(localized: "Add to Hit list"), icon: saved ? "checkmark" : nil) { add(p) }
                     .disabled(saved)
                 Button("I've been") { model.log(p); dismiss() }.buttonStyle(.quiet)
             }

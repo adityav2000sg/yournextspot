@@ -187,7 +187,7 @@ final class WelcomeUITests: XCTestCase {
     func testMyNameAndCodeAreEasyToFind() {
         let last = letters(), name = "Maya " + last, mine = "maya" + last.lowercased()
         toTheEnd(name); keepAndGoOn(); home()
-        app.buttons["Profile"].firstMatch.tap()
+        app.buttons["Settings"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["@" + mine].waitForExistence(timeout: 8), "No username on the profile")
         XCTAssertTrue(app.buttons["Copy your username"].isHittable); XCTAssertTrue(app.buttons["Copy your friend code"].isHittable)
         app.buttons["Copy your username"].tap()
@@ -262,7 +262,7 @@ final class WelcomeUITests: XCTestCase {
         // An account whose username was never chosen is asked for it once, visits or not.
         if keep.waitForExistence(timeout: 8) { keepAndGoOn() }
         home()
-        app.buttons["Profile"].firstMatch.tap()
+        app.buttons["Settings"].firstMatch.tap()
         reach(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Account'")).firstMatch).tap()
         ready(app.buttons["Sign out"].firstMatch); sleep(1); shot("27 signing out")
         // The confirmation floats over the row that opened it, and only the one on top can be tapped.
@@ -270,7 +270,7 @@ final class WelcomeUITests: XCTestCase {
         app.buttons.matching(identifier: "Sign out").allElementsBoundByIndex.first { $0.isHittable }!.tap()
         sleep(3); shot("28 signed out")
         home()
-        app.buttons["Profile"].firstMatch.tap(); sleep(1); shot("29 back in, where")
+        app.buttons["Settings"].firstMatch.tap(); sleep(1); shot("29 back in, where")
         ready(app.buttons["Continue with Google"])
         until("signed in again") { !self.app.buttons["Continue with Google"].exists }
         app.buttons["Close"].firstMatch.tap(); sleep(3); shot("30 back in")
@@ -362,7 +362,7 @@ final class WelcomeUITests: XCTestCase {
     /// Home, past the one offer after setup.
     private func home() {
         // Nobody here has a place yet unless the test logged one, so Home's own top is what to look for.
-        let top = app.buttons["Profile"].firstMatch
+        let top = app.buttons["Settings"].firstMatch
         for _ in 0..<20 where !(top.exists && top.isHittable) {
             for x in [app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
             sleep(1)

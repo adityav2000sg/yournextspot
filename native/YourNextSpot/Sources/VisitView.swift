@@ -322,6 +322,16 @@ struct VisitDetailView: View {
     /// Past the photo: the buttons get a solid bar under them, so chips don't scroll through them half-cut.
     @State private var scrolled = false
     @ObservedObject private var outings = OutingStore.shared
+    @EnvironmentObject private var store: Store
+    @State private var heroPhoto = false
+    /// The picture is the map of its street, in the page's own light or dark.
+    private var onStreet: Bool { media.isEmpty && !heroPhoto && visit.place.hasStreet }
+    /// The time you went before this one.
+    private var before: Visit? {
+        let all = store.visits(at: visit.place)
+        guard let i = all.firstIndex(where: { $0.id == visit.id }), i + 1 < all.count else { return nil }
+        return all[i + 1]
+    }
 
     private var media: [MediaItem] { MediaItem.of(visit) }
     private var occasions: [String] { visit.vibes.filter(VibeWords.isOccasion) }
@@ -347,19 +357,29 @@ struct VisitDetailView: View {
                             .padding(.top, 20)
                     }
                     TidyStack(spacing: 32) {
-                        if !visit.orderItems.isEmpty { VisitDishes(items: visit.orderItems, title: String(localized: "What you had")) }
+                        if !visit.orderItems.isEmpty { VisitDishes(items: visit.orderItems, title: String(localized: "What you had"), yours: true) }
                         facts
                         // A shared visit: who else came, how they rated it, their photos and the split.
                         if visit.outingId != nil { TogetherSection(visit: visit) } else {
                             // A friend who looks like they were there: one tap links it for both of you. Never on a
                             // visit that's just yours.
                             if !visit.isJustMe {
+                                WentWith(visit: visit)
                                 PastVisitLine(visitID: visit.id)
                                 GuestLinksSection(visit: visit)
                             }
                         }
                         // Friends' chilis and comments on it, once there are any.
                         OwnVisitConversation(clientKey: visit.id)
+                        if let b = before {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("The time before").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                                NavigationLink(value: Route.visit(b.id)) {
+                                    LinkRow(title: b.dayAndMeal, line: b.rating.word) { VisitPhoto(visit: b).frame(width: 56, height: 56).accessibilityHidden(true) }
+                                }
+                                .buttonStyle(.row)
+                            }
+                        }
                         HStack(spacing: 12) {
                             Button("Share") { onShare() }.buttonStyle(QuietButtonStyle(height: 52))
                             // Asked right here, on the button you pressed, before the visit closes.
@@ -382,11 +402,12 @@ struct VisitDetailView: View {
             withAnimation(Weight.fade) { scrolled = s }
         }
         .solidTopEdge()
+        .lightClock(!scrolled && !onStreet, shade: !media.isEmpty || heroPhoto)
         .background(Theme.ground)
         .task { if visit.outingId == nil { await PastVisits.shared.load() } }
         .overlay(alignment: .top) {
             HStack {
-                IconCircle(icon: "xmark", label: String(localized: "Close"), size: 40, overImagery: !scrolled) { dismiss() }
+                IconCircle(icon: "chevron.left", label: String(localized: "Back"), size: 44, overImagery: !scrolled) { dismiss() }
                 Spacer()
                 Button { onEdit() } label: {
                     // In the largest text the name between the buttons needs the room the word takes.
@@ -403,7 +424,7 @@ struct VisitDetailView: View {
                         .transition(.opacity)
                 }
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 12)
+            .padding(.horizontal, Theme.margin).padding(.top, 4).padding(.bottom, 8)
             .background {
                 if scrolled {
                     VStack(spacing: 0) { Theme.ground; Hairline() }
@@ -421,12 +442,16 @@ struct VisitDetailView: View {
     private struct Opening: Identifiable { let index: Int; var id: Int { index } }
 
     /// Room for the name and the line under it at the largest text, clear of the buttons.
-    private var heroHeight: CGFloat { typeSize.isAccessibilitySize ? 460 : 300 }
+    private var heroHeight: CGFloat { typeSize.isAccessibilitySize ? 500 : 340 }
 
     @ViewBuilder private var top: some View {
         if media.isEmpty {
-            SpotHero(place: visit.place, size: CGSize(width: 900, height: 600), detail: visit.place.kindLine, topInset: typeSize.isAccessibilitySize ? 80 : 48, credited: true)
-                .frame(height: heroHeight).frame(maxWidth: .infinity).clipped()
+            ZoomLink(value: Route.place(visit.place)) {
+                SpotHero(place: visit.place, size: CGSize(width: 900, height: 680), detail: visit.place.kindLine, topInset: typeSize.isAccessibilitySize ? 130 : 100, credited: true, hasPhoto: $heroPhoto)
+                    .frame(height: heroHeight).frame(maxWidth: .infinity).clipped()
+            }
+            .buttonStyle(HeavyPressStyle(shrink: false))
+            .accessibilityHint("Opens \(visit.place.name)")
         } else {
             MediaCarousel(items: media, height: 420) { opening = $0 }
         }
@@ -435,9 +460,22 @@ struct VisitDetailView: View {
     private var heading: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !media.isEmpty {
-                Text(visit.place.name).typo(.title).foregroundStyle(Ember.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(visit.place.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2)
+                NavigationLink(value: Route.place(visit.place)) {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(visit.place.name).typo(.title).foregroundStyle(Ember.ink)
+                            Text(visit.place.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2)
+                        }
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        EmberChevron()
+                    }
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                    .accessibilityElement(children: .combine)
+                }
+                .buttonStyle(.row)
+                .accessibilityHint("Opens \(visit.place.name)")
             }
             // Side by side when both fit, else the day goes underneath: squeezed, the verdict broke in the middle of a word.
             ViewThatFits(in: .horizontal) {
@@ -485,11 +523,12 @@ struct VisitDetailView: View {
 
     @ViewBuilder private var facts: some View {
         // Said once: the bill and who came have their own parts further down.
-        let billed = outing?.bill != nil, together = outing.map { !$0.people.isEmpty || !$0.guestNames.isEmpty } ?? false
-        let company = Store.shared.companyNames(visit)
+        let billed = outing?.bill != nil
+        // Who came is under Together on a shared visit, and has its own rows on any other, unless the shared part isn't here yet.
+        let company = visit.outingId != nil && outing == nil ? store.companyNames(visit) : []
         let rows: [(String, String, String)] = [
             billed ? nil : cost.map { ("creditcard.fill", String(localized: "Paid"), $0) },
-            together || company.isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), Outing.list(company)),
+            company.isEmpty ? nil : ("person.2.fill", String(localized: "Went with"), Outing.list(company)),
         ].compactMap { $0 } + others.map { ("text.quote", $0.0, $0.1) }
         if !rows.isEmpty {
             VStack(spacing: 0) {
@@ -513,21 +552,52 @@ struct VisitDetailView: View {
 struct VisitDishes: View {
     let items: [OrderItem]
     var title: String
+    /// Your own visit. On a friend's, a dish opens only when you've had it too.
+    var yours = false
+    @EnvironmentObject private var store: Store
+    @State private var had: [String: BestDish] = [:]
+
+    /// "Tawa Sea Bream, Okra Fries" typed as one line is two dishes, each on its own row.
+    private var dishes: [OrderItem] {
+        items.flatMap { d in
+            let parts = BestDish.split(d.name)
+            return parts.count < 2 ? [d] : parts.map { p in var one = d; one.id = UUID(); one.name = p; return one }
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let dishes = self.dishes
+        VStack(alignment: .leading, spacing: 4) {
             Text(title).typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
-                ForEach(Array(items.enumerated()), id: \.offset) { i, d in
-                    HStack(spacing: 12) {
-                        Text(d.name).font(.system(.body)).foregroundStyle(Ember.ink)
-                        Spacer(minLength: 12)
-                        if d.qty > 1 { Text("×\(d.qty)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2) }
+                ForEach(Array(dishes.enumerated()), id: \.offset) { i, d in
+                    if i > 0 { Hairline() }
+                    if let mine = had[BestDish.key(d.name)] {
+                        NavigationLink(value: Route.dish(mine.id)) { row(d, mine) }.buttonStyle(.row)
+                    } else {
+                        row(d, nil)
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    if i < items.count - 1 { Hairline().padding(.leading, 16) }
                 }
             }
-            .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }
+        .task(id: store.visits.count) { had = Dictionary(BestDish.make(store.visits, store: store).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
+    }
+
+    private func row(_ d: OrderItem, _ mine: BestDish?) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(d.name).font(.system(.body)).foregroundStyle(Ember.ink)
+                if let mine, mine.times > 1 || !yours {
+                    Text(yours ? mine.reason : String(localized: "You've had this too")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if d.qty > 1 { Text("×\(d.qty)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2) }
+            if mine != nil { EmberChevron() }
+        }
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }

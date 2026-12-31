@@ -33,7 +33,7 @@ final class WalkUITests: XCTestCase {
             XCTAssertFalse(app.buttons["Continue with Google"].exists, "\(band): a way to sign up")
             app.buttons["Later"].firstMatch.tapWhenReady()
             home()
-            app.buttons["Profile"].firstMatch.tapWhenReady()
+            app.buttons["Settings"].firstMatch.tapWhenReady()
             XCTAssertTrue(app.staticTexts.matching(Self.too).firstMatch.waitForExistence(timeout: 12), "\(band): Profile doesn't say why")
             XCTAssertFalse(app.buttons["Continue with Google"].exists, "\(band): Profile signs them up")
             // Asked for as too young, a made-up person who has an account gets in: so nobody was made above.
@@ -297,7 +297,7 @@ final class WalkUITests: XCTestCase {
     }
     /// Past the one offer after setup.
     private func home() {
-        let home = app.buttons["Profile"].firstMatch
+        let home = app.buttons["Settings"].firstMatch
         for _ in 0..<20 where !(home.exists && home.isHittable) {
             for x in [app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
             sleep(1)
@@ -325,11 +325,9 @@ final class WalkUITests: XCTestCase {
         XCTAssertTrue(app.buttons["open.followers"].firstMatch.waitForExistence(timeout: 12) || says("followers").exists, "No page for \(p.first)")
     }
     private func back() { app.navigationBars.buttons.firstMatch.tapWhenReady(); sleep(1) }
-    /// From every visit to this one's page: the place's page, then the visit's card on it.
+    /// From every visit straight to this one's own page.
     private func openVisit(_ name: String) {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.tapWhenReady(20)
-        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 10))
-        find(app.buttons.matching(NSPredicate(format: "label ENDSWITH ', Dinner' OR label CONTAINS ', Dinner, '")).firstMatch).tapWhenReady()
         XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 10), "The visit didn't open"); sleep(2)
     }
     private func button(_ title: String, _ p: Someone) -> XCUIElement { app.buttons[title + ", " + p.name].firstMatch }

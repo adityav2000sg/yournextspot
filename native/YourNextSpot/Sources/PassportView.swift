@@ -25,8 +25,6 @@ struct PassportView: View {
     @State private var data: (key: String, d: PassportData)?
     /// Best dishes, worked out with the rest (reading every order on every scroll frame added up with thousands of visits).
     @State private var dishes: (key: String, list: [BestDish])?
-    /// November and December: countries' bests are level and waiting for a winner.
-    @State private var finalOpen = false
     private var dataKey: String {
         "\(filter?.rawValue ?? "all")|\(store.visits.count)|\(store.visits.reduce(0) { $0 &+ $1.rating.rawValue &* 31 &+ $1.answers.count })|\(store.visits.first?.id ?? "")"
     }
@@ -34,9 +32,6 @@ struct PassportView: View {
         // Just me visits are never in Hot Takes, so they can't open it either ("you went out 0 times").
         store.openVisits.filter { $0.isIn(year: WrappedData.wrappedYear) }.count >= 5
     }
-
-    /// Another year to hold this one against, or enough of this one to be worth reading.
-    private var yearsToCompare: Bool { store.visits.count >= 10 || store.visits.contains { $0.year < Facts.thisYear } }
 
     private var accent: Color { filter?.color ?? Theme.primary }
     private var since: String {
@@ -76,12 +71,10 @@ struct PassportView: View {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }.padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
                         EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 24 : 32)
-                        if WrappedData.season && recapReady {
-                            HotTakesBand(year: WrappedData.wrappedYear, ready: true) { showWrapped = true }.zoomTile("hottakes", corner: 0).gapAbove(Self.section)
-                        } else if WrappedData.teaser, store.visits.count >= 3 {
-                            HotTakesBand(year: Facts.thisYear, ready: false) {}.gapAbove(Self.section)
-                        }
-                        if filter == nil, finalOpen { YearFinalRow().padding(.horizontal, Theme.margin).gapAbove(24) }
+                        #if !APPCLIP
+                        // Hot Takes, the top five, the video, last year and before Chili: one row for all of it.
+                        if filter == nil { YourYearsRow().padding(.horizontal, Theme.margin).gapAbove(24) }
+                        #endif
                         Group {
                             // Three spots don't make anyone a kind of person yet.
                             if d.spots >= 5 { EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
@@ -94,7 +87,7 @@ struct PassportView: View {
                             if d.areas > 0 { EmberAreas(filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if d.bests.count > 1 { EmberBests(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             // "Just you" says nothing until there's something to compare it with.
-                            if d.crewFriend != nil || !d.crewTied.isEmpty || d.visits >= 5 { EmberCrew(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            if d.crewFriend != nil || !d.crewTied.isEmpty || d.visits >= 5 { EmberCrew(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if d.spots < 5 || (d.days.max() ?? 0) < 3 { ComingPages(d: d, filter: filter, accent: accent).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                         }
                         .id(filter?.rawValue ?? "all")
@@ -107,21 +100,6 @@ struct PassportView: View {
                             #endif
                             TasteTwinCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
                             MoneyEntryCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
-                            // Two ways to look back, one under the other: a line between them and none round them.
-                            VStack(spacing: 0) {
-                                if YearVideo.available(store: store), store.visits.count >= 5 {
-                                    YearVideoRow()
-                                    #if !APPCLIP
-                                    if yearsToCompare { Hairline() }
-                                    #endif
-                                }
-                                #if !APPCLIP
-                                if yearsToCompare { YearHabitsRow() }
-                                if HotTakesShelf.available(store) { Hairline(); HotTakesRow() }
-                                Hairline(); YourPastRow()
-                                #endif
-                            }
-                            .padding(.horizontal, Theme.margin).gapAbove(Self.section)
                         }
                     }
                 }
@@ -149,7 +127,6 @@ struct PassportView: View {
             .background(Theme.ground)
             .task(id: dataKey) {
                 data = (dataKey, PassportData.make(filter, store: store))
-                finalOpen = !YearFinal.kinds(store: store).isEmpty
                 dishes = (dataKey, BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store))
             }
             .task(id: store.spotCount) { await types.load() }
@@ -157,7 +134,7 @@ struct PassportView: View {
             // -demo -tab passport -habits: Year on year (add -pro for all of it).
             // Asked for here: a task on the card itself never ran, because the card is nothing until there's a twin.
             .task(id: session.user?.id) { if session.user != nil { await TasteTwins.shared.load() } }
-            .task { if Launch.once("-passportShare") { choosing = true }; if Launch.once("-habits") { path.append(Route.yearHabits) }; if Launch.once("-hotTakesShelf") { path.append(Route.hotTakes) }; if Launch.once("-yourPast") { path.append(Route.yourPast) } }
+            .task { if Launch.once("-passportShare") { choosing = true }; if Launch.has("-finalOpen") || Launch.once("-yourYears") { path.append(Route.yourYears) }; if Launch.once("-habits") { path.append(Route.yearHabits) }; if Launch.once("-hotTakesShelf") { path.append(Route.hotTakes) }; if Launch.once("-yourPast") { path.append(Route.yourPast) } }
             #endif
             .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)|\(finishKey)|\(pro.active)") { renderShare() }
             .onChange(of: router.openRecap, initial: true) { _, open in
@@ -281,7 +258,7 @@ struct PassportData {
     var cities: [(id: String, spots: Int, index: Int)]
     /// Cities, without the spots saved with no city ("Elsewhere" has a row, but it isn't one).
     var cityCount: Int
-    var bests: [(String, String, String)]
+    var bests: [Best]
     var crewTitle: String
     var crewName: String
     var crewFriend: Friend?      // nil = you, solo
@@ -289,6 +266,11 @@ struct PassportData {
     var crewFoot: String
     /// Everyone sharing the top spot, when it's a tie (shown as a stack of faces).
     var crewTied: [Friend] = []
+    /// A personal best: what it is, its answer, and the line under it. One about a place opens the place.
+    struct Best {
+        let title: String, answer: String, detail: String, place: Place?
+        init(_ title: String, _ answer: String, _ detail: String, _ place: Place? = nil) { self.title = title; self.answer = answer; self.detail = detail; self.place = place }
+    }
 
     /// The rating you give most; a tie goes to the higher one.
     var topRating: Rating { Facts.usual(critic) }
@@ -354,18 +336,18 @@ struct PassportData {
         let cities = been.indices.sorted { a, b in been[a].spots != been[b].spots ? been[a].spots > been[b].spots : a < b }.map { been[$0] }
 
         // Personal bests
-        var bests: [(String, String, String)] = []
+        var bests: [Best] = []
         if let m = Facts.busiestMonth(vs), m.visits > 1 {
-            bests.append((String(localized: "Busiest month"), m.month.date.formatted(.dateTime.month(.wide).year()), e == .coffee ? String(localized: "\(m.visits) café visits")
+            bests.append(Best(String(localized: "Busiest month"), m.month.date.formatted(.dateTime.month(.wide).year()), e == .coffee ? String(localized: "\(m.visits) café visits")
                           : e == .bar ? String(localized: "\(m.visits) bar visits") : String(localized: "\(m.visits) visits")))
         }
-        if let r = Facts.regular(vs) { bests.append((String(localized: "Your regular"), r.place.name, String(localized: "\(r.visits) visits"))) }
+        if let r = Facts.regular(vs) { bests.append(Best(String(localized: "Your regular"), r.place.name, String(localized: "\(r.visits) visits"), r.place)) }
         if let o = Facts.obsession(vs, after: store.rankedOverall) {
-            bests.append((String(localized: "Most obsessed with"), o.place.name, o.running > 1 ? String(localized: "Obsessed \(o.running) times running")
-                          : o.visits == 1 ? String(localized: "Straight to Obsessed") : String(localized: "\(o.visits) visits")))
+            bests.append(Best(String(localized: "Most obsessed with"), o.place.name, o.running > 1 ? String(localized: "Obsessed \(o.running) times running")
+                          : o.visits == 1 ? String(localized: "Straight to Obsessed") : String(localized: "\(o.visits) visits"), o.place))
         }
         if let m = Facts.newestMonth(vs), m.spots > 1 {
-            bests.append((String(localized: "Most new spots"), m.month.date.formatted(.dateTime.month(.wide).year()), String(localized: "\(m.spots) places you'd never been")))
+            bests.append(Best(String(localized: "Most new spots"), m.month.date.formatted(.dateTime.month(.wide).year()), String(localized: "\(m.spots) places you'd never been")))
         }
 
         // Crew

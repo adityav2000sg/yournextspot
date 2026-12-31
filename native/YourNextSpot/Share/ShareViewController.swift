@@ -6,7 +6,7 @@ import Intents
 import MapKit
 
 /// Share a TikTok, an Instagram post, any link or a screenshot to Chili, and settle it here, without leaving the other
-/// app: "I want to go", "I've been", or send it to a friend. A place sent to a friend goes from here. The rest is written
+/// app: "Add to Hit list", "I've been", or send it to a friend. A place sent to a friend goes from here. The rest is written
 /// down for the app, which does it the next time it opens (ShareIn). Apple gives a share card no way to open its app.
 /// Chili not opened since this version came, or nobody signed in: it only hands the thing over, and the app asks.
 final class ShareViewController: UIViewController {

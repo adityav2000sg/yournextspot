@@ -643,6 +643,13 @@ struct ChatView: View {
                 ChatStrip(title: m.mine ? String(localized: "Answering yourself") : String(localized: "Answering \(name(m.by))"), words: quoted(m.id)?.words ?? "") { withAnimation(Weight.fade) { answering = nil } }
                     .transition(.opacity)
             }
+            if editing == nil, answering == nil, let p = chats.ready[friend.id] {
+                ReadyPlace(place: p, first: first) {
+                    chats.ready[friend.id] = nil
+                    chats.send(p, link: nil, to: person)
+                } close: { withAnimation(Weight.fade) { chats.ready[friend.id] = nil } }
+                .transition(.opacity)
+            }
             HStack(alignment: .bottom, spacing: 12) {
                 if isCrew {
                     Menu {

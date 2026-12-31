@@ -229,7 +229,7 @@ final class StreetUITests: XCTestCase {
         let app = open("35.6595,139.7005,0.35"), map = big(app)
         sleep(3)
         for i in 0..<4 { pan(map, up: i % 2 == 0); usleep(400_000) }
-        let find = app.buttons["Find a spot"].firstMatch
+        let find = app.buttons["Search for a spot"].firstMatch
         find.tap()
         let field = app.textFields[searchField]
         XCTAssertTrue(field.waitForExistence(timeout: 8), "Search never opened")
@@ -243,7 +243,7 @@ final class StreetUITests: XCTestCase {
         app.navigationBars.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 6)); sleep(1)
         app.buttons["Back"].firstMatch.tap()
-        let recommend = app.buttons["Recommend"].firstMatch
+        let recommend = app.buttons["Find a spot"].firstMatch
         XCTAssertTrue(recommend.waitForExistence(timeout: 8), "Home never came back"); sleep(1)
         recommend.tap()
         let r = Date()
@@ -253,7 +253,7 @@ final class StreetUITests: XCTestCase {
 
     /// Search's own "Near me", with somewhere to eat a walk away in 8 seconds.
     private func nearMe(_ app: XCUIApplication, opened: Bool = false) {
-        if !opened { app.buttons["Find a spot"].firstMatch.tap() }
+        if !opened { app.buttons["Search for a spot"].firstMatch.tap() }
         let near = app.buttons["Near me"].firstMatch
         XCTAssertTrue(near.waitForExistence(timeout: 8), "Search never opened")
         near.tap()

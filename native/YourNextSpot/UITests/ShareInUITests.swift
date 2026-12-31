@@ -22,7 +22,7 @@ final class ShareInUITests: XCTestCase {
     /// Sure of the place: it says so and offers the three things, with nothing cut off.
     func testSureOfThePlace() {
         launch(["-shareIn", "one"])
-        let want = app.buttons["I want to go"], been = app.buttons["I've been"]
+        let want = app.buttons["Add to Hit list"], been = app.buttons["I've been"]
         XCTAssertTrue(want.waitForExistence(timeout: 20)); sleep(1); shot("sharein-sure")
         XCTAssertTrue(want.isHittable && been.isHittable, "Not both on screen")
         XCTAssertTrue(app.buttons["Another place"].exists)
@@ -52,7 +52,7 @@ final class ShareInUITests: XCTestCase {
         launch(["-shareIn", "demo"])
         XCTAssertTrue(text("Which one is it?").waitForExistence(timeout: 20)); sleep(1); shot("sharein-which")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Atlas'")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["I want to go"].waitForExistence(timeout: 5)); sleep(1); shot("sharein-picked")
+        XCTAssertTrue(app.buttons["Add to Hit list"].waitForExistence(timeout: 5)); sleep(1); shot("sharein-picked")
         app.buttons["Another place"].tap()
         XCTAssertTrue(app.textFields["sharein.name"].waitForExistence(timeout: 5)); shot("sharein-another")
     }

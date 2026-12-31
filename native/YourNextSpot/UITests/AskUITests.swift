@@ -31,7 +31,7 @@ final class AskUITests: XCTestCase {
         app.typeText(" I had\n"); XCTAssertTrue(id("ask.looking").waitForExistence(timeout: 6)); shot("a3 looking")
         found(); sleep(2); shot("a4 found")
         XCTAssertTrue(has("Cicheti")); XCTAssertTrue(has("My note about Cicheti.")); XCTAssertFalse(has("results"))
-        id("ask.action").tap(); XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 12) || has("My note about Cicheti.")); sleep(1); shot("a5 the visit")
+        id("ask.action").tap(); XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 12) || has("My note about Cicheti.")); sleep(1); shot("a5 the visit")
     }
     func testAPhotoComesUp() { diary(); open(["-askPhoto"]); ask("That tiramisu I had"); found(); sleep(3); shot("a6 with a photo") }
     func testTwoFitThenOneIsChosen() {

@@ -75,6 +75,8 @@ struct MenuDishRow: View {
     let name: String
     var note = ""
     var price = ""
+    /// It opens every place you've had it.
+    var opens = false
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
@@ -84,6 +86,7 @@ struct MenuDishRow: View {
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             if !price.isEmpty { Text(price).font(.system(.body)).monospacedDigit().foregroundStyle(Ember.ink).fixedSize() }
+            if opens { EmberChevron() }
         }
         .padding(.vertical, 12)
         .accessibilityElement(children: .combine)
@@ -205,7 +208,9 @@ struct MenuSheet: View {
             .groundBar()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+            .appDestinations()
         }
+        .plainPushes()
         .sheet(item: $web) { SafariView(url: $0.url).ignoresSafeArea() }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
@@ -229,7 +234,7 @@ struct MenuSheet: View {
     }
 
     @ViewBuilder private func list(_ m: PlaceMenu) -> some View {
-        let index = MenuIndex.of(m), notes = self.notes(index), q = MenuReading.key(query)
+        let index = MenuIndex.of(m), notes = self.notes(index), yours = self.yours(index), q = MenuReading.key(query)
         let code = m.code(in: place.country), titles = m.groups.map(\.title).filter { !$0.isEmpty }
         if m.dishes.count > 12 { MenuSearchField(text: $query, prompt: String(localized: "Find a dish")) }
         if titles.count > 1, query.isEmpty {
@@ -259,11 +264,23 @@ struct MenuSheet: View {
                 }
                 ForEach(MenuRow.of(g, at: i)) { r in
                     let j = r.n, d = r.dish
-                    MenuDishRow(name: d.name, note: notes[d.name] ?? "", price: d.shown(code))
+                    if let mine = yours[d.name] {
+                        NavigationLink(value: Route.dish(BestDish.key(mine))) { MenuDishRow(name: d.name, note: notes[d.name] ?? "", price: d.shown(code), opens: true) }
+                            .buttonStyle(.row)
+                    } else {
+                        MenuDishRow(name: d.name, note: notes[d.name] ?? "", price: d.shown(code))
+                    }
                     if j < g.dishes.count - 1 { Hairline() }
                 }
             }
         }
+    }
+
+    /// The dishes on it you've had, by the menu's name for them.
+    private func yours(_ index: MenuIndex) -> [String: String] {
+        var out: [String: String] = [:]
+        for h in had.reversed() { if let d = index.find(h.name) { out[d.name] = h.name } }
+        return out
     }
 
     /// What to say under a dish, by its name: yours first, then theirs.

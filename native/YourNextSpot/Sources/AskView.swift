@@ -417,8 +417,8 @@ struct AskView: View {
                 if i > 0 { Hairline() }
                 if let p = o.place {
                     Button {
-                        if let v = o.visitId { AppRouter.shared.ownVisitToOpen = v }
-                        path.append(Route.place(p)); if isLast { openedPlace() }
+                        let mine = o.visitId.flatMap { id in store.visits.contains { $0.id == id } ? id : nil }
+                        path.append(mine.map(Route.visit) ?? Route.place(p)); if isLast { openedPlace() }
                     } label: { row(o.title, [o.line], opens: true) }
                         .buttonStyle(RowStyle()).accessibilityIdentifier(isLast ? "ask.row.\(i)" : "")
                 } else { row(o.title, [o.line], opens: false).accessibilityElement(children: .combine) }
@@ -654,9 +654,8 @@ struct AskView: View {
     private func act(_ what: AskReply.Do, _ r: AskReply) {
         switch what {
         case .openVisit(let id):
-            guard let v = store.visits.first(where: { $0.id == id }) else { return }
-            AppRouter.shared.ownVisitToOpen = id
-            path.append(Route.place(v.place))
+            guard store.visits.contains(where: { $0.id == id }) else { return }
+            path.append(Route.visit(id))
             openedPlace()
         case .addPlace: adding = true
         case .signIn: signing = true

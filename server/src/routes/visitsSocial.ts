@@ -167,7 +167,8 @@ visitsSocialRouter.post("/visits/:visitId/comments", requireAuth, async (req, re
   const blocked = await blockedIds(userId);
   const quote = body.data.text.length > 90 ? `${body.data.text.slice(0, 87)}...` : body.data.text;
   for (const t of to) {
-    if (blocked.has(t) || !pushOnce.take(`comment:${v.id}:${t}`)) continue;
+    // Somebody who commented and can't see the visit any more (unfriended, removed, gone private, Just me) hears nothing.
+    if (blocked.has(t) || !(await visibleVisit(t, v.id)) || !pushOnce.take(`comment:${v.id}:${t}`)) continue;
     const near = await closeness(t, v.userId);
     void pushToUser(t, (l) => pushText.comment(firstOf(c.user.displayName, l), v.customName?.trim() || yourSpot[l], t !== v.userId, quote, l), { thread: "visit-social", kind: "comment", collapseId: `comment-${near === "self" || near === "friend" ? v.id : mask(v.id)}`.slice(0, 64),
       data: { visitId: near === "self" || near === "friend" ? v.id : mask(v.id), ownerId: v.userId }, from: userId });

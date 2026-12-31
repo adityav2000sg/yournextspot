@@ -26,6 +26,7 @@ import com.adityavaidya.chili.core.*
 import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.art.*
 import com.adityavaidya.chili.kit.nav.*
+import com.adityavaidya.chili.app.passport.Cred
 import com.adityavaidya.chili.app.passport.PassportParts
 import com.adityavaidya.chili.app.year.ShareCardContent
 import com.adityavaidya.chili.app.year.ShareComposer
@@ -127,7 +128,7 @@ fun CriticsView(visit: Visit? = null) {
         if (visit != null && a != null) item { Column(Modifier.padding(top = 24.dp)) {
             Row(Modifier.fillMaxWidth().plate(corner(Corner.card)).padding(20.dp), Arrangement.spacedBy(16.dp)) { listOf(L("You") to visit.rating.word, L("The guides") to Critics.guides(a.lists.size)).forEach { (who, said) -> Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) { Text(who, style = Typo.subheadline, color = Ember.ink2); Text(said, style = TypoStep.Group.style, color = Ember.ink) } } }
             val open = PassportParts.openGuideBook
-            Column(Modifier.padding(top = if (a.lists.isEmpty()) 0.dp else 8.dp)) { a.lists.forEachIndexed { i, b -> Lined(below = i < a.lists.lastIndex) { Box(if (open != null) Modifier.rowPress { open(GuideRef(b.id, b.title, 1)) } else Modifier.fillMaxWidth()) { PlainRowLabel(b.title) } } } }
+            Column(Modifier.padding(top = if (a.lists.isEmpty()) 0.dp else 8.dp)) { a.lists.forEachIndexed { i, b -> Lined(below = i < a.lists.lastIndex) { Box(if (open != null) Modifier.rowPress { open(Cred.ListRef(b.id, b.title, 1)) } else Modifier.fillMaxWidth()) { PlainRowLabel(b.title) } } } }
         } }
         item { Box(Modifier.padding(top = 32.dp)) { SoFar(score, visit, loaded) } }
         if (visit == null && score.been > 0) {

@@ -1,13 +1,16 @@
 {
-"Continue with email": "Kontynuuj z e-mailem",
-"Your email": "Twój e-mail",
-"Send me a code": "Wyślij mi kod",
-"We sent a 6-digit code to %@. It lasts 10 minutes.": "Wysłaliśmy 6-cyfrowy kod na %s. Jest ważny 10 minut.",
-"6-digit code": "6-cyfrowy kod",
-"Use a different email": "Użyj innego e-maila",
-"Leave a review on Google Play": "Zostaw opinię w Google Play",
-"Google Play isn't answering, so there's no price to show.": "Google Play nie odpowiada, więc nie możemy pokazać ceny.",
-"Since %@, on this phone.": "Od %s, na tym telefonie.",
-"Every %@ gets this one. It changes when your type does.": "Tę kartę dostaje każdy typ: %s. Zmienia się razem z twoim typem.",
-"Your pick. It stays the same when your type changes.": "Twój wybór. Zostaje, gdy zmieni się Twój typ."
+  "Continue with email": "Kontynuuj z e-mailem",
+  "Your email": "Twój e-mail",
+  "Send me a code": "Wyślij mi kod",
+  "We sent a 6-digit code to %@. It lasts 10 minutes.": "Wysłaliśmy 6-cyfrowy kod na %s. Jest ważny 10 minut.",
+  "6-digit code": "6-cyfrowy kod",
+  "Use a different email": "Użyj innego e-maila",
+  "Leave a review on Google Play": "Zostaw opinię w Google Play",
+  "Google Play isn't answering, so there's no price to show.": "Google Play nie odpowiada, więc nie możemy pokazać ceny.",
+  "Since %@, on this phone.": "Od %s, na tym telefonie.",
+  "Every %@ gets this one. It changes when your type does.": "Tę kartę dostaje każdy typ: %s. Zmienia się razem z twoim typem.",
+  "Your pick. It stays the same when your type changes.": "Twój wybór. Zostaje, gdy zmieni się Twój typ.",
+  "Chili reads the last %lld months of every calendar on this phone, from any account you've added to it.": "Chili czyta ostatnie %lld mies. ze wszystkich kalendarzy w tym telefonie, z każdego dodanego konta.",
+  "Chili reads the last %lld years of every calendar on this phone, from any account you've added to it.": "Chili czyta ostatnie lata (%lld) ze wszystkich kalendarzy w tym telefonie, z każdego dodanego konta.",
+  "Some photos don't say where or when they were taken. Chili needs access to photo locations to read it.": "Niektóre zdjęcia nie mówią, gdzie lub kiedy je zrobiono. Chili potrzebuje dostępu do lokalizacji zdjęć, żeby to odczytać."
 }

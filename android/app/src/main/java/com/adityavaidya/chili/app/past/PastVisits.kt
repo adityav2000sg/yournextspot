@@ -94,7 +94,7 @@ object PastLinks {
         if (Store.tagPastFriends(s.clientKey, people.map { it.friend }, invite)) { invite?.let { OutingStore.joined(it.id) }; return }
         // Not on this phone yet (still syncing down): tag them straight on the server.
         if (AppConfig.demo || Api.token == null) return
-        Store.scope.launch { val ok = Store.saving { val st = Api.send("PUT", "/outings/by-visit/${s.clientKey}", buildJsonObject { putJsonArray("friendIds") { people.forEach { add(it.id) } } }); if (st !in 200..299) throw ApiError.Offline() }
+        Store.scope.launch { val ok = Store.saving { val st = Api.send("PUT", "/outings/by-visit/${s.clientKey}", buildJsonObject { putJsonArray("friendIds") { people.forEach { add(it.id) } } }); if (st !in 200..299) throw ApiError.Offline }
             if (!ok) { done = done - keys.toSet(); d.edit().putStringSet(doneKey, done).apply() } }
     }
     /** Links every row still there. Returns how many visits. */

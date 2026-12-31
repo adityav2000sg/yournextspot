@@ -44,7 +44,7 @@ import kotlin.math.hypot
 data class LitDay(val day: LocalDate, val kind: Experience)
 
 /** The squares of a month: null before the 1st, then each day. */
-private fun squares(m: YearMonth): List<Int?> {
+internal fun squares(m: YearMonth): List<Int?> {
     val lead = (m.atDay(1).dayOfWeek.value - WeekFields.of(Days.locale).firstDayOfWeek.value + 7) % 7
     return List<Int?>(lead) { null } + (1..m.lengthOfMonth())
 }
@@ -88,7 +88,7 @@ private fun Modifier.pointerInputTap(f: (Offset) -> Unit) = composed { val now b
 /** What the colours on the year mean: only the kinds that are on it. */
 @Composable
 fun YearKey(kinds: List<Experience>) = Flow(Modifier.clearAndSetSemantics {}, 16.dp) {
-    kinds.forEach { k -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(12.dp).background(k.flat, CircleShape)); Text(k.label, style = Typo.subheadline, color = Ember.ink2) } }
+    kinds.forEach { k -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(12.dp).background(k.flat, CircleShape)); Text(k.title, style = Typo.subheadline, color = Ember.ink2) } }
 }
 
 /** One month, big enough to read, with the day in question lit. [short]: only that day's week. */

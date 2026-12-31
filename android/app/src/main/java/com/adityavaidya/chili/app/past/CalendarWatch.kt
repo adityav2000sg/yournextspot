@@ -54,7 +54,7 @@ object PastMap {
 @Composable
 fun PastHost() {
     if (PastMap.wanted > 0 && !AppConfig.demo && MapKitToken.on != false) Box(Modifier.size(1.dp).alpha(0f)) { AppleMap(emptyList(), true, Modifier.fillMaxSize(), PastMap.control, still = true) }
-    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(owner) {
         val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_START) CalendarWatch.scan() }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }

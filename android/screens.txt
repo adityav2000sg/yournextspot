@@ -67,3 +67,16 @@ light big goal-story 9 --es page goal-story --ei goal 27
 dark big composer 9 --es page composer
 light small composer 9 --es page composer
 dark big video 14 --es page video
+light big past 10 --es page past --ez pastFinds true
+dark small past 10 --es page past --ez pastFinds true
+light big past-reading 10 --es page past --ez scanDemo true
+light big walk 11 --es page past --ez pastFinds true --ez walk true
+dark small walk 11 --es page past --ez pastFinds true --ez walk true
+light big finds 9 --es page finds --ez pastFinds true
+dark big finds-all 9 --es page finds-all --ez pastFinds true
+light big past-visits 9 --es page past-visits
+dark small past-visits 9 --es page past-visits
+light big critics 9 --es page critics
+dark small critics-visit 9 --es page critics-visit
+light big past-photos 9 --es page past-photos --ez pastPhotos true
+dark small past-photos 9 --es page past-photos

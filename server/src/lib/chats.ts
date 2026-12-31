@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
 import { blockedIds } from "./social.js";
 import type { Lang } from "./pushText.js";
+import { validTimeZone } from "./archetype.js";
 
 /** Chats: the rules that don't need a request. The routes are in routes/chats.ts. */
 
@@ -19,6 +20,14 @@ export function isDay(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
+/** Whether a plan is still ahead, by this clock. Without an hour it is until the day is over. No clock: the day itself still counts everywhere. */
+export function stillAhead(day: string, time: string | null, timeZone: string | null, now = new Date()): boolean {
+  const zone = validTimeZone(timeZone ?? undefined);
+  if (!zone) return day >= new Date(now.getTime() - 12 * 3_600_000).toISOString().slice(0, 10);
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now).map((x) => [x.type, x.value]));
+  return `${day} ${time ?? "23:59"}` >= `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+
 /** "Friday 8 January, 20:00", in the reader's language. The day is the place's own, so no time zone moves it. */
 export function dayWords(day: string, time: string | null, l: Lang): string {
   const locale = { en: "en-GB", es: "es", "pt-BR": "pt-BR", "pt-PT": "pt-PT", pl: "pl" }[l];
@@ -31,22 +40,24 @@ export function dayWords(day: string, time: string | null, l: Lang): string {
 /**
  * Takes one message out of a chat, for everyone. A place nobody mentions any more goes with it, and so does what it put
  * there: a vote, a trip. Two friends' room with nothing left in it goes too, so an empty one starts again from the beginning;
- * a crew's stays, because people have chosen to be in it.
+ * a crew's stays, because people have chosen to be in it. True when a place went with it.
  */
-export async function removeMessage(id: string): Promise<void> {
-  await prisma.$transaction(async (tx) => {
+export async function removeMessage(id: string): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    let placeWent = false;
     const m = await tx.chatMessage.findUnique({ where: { id }, select: { roomId: true, cardId: true, voteId: true, tripId: true, kind: true } });
-    if (!m) return;
+    if (!m) return false;
     await tx.$queryRaw`SELECT id FROM "ChatRoom" WHERE id = ${m.roomId} FOR UPDATE`;
     await tx.chatMessage.deleteMany({ where: { id } });
     // The place stays while someone's "sent" line for it does. "Wants to go" and "picked a day" can't carry it alone.
     if (m.kind === "place" && m.cardId && !(await tx.chatMessage.count({ where: { cardId: m.cardId, kind: "place" } }))) {
-      await tx.chatPlace.deleteMany({ where: { id: m.cardId } });
+      placeWent = (await tx.chatPlace.deleteMany({ where: { id: m.cardId } })).count > 0;
     }
     if (m.kind === "vote" && m.voteId) await tx.chatVote.deleteMany({ where: { id: m.voteId } });
     if (m.kind === "trip" && m.tripId && !(await tx.chatMessage.count({ where: { tripId: m.tripId, kind: "trip" } }))) await tx.chatTrip.deleteMany({ where: { id: m.tripId } });
     if ((await tx.chatMessage.count({ where: { roomId: m.roomId } })) || (await tx.chatRoom.count({ where: { id: m.roomId, crewId: { not: null } } }))) await tx.chatRoom.update({ where: { id: m.roomId }, data: { rev: { increment: 1 } } });
     else await tx.chatRoom.delete({ where: { id: m.roomId } });
+    return placeWent;
   });
 }
 

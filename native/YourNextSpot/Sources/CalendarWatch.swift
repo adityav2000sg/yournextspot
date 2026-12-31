@@ -31,6 +31,14 @@ final class CalendarWatch: ObservableObject {
         var sync: String? = nil
         /// The time zone it was written in: lunch in Singapore is still lunch on a phone in Dubai.
         var zone: String? = nil
+        /// The calendar it's in, by the name you gave it, and the account it belongs to: "Work (Google)".
+        var calendar: String? = nil
+        /// Where Chili found it, in words.
+        var source: String {
+            if id.hasPrefix("table-") { return String(localized: "You booked it in Chili") }
+            if let c = calendar { return String(localized: "From your calendar “\(c)”") }
+            return String(localized: "From your calendar")
+        }
         /// The day and time it was there, on this phone's clock. What's shown and logged; `date` is the instant.
         var when: Date { EventWords.asWritten(date, zone: zone) }
         /// "Lunch with Sam" was lunch, whatever the clock says. Nil when the title names no meal.
@@ -48,7 +56,7 @@ final class CalendarWatch: ObservableObject {
     /// Screenshots: -demo -lastNight puts last night's dinner at a demo place in "to log".
     func seedDemo(_ p: Place) {
         let d = Calendar.current.date(bySettingHour: 20, minute: 0, second: 0, of: .now.addingTimeInterval(-86400)) ?? .now
-        unlogged = [Booking(id: "demo-last-night", place: p, date: d, title: "Dinner")]
+        unlogged = [Booking(id: "demo-last-night", place: p, date: d, title: "Dinner", calendar: "Personal (iCloud)")]
     }
     /// Screenshots: -demo -pending N puts these in "to log" (not saved).
     func seedDemo(_ bookings: [Booking]) { unlogged = bookings.sorted { $0.date > $1.date } }
@@ -397,7 +405,7 @@ final class CalendarWatch: ObservableObject {
     private func handle(_ c: Candidate, _ place: Place, store: Store, newPast: inout [Booking], quiet: Bool = false) {
         let e = c.event
         if e.endDate < .now {
-            let b = Booking(id: c.id, place: place, date: e.startDate, title: e.title, sync: c.sync, zone: e.timeZone?.identifier)
+            let b = Booking(id: c.id, place: place, date: e.startDate, title: e.title, sync: c.sync, zone: e.timeZone?.identifier, calendar: Self.name(of: e.calendar))
             let known = unlogged.contains { $0.id == b.id } || hidden.contains { $0.id == b.id } || logged.contains { $0.id == b.id }
                 || newPast.contains { $0.id == b.id }
                 // The table was booked through Chili and is here already.
@@ -615,7 +623,27 @@ final class CalendarWatch: ObservableObject {
         for i in unlogged.indices where unlogged[i].zone == nil { if let z = zones[unlogged[i].id] { unlogged[i].zone = z; changed = true } }
         for i in logged.indices where logged[i].zone == nil { if let z = zones[logged[i].id] { logged[i].zone = z; changed = true } }
         for i in hidden.indices where hidden[i].zone == nil { if let z = zones[hidden[i].id] { hidden[i].zone = z; changed = true } }
+        // And which calendar, for the same reason.
+        let names = Dictionary(all.compactMap { c in Self.name(of: c.event.calendar).map { (c.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        for i in unlogged.indices { if let n = names[unlogged[i].id], n != unlogged[i].calendar { unlogged[i].calendar = n; changed = true } }
         if changed { save(); persistAccount() }
+    }
+
+    /// "Work (Google)". One name when the account adds nothing: a calendar called after its own address.
+    static func name(of c: EKCalendar?) -> String? {
+        guard let c else { return nil }
+        let title = c.title.trimmingCharacters(in: .whitespacesAndNewlines), account = (c.source?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return account.isEmpty ? nil : account }
+        return account.isEmpty || account.caseInsensitiveCompare(title) == .orderedSame || c.source?.sourceType == .local ? title : "\(title) (\(account))"
+    }
+
+    /// Every calendar these came from, in one line. Nil when none of them says.
+    static func sources(_ all: [Booking]) -> String? {
+        let names = Set(all.compactMap(\.calendar)).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        if names.isEmpty { return nil }
+        if names.count == 1 { return String(localized: "From your calendar “\(names[0])”") }
+        if names.count > 3 { return String(localized: "From \(names.count) of your calendars") }
+        return String(localized: "From your calendars \(names.map { "“\($0)”" }.formatted(.list(type: .and)))")
     }
 
     /// Sends hides and restores made here. Offline or the server busy: they wait for the next run.

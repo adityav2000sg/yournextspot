@@ -189,7 +189,8 @@ struct YourPastView: View {
         let days: [(Int, Int, String)] = [(40, 0, "Lunch with Sam"), (75, 1, "Catch up"), (120, 1, ""), (200, 1, "Coffee"), (160, 2, "Dinner with the team"), (240, 3, "Birthday"), (300, 4, "Drinks")]
         return days.enumerated().compactMap { i, d in
             guard d.1 < spots.count, let day = cal.date(byAdding: .day, value: -d.0, to: .now) else { return nil }
-            return .init(id: "demo-past-\(i)", place: spots[d.1], date: cal.date(bySettingHour: 13, minute: 0, second: 0, of: day) ?? day, title: d.2)
+            return .init(id: "demo-past-\(i)", place: spots[d.1], date: cal.date(bySettingHour: 13, minute: 0, second: 0, of: day) ?? day, title: d.2,
+                         calendar: i % 3 == 2 ? "Work (Google)" : "Personal (iCloud)")
         }
     }
 }

@@ -47,7 +47,7 @@ enum Sample {
                 v.answers["costTable"] = "\(d.money)186"
                 v.answers["dishes"] = OrderItem.encode([OrderItem(name: d.mainDish, star: true), OrderItem(name: "Burrata")])
             }
-            // Standout dishes, for "Your best dishes" on Passport.
+            // Standout dishes, for "What you order" on Passport.
             if v.id == "demo-kiln-52" { v.answers["dishes"] = OrderItem.encode([OrderItem(name: "Glass noodles", star: true), OrderItem(name: "Sour curry")]) }
             if v.id == "demo-jigger-8" { v.answers["dishes"] = OrderItem.encode([OrderItem(name: sg ? "Negroni" : "Penicillin", qty: 2)]) }
             #if DEBUG

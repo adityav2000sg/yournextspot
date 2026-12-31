@@ -287,31 +287,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pick photos to keep with your visits. Photos you add to a visit are backed up to your account when you are signed in; the rest of your library stays on this phone."
+            "value": "Pick photos to keep with your visits, and see your photos from a day when Chili asks if you were somewhere. Photos you add to a visit are backed up to your account when you are signed in; the rest of your library stays on this phone."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige fotos para guardar con tus visitas. Las fotos que añades a una visita se guardan en tu cuenta si has iniciado sesión; el resto de tu fototeca se queda en este teléfono."
+            "value": "Elige fotos para guardar con tus visitas y mira las de un día cuando Chili te pregunte si estuviste en un sitio. Las fotos que añades a una visita se guardan en tu cuenta si has iniciado sesión; el resto de tu fototeca se queda en este teléfono."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wybieraj zdjęcia do swoich wizyt. Zdjęcia dodane do wizyty zapisują się po zalogowaniu na Twoim koncie; reszta biblioteki zostaje na tym telefonie."
+            "value": "Wybieraj zdjęcia do swoich wizyt i zobacz zdjęcia z danego dnia, gdy Chili pyta, czy gdzieś byłeś lub byłaś. Zdjęcia dodane do wizyty zapisują się po zalogowaniu na Twoim koncie; reszta biblioteki zostaje na tym telefonie."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escolha fotos para guardar com suas visitas. As fotos que você adiciona a uma visita são salvas na sua conta se você tiver entrado; o resto da fototeca fica neste telefone."
+            "value": "Escolha fotos para guardar com suas visitas e veja as fotos de um dia quando o Chili perguntar se você esteve em um lugar. As fotos que você adiciona a uma visita são salvas na sua conta se você tiver entrado; o resto da fototeca fica neste telefone."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escolhe fotos para guardar com as tuas visitas. As fotos que juntas a uma visita são guardadas na tua conta se tiveres sessão iniciada; o resto da fototeca fica neste telefone."
+            "value": "Escolhe fotos para guardar com as tuas visitas e vê as fotos de um dia quando o Chili perguntar se estiveste num sítio. As fotos que juntas a uma visita são guardadas na tua conta se tiveres sessão iniciada; o resto da fototeca fica neste telefone."
           }
         }
       }

@@ -13,6 +13,10 @@ final class WalkBackUITests: XCTestCase {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
     }
 
+    private func says(_ s: String) -> Bool {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch.waitForExistence(timeout: 5)
+    }
+
     func testTheCalendarIsReadBack() {
         go(["-tab", "passport", "-yourPast", "-scanDemo"])
         XCTAssertTrue(app.staticTexts["Reading your calendar"].waitForExistence(timeout: 20)); shot("reading")
@@ -30,6 +34,7 @@ final class WalkBackUITests: XCTestCase {
         XCTAssertTrue(app.buttons["walk.yes"].waitForExistence(timeout: 8)); sleep(3); shot("question")
         XCTAssertFalse(app.buttons["Obsessed"].exists, "The verdict came before the yes")
         XCTAssertTrue(app.navigationBars["5 to go"].exists)
+        XCTAssertTrue(says("From your calendar “Personal (iCloud)”"), "It doesn't say which calendar")
         app.buttons["walk.no"].tap()
         XCTAssertTrue(app.navigationBars["4 to go"].waitForExistence(timeout: 5)); sleep(1); shot("three days")
         app.buttons["Undo"].firstMatch.tap()
@@ -50,6 +55,7 @@ final class WalkBackUITests: XCTestCase {
         for _ in 0..<6 where !all.isHittable { app.swipeUp() }
         all.tap()
         XCTAssertTrue(app.staticTexts["People"].waitForExistence(timeout: 8)); sleep(2); shot("waiting on you")
+        XCTAssertTrue(says("From your calendar “Personal (iCloud)”"), "Last night's dinner doesn't say where it's from")
         let walk = app.buttons["waiting.walk"].firstMatch
         for _ in 0..<4 where !walk.isHittable { app.swipeUp() }
         shot("waiting on you, further down"); walk.tap()

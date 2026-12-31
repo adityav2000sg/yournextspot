@@ -117,7 +117,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Chili
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
-        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Pick photos to keep with your visits. Photos you add to a visit are backed up to your account when you are signed in; the rest of your library stays on this phone."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Pick photos to keep with your visits, and see your photos from a day when Chili asks if you were somewhere. Photos you add to a visit are backed up to your account when you are signed in; the rest of your library stays on this phone."
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Save your Chili posters to Photos."
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Chili looks for restaurant and bar bookings, and flights and hotels when you plan a trip. Your calendar is never uploaded."
         INFOPLIST_KEY_NSContactsUsageDescription: "Pick who came along, and find friends already on Chili. Only first names are saved with visits. To find friends, email addresses and phone numbers are turned into one-way codes on this phone; only those codes are checked with Chili, and they are not kept."

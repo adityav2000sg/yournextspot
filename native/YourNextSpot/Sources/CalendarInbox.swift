@@ -105,22 +105,29 @@ struct WalkBackView: View {
             Text(b.when.formatted(.dateTime.month(.wide).year())).typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             // Once they say yes, the verdict has to be on the screen without scrolling: the month makes room for it.
             if !(yes && short) { MonthPage(day: b.when, kind: f.place.experience, short: short || yes) }
-            if let t = b.title?.trimmingCharacters(in: .whitespaces), !t.isEmpty { Entry(title: t, booking: b) }
+            Entry(title: b.title?.trimmingCharacters(in: .whitespaces) ?? "", booking: b)
+            #if !APPCLIP
+            if !yes { PhotosThatDay(booking: b) }
+            #endif
             if yes && short { verdict(String(localized: "How was it?")).padding(.bottom, 12) }
             tile(f)
             if yes && !short { verdict(String(localized: "How was it?")) }
         }
     }
 
-    /// The entry as it sits in the calendar: a coloured edge, its name and its day.
+    /// The entry as it sits in the calendar: a coloured edge, its name, its day and time, and which calendar it's in.
     private struct Entry: View {
         let title: String
         let booking: CalendarWatch.Booking
         var body: some View {
             HStack(spacing: 12) {
                 Capsule().fill(booking.place.experience.flat).frame(width: 4)
-                Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).frame(maxWidth: .infinity, alignment: .leading)
-                Text(booking.when.formatted(.dateTime.weekday(.abbreviated).day())).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                VStack(alignment: .leading, spacing: 4) {
+                    if !title.isEmpty { Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink) }
+                    Text(booking.when.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute())).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    Text(booking.source).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(8).padding(.trailing, 8).frame(minHeight: 44)
@@ -143,6 +150,7 @@ struct WalkBackView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("\(f.bookings.count) times at \(f.place.name)?").typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 Text("Tap a day you weren't there.").font(.system(.body)).foregroundStyle(Ember.ink2)
+                if let s = CalendarWatch.sources(f.bookings) { Text(s).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 2 : 3), spacing: 12) {
                 ForEach(f.bookings) { b in
@@ -332,6 +340,7 @@ struct PastFindsList: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(all.isEmpty ? String(localized: "All caught up") : String(localized: "\(all.count) places to check")).typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                if let s = CalendarWatch.sources(all.flatMap(\.bookings)) { Text(s).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 8) }
                 ForEach(years.keys.sorted(by: >), id: \.self) { y in
                     EmberTitle(title: String(y)).padding(.top, 32).padding(.bottom, 4)
                     ForEach(years[y] ?? []) { f in row(f).lineBelow(f.id != years[y]?.last?.id) }

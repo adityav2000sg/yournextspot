@@ -210,7 +210,7 @@ enum WaitingInbox {
             let day = cal.date(byAdding: .day, value: -daysAgo, to: .now) ?? .now
             return cal.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
         }
-        var bookings = [CalendarWatch.Booking(id: "demo-last-night", place: first, date: at(1, 20), title: "Dinner")]
+        var bookings = [CalendarWatch.Booking(id: "demo-last-night", place: first, date: at(1, 20), title: "Dinner", calendar: "Personal (iCloud)")]
         var stays = [DwellLog.Stay(place: first, at: at(1, 20, 45))]
         if n < 2 { OutingStore.shared.invites = [] }
         var left = n - min(n, 2)
@@ -222,7 +222,7 @@ enum WaitingInbox {
         var daysAgo = 3
         while left > 0, spots.count > i {
             bookings.append(CalendarWatch.Booking(id: "demo-pending-\(i)", place: spots[i], date: at(daysAgo, i % 2 == 0 ? 13 : 19, 30),
-                                                  title: i % 2 == 0 ? "Lunch" : "Dinner"))
+                                                  title: i % 2 == 0 ? "Lunch" : "Dinner", calendar: i % 2 == 0 ? "Work (Google)" : "Personal (iCloud)"))
             left -= 1; i += 1; daysAgo += 2
         }
         CalendarWatch.shared.seedDemo(bookings)
@@ -404,6 +404,7 @@ struct WaitingRow: View {
                 Text(subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     // Two lines at most: a question is never cut off beside its buttons.
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 2).fixedSize(horizontal: false, vertical: true)
+                if let s = source { Text(s).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
             }
             .multilineTextAlignment(.leading)
             .contentTransition(.opacity)
@@ -411,6 +412,12 @@ struct WaitingRow: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    /// Where Chili got the idea that you were there, while it's still a question.
+    private var source: String? {
+        guard stage == .ask, case .rate(_, _, let bookings, let stayed) = item.kind else { return nil }
+        return bookings.first?.source ?? (stayed ? String(localized: "From your location: you stayed a while") : nil)
     }
 
     static func pastDays(_ f: [CalendarFind]) -> [CalendarWatch.Booking] { f.flatMap(\.bookings).sorted { $0.date > $1.date } }
@@ -808,6 +815,7 @@ struct WaitingAllView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(WaitingRow.pastTitle(f)).typo(.title).foregroundStyle(Ember.ink)
                 Text(WaitingRow.pastLine(f)).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                if let s = CalendarWatch.sources(WaitingRow.pastDays(f)) { Text(s).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
             }
             .fixedSize(horizontal: false, vertical: true)
             EmberButton(title: String(localized: "Check past visits")) { leave { AppRouter.shared.openCalendar = true } }.accessibilityIdentifier("waiting.walk")

@@ -212,7 +212,7 @@ struct CollectingSinceRow: View {
     @State private var added = false
     var body: some View {
         HStack(spacing: 12) {
-            Text(since).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink.opacity(0.6))
+            Text(since).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
             Spacer(minLength: 0)
             if let pass = card.pass, card.canAdd, !card.inWallet, !card.otherInWallet, !added {
                 // Apple's own button, as Apple requires.
@@ -561,6 +561,8 @@ struct TypeCardTile: View {
                 }
             }
             .clipShape(Corner.shape(Corner.small))
+            // The near-black ones have no edge of their own on a dark page.
+            .overlay { Corner.shape(Corner.small).stroke(Ember.ink.opacity(0.14), lineWidth: 1) }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(mine ? "\(title), \(String(localized: "You"))" : title)

@@ -279,7 +279,10 @@ each("the pulse beats for a request, a yes and a new follower", async ({ join })
   const changed = async (what: string, yes = true) => { const now = (await a.call("GET", "/pulse")).stamp; assert.equal(now !== last, yes, what); last = now; };
   await changed("nothing", false);
   await b.follow(a); await changed("asked");
-  await a.call("POST", `/followers/${b.id}/accept`); await changed("said yes");
+  const bens = (await b.call("GET", "/pulse")).stamp;
+  await a.call("POST", `/followers/${b.id}/accept`);
+  await changed("your own yes: a reload would take Follow back away", false);
+  assert.notEqual((await b.call("GET", "/pulse")).stamp, bens, "they hear the yes");
   await b.follow(c); await changed("someone else's", false);
   await b.call("DELETE", `/follow/${a.id}`, undefined, 204).catch(() => {}); await changed("stopped following");
 });

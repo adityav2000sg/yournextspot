@@ -113,14 +113,15 @@ final class SmallFixesUITests: XCTestCase {
         ways.element(boundBy: 1).tap(); XCTAssertTrue(app.staticTexts["Pick your finish."].waitForExistence(timeout: 8), "The finishes didn't open")
     }
 
-    /// Home's search bar says what its map shows, and the page under it still clears the tab bar.
+    /// Home says what its map shows, over the search bar, and the page under it still clears the tab bar.
     func testHomeSaysWhere() {
         open(["-tab", "home"])
-        let name = app.buttons["home.place"], face = app.buttons["Profile"].firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 30)); sleep(5); print("HOME \(name.where_)")
-        XCTAssertTrue(name.where_.contains("Singapore"), "It says \(name.where_)")
-        XCTAssertGreaterThanOrEqual(name.frame.minY, 18); XCTAssertGreaterThanOrEqual(name.frame.height, 44)
-        XCTAssertEqual(name.frame.midY, face.frame.midY, accuracy: 2); XCTAssertLessThanOrEqual(name.frame.maxX, face.frame.minX - 8)
+        let name = app.staticTexts["home.place"], search = app.buttons["Search and add"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 30)); sleep(5); print("HOME \(name.label)")
+        XCTAssertTrue(name.label.contains("Singapore"), "It says \(name.label)")
+        XCTAssertLessThanOrEqual(name.frame.maxY, search.frame.minY + 1); XCTAssertGreaterThanOrEqual(name.frame.minY, 18); XCTAssertLessThan(name.frame.minX, 48)
+        // Words and not a button, lined up with what's inside the search bar.
+        XCTAssertEqual(name.frame.minX, search.frame.minX + 20, accuracy: 2); XCTAssertFalse(app.buttons["home.place"].exists); XCTAssertLessThan(name.frame.height, 26)
         XCTAssertLessThan(app.buttons["Log it"].firstMatch.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "Log it is behind the tab bar")
     }
 
@@ -132,9 +133,9 @@ final class SmallFixesUITests: XCTestCase {
         XCTAssertTrue(pins.firstMatch.waitForExistence(timeout: 30)); sleep(5)
         let chips = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All '")).firstMatch
         let clear = pins.allElementsBoundByIndex.map(\.frame).filter { $0.midY > chips.frame.maxY && $0.maxY < log.frame.minY && $0.midX > 0 && $0.midX < app.frame.width }
-        print("AROUND \(app.buttons["home.place"].where_): \(clear.count) of \(pins.count) in the clear")
+        print("AROUND \(app.staticTexts["home.place"].label): \(clear.count) of \(pins.count) in the clear")
         XCTAssertGreaterThanOrEqual(clear.count, 1, "No spot in the clear part of the map")
-        XCTAssertTrue(app.buttons["home.place"].where_.contains("Singapore"))
+        XCTAssertTrue(app.staticTexts["home.place"].label.contains("Singapore"))
     }
 
     /// Trips with nothing planned: the cities they've eaten in fill the foot, and each opens.

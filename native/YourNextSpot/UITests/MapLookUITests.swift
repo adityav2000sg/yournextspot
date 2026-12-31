@@ -20,7 +20,7 @@ final class MapLookUITests: XCTestCase {
     /// Tap a pin that stands on the map: its card, then close it. Then out until the map is straight, and in again.
     func testAPinAndTheLean() {
         let app = open(["-tab", "home", "-map", "-mapAt", "1.2795,103.8425,4"])
-        XCTAssertTrue(app.buttons["map.name"].waitForExistence(timeout: 30), "The map never opened")
+        XCTAssertTrue(app.staticTexts["map.name"].waitForExistence(timeout: 30), "The map never opened")
         sleep(8); shot("t1-flat")
         let pin = app.buttons["Bar Cicheti"].firstMatch
         XCTAssertTrue(pin.waitForExistence(timeout: 10), "Bar Cicheti isn't on the map")
@@ -38,7 +38,7 @@ final class MapLookUITests: XCTestCase {
         var lat = 1.2730
         for _ in 0..<5 {
             let app = open(["-tab", "home", "-map", "-mapAt", "\(lat),103.8425,4"])
-            XCTAssertTrue(app.buttons["map.name"].waitForExistence(timeout: 30)); sleep(5)
+            XCTAssertTrue(app.staticTexts["map.name"].waitForExistence(timeout: 30)); sleep(5)
             let pin = app.buttons["Bar Cicheti"].firstMatch, bars = app.buttons["Bars"].firstMatch
             let f = pin.waitForExistence(timeout: 5) ? pin.frame : .zero, gap = f.minY - bars.frame.maxY
             if gap < 1 || gap > 12 { lat += (gap - 6) * -3.2 / 111_000; app.terminate(); continue }
@@ -53,7 +53,7 @@ final class MapLookUITests: XCTestCase {
     /// Hold a pin, see its verdict bar, close it.
     func testHoldingAPin() {
         let app = open(["-tab", "home", "-map", "-mapAt", "1.2795,103.8425,4"])
-        XCTAssertTrue(app.buttons["map.name"].waitForExistence(timeout: 30)); sleep(8)
+        XCTAssertTrue(app.staticTexts["map.name"].waitForExistence(timeout: 30)); sleep(8)
         let pin = app.buttons["Bar Cicheti"].firstMatch
         XCTAssertTrue(pin.waitForExistence(timeout: 10), "Bar Cicheti isn't on the map")
         pin.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).press(forDuration: 1.2)
@@ -64,7 +64,7 @@ final class MapLookUITests: XCTestCase {
 
     func testBackSearchAndKindsAnswer() {
         let app = open(["-tab", "home", "-map", "-mapAt", "1.283,103.845,12"])
-        XCTAssertTrue(app.buttons["map.name"].waitForExistence(timeout: 30)); sleep(5)
+        XCTAssertTrue(app.staticTexts["map.name"].waitForExistence(timeout: 30)); sleep(5)
         for n in ["Back", "Find a spot", "Near me"] { XCTAssertTrue(app.buttons[n].firstMatch.isHittable, "\(n) can't be tapped") }
         app.buttons["Bars"].firstMatch.tap(); sleep(2); shot("t6-bars")
         XCTAssertFalse(app.buttons["Bar Cicheti"].exists, "A restaurant is still up")

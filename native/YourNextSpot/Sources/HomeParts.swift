@@ -24,8 +24,11 @@ struct HomeHero: View {
     @State private var picked = false
     /// What the map is showing, by name. Not observed here: a new name must never draw the map again.
     @State private var named = MapName()
+    /// The small line over the search bar that says where the map is, and the room it takes. The map is about that much taller.
+    static let nameHeight: CGFloat = 20
+    static let nameLine: CGFloat = nameHeight + 8
     /// Shorter on a small phone, so Log it and its neighbours clear the tab bar.
-    static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) + (short ? 32 : 40) }
+    static var height: CGFloat { min(560, max(360, UIScreen.main.bounds.height - 300)) + (short ? 20 : nameLine) }
 
     static var short: Bool { UIScreen.main.bounds.height < 700 }
 
@@ -189,9 +192,32 @@ struct HomeHero: View {
             }
 
             VStack(spacing: Self.short ? 8 : 12) {
+                // One small line, lined up with what's inside the bar under it. Nothing to tap: a touch goes through to the map.
+                MapTitle(named: named, before: city.id.isEmpty ? "" : locCity(city.name), id: "home.place")
+                    .frame(maxWidth: .infinity, minHeight: Self.nameHeight, alignment: .leading)
+                    .padding(.horizontal, 20).padding(.bottom, Self.short ? 0 : -4)
+                    .allowsHitTesting(false)
                 HStack(spacing: 12) {
-                    MapSearch(named: named, before: city.id.isEmpty ? "" : locCity(city.name), label: "Search and add", id: "home.place") { showSearch = true }
-                        .sensoryFeedback(.impact(weight: .light), trigger: showSearch) { _, new in new }
+                    Button { showSearch = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "magnifyingglass").scaledFont(16, .semibold, cap: 1.35)
+                            // All of it, a size smaller, or one word: never cut off.
+                            ViewThatFits(in: .horizontal) {
+                                Text("Search spots, areas, dishes").font(.system(.body)).fixedSize()
+                                Text("Search spots, areas, dishes").font(.system(.subheadline)).fixedSize()
+                                Text("Search").font(.system(.body))
+                            }
+                            .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(Ember.ink2)
+                        .padding(.horizontal, 20).frame(minHeight: Self.short ? 44 : 52)
+                        .glass(Capsule(), dark: false)
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.pressable)
+                    .sensoryFeedback(.impact(weight: .light), trigger: showSearch) { _, new in new }
+                    .accessibilityLabel("Search and add")
                     ProfileCircle(showProfile: $showProfile)
                 }
                 // All of them in view if there's any way to: tighter first, and only then something to swipe.
@@ -204,7 +230,7 @@ struct HomeHero: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.top, top + 6)
+            .padding(.top, top + 4)
             .padding(.horizontal, Theme.margin)
 
             // Not yet when it could only hand back one of the few you've just named.
@@ -252,7 +278,7 @@ enum PinFrame {
     /// The part of Home's map with nothing over it.
     /// Counted for the foot of a pin: its head needs room above, its name below. `card`: tonight's pick is up.
     static func home(_ size: CGSize, top: CGFloat, card: Bool) -> CGRect {
-        let start = top + (HomeHero.short ? 164 : 180) + (HomeHero.short ? 8 : 0)   // the bar's second line, where it was 44 tall
+        let start = top + (HomeHero.short ? 164 : 180) + HomeHero.nameLine
         // On a small iPhone the lowest pin may stand behind the pick's glass: any less room and the whole country is in view.
         let end = max(start + 90, HomeHero.height - (card ? 154 : 72))   // 72: a name on two lines stays clear of Apple's mark
         return CGRect(x: 48, y: start, width: max(80, size.width - 96), height: end - start)

@@ -759,18 +759,29 @@ struct FullMapView: View {
         .sensoryFeedback(.selection, trigger: taps)
     }
 
-    /// Back, the search bar that says where you are, and the kind pills, each on its own glass over the map, always there.
+    /// Back, the title and the kind pills, each on its own glass over the map, always there.
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Button { taps += 1; dismiss() } label: {
-                    Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
-                        .frame(width: 52, height: 52).glass(Circle(), dark: false)
-                        .contentShape(Circle())
+            ZStack {
+                MapTitle(named: named, before: title, id: "map.name")
+                    .padding(.horizontal, 56)   // design-ok: clear of the round buttons
+                HStack {
+                    Button { taps += 1; dismiss() } label: {
+                        Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
+                            .frame(width: 44, height: 44).glass(Circle(), dark: false)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Back")
+                    Spacer()
+                    Button { taps += 1; searching = true } label: {
+                        Image(systemName: "magnifyingglass").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
+                            .frame(width: 44, height: 44).glass(Circle(), dark: false)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Find a spot")
                 }
-                .buttonStyle(.pressable)
-                .accessibilityLabel("Back")
-                MapSearch(named: named, before: title, label: "Find a spot", id: "map.name") { taps += 1; searching = true }
             }
             .padding(.horizontal, Theme.margin)
             ScrollView(.horizontal, showsIndicators: false) {

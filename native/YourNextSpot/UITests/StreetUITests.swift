@@ -13,7 +13,7 @@ final class StreetUITests: XCTestCase {
                                "-frameLog", "-frameLogTo", frames, "-streetLogTo", street] + extra
             + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
         app.launch()
-        XCTAssertTrue(app.buttons["map.name"].waitForExistence(timeout: 30), "The map never opened")
+        XCTAssertTrue(app.staticTexts["map.name"].waitForExistence(timeout: 30), "The map never opened")
         return app
     }
     private func seen() -> (pins: Int, places: Int, most: Int, names: [String]) {

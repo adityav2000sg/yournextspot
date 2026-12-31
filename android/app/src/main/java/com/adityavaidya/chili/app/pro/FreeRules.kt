@@ -66,45 +66,4 @@ object SavedLists {
     fun has(id: String): Boolean = d.getStringSet("lists.saved", null)?.contains(id) == true
 }
 
-/**
- * What someone really had from Chili Pro on this phone, for the film (ProTally.swift). Counted only while they have Pro, each
- * thing once. Kept per account, and never sent anywhere.
- */
-object ProTally {
-    @Serializable private data class Trip(val id: String, val cities: List<String>)
-    @Serializable private data class Kept(
-        @Serializable(with = InstantSerializer::class) val since: Instant = Instant.now(),
-        val picks: Set<String> = emptySet(), val trips: List<Trip> = emptyList(), val questions: Set<String> = emptySet(), val asked: String = "",
-        /** How often their guides had been opened when we first knew, and now. */
-        val opensBefore: Int? = null, val opens: Int = 0,
-    )
-    private val d get() = ChiliApp.instance.getSharedPreferences("chili.defaults", 0)
-    private val key get() = "pro.tally.${Session.user?.id ?: "phone"}"
-    private fun read(): Kept = d.getString(key, null)?.let { runCatching { Api.json.decodeFromString<Kept>(it) }.getOrNull() } ?: Kept()
-    private fun change(f: (Kept) -> Kept) { if (Pro.active && !AppConfig.demo) d.edit().putString(key, Api.json.encodeToString(f(read()))).apply() }
-
-    fun picked(p: Place) = change { it.copy(picks = it.picks + Outlet.key(p)) }
-    fun asked(q: String) { val s = q.trim(); if (s.isNotEmpty()) change { it.copy(questions = it.questions + s.lowercase(), asked = s) } }
-    fun planned(id: String, cities: List<String>) = change { k -> if (k.trips.any { it.id == id }) k else k.copy(trips = k.trips + Trip(id, cities)) }
-    fun guides(opened: Int) = change { it.copy(opensBefore = minOf(it.opensBefore ?: opened, opened), opens = opened) }
-
-    data class Done(
-        val since: Instant = Instant.now(), val picks: Int = 0, val went: Int = 0,
-        /** The picks they went to and would go back to, best first. */
-        val loved: List<String> = emptyList(), val lovedCount: Int = 0,
-        val trips: Int = 0, val cities: List<String> = emptyList(), val questions: Int = 0, val asked: String = "", val opens: Int = 0,
-    ) { val isEmpty get() = picks == 0 && trips == 0 && questions == 0 && opens == 0 }
-
-    val done: Done get() {
-        if (Pro.demoShop) return Done(Instant.now().minusSeconds(6 * 86_400), 31, 6, listOf("Kinoya", "3Fils", "Orfali Bros", "Boca", "Trèsind Studio"), 5, 2, listOf("Tokyo", "Istanbul"), 14, "Somewhere quiet near DIFC, just the two of us", 62)
-        val k = read()
-        // Somewhere they'd logged before it was picked is no find of ours.
-        val from = k.since.atZone(ZoneId.systemDefault()).toLocalDate().atStartOfDay(ZoneId.systemDefault()).toInstant()
-        val latest = Store.visits.filter { Outlet.key(it.place) in k.picks }.groupBy { Outlet.key(it.place) }.values.filter { v -> v.all { it.visitDate >= from } }.map { v -> v.maxBy { it.visitDate } }
-        val good = latest.filter { it.rating.raw >= Rating.GoBack.raw }.sortedWith(compareByDescending<Visit> { it.rating.raw }.thenByDescending { it.visitDate })
-        return Done(k.since, k.picks.size, latest.size, good.take(5).map { it.place.name }, good.size, k.trips.size,
-            k.trips.reversed().flatMap { it.cities }.distinctBy { it.lowercase() }.take(3), k.questions.size, k.asked, maxOf(0, k.opens - (k.opensBefore ?: k.opens)))
-    }
-}
-
 @Suppress("unused") private val keep = Account

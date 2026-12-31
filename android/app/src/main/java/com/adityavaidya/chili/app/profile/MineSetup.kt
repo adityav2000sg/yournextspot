@@ -8,14 +8,19 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.adityavaidya.chili.app.passport.ArchetypeStore
-import com.adityavaidya.chili.app.pro.FinishPicker
+import com.adityavaidya.chili.app.pro.*
+import com.adityavaidya.chili.app.trips.TripParts
+import com.adityavaidya.chili.kit.LocalDark
+import com.adityavaidya.chili.kit.LocalDismiss
+import com.adityavaidya.chili.kit.nav.LocalPages
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.dp
 import com.adityavaidya.chili.core.Account
 import com.adityavaidya.chili.core.Connectivity
 import com.adityavaidya.chili.kit.Theme
 import com.adityavaidya.chili.kit.nav.Slots
 import com.adityavaidya.chili.ChiliApp
-import com.adityavaidya.chili.app.pro.FreeRules
-import com.adityavaidya.chili.app.pro.Pro
 import com.adityavaidya.chili.app.trips.BuiltTrips
 import com.adityavaidya.chili.app.trips.Making
 import com.adityavaidya.chili.app.trips.MakingPage
@@ -42,6 +47,9 @@ object MineSetup {
         Destinations.show<Route.Trip> { TripPlanView(it.id) }
         Destinations.show<Sub> { it.screen() }
         Slots.profile = { ProfileView() }
+        Slots.pro = { from -> LocalDismiss.current?.let { close -> CompositionLocalProvider(LocalDark provides true) { ChiliProView(ProFrom.entries.firstOrNull { it.name == from } ?: ProFrom.other, close = close) } } }
+        Slots.friendsOffer = { FriendsOfferRow() }
+        TripParts.pro = { close -> CompositionLocalProvider(LocalDark provides true) { ChiliProView(ProFrom.trip, carriesOn = true, close = close) } }
         Slots.finishPicker = { androidx.compose.foundation.layout.Column { FinishPicker() } }
         Account.onWipe { ArchetypeStore.reset() }
         Connectivity.start()
@@ -51,7 +59,8 @@ object MineSetup {
 
     /**
      * Test builds only, as the iPhone's launch arguments: `--es tripsMade many|one|now|done|cancelled`, `--es tripAccess yes|ask|no`,
-     * `--es tripCalendar gap|full|booked|...`, `--es tripHour 17`, `--ez proDemo true`, and `--es page trip` or `--es make "Milan next week"`.
+     * `--es tripCalendar gap|full|booked|...`, `--es tripHour 17`, `--ez proDemo true`, `--es proTally full|quiet|none`,
+     * `--es proNudge offer|renewing|leaving`, `--es goingPro gift|bought`, `--ei friendsOffer 2`, `--ei proPromo 0`, and `--es page trip` or `--es make "Milan next week"`.
      */
     fun test(i: Intent) {
         i.getIntExtra("appearance", -1).let { if (it >= 0) ChiliApp.instance.getSharedPreferences("chili.defaults", 0).edit().putInt("appearance", it).commit() }
@@ -60,6 +69,10 @@ object MineSetup {
         i.getStringExtra("tripHour")?.toDoubleOrNull()?.let { TripMaker.testHour = it }
         i.getStringExtra("tripsMade")?.let { BuiltTrips.pretend(TripMadeUp.trips(it)) }
         if (i.getBooleanExtra("proDemo", false)) Pro.demoShop = true
+        i.getStringExtra("proTally")?.let { ProTally.test = it }
+        i.getStringExtra("proNudge")?.let { ProNudge.test = it }
+        i.getStringExtra("goingPro")?.let { GoingPro.test(it) }
+        FriendsOffer.test = i.getIntExtra("friendsOffer", -1); ProPromo.test = i.getIntExtra("proPromo", -1)
         i.getStringExtra("make")?.let { TripDesk.order = TripOrder(it, null, goes = false) }
         i.getStringExtra("typeKey")?.let { ArchetypeStore.testKey = it }
         when (val p = i.getStringExtra("page")) {
@@ -71,6 +84,10 @@ object MineSetup {
     /** `--es page <name>`: a page straight on Home, for pictures of it. */
     private val pages: Map<String, @Composable () -> Unit> = mapOf(
         "you" to { ProfileView() }, "privacy" to { PrivacyPage() }, "appearance" to { AppearancePage() }, "data" to { DataPage() }, "about" to { AboutPage {} }, "account" to { AccountPage({}) {} },
+        "pro" to { ProPage() }, "offer" to { val pages = LocalPages.current; Dark { ChiliProView(ProFrom.settings) { pages.pop() } } }, "film" to { Dark { ProFilm(null) {} } },
+        "bought" to { GoingProView(GoingPro.Kind.bought, "Carry on") {} }, "gift" to { GoingProView(GoingPro.Kind.gift, "Open Chili") {} },
+        "ask-receipt" to { ProAsking(ProAsk.receipt, {}) }, "banner" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding().padding(20.dp)) { ProBanner(); FriendsOfferRow() } },
         "diet" to { DietarySettingsView() }, "finish" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding()) { FinishPicker() } },
     )
+    @Composable private fun Dark(content: @Composable () -> Unit) = CompositionLocalProvider(LocalDark provides true, content = content)
 }

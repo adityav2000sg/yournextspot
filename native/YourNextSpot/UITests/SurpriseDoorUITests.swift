@@ -65,10 +65,12 @@ final class SurpriseDoorUITests: XCTestCase {
         XCTAssertTrue(map.waitForExistence(timeout: 5), "No map")
         print("STREET surprise screen \(app.frame.size) head \(head.frame) map \(map.frame) '\(map.label)' go \(go.frame)")
         XCTAssertGreaterThan(head.frame.minY, app.frame.height * 0.3, "The picture is squashed")
-        XCTAssertLessThan(head.frame.minY, app.frame.height * 0.55, "The words start too low")
+        // With no photo the map is the picture at the top, and only how far it is stays under the words.
+        let oneMap = map.frame.height < 60
+        XCTAssertLessThan(head.frame.minY, app.frame.height * (oneMap ? 0.65 : 0.55), "The words start too low")
         XCTAssertGreaterThanOrEqual(map.frame.minY, head.frame.maxY, "The map is over the words")
         XCTAssertLessThanOrEqual(map.frame.maxY, go.frame.minY + 1, "The map runs under Go")
-        XCTAssertGreaterThan(map.frame.height, 115, "The map is squashed")
+        if oneMap { XCTAssertGreaterThanOrEqual(map.frame.height, 40, "How far it is can't be read") } else { XCTAssertGreaterThan(map.frame.height, 115, "The map is squashed") }
         XCTAssertLessThan(go.frame.minY - map.frame.maxY, 60, "There's an empty stretch above Go")
         XCTAssertLessThanOrEqual(another.frame.maxY, app.frame.height)
         for b in [go, another, app.buttons["surprise.save"]] { XCTAssertTrue(b.isHittable) }

@@ -74,6 +74,8 @@ struct WaitingItem: Identifiable {
         case unnamed(UnnamedLog)
         /// Calendar finds older than a week.
         case past([CalendarFind])
+        /// Something was added to this visit and Chili was closed before it was saved (FormDraft).
+        case unfinished(Visit)
     }
     let id: String
     let kind: Kind
@@ -90,6 +92,7 @@ struct WaitingItem: Identifiable {
         case .trip(let t): t.city
         case .unnamed: String(localized: "Which place was it?")
         case .past(let f): WaitingRow.pastTitle(f)
+        case .unfinished(let v): String(localized: "Finish your visit to \(v.place.name)")
         }
     }
 
@@ -97,7 +100,7 @@ struct WaitingItem: Identifiable {
     var isQuestion: Bool {
         switch kind {
         case .rate, .invite, .friend, .who: true
-        case .imports, .trip, .unnamed, .past: false
+        case .imports, .trip, .unnamed, .past, .unfinished: false
         }
     }
 
@@ -168,6 +171,9 @@ enum WaitingInbox {
         if let t = Social.shared.trip { out.append(WaitingItem(id: "trip|" + t.city, kind: .trip(t), date: nil)) }
         // Only once it can be looked up.
         if Connectivity.shared.online { out.insert(contentsOf: UnnamedLogs.shared.waiting.map { WaitingItem(id: "unnamed|" + $0.id, kind: .unnamed($0), date: $0.date) }, at: 0) }
+        // First: it's half done, and nothing else in Chili says so.
+        let half = FormDrafts.unfinished
+        if !half.isEmpty { out.insert(contentsOf: store.visits.filter { half.contains($0.id) }.map { WaitingItem(id: "unfinished|" + $0.id, kind: .unfinished($0), date: $0.visitDate) }, at: 0) }
         // Just rated: still in its place for a few seconds.
         if let s = WaitingAnswers.shared.saved, !out.contains(where: { $0.id == s.item.id }) { out.insert(s.item, at: min(s.index, out.count)) }
         return out
@@ -392,6 +398,8 @@ struct WaitingRow: View {
             Button { present { AppRouter.shared.quickLog = QuickLogStart(unnamed: u) } } label: { summary }.buttonStyle(HeavyPressStyle(shrink: false))
         case .past:
             Button { present { AppRouter.shared.openCalendar = true } } label: { summary }.buttonStyle(HeavyPressStyle(shrink: false)).accessibilityIdentifier("waiting.past")
+        case .unfinished(let v):
+            Button { present { AppRouter.shared.fullCard = .editing(v) } } label: { summary }.buttonStyle(HeavyPressStyle(shrink: false))
         default: summary
         }
     }
@@ -437,6 +445,7 @@ struct WaitingRow: View {
         case .trip(let t): String(localized: "In \(t.city)?")
         case .unnamed: String(localized: "Which place was it?")
         case .past(let f): WaitingRow.pastTitle(f)
+        case .unfinished(let v): String(localized: "Finish your visit to \(v.place.name)")
         }
     }
 
@@ -462,6 +471,7 @@ struct WaitingRow: View {
         case .trip(let t): return String(localized: "\(t.places.count) spots your friends love here")
         case .unnamed(let u): return String(localized: "\(u.rating.word), \(WaitingInbox.when(u.date))")
         case .past(let f): return Self.pastLine(f)
+        case .unfinished: return String(localized: "What you added isn't saved yet")
         }
     }
 
@@ -480,6 +490,7 @@ struct WaitingRow: View {
         case .trip(let t): t.places.first.map { photo($0.place.place) }
         case .unnamed(let u): RatingMark(rating: u.rating, size: 56)
         case .past(let f): if let b = f.first?.latest { DayLeaf(day: b.when) }
+        case .unfinished(let v): photo(v.place)
         }
     }
 
@@ -538,7 +549,7 @@ struct WaitingRow: View {
         case .invite(let o):
             // Logged it yourself already: the tick joins the two up, and there's nothing left to rate.
             if case .rate = OutingStore.shared.accept(o) { answers.openRating(item) }
-        case .imports, .trip, .unnamed, .past: break
+        case .imports, .trip, .unnamed, .past, .unfinished: break
         }
     }
 
@@ -555,7 +566,7 @@ struct WaitingRow: View {
                         CalendarWatch.shared.hide(b)
                     }
                     Task { await OutingStore.shared.decline(o.id) }
-                case .imports, .trip, .unnamed, .past: break
+                case .imports, .trip, .unnamed, .past, .unfinished: break
                 }
             }
         }
@@ -679,6 +690,7 @@ struct OnYourPlate: View {
     @ObservedObject private var outings = OutingStore.shared
     @ObservedObject private var answers = WaitingAnswers.shared
     @ObservedObject private var unnamed = UnnamedLogs.shared
+    @ObservedObject private var drafts = UnfinishedVisits.shared
     @ObservedObject private var net = Connectivity.shared
     var onRate: () -> Void
     /// "See all": Home opens the full list.
@@ -720,6 +732,7 @@ struct WaitingAllView: View {
     @ObservedObject private var outings = OutingStore.shared
     @ObservedObject private var answers = WaitingAnswers.shared
     @ObservedObject private var unnamed = UnnamedLogs.shared
+    @ObservedObject private var drafts = UnfinishedVisits.shared
 
     var body: some View {
         let items = WaitingInbox.items()
@@ -762,7 +775,7 @@ struct WaitingAllView: View {
     private static func part(_ i: WaitingItem) -> Part {
         switch i.kind {
         case .invite, .friend, .who: .people
-        case .rate, .unnamed: .week
+        case .rate, .unnamed, .unfinished: .week
         case .past, .imports: .past
         case .trip: .around
         }

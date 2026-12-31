@@ -843,9 +843,17 @@ struct ChatPlaceCard: View {
         return names.isEmpty ? "Nobody has said they're coming yet" : names.count == 1 && !iWant ? "\(names[0]) is going" : "Going: \(Outing.list(names))"
     }
 
-    private func pair(@ViewBuilder _ buttons: () -> some View) -> some View {
-        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout { buttons() }
+    /// Side by side when both labels fit on one line each, otherwise one above the other.
+    @ViewBuilder private func pair(@ViewBuilder _ buttons: () -> some View) -> some View {
+        let both = buttons()
+        if typeSize >= .xxLarge {
+            VStack(spacing: 12) { both }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { both }
+                VStack(spacing: 12) { both }
+            }
+        }
     }
 
     private func faces(_ words: LocalizedStringKey) -> some View {

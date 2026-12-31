@@ -118,6 +118,8 @@ final class FirstOpenUITests: XCTestCase {
         app.launch()
         let start = app.buttons["hook.start"]
         start.waitForIt()
+        // The buttons rise at the end of the film, later still on a slow first start.
+        for _ in 0..<40 where !(start.isHittable && app.buttons["hook.signIn"].isHittable) { usleep(500_000) }
         sleep(3)   // the globe comes to rest
         opening("after the film")
         app.buttons["Sign in"].waitThenTap()

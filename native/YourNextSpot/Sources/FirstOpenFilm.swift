@@ -223,7 +223,7 @@ struct CityGlobe: View, Animatable {
     let t: Double
     /// Where the mark landed, and the corner it goes to: the lights leave from wherever it is.
     let landed: CGRect, corner: CGRect
-    /// The top of the screen's usable part, and the top of the words. It sits between them, whatever joins the words.
+    /// The foot of the logo's row, and the top of the words. It sits between them, whatever joins the words.
     let top: CGFloat
     var wordsTop: CGFloat
     /// Light mode: chili dots on a cream globe.
@@ -363,7 +363,7 @@ struct FirstOpenFilm: View {
                         SparkCanvas(field: .mark, t: t, into: box, strength: 1 - min(1, max(0, since / 0.45)))
                     }
                     if t > FilmBeat.leave, let wordsTop {
-                        CityGlobe(t: t, landed: box, corner: corner, top: corner.minY, wordsTop: wordsTop, day: day)
+                        CityGlobe(t: t, landed: box, corner: corner, top: corner.maxY, wordsTop: wordsTop, day: day)
                     }
                     ZStack {
                         Image("ChiliMark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(Ember.cream)

@@ -1,11 +1,16 @@
 friend dark friends friend 4
-visit dark friends visit 2
-plan dark friends plan
-friends dark friends - 4
-bothbeen light friends bothbeen
-outing-small dark friends outing 0 small
-chat-small dark friends chat 0 small
-chatplan-small light friends chatplan 0 small
-waiting-low light home waiting 3
 friend-light light friends friend 4
+friend-small dark friends friend 4 small
+visit dark friends visit 2
 visit-light light friends visit 2
+visit-small light friends visit 2 small
+outing-small dark friends outing 1 small
+chat-small dark friends chat 1 small
+chatplan-small light friends chatplan 1 small
+waiting-low light home waiting 3
+waiting-small dark home waiting 3 small
+plan-small light friends plan 0 small
+friends-low light friends - 4
+crew-small light friends crew 2 small
+money-small light friends money 2 small
+invite-small light home invite 0 small

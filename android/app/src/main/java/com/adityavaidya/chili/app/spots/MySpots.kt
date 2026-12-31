@@ -82,7 +82,7 @@ enum class VisitOrder {
 }
 
 /** Where Passport sends you into your spots: a kind, a city or an area. */
-data class SpotsScope(val kind: Experience? = null, val city: String? = null, val area: String? = null, val areaCity: String? = null)
+data class SpotsScope(val kind: Experience? = null, val city: String? = null, val area: String? = null, val areaCity: String? = null, val with: Set<String> = emptySet(), val year: Int? = null)
 
 /** Your spots from Passport: one kind, city, area or cuisine. Push SpotsIn(SpotsScope(city = key)). */
 data class SpotsIn(val scope: SpotsScope, val cuisine: String? = null) : com.adityavaidya.chili.kit.nav.Page
@@ -94,6 +94,8 @@ object SpotsPages {
         com.adityavaidya.chili.kit.nav.Destinations.show<Route.Ranking> { MySpotsView(startOrder = SpotsOrder.Ranked, startKind = it.kind) }
         com.adityavaidya.chili.kit.nav.Destinations.show<Route.ListOf> { ListDetailView(it.id) }
         com.adityavaidya.chili.kit.nav.Destinations.show<ListWhereNow> { ListDetailView(it.id, whereNow = true) }
+        com.adityavaidya.chili.kit.nav.Destinations.show<Route.VisitsWith> { MySpotsView(startMode = SpotsMode.Visits, startKind = it.kind, scope = SpotsScope(with = setOf(it.name))) }
+        com.adityavaidya.chili.kit.nav.Destinations.show<Route.VisitsIn> { MySpotsView(startMode = SpotsMode.Visits, scope = SpotsScope(year = it.year)) }
         com.adityavaidya.chili.kit.nav.Destinations.show<SpotsIn> { MySpotsView(startKind = it.scope.kind, scope = it.scope, cuisine = it.cuisine) }
     }
 }
@@ -183,7 +185,7 @@ fun MySpotsView(
     var order by rememberSaveable { mutableStateOf(startOrder) }
     var visitOrder by rememberSaveable { mutableStateOf(VisitOrder.Recent) }
     val opened = remember {
-        SpotFilter(city = scope?.city, area = scope?.area, areaCity = scope?.areaCity, cuisines = cuisine?.let { setOf(it) } ?: emptySet())
+        SpotFilter(city = scope?.city, area = scope?.area, areaCity = scope?.areaCity, with = scope?.with ?: emptySet(), onlyYear = scope?.year, cuisines = cuisine?.let { setOf(it) } ?: emptySet())
     }
     var filter by remember { mutableStateOf(opened) }
     val openedWith = remember { opened.kinds }

@@ -85,4 +85,30 @@ class TripCalendarTests {
         assertEquals(listOf(listOf(jan(6), jan(7), jan(8), jan(9))), trips(listOf(out(), days("Hotel Spadari", 3, 6, "Milano"), back("EK 92 MXP-DXB")))[0].gaps)
     }
     @Test fun anotherCountrysHotelIsntPartOfIt() { assertEquals(listOf("Milan"), names(trips(listOf(out(), days("Hotel Adlon", 5, 7, "Berlin"), back("EK 92 MXP-DXB"))).firstOrNull())) }
+
+    // Offered before anybody asks: an invitation from the airline, and nothing typed.
+    @Test fun aFlightInTheCalendarIsATripToOffer() {
+        val india = ZoneId.of("Asia/Kolkata"); val now = at(2026, 12, 31, 16, 40)
+        val there = ev("IndiGo flight from Dubai to Delhi", at(2027, 1, 2, 11, 25), at(2027, 1, 2, 16, 10, india), shared = true)
+        fun offers(e: List<TripEvent>, now: Instant, z: ZoneId) = TripCalendar.ahead(TripCalendar.read(e, z), now, z)
+        val one = offers(listOf(there), now, dubai)
+        assertEquals(listOf("IN"), one.map { it.country }); assertEquals(listOf("Delhi"), names(one.firstOrNull())); assertEquals(jan(2), one[0].first); assertNull(one[0].last)
+        val on = ev("6E 5047 DEL-BOM", at(2027, 1, 14, 9, 0, india), at(2027, 1, 14, 11, 15, india)); val home = ev("6E 1461 BOM-DXB", at(2027, 1, 18, 9, 0, india), at(2027, 1, 18, 11, 0))
+        val all = offers(listOf(there, on, home), now, dubai)
+        assertEquals(1, all.size); assertEquals(listOf("Delhi", "Mumbai"), names(all[0])); assertEquals(jan(18), all[0].last); assertEquals(emptyList(), all[0].gaps)
+        assertEquals(listOf(12, 4), TripCalendar.legs(all[0]).map { it.nights })
+        // Already in Delhi, on Delhi's clock: the way home still isn't one.
+        assertEquals(emptyList(), offers(listOf(there, on, home), at(2027, 1, 5, 12, 0, india), india)); assertEquals(emptyList(), offers(emptyList(), now, dubai))
+    }
+    @Test fun theLastCityLastsUntilTheyLeave() {
+        val india = ZoneId.of("Asia/Kolkata")
+        val t = trips(listOf(ev("EK 510 DXB-DEL", at(2027, 1, 2, 9), at(2027, 1, 2, 14, 0, india)), ev("6E 5047 DEL-BOM", at(2027, 1, 14, 9, 0, india), at(2027, 1, 14, 11, 0, india))), "IN")[0]
+        assertNull(t.last); val u = TripCalendar.place(t.copy(last = jan(18)), dubai)
+        assertEquals(emptyList(), u.gaps); assertEquals(listOf(12, 4), TripCalendar.legs(u).map { it.nights })
+    }
+    @Test fun aWeeklyLunchAtHomeStaysHome() {
+        fun tables(change: (TripEvent) -> TripEvent) = trips(listOf(out(), back(), change(ev("Lunch with Sam", at(2027, 1, 6, 13), at(2027, 1, 6, 14)))))[0].tables.size
+        assertEquals(0, tables { it.copy(repeats = true) }); assertEquals(0, tables { it.copy(repeats = true, location = "Dubai") })
+        assertEquals(1, tables { it }); assertEquals(1, tables { it.copy(repeats = true, location = "Rome") })
+    }
 }

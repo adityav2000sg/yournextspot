@@ -120,6 +120,6 @@ object PastDemo {
     fun finds(): List<CalendarWatch.Booking> {
         val spots = (Store.wantToGo + Store.visits.map { it.place }).distinctBy { it.id }.take(6)
         return listOf(Triple(40, 0, "Lunch with Sam"), Triple(75, 1, "Catch up"), Triple(120, 1, ""), Triple(200, 1, "Coffee"), Triple(160, 2, "Dinner with the team"), Triple(240, 3, "Birthday"), Triple(300, 4, "Drinks")).mapIndexedNotNull { i, (ago, n, t) ->
-            spots.getOrNull(n)?.let { CalendarWatch.Booking("demo-past-$i", it, LocalDate.now().minusDays(ago.toLong()).atTime(13, 0).atZone(ZoneId.systemDefault()).toInstant(), t) } }
+            spots.getOrNull(n)?.let { CalendarWatch.Booking("demo-past-$i", it, LocalDate.now().minusDays(ago.toLong()).atTime(13, 0).atZone(ZoneId.systemDefault()).toInstant(), t, calendar = if (i % 3 == 2) "Work (Google)" else "Personal (iCloud)") } }
     }
 }

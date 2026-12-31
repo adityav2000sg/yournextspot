@@ -91,6 +91,7 @@ fun TripReady(maker: TripMaker, map: AppleMapControl) {
     // What the days are built around: tables, and anything that fills half a day. A half-hour call isn't worth a line.
     val told = t.fixed.filter { !it.stay && (it.table || it.days != null || TripFit.long(it)) }.sortedBy { it.start }
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        if (maker.leftOut.isNotEmpty()) Text(L("Not in this trip: %@. Chili plans one country at a time.", com.adityavaidya.chili.core.Facts.andList(maker.leftOut.map { it.shown })), style = Typo.body, color = Ember.ink)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val nights = TripCalendar.legs(t)
             // Three names side by side is what fits, and only nights they gave themselves can move.

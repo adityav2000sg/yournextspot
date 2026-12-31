@@ -16,8 +16,6 @@ object PassportParts {
     var money: (@Composable (Modifier) -> Unit)? = null
     /** Asked for when Passport opens. */
     var loadTwin: suspend () -> Unit = {}
-    /** A best-of list you've ticked places on. */
-    var openGuideBook: ((Cred.ListRef) -> Unit)? = null
     /** Cities with enough in them for a guide, and making one (GuideStore). */
     var guideCities: () -> List<String> = { emptyList() }
     var makeGuide: (String) -> Unit = {}

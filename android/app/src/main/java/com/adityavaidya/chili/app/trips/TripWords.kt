@@ -34,8 +34,8 @@ object TripWords {
         val spots = if (t.count == 1) (if (cities.isEmpty()) L("One spot.") else L("One spot, in %@.", cities)) else if (cities.isEmpty()) L("%lld spots.", t.count) else L("%lld spots in %@.", t.count, cities)
         return when (t.level) {
             TripTaste.Level.none -> null
-            TripTaste.Level.deep -> (if (c == "IT") L("You're basically Italian already.") else food?.let { L("You know your %@ food inside out.", it) } ?: L("You know this food inside out.")) to
-                spots + " " + L("So we'll skip the tourist menus and eat where people there eat.")
+            TripTaste.Level.deep -> (if (c == "IT") L("You've been to a lot of Italian places.") else food?.let { L("You know your %@ food inside out.", it) } ?: L("You know this food inside out.")) to
+                spots + " " + L("So we'll pick places that locals go to.")
             TripTaste.Level.some -> (food?.let { L("You know your %@ food.", it) } ?: L("You know this food.")) to spots + if (dishes.isEmpty()) "" else " " + L("You love the %@.", dishes)
             TripTaste.Level.taste -> (food?.let { L("You've eaten %@ before.", it) } ?: L("You've eaten this before.")) to spots + if (dishes.isEmpty()) "" else " " + L("You loved the %@.", dishes)
         }

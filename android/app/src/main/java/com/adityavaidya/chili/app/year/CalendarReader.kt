@@ -52,7 +52,7 @@ object CalendarReader {
         CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.DESCRIPTION,
         CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.STATUS,
         CalendarContract.Instances.SELF_ATTENDEE_STATUS, CalendarContract.Instances.CALENDAR_DISPLAY_NAME, CalendarContract.Instances.ORGANIZER,
-        CalendarContract.Instances.OWNER_ACCOUNT, CalendarContract.Instances.CALENDAR_ACCESS_LEVEL, CalendarContract.Instances.AVAILABILITY, CalendarContract.Instances.VISIBLE,
+        CalendarContract.Instances.OWNER_ACCOUNT, CalendarContract.Instances.CALENDAR_ACCESS_LEVEL, CalendarContract.Instances.AVAILABILITY, CalendarContract.Instances.VISIBLE, CalendarContract.Instances.RRULE,
     )
 
     /** Everything from a month ago to a year ahead, copied into plain rows. */
@@ -86,7 +86,7 @@ object CalendarReader {
                         fun at(ms: Long): Instant = Instant.ofEpochMilli(ms).let { if (allDay) it.atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(zone).toInstant() else it }
                         val start = at(c.getLong(4)); val end = at(c.getLong(5))
                         out += TripEvent(id = "${c.getLong(0)}@${start.epochSecond}", title = c.getString(1) ?: "", location = c.getString(2) ?: "", notes = (c.getString(3) ?: "").take(600),
-                            start = start, end = end, allDay = allDay, shared = family || theirs || readOnly, free = !c.isNull(13) && c.getInt(13) == CalendarContract.Events.AVAILABILITY_FREE)
+                            start = start, end = end, allDay = allDay, shared = family || theirs || readOnly, free = !c.isNull(13) && c.getInt(13) == CalendarContract.Events.AVAILABILITY_FREE, repeats = !c.getString(15).isNullOrEmpty())
                     }
                 }
             }

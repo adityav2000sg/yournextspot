@@ -109,15 +109,24 @@ fun TripDaysView(opened: BuiltTrip) {
         delay(400); tops[today]?.let { scroll.animateScrollTo(it.roundToInt(), Weight.settle()) }
     }
     ReadsCalendar()
+    // Hours that were slow to come while it was made: with time for them now, and said where nobody knows.
+    var asked by remember { mutableStateOf(false) }
+    LaunchedEffect(trip.id) {
+        if (off || trip.isOver) return@LaunchedEffect
+        for (c in trip.cities) {
+            val some = (BuiltTrips.all.firstOrNull { it.id == trip.id } ?: trip).days.filter { it.day >= today }.flatMap { it.meals }.filter { it.city == c }.mapNotNull { it.spot }.filter { it.hours == null }
+            BuiltTrips.learn(trip.id, TripMaker.hours(some, c, 8.0))
+        }
+        asked = true
+    }
     // All of its days open: that's one Pro planned.
     LaunchedEffect(Pro.active) { if (Pro.active) ProTally.planned(trip.id, trip.cities.map { it.name }) }
     val margin = Modifier.padding(horizontal = Theme.margin.dp)
     Column(Modifier.fillMaxSize().background(Theme.ground)) {
         PageBar("") {
-            if (!off) { IconCircle("square.and.arrow.up", L("Share the plan"), size = 44.dp) { Leave.share(context, trip.words()) }; Spacer(Modifier.width(8.dp)) }
+            if (!off) { IconCircle("square.and.arrow.up", L("Share the plan"), size = 44.dp) { if (TripParts.canSend()) sending = true else Leave.share(context, trip.words()) }; Spacer(Modifier.width(8.dp)) }
             TapMenu(listOfNotNull(
                 if (!off && !trip.isOver) MenuItem(L("Change trip"), "arrow.triangle.2.circlepath") { changing = true } else null,
-                if (!off && TripParts.canSend()) MenuItem(L("Send it in a chat"), "bubble.left") { sending = true } else null,
             ) + tripActions(trip) { pages.pop() }, L("More")) { IconCircleLabel("ellipsis", 44.dp) }
         }
         // A part with nothing to show takes no room, not even the gap above it.
@@ -142,12 +151,12 @@ fun TripDaysView(opened: BuiltTrip) {
                 if (trip.days.size > 1) DayChips(trip.days.map { it.day }, only, all = !hours, label = { if (it == today) L("Today") else it.chip }) { d -> only = if (d == only && !hours) null else d }
             }
             if (hours && trip.days.isNotEmpty()) TripHours(trip, trip.days.firstOrNull { it.day == only } ?: trip.days.first(), went, margin)
-            else for (d in trip.days) if (only == null || d.day == only) Box(margin.onGloballyPositioned { tops[d.day] = it.positionInParent().y }) { Day(trip, d, went, next, off) { swapping = it } }
+            else for (d in trip.days) if (only == null || d.day == only) Box(margin.onGloballyPositioned { tops[d.day] = it.positionInParent().y }) { Day(trip, d, went, next, off, asked) { swapping = it } }
             if (!off && only == null) Box(margin) { TripParts.addedByFriends(trip) }
         }
     }
     TripParts.sendSheet(trip, sending) { sending = false }
-    Sheet(changing, { changing = false }, com.adityavaidya.chili.kit.Detent.Medium) { TripChangeSheet { s -> changing = false; TripDesk.change(trip.id, s) } }
+    Sheet(changing, { changing = false }, com.adityavaidya.chili.kit.Detent.Medium) { TripChangeSheet(trip.id) { s -> changing = false; TripDesk.change(trip.id, s) } }
     SheetFor(swapping, { swapping = null }) { s -> TripSwapSheet(trip, s.day, s.meal) { BuiltTrips.swap(trip.id, s.day.day, s.meal.id, it) } }
 }
 private fun ahead(m: TripMeal, d: TripDayPlan, off: Boolean) = !off && (m.at?.let { it > Instant.now() } ?: (d.day >= TripDay.today))
@@ -177,7 +186,7 @@ private fun walk(a: Line?, b: Line, d: TripDayPlan): Int? {
 }
 
 @Composable
-private fun Day(trip: BuiltTrip, d: TripDayPlan, went: Map<String, Visit>, next: String?, off: Boolean, swap: (Swapping) -> Unit) {
+private fun Day(trip: BuiltTrip, d: TripDayPlan, went: Map<String, Visit>, next: String?, off: Boolean, asked: Boolean, swap: (Swapping) -> Unit) {
     val all = remember(d) { lines(d) }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -198,6 +207,10 @@ private fun Day(trip: BuiltTrip, d: TripDayPlan, went: Map<String, Visit>, next:
                 is Line.Meal -> Meal(trip, d, l.m, went, next == "${d.id}|${l.m.id}", off, swap)
             }
         }
+        // Said once under the day, not on every row.
+        if (asked) all.mapNotNull { l -> (l as? Line.Meal)?.m?.takeIf { ahead(it, d, off) }?.spot?.takeIf { it.hours == null && went[it.id] == null }?.name }.takeIf { it.isNotEmpty() }?.let {
+            Text(L("Opening hours unknown: %@", Facts.andList(it)), style = Typo.secondary, color = Ember.ink2)
+        }
     }
 }
 @Composable
@@ -210,7 +223,7 @@ private fun Meal(trip: BuiltTrip, d: TripDayPlan, m: TripMeal, went: Map<String,
             HoldMenu(listOfNotNull(
                 if (d.day <= TripDay.today) MenuItem(L("Log a visit"), "square.and.pencil") { TripParts.log(p) } else null,
                 if (swaps) MenuItem(L("Swap it"), "arrow.left.arrow.right") { swap(Swapping(d, m)) } else null,
-            ), Modifier.weight(1f)) { Box(Modifier.rowPress { pages.push(Route.Place(p)) }) { SpotRow(trip, d, m, s, v) } }
+            ), Modifier.weight(1f)) { Box(Modifier.rowPress { pages.push(Route.Place(p)) }) { SpotRow(trip, d, m, s, v, ahead(m, d, off)) } }
             if (swaps && !first) IconCircle("arrow.left.arrow.right", L("Swap %@", s.name), size = 44.dp) { swap(Swapping(d, m)) }
         }
         val book = tripBooking.takeIf { s.kind != "coffee" }
@@ -227,7 +240,7 @@ private fun Meal(trip: BuiltTrip, d: TripDayPlan, m: TripMeal, went: Map<String,
     }
 }
 @Composable
-private fun SpotRow(trip: BuiltTrip, d: TripDayPlan, m: TripMeal, s: TripSpot, v: Visit?) = Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).semantics(mergeDescendants = true) { }, Arrangement.spacedBy(16.dp)) {
+private fun SpotRow(trip: BuiltTrip, d: TripDayPlan, m: TripMeal, s: TripSpot, v: Visit?, ahead: Boolean) = Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).semantics(mergeDescendants = true) { }, Arrangement.spacedBy(16.dp)) {
     Box {
         TripFace(s, m.city)
         if (v != null) Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(20.dp).background(Theme.primary, CircleShape).border(2.dp, Theme.ground, CircleShape), Alignment.Center) { Icon(sf("checkmark"), null, Modifier.size(12.dp), tint = Color.White) }
@@ -239,7 +252,9 @@ private fun SpotRow(trip: BuiltTrip, d: TripDayPlan, m: TripMeal, s: TripSpot, v
         if (why.isNotEmpty()) Text(why, style = Typo.secondary, color = Ember.ink2)
         if (v == null) {
             TripWords.near(m.near, d.fixed)?.let { Text(it, style = Typo.secondary, color = Ember.ink) }
-            TripWords.hours(s.hours, m.at, m.city)?.let { Text(it, style = Typo.secondary, color = Ember.ink2) }
+            val open = TripWords.hours(s.hours, m.at, m.city); val h = s.hours
+            if (open != null) Text(open, style = Typo.secondary, color = Ember.ink2)
+            else if (ahead && h != null) { if (TripMaker.shut(h, d.day, m)) Text(L("Closed at that time"), style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink) }
         }
     }
 }

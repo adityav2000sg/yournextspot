@@ -127,6 +127,12 @@ object BuiltTrips {
         val was = all.firstOrNull { it.id == id }?.days?.firstOrNull { it.day == day }?.meals?.firstOrNull { it.id == meal }?.spot ?: return
         edit(id) { it.copy(days = TripDays.swapped(it.days, day, meal, s), others = (it.others ?: emptyList()).filter { o -> o.id != s.id } + was) }
     }
+    /** Opening hours that came after it was made. The plan is as it was, so it isn't a change. */
+    fun learn(id: String, hours: Map<String, String>) {
+        if (hours.isEmpty() || all.none { it.id == id }) return
+        all = all.map { t -> if (t.id != id) t else t.copy(days = t.days.map { d -> d.copy(meals = d.meals.map { m -> m.spot?.takeIf { it.hours == null }?.let { s -> hours[s.id]?.let { m.with(s.copy(hours = it)) } } ?: m }) }) }
+        save()
+    }
     private fun edit(id: String, f: (BuiltTrip) -> BuiltTrip) {
         if (all.none { it.id == id }) return
         all = all.map { if (it.id == id) f(it) else it }; changed(id); changedInChats(id, null)
@@ -145,7 +151,7 @@ object BuiltTrips {
     private fun reset(parkFor: String?) {
         if (pretend) return
         if (parkFor != null && all.isNotEmpty() && !AppConfig.demo) write(parked(parkFor), all)
-        all = emptyList(); waiting = emptySet(); file(FILE).delete(); TripPlaced.forget()
+        all = emptyList(); waiting = emptySet(); file(FILE).delete(); TripPlaced.forget(); TripDiary.forget(); TripDesk.reset()
     }
     /** This account is back on this phone: so are its trips, beside any made before signing in. */
     private fun back(id: String) {
@@ -250,10 +256,35 @@ data class TripOrder(
     val goes: Boolean = false,
     /** The calendar changed, not their mind: the same trip, fitted to it. */
     val around: Boolean = false,
+    /** Planned from what the calendar has, before they said anything. */
+    val offer: TripOffer? = null,
     val id: String = UUID.randomUUID().toString(),
 )
 
+/** A trip the calendar has and Chili doesn't. */
+data class TripOffer(val country: String, val first: TripDay, val last: TripDay?)
+
 object TripDesk {
+    /** Whether a sentence may go to the server to be read: their yes to Claude in Ask. */
+    var mayAskOnline: () -> Boolean = { false }
+    private val prefs get() = ChiliApp.instance.getSharedPreferences("chili.defaults", 0)
+    private const val KEPT = "trip.draft."
+    private val draftKey get() = KEPT + (Session.user?.id ?: "-")
+    private var written by mutableStateOf("")
+    /** What's in the field on Trips. It's there until a trip has been made of it: going back never loses it. */
+    var draft: String get() = written; set(v) { if (v != written) { written = v; prefs.edit().putString(draftKey, v).apply() } }
+    /** Still there after Android has closed Chili, for whoever is signed in. */
+    fun recall() { if (draft.isEmpty()) prefs.getString(draftKey, null)?.takeIf { it.isNotEmpty() }?.let { draft = it } }
+    /** "Not now" to the calendar: said once while planning. Trips itself still has the way to it. */
+    var noCalendar: Boolean get() = prefs.getBoolean(KEPT + "noCalendar." + (Session.user?.id ?: "-"), false)
+        set(v) = prefs.edit().putBoolean(KEPT + "noCalendar." + (Session.user?.id ?: "-"), v).apply()
+    /** The same for "What's changing?", by trip. */
+    val changes = HashMap<String, String>()
+    /** The trip is there, so what it was made of can go. */
+    fun made(o: TripOrder) { if (draft.trim() == o.sentence) draft = ""; o.changes?.let { changes.remove(it) } }
+    /** Signed out: none of it stays on the phone. */
+    fun reset() { written = ""; changes.clear(); val e = prefs.edit(); prefs.all.keys.filter { it.startsWith(KEPT) }.forEach { e.remove(it) }; e.apply() }
+
     /** The one being made. Back takes it away, and that stops the build. */
     var order by mutableStateOf<TripOrder?>(null)
     /** Goes up when Ask hands one over: Trips opens out of the shape that fell into its tab. */
@@ -368,12 +399,28 @@ object TripDiary {
     /** Null until it has been read. */
     var read by mutableStateOf<TripCalendar.Read?>(null)
         private set
+    /** Trips it has a flight or a train for and Chili has no plan for, soonest first. */
+    var offers by mutableStateOf<List<TripFound>>(emptyList())
+        private set
+    private const val NO = "trips.notThis"
+    private val prefs get() = ChiliApp.instance.getSharedPreferences("chili.defaults", 0)
+    private val no: Set<String> get() = prefs.getStringSet(NO, null)?.toSet() ?: emptySet()
+    private fun key(t: TripFound) = "${t.country} ${t.first}"
+    fun find() {
+        val r = read; val no = no; val had = BuiltTrips.coming
+        offers = if (r == null) emptyList() else TripCalendar.ahead(r, Instant.now(), ZoneId.systemDefault()).filter { t ->
+            key(t) !in no && TripRules.allows(t.country) && had.none { it.country == t.country && it.first <= (t.last ?: t.first) && it.last >= t.first }
+        }
+    }
+    /** "Not now": not offered again. It can still be typed. */
+    fun pass(t: TripFound) { prefs.edit().putStringSet(NO, no + key(t)).apply(); find() }
+    fun forget() = prefs.edit().remove(NO).apply()
     /** Opening Trips, a trip, or coming back from Settings. */
     suspend fun look() {
         access = CalendarReader.access
-        if (access != CalendarReader.Access.yes) { read = null; return }
+        if (access != CalendarReader.Access.yes) { read = null; find(); return }
         val events = CalendarReader.tripEvents()
-        read = TripCalendar.read(events, ZoneId.systemDefault(), BuiltTrips.all.flatMap { it.cities })
+        read = TripCalendar.read(events, ZoneId.systemDefault(), BuiltTrips.all.flatMap { it.cities }); find()
     }
     /** What's in the calendar on each day of a trip. */
     fun on(t: BuiltTrip): Map<TripDay, List<TripFixed>> = read?.let { TripFit.live(t.days, it, TripPlaced.all, ZoneId.systemDefault()) } ?: emptyMap()

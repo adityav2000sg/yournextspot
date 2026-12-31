@@ -71,6 +71,8 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
     private var known by mutableStateOf<List<TripCity>>(emptyList())
     var fromCalendar by mutableStateOf(false); private set
     var refused by mutableStateOf(false); private set
+    /** Named, and not in this trip: another country. Where they live isn't somewhere they expect it to plan. */
+    val leftOut: List<TripCity> get() = ask.others.filter { it.zone?.id != home.id }
     var trip by mutableStateOf<BuiltTrip?>(null); private set
     var problem by mutableStateOf<String?>(null); private set
     /** Votes come from the account's friends and everyone on Chili: with no account it asks for one, and goes on by itself. */
@@ -108,9 +110,31 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
     /** Everything was said, so the map starts drawing the moment the page opens. */
     var early by mutableStateOf(false); private set
     var started = false; private set
-    private var said: TripOrder? = null
+    /** What they asked for, kept while they sign in. */
+    var said: TripOrder? = null; private set
     private var carried: TripFound? = null
     private var datesSet = false
+
+    /** The same trip, said better: they put right what couldn't be read. */
+    fun again(sentence: String) {
+        val o = said ?: return
+        if (TripDesk.draft.trim() == o.sentence) TripDesk.draft = sentence
+        work?.cancel()
+        country = null; found = null; carried = null; known = emptyList(); calendarRead = false; datesSet = false; fromCalendar = false
+        to(Step.Reading)
+        start(o.copy(sentence = sentence))
+    }
+
+    @Serializable private data class Sentence(val sentence: String, val today: String)
+    @Serializable private data class Reading(val trip: TripAsk.Said? = null)
+    /** What the server makes of a sentence this phone wasn't sure of. Only the sentence and today's date go. Four seconds, then the phone's own reading stands. */
+    private suspend fun online(sentence: String): TripAsk.Said? {
+        // Claude reads it there, so only with their yes from Ask. Without one, nothing leaves the phone and nothing more is asked here.
+        if (!TripDesk.mayAskOnline()) return null
+        return withTimeoutOrNull(4000) { quiet { Api.call<Reading>("POST", "/ask/trip", Api.body(Sentence(sentence.take(300), "$today")), timeoutSeconds = 6) }?.trip }
+    }
+    /** The trip it changes, unless they named another country. */
+    private fun changing(o: TripOrder): BuiltTrip? = BuiltTrips.all.firstOrNull { it.id == o.changes }?.takeIf { !ask.hasPlace || ask.country == it.country }
 
     fun start(o: TripOrder) {
         started = true; said = o; moving = null
@@ -118,7 +142,22 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         if (Api.token == null) { needsAccount = true; return }
         goes = o.goes; around = o.around; fresh = emptySet()
         ask = TripAsk.read(o.sentence, today)
-        val was = BuiltTrips.all.firstOrNull { it.id == o.changes }?.takeIf { !ask.hasPlace || ask.country == it.country }
+        o.offer?.let { ask.country = it.country; ask.first = it.first; ask.last = it.last }
+        val was = changing(o)
+        // Nothing in it that changes a trip: it may name a place this phone doesn't know.
+        val lost = was != null && !around && o.sentence.isNotEmpty() && !ask.says && !TripRules.isChange(o.sentence)
+        // "Rome" is short, not unclear.
+        val vague = was == null && o.offer == null && !ask.isClear && !(ask.hasPlace && !ask.unsure && o.sentence.trim().split(Regex(" +")).size <= 4)
+        if (!lost && !vague) return begin(o, was)
+        work = scope.launch {
+            online(o.sentence)?.let { ask = ask.with(it, today) }
+            ensureActive()
+            // Still not a word of it understood, and it isn't "again": asked about, never planned over.
+            if (lost && !ask.says) { ask = TripAsk(); this@TripMaker.to(Step.Place); return@launch }
+            begin(o, changing(o))
+        }
+    }
+    private fun begin(o: TripOrder, was: BuiltTrip?) {
         slots = was?.wants?.toSet() ?: TripDays.usual(outings())
         // Built without being asked: a trip has a dinner in it, unless they've said otherwise before.
         if (goes && was?.wants == null) slots = slots + TripSlot.evening
@@ -126,14 +165,14 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         if (was != null) {
             // "In February instead": the days are asked for first, then the trip moves to them.
             if (ask.around != null && ask.first == null) { moving = was; ask.country = was.country; ask.length = ask.length ?: (was.first.days(was.last) + 1) } else carry(was)
-            country = ask.country
         }
+        country = ask.country
         val c = ask.country
-        if (goes && c != null && (around || TripRules.allows(c)) && ask.first != null && ask.last != null && (ask.city != null || carried?.gaps?.isEmpty() == true) && CalendarReader.access != CalendarReader.Access.ask) {
+        if (goes && leftOut.isEmpty() && c != null && (around || TripRules.allows(c)) && ask.first != null && ask.last != null && (ask.city != null || carried?.gaps?.isEmpty() == true) && CalendarReader.access != CalendarReader.Access.ask) {
             early = true
             scene.begin(c, (ask.cities.ifEmpty { ask.city?.let { listOf(it) } ?: was?.cities ?: emptyList() }).filter { it.lat != null })
         }
-        work = scope.launch { country = ask.country; next() }
+        work = scope.launch { next() }
     }
     fun stop() { work?.cancel() }
     /** Changed their mind while it's being made: back to what they asked for. Nothing is kept, and no change is used up. */
@@ -190,7 +229,7 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         next()
     }
     suspend fun useCalendar(yes: Boolean) {
-        if (yes && CalendarReader.ask()) next() else { calendarRead = true; refused = yes; next() }
+        if (yes && CalendarReader.ask()) next() else { calendarRead = true; refused = yes; if (!yes) TripDesk.noCalendar = true; next() }
     }
     suspend fun choose(t: TripFound?) { choices = emptyList(); if (t != null) take(t) else fromCalendar = false; next() }
     suspend fun mine(yes: Boolean) {
@@ -219,7 +258,7 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         if (known.isEmpty()) known = cities(country)
         if (!calendarRead) {
             when (CalendarReader.access) {
-                CalendarReader.Access.ask -> return to(Step.Calendar)
+                CalendarReader.Access.ask -> if (!TripDesk.noCalendar) return to(Step.Calendar)
                 CalendarReader.Access.no -> refused = true
                 CalendarReader.Access.yes -> {
                     val r = TripCalendar.read(CalendarReader.tripEvents(), home, known)
@@ -237,6 +276,14 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         if (found == null && carried != null) found = carried
         carried = null
         if (choices.isNotEmpty()) return to(Step.Which)
+        if (fromCalendar) found?.let { f ->
+            // They said that day themselves, or tapped the trip it's for: the flight is theirs.
+            val a = ask.first
+            if (a != null) found = f.copy(rides = f.rides.map { r -> if (said?.offer != null || kotlin.math.abs(TripDay.of(r.leaves, r.from?.zone ?: home).days(a)) <= 1) r.copy(maybeNotYours = false) else r })
+            // The calendar has the way there, and they said when it ends.
+            val b = ask.last
+            if (f.last == null && b != null && b >= f.first) found = TripCalendar.place(found!!.copy(last = b), home)
+        }
         if (found?.maybeNotYours == true) return to(Step.Yours)
         // The calendar knew the days of the month it moves to: the trip goes along, as when the days are chosen by hand.
         val mv = moving; val fd = found; val fe = fd?.last
@@ -252,9 +299,19 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         var f = found!!
         val end = f.last
         if (end == null) { first = f.first.local; last = (f.nights.keys.maxOrNull()?.adding(1) ?: f.first.adding(3)).local; return to(Step.Dates) }
+        // "Delhi till the 14th, then Bombay till the 18th": what they said is where they are, whatever the calendar left open.
+        val each = ask.nights.size == ask.cities.size && ask.nights.isNotEmpty()
+        if (each && ask.nights.size > 1) {
+            var d = ask.first ?: f.first
+            for ((c, long) in ask.cities.zip(ask.nights)) {
+                val on = (0 until long).map { d.adding(it) }.filter { it >= f.first && it < end }
+                if (on.isNotEmpty()) f = TripCalendar.answer(f, on, c)
+                d = d.adding(long)
+            }
+        }
         // They named several and the calendar has nothing else to say: the nights are shared out in that order.
         if (ask.cities.size > 1 && f.nights.isEmpty() && ask.cities.containsAll(f.cities)) {
-            val n = max(1, f.first.days(end)); val k = ask.cities.size; var day = 0
+            val n = max(1, f.first.days(end)); val k = ask.cities.size; var day = if (each) n else 0
             for ((i, c) in ask.cities.withIndex()) if (day < n) {
                 val long = n / k + if (i < n % k) 1 else 0
                 f = TripCalendar.answer(f, (day until day + long).map { f.first.adding(it) }, c); day += long
@@ -270,10 +327,14 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         val r = read
         if (!fromCalendar && r != null) f = TripCalendar.attach(r, f, home)
         f = f.copy(placed = TripPlaced.all + f.placed)
+        // The flight says Delhi, the hotel New Delhi: one name for it, here and on the finished trip.
+        fun at(c: TripCity) = if (c.lat != null) c else known.firstOrNull { it == c && it.lat != null } ?: c
+        for (c in f.cities) if (c !in f.nights.values) f.cities.firstOrNull { it != c && it in f.nights.values && TripCities.twins(at(it), at(c)) }?.let { f = f.calling(c, it) }
         found = f
         to(Step.Ready)
         // Said plainly, or answered just now: nothing to confirm. What the calendar said is shown first.
-        if (goes && !fromCalendar && (old != null || f.tables.isEmpty())) build() else early = false
+        // A city that isn't in it is said first, too.
+        if (goes && leftOut.isEmpty() && !fromCalendar && (old != null || f.tables.isEmpty())) build() else early = false
     }
 
     /** A night from one city to the next, or back. */
@@ -400,6 +461,8 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
             days = again
             if (i < 2) for (c in order) hours(days, c, 1.0, open.keys.toSet()).forEach { (k, v) -> open.putIfAbsent(k, v) }
         }
+        // Still shut at that time after all that, and nothing else to put there: left out. Known hours are never ignored.
+        days = days.map { d -> d.copy(meals = d.meals.filterNot { m -> m.spot?.let { s -> open[s.id] }?.let { shut(it, d.day, m) } ?: false }) }
         currentCoroutineContext().ensureActive()
         // One dinner in four days isn't a trip: it says so, and they choose somewhere else or fewer days.
         if (days.sumOf { it.meals.size } * 3 < days.size || days.none { it.meals.isNotEmpty() }) { sparse = true; return fail(L("There aren't enough places with a vote behind them there yet.")) }
@@ -422,7 +485,7 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         keepSeen()
         trip(t)
     }
-    private fun trip(t: BuiltTrip) { trip = t; to(Step.Done) }
+    private fun trip(t: BuiltTrip) { trip = t; said?.let { TripDesk.made(it) }; TripDiary.find(); to(Step.Done) }
     private fun fail(s: String) { scene.pause(); problem = s }
 
     private suspend fun guide(c: TripCity): Guide? {

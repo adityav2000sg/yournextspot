@@ -63,4 +63,45 @@ class TripAskTests {
             val a = TripAsk.read(s, today); assertEquals(today, a.first, s); assertEquals(last, a.last, s)
         }
     }
+
+    // Days in each city, and the server's reading.
+    private val eve = TripDay(2026, 12, 31)
+    @Test fun daysInEachCity() {
+        for (s in listOf("I'm going to Dheli from 2nd to 14 and then going to Bombay till the 18th", "delhi 2-14 jan then bombay till 18")) {
+            val a = TripAsk.read(s, eve); assertEquals(listOf("Delhi", "Mumbai"), a.cities.map { it.name }, s); assertEquals(listOf(12, 4), a.nights, s); assertEquals(day(2027, 1, 2), a.first, s); assertEquals(day(2027, 1, 18), a.last, s)
+        }
+        assertEquals(emptyList(), TripAsk.read("Milan and Rome, 10 to 16 March", eve).nights)
+    }
+    private fun said(s: String) = kotlinx.serialization.json.Json.decodeFromString<TripAsk.Said>(s)
+    @Test fun whatTheServerMadeOfIt() {
+        val two = said("""{"stops":[{"city":"Delhi","country":"IN","from":"2027-01-02","to":"2027-01-14","nights":0},{"city":"Mumbai","country":"IN","from":"2027-01-14","to":"2027-01-18","nights":0}],"from":"2027-01-02","to":"2027-01-18","days":0,"month":""}""")
+        val a = TripAsk.read("dlhi 2nd to 14 bmbay til 18", eve).with(two, eve)
+        assertEquals(listOf("Delhi", "Mumbai"), a.cities.map { it.name }); assertEquals(listOf(12, 4), a.nights); assertEquals(day(2027, 1, 18), a.last); assertTrue(a.isClear)
+        // Nothing understood: the phone's own reading stands.
+        val none = said("""{"stops":[],"from":"","to":"","days":0,"month":""}"""); val mine = TripAsk.read("Rome 3 to 6 March", eve); assertEquals(mine, mine.with(none, eve))
+        // A place with no days: they're asked for, never made up.
+        val b = TripAsk.read("somewhere in the boot", eve).with(said("""{"stops":[{"city":"","country":"IT","from":"","to":"","nights":0}],"from":"","to":"","days":0,"month":""}"""), eve)
+        assertEquals("IT", b.country); assertNull(b.city); assertNull(b.first)
+    }
+    @Test fun twoCountriesAreNeverDroppedQuietly() {
+        val a = TripAsk.read("Rome from 3 to 6 March, then Paris till the 9th", eve)
+        assertEquals("Rome", a.city?.name); assertEquals(day(2027, 3, 3), a.first); assertEquals(day(2027, 3, 6), a.last); assertEquals(listOf("Paris"), a.others.map { it.name })
+        val b = TripAsk.read("Milan 3 to 6 March, Rome till the 9th, then Paris till the 12th", eve)
+        assertEquals(listOf("Milan", "Rome"), b.cities.map { it.name }); assertEquals(listOf(3, 3), b.nights); assertEquals(day(2027, 3, 9), b.last); assertEquals(listOf("Paris"), b.others.map { it.name })
+        assertEquals(1, TripAsk.read("Rome and Paris, 3 to 9 March", eve).others.size); assertEquals(emptyList(), TripAsk.read("from Dubai to Milan, 10 to 13 March", eve).others); assertEquals(emptyList(), TripAsk.read("Delhi 2nd to 14 then Bombay till the 18th", eve).others)
+        val c = TripAsk.read("mlan 10 to 14 feb back london 15th", eve).with(said("""{"stops":[{"city":"Milan","country":"IT","from":"2027-02-10","to":"2027-02-14","nights":0},{"city":"London","country":"GB","from":"2027-02-15","to":"","nights":0}],"from":"2027-02-10","to":"","days":0,"month":""}"""), eve)
+        assertEquals("Milan", c.city?.name); assertEquals(day(2027, 2, 14), c.last); assertEquals(listOf("London"), c.others.map { it.name })
+    }
+    @Test fun peopleArentDays() {
+        for (s in listOf("Goa with 4 friends 10-14 jan", "Goa for 2 people, 10 to 14 January", "3 of us to Goa 10-14 jan", "Goa 10-14 jan with 2 kids", "group of 6 to Goa 10-14 jan", "Goa con 4 amigos del 10 al 14 de enero", "Goa com 2 crianças de 10 a 14 de janeiro", "Goa od 10 do 14 stycznia, 4 osoby")) {
+            val a = TripAsk.read(s, eve); assertEquals(day(2027, 1, 10), a.first, s); assertEquals(day(2027, 1, 14), a.last, s); assertFalse(a.unsure, s)
+        }
+    }
+    @Test fun nightsStayWithTheirCity() {
+        val a = TripAsk.read("London for 3 nights then Rome for 2", eve)
+        assertEquals("London", a.city?.name); assertEquals(4, a.length); assertNull(a.first); assertEquals(listOf("Rome"), a.others.map { it.name })
+        assertEquals(listOf(3, 2), TripAsk.read("Milan for 3 nights then Rome for 2", eve).nights); assertNull(TripAsk.read("Rome for a bit and 3 nights in Paris", eve).length)
+        val b = TripAsk.read("Not Rome, Milan instead 3 to 6 March", eve)
+        assertEquals("Milan", b.city?.name); assertEquals(emptyList(), b.cities); assertEquals(day(2027, 3, 3), b.first)
+    }
 }

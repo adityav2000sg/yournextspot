@@ -22,6 +22,8 @@ object TripMadeUp {
             // A dinner in the middle of the trip that tripsMade one has already.
             "during" -> listOf(e("Board dinner", on(5, 20.0), on(5, 22.0)).copy(lat = 45.4675, lng = 9.1905))
             "oneway" -> listOf(out)
+            // An invitation from the airline.
+            "invite" -> on(0, 11.0, ZoneId.of("Asia/Kolkata")).let { listOf(e("IndiGo flight from Dubai to Delhi", it, it.plusHours(3.25), shared = true)) }
             "india" -> { val delhi = ZoneId.of("Asia/Kolkata")
                 listOf(e("EK 510 DXB-DEL", on(0, 9.0, delhi).plusHours(-3.5), on(0, 9.0, delhi)), hotel("The Imperial", 0, 3, "Janpath, New Delhi"), hotel("Taj Mahal Palace", 3, 6, "Apollo Bunder, Mumbai"), e("EK 501 BOM-DXB", on(6, 20.0, delhi), on(6, 23.5, delhi))) }
             "two" -> listOf(out, e("EK 92 MXP-DXB", on(3, 15.0), on(3, 21.0)), e("EK 97 DXB-FCO", on(40, 8.0), on(40, 13.0)), e("EK 98 FCO-DXB", on(44, 15.0), on(44, 21.0)))

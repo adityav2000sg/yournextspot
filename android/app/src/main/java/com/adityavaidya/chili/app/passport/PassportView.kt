@@ -40,7 +40,7 @@ import kotlin.math.sin
 
 /*
  * The Passport (PassportView.swift, PassportEmber.swift): the type's art is the hero, the numbers sit on the page in big type, and every
- * section is its own shape. Every number comes from your own visits. What you order and your best dishes wait for iPhone build 80.
+ * section is its own shape. Every number comes from your own visits.
  */
 
 private val SECTION = Theme.section.dp
@@ -74,7 +74,7 @@ fun PassportView() {
                                 height = 430.dp + top * 0.4f + (if (also == null) 0 else 56).dp, textTop = 115.dp + top * 0.4f, hugs = true) { TextLink(L("What makes you one")) { pages.push(Route.TypePage) } }
                             TopBar(filter, { filter = it }, Modifier.padding(top = top + 8.dp))
                         }
-                        Text(since(), side.gapAbove((-16).dp).heightIn(min = 36.dp).wrapContentHeight(Alignment.CenterVertically), style = scaled(13f, cap = 1.8f), color = Ember.ink.copy(alpha = 0.6f))
+                        Text(since(), side.gapAbove((-16).dp).heightIn(min = 36.dp).wrapContentHeight(Alignment.CenterVertically), style = scaled(13f, cap = 1.8f), color = Ember.ink2)
                     } else TopBar(filter, { filter = it }, Modifier.padding(top = top + 8.dp))
 
                     val me = Session.user; val followers = me?.followerCount; val following = me?.followingCount
@@ -83,27 +83,27 @@ fun PassportView() {
                     if (d.visits == 0) EmptyPassport(filter, Modifier.gapAbove(24.dp).then(side)) { HomeDoors.search(null) }
                     else {
                         HeroNumbers(filter, d, Modifier.gapAbove(if (a != null) 24.dp else 32.dp).then(side))
-                        if (HotTakesSeason.on && recapReady) HotTakesBand(HotTakesSeason.year, true, Modifier.gapAbove(SECTION)) { recap = true }
-                        else if (HotTakesSeason.teaser && visits.size >= 3) HotTakesBand(Facts.thisYear, false, Modifier.gapAbove(SECTION)) {}
-                        if (filter == null) PassportExtras.final?.invoke(Modifier.gapAbove(24.dp).then(side))
+                        // Hot Takes, the top five, the video, last year and before Chili: one row for all of it.
+                        if (filter == null) PassportExtras.years?.invoke(Modifier.gapAbove(24.dp).then(side))
+                        val dishes = remember(filter, visits) { BestDish.make(visits.filter { filter == null || it.place.experience == filter }) }
                         key(filter) {
                             val part = Modifier.gapAbove(SECTION).then(side); val most = d.days.maxOrNull() ?: 0
                             // Three spots don't make anyone a kind of person yet.
                             if (d.spots >= 5) Critic(d, filter, part)
                             // Bars with nothing to say about them wait at the foot, with what brings them.
                             if (d.peak != null || most > 2) Hunger(d, part)
+                            if (dishes.isNotEmpty()) EmberDishes(dishes, filter, early = d.visits < 3, part)
                             if (d.cities.isNotEmpty()) Cities(d, filter, part)
                             if (d.areas > 0) Areas(filter, part)
                             if (d.bests.size > 1) Bests(d, part)
                             // "Just you" says nothing until there's something to compare it with.
-                            if (d.crew.friend != null || d.crew.tied.isNotEmpty() || d.visits >= 5) CrewPart(d.crew, part)
+                            if (d.crew.friend != null || d.crew.tied.isNotEmpty() || d.visits >= 5) CrewPart(d.crew, filter, part)
                             if (d.spots < 5 || most < 3) ComingPages(d, filter, part)
                             // About all of you, not one kind of spot: shown on Everything only.
                             if (filter == null) {
                                 if (Store.ledCount > 0) LedToLine(Store.ledCount, part)
                                 val sent = com.adityavaidya.chili.app.trips.TripFacts.sent(BuiltTrips.all, visits); if (sent > 0) Box(part) { SentLine(sent) }
                                 PassportParts.tasteTwin?.invoke(part); PassportParts.money?.invoke(part)
-                                LookBack(part)
                             }
                         }
                     }
@@ -114,19 +114,17 @@ fun PassportView() {
         val past = with(LocalDensity.current) { scroll.value.toDp() > 380.dp }; val veil by animateFloatAsState(if (past) 1f else 0f, Weight.fade(), label = "veil")
         Box(Modifier.fillMaxWidth().height(top).alpha(veil).background(Theme.ground))
     }
-    PassportExtras.recap?.invoke(recap) { recap = false }; PassportExtras.over?.invoke()
+    PassportExtras.recap?.invoke(recap) { recap = false }
 }
 private fun since(): String { val first = Store.visits.minOfOrNull { it.visitDate } ?: return L("Your first spot is waiting"); return L("Collecting since %@", Days.say(first.atZone(java.time.ZoneId.systemDefault()).toLocalDate(), "MMMMy")) }
 
-/** Hot Takes, December's top five and the ways to look back live in app/year. */
+/** The years behind you live in app/year. */
 object PassportExtras {
-    /** The year's top five, when countries' bests are level and waiting for a winner. Nothing to settle: draws nothing. */
-    var final: (@Composable (Modifier) -> Unit)? = null
+    /** Passport's one way into the years behind you (YourYearsRow). */
+    var years: (@Composable (Modifier) -> Unit)? = null
     var recap: (@Composable (show: Boolean, close: () -> Unit) -> Unit)? = null
-    /** What a row opens over Passport rather than as a page: the year's video. */
-    var over: (@Composable () -> Unit)? = null
 }
-/** Hot Takes shows on Passport in December, with a teaser in November. */
+/** Hot Takes shows on Your years in December, with a teaser in November. */
 object HotTakesSeason {
     var test = false
     val on: Boolean get() = test || Facts.thisMonth == 12
@@ -235,17 +233,6 @@ private fun digits(n: Int): Pair<android.graphics.Path, android.graphics.RectF> 
     face(R.font.bricolage_chili_76, 760f).apply { letterSpacing = BrandFace.tracking(76f) / 76f }.getTextPath(s, 0, s.length, 0f, 0f, p); p.computeBounds(b, true); return p to b
 }
 
-/** Hot Takes in season (and the November teaser): a flat red band, edge to edge. */
-@Composable
-private fun HotTakesBand(year: Int, ready: Boolean, modifier: Modifier, open: () -> Unit) = Row(
-    modifier.fillMaxWidth().then(if (ready) Modifier.pressable { open() } else Modifier).background(Ember.emberLo).padding(horizontal = Theme.margin.dp, vertical = 24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-    Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
-        Text(HotTakesSeason.title(year), style = TypoStep.Section.style, color = Ember.paper)
-        Text(if (ready) L("A look back at everywhere you went this year.") else L("Ready on 1 December, in %lld days. Every spot you log until then counts.", HotTakesSeason.daysToGo), style = Typo.subheadline, color = Ember.paper.copy(alpha = 0.88f))
-    }
-    if (ready) Box(Modifier.size(52.dp).background(Ember.paper, CircleShape), Alignment.Center) { Icon(sf("play.fill"), null, Modifier.size(26.dp), tint = Ember.emberLo) }
-}
-
 /** What kind of critic you are: one sentence, the count behind it, then your verdicts ripening left to right. */
 @Composable
 private fun Critic(d: PassportData, filter: Experience?, modifier: Modifier) {
@@ -348,11 +335,15 @@ private fun Bests(d: PassportData, modifier: Modifier) = Column(modifier.fillMax
     Column { d.bests.take(4).chunked(2).forEachIndexed { i, row ->
         if (i > 0) Hairline()
         Row(Modifier.fillMaxWidth()) {
-            row.forEachIndexed { j, c -> Column(Modifier.weight(1f).then(if (j == 1) Modifier.drawBehind { drawRect(line, size = Size(1.dp.toPx(), size.height)) } else Modifier).padding(start = if (j == 1) 16.dp else 0.dp, end = if (j == 0) 16.dp else 0.dp).padding(vertical = 16.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
-                Text(c.first, style = scaled(13f, cap = 1.8f), color = Ember.ink2)
-                // One size for all four, small enough for a two-word name; a longer one takes a second line.
-                FullName(c.second, step = TypoStep.Group); Text(c.third, style = Typo.secondary, color = Ember.ink2)
-            } }
+            row.forEachIndexed { j, c -> val p = c.place; val pages = LocalPages.current
+                Box(Modifier.weight(1f).then(if (j == 1) Modifier.drawBehind { drawRect(line, size = Size(1.dp.toPx(), size.height)) } else Modifier).padding(start = if (j == 1) 16.dp else 0.dp, end = if (j == 0) 16.dp else 0.dp).padding(vertical = 16.dp)) {
+                    Column(Modifier.fillMaxWidth().then(if (p != null) Modifier.pressable { pages.push(Route.Place(p)) } else Modifier).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
+                        Text(c.title, style = scaled(13f, cap = 1.8f), color = Ember.ink2)
+                        // One size for all four, small enough for a two-word name; a longer one takes a second line.
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { FullName(c.answer, Modifier.weight(1f, fill = false), step = TypoStep.Group); if (p != null) EmberChevron() }
+                        Text(c.detail, style = Typo.secondary, color = Ember.ink2)
+                    }
+                } }
             if (row.size == 1) Spacer(Modifier.weight(1f))
         }
     } }
@@ -360,11 +351,13 @@ private fun Bests(d: PassportData, modifier: Modifier) = Column(modifier.fillMax
 
 /** Who you go with most: a big face in a chili ring, the name big, and the lines under it. */
 @Composable
-private fun CrewPart(c: PassportData.Crew, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
-    TitleLine(c.title)
-    Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+private fun CrewPart(c: PassportData.Crew, filter: Experience?, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+    TitleLine(c.title); val pages = LocalPages.current; val f = c.friend
+    // Their visits with you, all of them. Level with somebody else, there's nobody to open.
+    Row(Modifier.fillMaxWidth().then(if (f != null) Modifier.pressable { pages.push(Route.VisitsWith(f.name, filter)) } else Modifier).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Box(Modifier.border(2.5.dp, Ember.yes, CircleShape).padding(8.dp).size(92.dp), Alignment.Center) { if (c.tied.isNotEmpty()) FaceStack(c.tied, 52.dp) else if (c.friend != null) Avatar(c.friend, 92.dp) else MyFace(92.dp) }
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { FullName(c.name, step = TypoStep.Title); Text(c.detail, style = scaled(15f, cap = 1.8f), color = Ember.ink2) }
+        if (f != null) EmberChevron()
     }
     Text(c.foot, style = scaled(15f, cap = 1.8f), color = Ember.ink2)
 }
@@ -374,16 +367,6 @@ private fun CrewPart(c: PassportData.Crew, modifier: Modifier) = Column(modifier
 private fun LedToLine(times: Int, modifier: Modifier) = Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp)) {
     TitleLine(L("Friends liked your spots")); Text(L("Friends have loved spots they first saw on yours %lld times.", times), style = Typo.body, color = Ember.ink2)
 }
-
-/** The ways to look back, one under the other: a line between them and none round them. */
-@Composable
-private fun LookBack(modifier: Modifier) {
-    // Another year to hold this one against, or enough of this one to be worth reading.
-    val rows = LookBackRows.all.filter { it.shown() }; val pages = LocalPages.current; if (rows.isEmpty()) return
-    Column(modifier.fillMaxWidth()) { rows.forEachIndexed { i, r -> if (i > 0) Hairline(); Box(Modifier.rowPress { r.open(pages) }) { PlainRowLabel(r.title(), r.line(), if (r.pro()) { { ProPill() } } else null) } } }
-}
-class LookBackRow(val title: () -> String, val line: () -> String, val shown: () -> Boolean, val pro: () -> Boolean = { false }, val open: (PageStack) -> Unit)
-object LookBackRows { var all: List<LookBackRow> = emptyList() }
 
 // MARK: Not there yet
 

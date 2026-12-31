@@ -149132,6 +149132,34 @@
           }
         }
       }
+    },
+    "Not in this trip: %@. Chili plans one country at a time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No está en este viaje: %@. Chili planea un país cada vez."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fora desta viagem: %@. O Chili planeja um país por vez."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fora desta viagem: %@. O Chili planeia um país de cada vez."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poza tą podróżą: %@. Chili planuje jeden kraj naraz."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

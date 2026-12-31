@@ -65,6 +65,7 @@ final class WalkUITests: XCTestCase {
         log(ben, Self.bar, note: "Sit outside.")
         open(as: ana, "-visits")
         XCTAssertTrue(says("Tanjong Beans").waitForExistence(timeout: 20))
+        sleep(5)   // it's written to the phone a moment after it's shown
         // From here on nothing gets through.
         relaunch("-localToken", ana.token, "-visits", "-noSignal", "3600")
         openVisit("Tanjong Beans")
@@ -230,11 +231,13 @@ final class WalkUITests: XCTestCase {
         log(ben, Self.cafe, note: "Bens own words", joining: id)
         open(as: ben, "-visits")
         openVisit("Tanjong Beans")
+        // Her note is one tap away, on her own take.
+        find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'See their take'", ana.first)).firstMatch).tapWhenReady()
         XCTAssertTrue(find(says("Go early.")).exists, "They were there together, and he doesn't see her note")
         log(ana, Self.cafe, note: "Go early.", justMe: true, key: key)
         relaunch("-localToken", ben.token, "-visits")
         openVisit("Tanjong Beans"); sleep(5)
-        lookThrough { self.nothing(of: ["Go early."], "Ben, on the visit they shared") }
+        lookThrough { self.nothing(of: ["Go early.", "See their take"], "Ben, on the visit they shared") }
         XCTAssertEqual(visits(ben).count, 1, "Ben lost his own")
         relaunch("-localToken", ben.token, "-tab", "friends")
         find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything from friends' OR label BEGINSWITH 'Everyone you follow'")).firstMatch).tapWhenReady(); sleep(4)
@@ -333,13 +336,13 @@ final class WalkUITests: XCTestCase {
     private func row(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch }
     private func says(_ words: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
     /// Scrolls until it's in reach, clear of the keyboard and the bottom.
-    @discardableResult private func find(_ e: XCUIElement) -> XCUIElement {
+    @discardableResult private func find(_ e: XCUIElement, line: UInt = #line) -> XCUIElement {
         for i in 0..<10 {
             let keys = try? app.keyboards.firstMatch.snapshot(), floor = keys.map { $0.frame.minY - 50 } ?? app.frame.height * 0.94
             if e.waitForExistence(timeout: i == 0 ? 8 : 1), e.isHittable, e.frame.maxY < floor { return e }
             app.swipeUp(velocity: .slow)
         }
-        XCTAssertTrue(e.exists, "\(e) isn't on the page")
+        XCTAssertTrue(e.exists, "Line \(line): it isn't on the page")
         return e
     }
     private func until(_ what: String, _ t: TimeInterval = 20, _ ok: () -> Bool) {
@@ -406,10 +409,10 @@ final class WalkUITests: XCTestCase {
 }
 
 private extension XCUIElement {
-    func tapWhenReady(_ t: TimeInterval = 12) {
-        XCTAssertTrue(waitForExistence(timeout: t), "\(self) never came")
+    func tapWhenReady(_ t: TimeInterval = 12, line: UInt = #line) {
+        XCTAssertTrue(waitForExistence(timeout: t), "Line \(line): never came")
         let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)
-        XCTAssertEqual(XCTWaiter().wait(for: [x], timeout: t), .completed, "\(self) can't be tapped")
+        XCTAssertEqual(XCTWaiter().wait(for: [x], timeout: t), .completed, "Line \(line): \(self) can't be tapped")
         coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 }

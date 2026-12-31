@@ -356,7 +356,7 @@ object TalkedAbout {
     /** "Eatbook, 3 days ago" */
     fun credit(t: Top?): String? {
         t ?: return null
-        val d = Instant.parse(t.publishedAt ?: return t.source).toEpochMilli()
+        val d = runCatching { Instant.parse(t.publishedAt ?: return t.source).toEpochMilli() }.getOrNull() ?: return t.source
         return "${t.source}, ${android.text.format.DateUtils.getRelativeTimeSpanString(d, System.currentTimeMillis(), android.text.format.DateUtils.DAY_IN_MILLIS)}"
     }
 }

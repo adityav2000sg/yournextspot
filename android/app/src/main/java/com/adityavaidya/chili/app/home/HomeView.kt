@@ -202,6 +202,10 @@ fun HomeView() {
                 HomeDoors.onYourPlate(Modifier.padding(horizontal = Theme.margin.dp).padding(top = SECTION))
                 if (Store.visits.isNotEmpty() && !Store.justStarted) BestOfCard(Modifier.padding(top = SECTION))
                 if (!Store.justStarted || Store.lists.isNotEmpty() || Store.wantToGo.isNotEmpty()) ListsShelf()
+                // What people on Chili have logged most here in the last two weeks (hides itself when there's nothing).
+                HotRightNowShelf(Modifier.padding(top = SECTION))
+                // What the city's food press is writing about (hides itself when we have nothing for this city).
+                TalkedAboutShelf(Modifier.padding(top = SECTION))
             }
         }
         // Once the map has scrolled away, the clock gets a backdrop so nothing reads under it.

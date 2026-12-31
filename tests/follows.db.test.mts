@@ -312,3 +312,18 @@ each("loved on Chili takes three people, and nobody private or hidden is one of 
   const two = await ana.call("GET", `/places/loved?key=${key}`);
   assert.deepEqual([two.loved, two.obsessed, two.url], [false, 0, null], "two people is nobody's business");
 });
+
+each("going private always works; only going public is limited", async ({ join }) => {
+  const a = await join("Ana");
+  for (let i = 0; i < 10; i++) {
+    await a.call("PATCH", "/me", { account: "public" });
+    await a.call("PATCH", "/me", { account: "private" });
+  }
+  await a.call("PATCH", "/me", { account: "public" }, 429);
+  assert.equal((await a.call("GET", "/me")).user.account, "private", "refused, so still closed");
+
+  const b = await join("Ben");
+  for (let i = 0; i < 9; i++) { await b.call("PATCH", "/me", { account: "public" }); await b.call("PATCH", "/me", { account: "private" }); }
+  await b.call("PATCH", "/me", { account: "public" });
+  assert.equal((await b.call("PATCH", "/me", { account: "private" })).user.account, "private", "the tenth opening can be closed again");
+});

@@ -59,6 +59,7 @@ class ShareCardContent(val place: Place, val rating: Rating?, val order: String?
         /** "Chorizo, eggs and avo" is one dish; three or fewer are all named. */
         internal fun ordered(order: String?): String? { val all = OrderItem.legacy(order).map { it.label }; return if (all.isEmpty()) null else if (all.size <= 3) Facts.andList(all) else L("%@ and %lld more", all.take(2).joinToString(", "), all.size - 2) }
     }
+    internal fun rated(r: Rating) = ShareCardContent(place, r, order, rankLine, dateLine, photo, memberNo)
     val kicker: String get() = when (rating) { Rating.Obsessed -> L("I love"); Rating.GoBack -> L("Would go back to"); Rating.Solid -> L("A good spot"); Rating.Meh -> L("I thought it was okay"); Rating.Never -> L("Never again"); null -> L("Next on my list") }
 }
 
@@ -97,11 +98,11 @@ fun ShareCardView(c: ShareCardContent, bg: Color, withPhoto: Boolean, showOrder:
         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = if (c.rating == null) 22.dp else 32.dp, bottom = 24.dp)) {
             if (c.rating == null) Text(c.kicker, Modifier.padding(bottom = 2.dp), style = plain(15f, FontWeight.SemiBold), color = Color.White.copy(alpha = 0.85f))
             if (photo != null) FitText(c.place.name, big(when { c.place.name.length < 13 -> 40f; c.place.name.length < 20 -> 34f; else -> 30f }), minScale = 0.75f, maxLines = 2)
-            Text(listOf(c.place.area, c.place.city).filter { it.isNotEmpty() }.joinToString(", "), Modifier.padding(top = 4.dp), style = plain(15f, FontWeight.Normal), color = soft, maxLines = 1)
+            Text(listOf(c.place.area, c.place.city).filter { it.isNotEmpty() }.joinToString(", "), Modifier.padding(top = 4.dp), style = plain(15f, FontWeight.Normal), color = soft, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             // 3. Two facts side by side, like a ticket stub.
             val facts = listOfNotNull(if (showOrder) ShareCardContent.ordered(c.order)?.let { L("Get the") to it.replaceFirstChar { x -> x.uppercase() } } else null, c.rankLine?.let { L("Ranked") to it })
             if (facts.isNotEmpty()) Row(Modifier.padding(top = 18.dp).fillMaxWidth()) { facts.forEachIndexed { i, (a, b) ->
-                Column(Modifier.weight(1f).then(if (i > 0) Modifier.drawBehind { drawRect(Color.White.copy(alpha = 0.2f), size = Size(1.dp.toPx(), size.height)) }.padding(start = 14.dp) else Modifier.padding(end = 14.dp)), Arrangement.spacedBy(3.dp)) { Text(a, style = plain(12f), color = Color.White.copy(alpha = 0.7f)); Text(b, style = plain(15f, FontWeight.SemiBold), maxLines = 2) }
+                Column(Modifier.weight(1f).then(if (i > 0) Modifier.drawBehind { drawRect(Color.White.copy(alpha = 0.2f), size = Size(1.dp.toPx(), size.height)) }.padding(start = 14.dp) else Modifier.padding(end = 14.dp)), Arrangement.spacedBy(3.dp)) { Text(a, style = plain(12f), color = Color.White.copy(alpha = 0.7f)); Text(b, style = plain(15f, FontWeight.SemiBold), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             } }
             // 4. The way in for whoever sees it.
             Box(Modifier.padding(top = 20.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.18f)))

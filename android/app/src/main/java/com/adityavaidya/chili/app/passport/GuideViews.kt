@@ -94,7 +94,7 @@ private class Dragging {
 @Composable
 fun GuidePage(shown: GuideShown, edit: GuideEditing? = null, leading: @Composable () -> Unit, trailing: @Composable RowScope.() -> Unit = {}, button: (@Composable () -> Unit)? = null, foot: (@Composable () -> Unit)? = null, head: (@Composable () -> Unit)? = null) {
     val list = rememberLazyListState(); val d = LocalDensity.current; val drag = remember { Dragging() }
-    val mapped = shown.places.any { it.at != null }; val top = shown.places.take(GuideLayout.first); val rest = shown.places.drop(GuideLayout.first)
+    val mapped = mapsOpen && shown.places.any { it.at != null }; val top = shown.places.take(GuideLayout.first); val rest = shown.places.drop(GuideLayout.first)
     val past by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > with(d) { (MAP - 120).dp.toPx() } } }
     val side = Modifier.padding(horizontal = Theme.margin.dp); var tall by remember { mutableIntStateOf(0) }; var topAt by remember { mutableFloatStateOf(0f) }
     // Held near the top or the foot, the page moves on under it.

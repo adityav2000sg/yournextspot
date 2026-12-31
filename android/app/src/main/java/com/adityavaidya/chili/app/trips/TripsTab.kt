@@ -171,6 +171,7 @@ private fun TripsView() {
         TidyStack(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 16.dp, bottom = underTabs), 32.dp) {
             TidyStack(spacing = 20.dp) {
                 Text(L("Trips"), Modifier.semantics { heading() }, style = TypoStep.Large.style, color = Ember.ink)
+                com.adityavaidya.chili.app.tables.ComingTables()
                 val offer = TripDiary.offers.firstOrNull()
                 if (next == null && offer != null) TripOfferCard(offer)
                 if (next != null) {
@@ -184,7 +185,7 @@ private fun TripsView() {
                     }
                 } else {
                     if (offer == null) WorldMap(beenCities(), Modifier.fillMaxWidth().height(if (low) 184.dp else 300.dp))
-                    TripHead(if (offer == null) L("Going somewhere?") else L("Going somewhere else?"), L("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place."))
+                    TripHead(if (offer == null) L("Going somewhere?") else L("Going somewhere else?"), if (offer == null) L("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.") else null)
                     say(L("I'm going to Italy next week. Make me a food trip."), L("Plan my trip"))
                 }
             }
@@ -276,7 +277,7 @@ private fun NextTripCard(trip: BuiltTrip) {
     val n = TripDay.today.days(trip.first); val pages = LocalPages.current; val shape = corner(Corner.hero)
     HoldMenu(tripActions(trip)) {
         Column(Modifier.pressable { pages.push(Route.Built(trip.id)) }.plate(shape).clip(shape).semantics(mergeDescendants = true) { }) {
-            TripCardMap(trip, Modifier.fillMaxWidth().height(if (LocalConfiguration.current.screenHeightDp < 700) 140.dp else 200.dp))
+            if (com.adityavaidya.chili.app.passport.mapsOpen) TripCardMap(trip, Modifier.fillMaxWidth().height(if (LocalConfiguration.current.screenHeightDp < 700) 140.dp else 200.dp))
             Row(Modifier.padding(20.dp), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                     Text(if (n < 0) L("You're there now") else if (n == 0) L("It starts today") else if (n == 1) L("It starts tomorrow") else L("%lld days to go", n).lineStart, style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.mark)

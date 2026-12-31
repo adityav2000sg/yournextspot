@@ -66,8 +66,10 @@ private fun Modifier.frost(radius: Float) = corner(radius).let { s -> iosShadow(
 @Composable
 fun StoryCard(kind: StoryKind, d: StoryData) = CompositionLocalProvider(LocalDark provides true, androidx.compose.material3.LocalContentColor provides cream) {
     Box(Modifier.size(360.dp, 640.dp).clipToBounds().backdrop(kind, d).grain()) {
-        Column(Modifier.fillMaxSize().padding(top = (260 / 3f).dp, bottom = 128.dp).padding(horizontal = (80 / 3f).dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { when (kind) { StoryKind.Type -> YourType(d); StoryKind.Match -> TasteMatch(d); StoryKind.List -> SeeList(d); StoryKind.Year -> d.goal?.let { GoalStory(d, it) } } }
+        // As a stack on the iPhone: what's too tall for the room between the top and the button spills out evenly, never over itself.
+        Column(Modifier.fillMaxSize().padding(top = (260 / 3f).dp, bottom = 128.dp).padding(horizontal = (80 / 3f).dp).wrapContentHeight(Alignment.CenterVertically, unbounded = true).heightIn(min = (640 - 260 / 3f - 128).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            when (kind) { StoryKind.Type -> YourType(d); StoryKind.Match -> TasteMatch(d); StoryKind.List -> SeeList(d); StoryKind.Year -> d.goal?.let { GoalStory(d, it) } }
+            Spacer(Modifier.height(10.dp)); Spacer(Modifier.weight(1f))
             CallToAction(when (kind) { StoryKind.Type -> L("What's your type?"); StoryKind.Match -> L("Find out on Chili"); StoryKind.List -> L("Get my list on Chili"); StoryKind.Year -> L("Count yours on Chili") }, d.code)
         }
     }
@@ -138,19 +140,19 @@ private fun SeeList(d: StoryData) { val more = maxOf(d.spots - 3, 0)
 }
 @Composable private fun Thin() = Box(Modifier.padding(start = 40.dp).fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.08f)))
 @Composable
-private fun ColumnScope.GoalStory(d: StoryData, g: StoryData.Goal) {
-    val ink = Brush.verticalGradient(listOf(Color(0xFFFFD08A), Color(0xFFFF6A3D), emberInk)); Who(d.first); Spacer(Modifier.weight(1f))
+private fun GoalStory(d: StoryData, g: StoryData.Goal) {
+    val ink = Brush.verticalGradient(listOf(Color(0xFFFFD08A), Color(0xFFFF6A3D), emberInk)); Who(d.first); Spacer(Modifier.height(10.dp))
     if (g.count >= g.target) {
         YearCard(g.year, g.target, Modifier.width(230.dp), d.name)
-        Say(L("%lld new restaurants, cafés and bars in %@", g.count, "${g.year}"), plain(14f).copy(lineHeight = fixedSp(20f)), Modifier.padding(top = 24.dp).widthIn(max = 230.dp), 0.8f); Spacer(Modifier.weight(1f))
+        Say(L("%lld new restaurants, cafés and bars in %@", g.count, "${g.year}"), plain(14f).copy(lineHeight = fixedSp(20f)), Modifier.padding(top = 24.dp).widthIn(max = 230.dp), 0.8f); Spacer(Modifier.height(10.dp))
     } else if (g.count == 0) {
         // Before the first one: the dare.
         FitText("${g.target}", big(150f, -7f).copy(brush = ink, shadow = glow()), Modifier.tucked(14.dp), minScale = 0.6f); FitText(L("in %@", "${g.year}"), big(50f, -2f), color = cream, minScale = 0.6f)
-        Say(L("%lld new restaurants, cafés and bars. Who's in?", g.target), plain(14f).copy(lineHeight = fixedSp(20f)), Modifier.padding(top = 16.dp).widthIn(max = 230.dp), 0.8f); Spacer(Modifier.weight(1f))
+        Say(L("%lld new restaurants, cafés and bars. Who's in?", g.target), plain(14f).copy(lineHeight = fixedSp(20f)), Modifier.padding(top = 16.dp).widthIn(max = 230.dp), 0.8f); Spacer(Modifier.height(10.dp))
     } else {
         FitText("${g.count}", big(124f, -6f).copy(brush = ink, shadow = glow()), Modifier.tucked(12.dp), minScale = 0.6f); Say(L("of %lld", g.target), big(38f, -1.4f))
         Say(L("new restaurants, cafés and bars in %@", "${g.year}"), plain(12f), Modifier.padding(top = 10.dp).widthIn(max = 230.dp), 0.76f)
-        Spacer(Modifier.weight(1f)); Column(Modifier.fillMaxWidth().frost(16f).padding(vertical = 4.dp)) { g.latest.forEachIndexed { i, s -> if (i > 0) Thin(); SpotRow(g.count - i, s) } }; Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(10.dp)); Column(Modifier.fillMaxWidth().frost(16f).padding(vertical = 4.dp)) { g.latest.forEachIndexed { i, s -> if (i > 0) Thin(); SpotRow(g.count - i, s) } }
     }
 }
 /** `hidden`: only a smudge of it, on every Android version (a live blur needs Android 12). */
@@ -163,7 +165,7 @@ private fun SpotRow(n: Int, s: StoryData.Spot, hidden: Boolean = false) = Row(Mo
         Text(s.name, style = plain(13f, FontWeight.SemiBold).blurred(cream), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(4.dp).background(HT.kind(s.kind), CircleShape)); Text(loc(s.kind.single), style = plain(8.5f).blurred(cream.copy(alpha = 0.62f))) }
     }
-    Text(s.verdict.word, style = plain(9.3f, FontWeight.SemiBold).blurred(shown), maxLines = 1)
+    Text(s.verdict.word, style = plain(9.3f, FontWeight.SemiBold).blurred(shown), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 }
 @Composable
 private fun Who(first: String) = Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {

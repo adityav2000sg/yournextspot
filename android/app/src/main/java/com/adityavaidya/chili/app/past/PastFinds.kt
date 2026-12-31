@@ -50,18 +50,7 @@ data class PastFind(val sitting: Sitting, /** Best first. Empty when it could be
     val files: List<String> get() = sitting.photos.map { it.id }
 }
 
-/** The spots brought in and still to rate (RateQueue), once the lists part is there. Until then "Rate it later" isn't offered. */
-interface PastQueue {
-    data class Stamp(val day: LocalDate, val hour: Int)
-    val places: List<Place>
-    fun stamps(placeID: String): List<Stamp>
-    fun add(p: Place, days: List<Stamp>)
-    fun answered(p: Place, day: LocalDate)
-}
-
 object PastFinds {
-    var queue: PastQueue? = null
-
     /** Waiting for an answer: ones with a name to offer first, then the newest. */
     var finds by mutableStateOf(listOf<PastFind>()); private set
     /** Photos being read now, and how many of them are done. */
@@ -185,7 +174,7 @@ object PastFinds {
         // The calendar and Google history know the name: add the place even when the map left it out.
         val booked = CalendarWatch.unlogged.filter { abs(it.at.epochSecond - s.date.epochSecond) <= 4 * 3600 }.map { it.place }.filter { near(it, s) }
         val hour = local(s.date).hour; val on = day(s.date)
-        val past = queue?.let { q -> q.places.filter { p -> q.stamps(p.id).any { it.day == on && abs(it.hour - hour) <= 3 } } }.orEmpty().filter { near(it, s) }
+        val past = RateQueue.places.filter { p -> RateQueue.days(p).any { it.day == on && abs(it.hour - hour) <= 3 } }.filter { near(it, s) }
         (booked + past).forEach(::add)
         // A name read in the photo that none of those has: search for it, close by.
         if (places.none { reads(s, it) }) for (n in SpotFinder.names(s.lines.filter { l -> l.none { it.isDigit() } }.take(6).joinToString("\n")).take(3)) {
@@ -220,11 +209,11 @@ object PastFinds {
     private var undone: Job? = null
 
     /** Undo took the visit away: the question comes back. */
-    private fun watch(id: String, f: PastFind, p: Place, days: List<PastQueue.Stamp>) {
+    private fun watch(id: String, f: PastFind, p: Place, days: List<ImportStamp>) {
         undone = Store.scope.launch {
             withTimeoutOrNull(8_000) { while (Store.visits.any { it.id == id }) delay(100) } ?: return@launch
             if (last?.id != f.id) return@launch
-            last = null; finds = listOf(f) + finds; if (days.isNotEmpty()) queue?.add(p, days); save()
+            last = null; finds = listOf(f) + finds; if (days.isNotEmpty()) RateQueue.add(p, days); save()
         }
     }
 
@@ -235,13 +224,13 @@ object PastFinds {
         var v = Store.visits.firstOrNull { it.place.id == p.id && day(it.visitDate) == on && (it.moment.isEmpty() || it.moment == moment) } ?: Visit(UUID.randomUUID().toString(), p, f.date, moment, r)
         val kept = if (!photos) emptyList() else f.files.take(max(0, 10 - v.photoFiles.size)).mapNotNull { id -> runCatching { val n = UUID.randomUUID().toString().uppercase() + ".jpg"; file(id).copyTo(Photos.file(n)); n }.getOrNull() }
         v = v.copy(rating = r, photoFiles = v.photoFiles + kept)
-        val days = queue?.stamps(p.id).orEmpty().filter { it.day == on }
+        val days = RateQueue.days(p).filter { it.day == on }
         Store.undoable(L("%@ logged: %@", p.name, r.word)) { Store.log(v, null) }
         // The same day from Google history or Swarm: said once is enough.
-        queue?.answered(p, on); CalendarWatch.sweep(); drop(f); watch(v.id, f, p, days)
+        RateQueue.answered(p, on); CalendarWatch.sweep(); drop(f); watch(v.id, f, p, days)
     }
     /** You know where, not yet how: it waits with the other spots to rate, on its own day. */
-    fun later(f: PastFind, p: Place) { queue?.add(p, listOf(PastQueue.Stamp(day(f.date), local(f.date).hour))); drop(f) }
+    fun later(f: PastFind, p: Place) { RateQueue.add(p, listOf(ImportStamp(day(f.date), local(f.date).hour))); drop(f) }
 
     /** Pictures: three made-up nights, one with its name in the photo, one with three places around, one with too many. */
     fun seedDemo(c: Context) {

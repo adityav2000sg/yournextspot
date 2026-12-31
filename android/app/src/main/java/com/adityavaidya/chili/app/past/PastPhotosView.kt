@@ -68,7 +68,7 @@ fun ColumnScope.PastPhotosView() {
             Box(Modifier.heightIn(min = 44.dp), Alignment.Center) { val p = place
                 if (p == null) TextLink(L("Skip this one"), chevron = false) { if (verdict == null) past.drop(find) }
                 // Later keeps the place and the day, not the photo. With the photo wanted on it, it waits for the verdict.
-                else if (!keep && PastFinds.queue != null) TextLink(L("Rate it later"), chevron = false) { if (verdict == null) { logged += 1; past.later(find, p) } }
+                else if (!keep) TextLink(L("Rate it later"), chevron = false) { if (verdict == null) { logged += 1; past.later(find, p) } }
             }
             if (busy) Working()
         } else if (busy) Box(Modifier.padding(top = 48.dp)) { Working() }

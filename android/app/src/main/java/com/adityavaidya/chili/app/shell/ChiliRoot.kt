@@ -189,7 +189,10 @@ private fun Tabs(startTab: String?, router: Router) {
         }
         // A page can take the whole screen (HideTabBar). Tapping the tab you're on goes back to its first page.
         AnimatedVisibility(!AppRouter.stack(selected.key).hidesTabBar, Modifier.align(Alignment.BottomCenter), enter = fadeIn(Weight.fade()), exit = fadeOut(Weight.fade())) {
-            ChiliTabBar(selected, badge = Store.incoming.size + Store.chatsWaiting, haze = haze, onSelect = { if (it == selected) AppRouter.stack(it.key).popToRoot() else tab = it.key })
+            // Ask is dark whatever the phone is set to, and the bar lies over it.
+            CompositionLocalProvider(LocalDark provides (LocalDark.current || com.adityavaidya.chili.app.ask.AskPage.isOpen)) {
+                ChiliTabBar(selected, badge = Store.incoming.size + Store.chatsWaiting, haze = haze, onSelect = { if (it == selected) AppRouter.stack(it.key).popToRoot() else tab = it.key })
+            }
         }
         // What comes up by itself: Chili Pro arriving, and the asks.
         com.adityavaidya.chili.app.pro.ProOverTabs(selected.key)

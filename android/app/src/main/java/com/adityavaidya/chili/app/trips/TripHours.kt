@@ -77,7 +77,7 @@ fun TripHours(trip: BuiltTrip, day: TripDayPlan, went: Map<String, Visit>, modif
         BoxWithConstraints(Modifier.fillMaxWidth().height(((last - first) * hour + 24).dp)) {
             val room = max(80f, maxWidth.value - side - 8)
             for (h in first..last) Row(Modifier.offset(y = ((h - first) * hour).dp).height(16.dp).clearAndSetSemantics { }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Text(hourName(h), Modifier.width(side.dp), style = Typo.caption, color = Ember.ink2, maxLines = 1); Hairline(Modifier.weight(1f))
+                Text(hourName(h), Modifier.width(side.dp), style = Typo.caption, color = Ember.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); Hairline(Modifier.weight(1f))
             }
             blocks.forEachIndexed { i, b ->
                 val l = lanes[i]; val w = room / l.of; val at = b.spot

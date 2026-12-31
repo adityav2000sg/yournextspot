@@ -99,14 +99,18 @@ private struct TripMonthDay: View {
     private var items: [Item] {
         var out: [Item] = [], ids = Set<String>()
         let plan = trip?.days.first { $0.day == day }, city = plan?.cities.last, zone = city?.zone ?? .current
+        // Booked through Chili. The same table in their calendar isn't a second one.
+        let mine = tables.all.filter { $0.want.day == day }
         for m in plan?.meals ?? [] {
             switch m.what {
-            case .spot(let s): out.append(Item(id: m.id, at: m.at ?? day.at(TripFit.window(m.slot).likes, zone), what: .meal(m, s)))
+            case .spot(let s):
+                // That place is booked now, or that meal is somewhere else: the table takes the plan's row.
+                let at = m.at ?? day.at(TripFit.window(m.slot).likes, zone)
+                if mine.contains(where: { AskDiary.sameName($0.place.name, s.name) || abs($0.date.timeIntervalSince(at)) < 2 * 3600 }) { continue }
+                out.append(Item(id: m.id, at: at, what: .meal(m, s)))
             case .booked(let id, let name, let at): ids.insert(id); out.append(Item(id: id, at: at, what: .event(name, String(localized: "Already booked, \(TripWords.time(at, m.city))"), "calendar")))
             }
         }
-        // Booked through Chili. The same table in their calendar isn't a second one.
-        let mine = tables.all.filter { $0.want.day == day }
         for t in mine { out.append(Item(id: "table-" + t.id.uuidString, at: t.date, what: .table(t))) }
         guard let r = diary.read else { return out.sorted { $0.at < $1.at } }
         for t in r.tables where TripDay(t.start, t.city?.zone ?? zone) == day && !mine.contains(where: { AskDiary.sameName($0.place.name, t.name) }) && ids.insert(t.id).inserted {

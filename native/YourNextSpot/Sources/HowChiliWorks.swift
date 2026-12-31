@@ -270,8 +270,9 @@ private struct HowSearch: View {
     let size: CGSize
     private static let row: CGFloat = 68, field: CGFloat = 76
     var body: some View {
-        // As many finds as leave the world room to be seen.
-        let rows = min(4, max(2, Int((size.height - Self.field - 168) / Self.row)))
+        // As many finds as leave the world room to be seen: large words on a small phone leave it one, or none.
+        let least = size.height >= 348 ? 2 : size.height >= 280 ? 1 : 0
+        let rows = min(4, max(least, Int((size.height - Self.field - 168) / Self.row)))
         let list = Self.field + CGFloat(rows) * Self.row
         let world = max(0, size.height - list)
         ZStack(alignment: .bottom) {
@@ -546,14 +547,14 @@ private struct HowAsk: View {
             // Words never lie on the metal's floor.
             LinearGradient(stops: [.init(color: AskShapeView.ground.opacity(0), location: 0), .init(color: AskShapeView.ground, location: 0.2)], startPoint: .top, endPoint: .bottom)
                 .frame(height: foot + 24).frame(maxHeight: .infinity, alignment: .bottom).allowsHitTesting(false)
-            Text("“A proper negroni in Singapore”").font(.system(.body)).foregroundStyle(Ember.ink).lineLimit(2)
+            Text("“A proper martini in Singapore”").font(.system(.body)).foregroundStyle(Ember.ink).lineLimit(2)
                 .padding(.horizontal, 20).padding(.top, 20)
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: HowSample.atlas.name).typo(.title).foregroundStyle(Ember.ink)
                 Text(HowSample.atlas.kindLine).font(.system(.body)).foregroundStyle(Ember.ink2)
                 HStack(spacing: 8) {
                     Avatar(friend: HowSample.priya, size: 32)
-                    Text("Priya had the negroni and loved it").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.87)
+                    Text("Priya had the martini and loved it").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.87)
                 }
                 .padding(.top, 8)
             }

@@ -140209,60 +140209,60 @@
         }
       }
     },
-    "“A proper negroni in Singapore”": {
+    "“A proper martini in Singapore”": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Un buen negroni en Singapur”"
+            "value": "“Un buen martini en Singapur”"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Um negroni de verdade em Singapura”"
+            "value": "“Um martini de verdade em Singapura”"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Um negroni a sério em Singapura”"
+            "value": "“Um martini a sério em Singapura”"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "„Porządne negroni w Singapurze”"
+            "value": "„Porządne martini w Singapurze”"
           }
         }
       }
     },
-    "Priya had the negroni and loved it": {
+    "Priya had the martini and loved it": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Priya pidió el negroni y le encantó"
+            "value": "Priya pidió el martini y le encantó"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Priya tomou o negroni e amou"
+            "value": "Priya tomou o martini e amou"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "A Priya bebeu o negroni e adorou"
+            "value": "A Priya bebeu o martini e adorou"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Negroni zachwyciło Priyę"
+            "value": "Martini zachwyciło Priyę"
           }
         }
       }

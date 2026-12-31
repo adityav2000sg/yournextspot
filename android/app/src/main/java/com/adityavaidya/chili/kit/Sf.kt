@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bolt
@@ -33,6 +34,10 @@ import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Contrast
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.NearMe
@@ -101,6 +106,8 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.Pending
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
@@ -128,6 +135,7 @@ import androidx.compose.material.icons.rounded.HowToReg
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Link
@@ -220,6 +228,7 @@ object Sf {
         "arrowshape.turn.up.left" to Icons.Rounded.Reply,
         "arrowshape.turn.up.left.fill" to Icons.Filled.Reply,
         "at" to Icons.Rounded.AlternateEmail,
+        "envelope.fill" to Icons.Filled.Email,
         "bag" to Icons.Rounded.ShoppingBag,
         "banknote" to Icons.Rounded.Payments,
         "bed.double.fill" to Icons.Filled.Hotel,
@@ -228,6 +237,10 @@ object Sf {
         "book.closed.fill" to Icons.Filled.Book,
         "bell" to Icons.Outlined.Notifications,
         "tram.fill" to Icons.Filled.Tram,
+        "bell.fill" to Icons.Filled.Notifications,
+        "circle.lefthalf.filled" to Icons.Filled.Contrast,
+        "key.fill" to Icons.Filled.Key,
+        "moon.fill" to Icons.Filled.DarkMode,
         "bell.slash" to Icons.Outlined.NotificationsOff,
         "bookmark.slash" to Icons.Outlined.BookmarkRemove,
         "wineglass.fill" to Icons.Filled.WineBar,
@@ -251,6 +264,7 @@ object Sf {
         "checkmark.seal" to Icons.Rounded.Verified,
         "checkmark.seal.fill" to Icons.Filled.Verified,
         "checkmark.shield.fill" to Icons.Filled.VerifiedUser,
+        "chevron.up" to Icons.Rounded.KeyboardArrowUp,
         "chevron.down" to Icons.Rounded.KeyboardArrowDown,
         "chevron.left" to Icons.Rounded.ChevronLeft,
         "chevron.right" to Icons.Rounded.ChevronRight,
@@ -260,6 +274,8 @@ object Sf {
         "clock.arrow.circlepath" to Icons.Rounded.History,
         "cloud.bolt.rain.fill" to Icons.Filled.Thunderstorm,
         "cloud.sun.fill" to Icons.Filled.WbCloudy,
+        "creditcard.fill" to Icons.Filled.CreditCard,
+        "circle.dotted" to Icons.Rounded.Pending,
         "creditcard" to Icons.Rounded.CreditCard,
         "text.quote" to Icons.Rounded.FormatQuote,
         "cup.and.saucer.fill" to Icons.Filled.LocalCafe,

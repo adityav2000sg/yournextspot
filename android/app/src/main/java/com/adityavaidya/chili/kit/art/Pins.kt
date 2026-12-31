@@ -179,5 +179,5 @@ fun StandingPin(face: PinFace, size: Dp = 30.dp, modifier: Modifier = Modifier, 
         modifier = modifier.size(size, PinArt.height(s).dp)
             .offset(y = (-PinArt.ABOVE).dp)
             .requiredSize((s * 2).dp, (PinArt.height(s) + PinArt.ABOVE + PinArt.BELOW).dp)
-            .offset(x = (s / 2).dp, y = ((PinArt.height(s) + PinArt.ABOVE + PinArt.BELOW) / 2 - PinArt.height(s) / 2).dp))
+            .offset(y = ((PinArt.height(s) + PinArt.ABOVE + PinArt.BELOW) / 2 - PinArt.height(s) / 2).dp))
 }

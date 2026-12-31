@@ -39,7 +39,7 @@ export const KIND_OF = { any: null, restaurant: "restaurant", cafe: "coffee", ba
 /** One search for the crowd: "best vegan ramen", "best quiet cocktail bar". */
 export function crowdQuery(f: AskFilters): { text: string; type?: string } {
   const what = f.dishes[0] ?? (f.cuisines[0] ? `${f.cuisines[0]} ${f.kind === "cafe" ? "cafe" : f.kind === "bar" ? "bar" : "restaurant"}` : f.kind === "bar" ? "bar" : f.kind === "cafe" ? "specialty coffee" : "restaurant");
-  const text = ["best", f.price === "cheap" ? "cheap" : "", ...f.diets.slice(0, 2), ...f.vibes.slice(0, 1), what].filter(Boolean).join(" ");
+  const text = ["best", f.price === "cheap" ? "cheap" : "", ...f.diets.slice(0, 2), ...f.vibes.slice(0, 1), what, f.occasion ? `for ${f.occasion}` : ""].filter(Boolean).join(" ");
   // A dish is sold in all sorts of places, so only a plain search is held to one type.
   return { text, ...(f.dishes.length ? {} : { type: f.kind === "bar" ? "bar" : f.kind === "cafe" ? "cafe" : "restaurant" }) };
 }

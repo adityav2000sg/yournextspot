@@ -89,6 +89,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000), navigationBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000))
         readInvite(intent)
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) com.adityavaidya.chili.app.chats.ShareIn.open(intent)
         // Debug builds only: `adb shell am start ... --ez demo true --es screen passport` for screenshots.
         if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
             ChiliApp.store.loadDemo()
@@ -102,6 +103,7 @@ class MainActivity : ComponentActivity() {
             if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
                 com.adityavaidya.chili.core.AppConfig.demo = true
                 com.adityavaidya.chili.core.Links.seedDemo()
+                com.adityavaidya.chili.app.profile.MineSetup.test(intent)
                 intent.getStringExtra("look")?.let { getSharedPreferences("chili.defaults", 0).edit().putInt("appearance", if (it == "light") 1 else 2).commit() }
                 if (savedInstanceState == null) intent.getStringExtra("open")?.let(com.adityavaidya.chili.app.friends.DemoOpen::go)
             }
@@ -127,6 +129,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         readInvite(intent)
+        com.adityavaidya.chili.app.chats.ShareIn.open(intent)
     }
 
     private fun readInvite(i: Intent?) {

@@ -147,7 +147,9 @@ fun HomeView() {
     val scrolled by remember { derivedStateOf { scroll.value > heroPx } }
     var searching by remember { mutableStateOf(false) }
     var searchFilter by remember { mutableStateOf<Experience?>(null) }
-    SideEffect { HomeDoors.search = { f -> searchFilter = f; searching = true } }
+    var profile by remember { mutableStateOf(false) }
+    SideEffect { HomeDoors.search = { f -> searchFilter = f; searching = true }; HomeDoors.profile = { profile = true } }
+    com.adityavaidya.chili.kit.Sheet(profile, { profile = false }) { com.adityavaidya.chili.kit.nav.Slots.profile?.invoke() }
     Box(Modifier.fillMaxSize().background(Theme.ground)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 32.dp + 90.dp)) {
             if (empty) {
@@ -159,6 +161,7 @@ fun HomeView() {
             } else {
                 HomeHero(top)
                 HomeActions(Modifier.padding(horizontal = 12.dp).padding(top = 24.dp))
+                com.adityavaidya.chili.app.pro.ProBanner(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
                 // Where you've been lately, as photos, then every visit as a strip of days.
                 if (Store.visits.isNotEmpty()) {
                     val pages = LocalPages.current

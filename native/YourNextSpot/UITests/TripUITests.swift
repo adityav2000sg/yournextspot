@@ -1,4 +1,5 @@
 import XCTest
+import StoreKitTest
 
 /// Trips that build themselves, on a Chili server running on this Mac and a made-up calendar. Never the real server.
 final class TripUITests: XCTestCase {
@@ -496,6 +497,20 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(kept.waitForNonExistence(timeout: 6)); sleep(1); shot("t25 removed")
         tokyo("t26")
         app.buttons["See Chili Pro"].tap(); XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "The Pro screen never came")
+    }
+
+    /// A second country, paid for with Apple's test store: the trip they asked for goes on by itself, and the first one stays.
+    func testTheNextTripThenPro() throws {
+        let store = try SKTestSession(configurationFileNamed: "ChiliPro"); store.resetToDefaultState(); store.clearTransactions(); store.disableDialogs = true
+        defer { store.clearTransactions() }
+        open("none", "Milan next week"); milan(); tokyo("b1 the second"); app.buttons["See Chili Pro"].tap()
+        XCTAssertTrue(app.buttons["pro.buy"].waitForExistence(timeout: 20), "No plans"); sleep(1); app.buttons["pro.buy"].tap()
+        XCTAssertTrue(app.buttons["goingPro.go"].waitForExistence(timeout: 40), "Bought, and nothing happened"); sleep(1); app.buttons["goingPro.go"].tap()
+        let build = app.buttons["Build my trip"]
+        if build.waitForExistence(timeout: 25) { build.tap() }
+        XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The trip paid for never came"); shot("b2 paid for")
+        XCTAssertTrue(app.staticTexts["Tokyo"].firstMatch.exists); app.navigationBars.buttons.firstMatch.tap(); sleep(2)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Milan'")).firstMatch.waitForExistence(timeout: 8), "The free trip went"); shot("b3 both")
     }
 
     /// The free trip can be changed twice. What's left is said before it runs out, the third is Pro's, and the trip stays.

@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.isUnspecified
 
 /**
  * Text that shrinks (down to [minScale]) rather than wrap or cut off: SwiftUI's minimumScaleFactor. Never put it inside
@@ -21,12 +22,15 @@ fun FitText(text: String, style: TextStyle, modifier: Modifier = Modifier, color
         var scale = 1f
         if (w > 0 && w != Constraints.Infinity) {
             while (scale > minScale) {
-                val r = measurer.measure(text, style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale), maxLines = maxLines, softWrap = maxLines > 1, constraints = Constraints(maxWidth = w))
+                val r = measurer.measure(text, style.sized(scale), maxLines = maxLines, softWrap = maxLines > 1, constraints = Constraints(maxWidth = w))
                 if (!r.hasVisualOverflow && !r.didOverflowWidth) break
                 scale -= 0.03f
             }
             scale = scale.coerceAtLeast(minScale)
         }
-        Text(text, style = style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale), color = color, maxLines = maxLines, softWrap = maxLines > 1)
+        Text(text, style = style.sized(scale), color = color, maxLines = maxLines, softWrap = maxLines > 1)
     }
 }
+
+/** A style that never said its line height has none to shrink: multiplying an unsaid size crashes. */
+private fun TextStyle.sized(k: Float) = copy(fontSize = if (fontSize.isUnspecified) fontSize else fontSize * k, lineHeight = if (lineHeight.isUnspecified) lineHeight else lineHeight * k)

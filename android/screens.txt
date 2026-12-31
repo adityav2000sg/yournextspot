@@ -1,0 +1,49 @@
+# mode size name seconds extras
+dark big trips-empty 10 --es tab trips
+light big trips-empty 8 --es tab trips
+dark big trips-many 8 --es tab trips --es tripsMade many --es tripAccess yes
+light small trips-many 8 --es tab trips --es tripsMade many --es tripAccess ask
+dark big trip 8 --es tab trips --es tripsMade one --es tripAccess yes --es page trip
+light big trip 8 --es tab trips --es tripsMade now --es tripAccess yes --es page trip
+dark small trip 8 --es tab trips --es tripsMade done --es page trip
+dark big make 8 --es tab trips --es make Italy
+light small make 8 --es tab trips --es make Milan
+dark big make-gap 8 --es tab trips --es tripAccess yes --es tripCalendar gap --es make Italy
+dark big you 8 --es page you
+light small you 8 --es page you
+dark big appearance 8 --es page appearance
+light big appearance 6 --es page appearance --ez proDemo true
+dark big finish 8 --es page finish --ez proDemo true
+light big data 6 --es page data
+dark big about 6 --es page about
+dark big offer 8 --es page offer --ez proDemo true
+light small offer 8 --es page offer --ez proDemo true
+dark big ask-receipt 7 --es page ask-receipt --ez proDemo true
+dark big pro 7 --es page pro --ez proDemo true
+light big banner 6 --es page banner --ez proDemo true --ei friendsOffer 2
+dark big bought 7 --es page bought --ez proDemo true
+dark big film 6 --es page film --ez proDemo true
+dark big play-film 6 --es page film --ez proDemo true
+dark big play-bought-1 6 --es page bought --ez proDemo true
+dark big play-bought-2 9 --es page bought --ez proDemo true
+dark big play-bought-3 13 --es page bought --ez proDemo true
+dark big play-bought-4 30 --es page bought --ez proDemo true
+light big play-gift 9 --es page gift --ez proDemo true
+dark big passport 12 --es tab passport --ei down 0
+light big passport 12 --es tab passport --ei down 0
+dark small passport 12 --es tab passport --ei down 0
+dark big passport-1 12 --es tab passport --ei down 700
+light small passport-1 12 --es tab passport --ei down 700
+dark big passport-2 12 --es tab passport --ei down 1500
+light big passport-3 12 --es tab passport --ei down 2300
+dark big passport-4 12 --es tab passport --ei down 3200
+light big passport-5 12 --es tab passport --ei down 4200
+dark big passport-bars 12 --es tab passport --ei down 0 --es only bar
+dark big type 9 --es page type
+light small type 9 --es page type
+light big types 8 --es page types
+dark big habits 9 --es page habits
+light small habits 9 --es page habits
+dark big coverage 9 --es page coverage
+light big guide 10 --es page guide
+dark small guide 10 --es page guide

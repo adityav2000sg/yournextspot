@@ -53,6 +53,8 @@ object AppRouter {
     /** Someone's shared list or guide, by its token. */
     var openSharedList by mutableStateOf<String?>(null)
     var openGuide by mutableStateOf<String?>(null)
+    /** Make your own guide to a city. */
+    var makeGuide by mutableStateOf<String?>(null)
     var openWeb by mutableStateOf<String?>(null)
     var openCrew by mutableStateOf<String?>(null)
     var openChat by mutableStateOf<Friend?>(null)

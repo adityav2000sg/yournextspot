@@ -32,12 +32,16 @@ export type TabBill = {
   debts: Debt[];
 };
 
-/** Every bill they're in on that says who paid: said they were there, or logged it. Newest first. */
+/**
+ * Every bill they're in on that says who paid: said they were there, or logged it. Newest first. Someone who deleted their
+ * visit keeps a bill until their part of it is settled: whoever paid was the only one who could say the money came, and
+ * their friends owed them for good.
+ */
 export async function billsOf(userId: string, only?: string[]): Promise<TabBill[]> {
   const rows = await prisma.outing.findMany({
     where: {
       paidBy: { not: null }, ...(only ? { id: { in: only } } : {}),
-      members: { some: { userId, OR: [{ status: "joined" }, { status: "invited", acceptedAt: { not: null } }] } },
+      members: { some: { userId, OR: [{ status: "joined" }, { status: "left" }, { status: "invited", acceptedAt: { not: null } }] } },
     },
     orderBy: { visitDate: "desc" }, take: 500,
     include: {
@@ -52,8 +56,10 @@ export async function billsOf(userId: string, only?: string[]): Promise<TabBill[
     const bill = nameShares(claimShares(o.bill as unknown as Bill, o.guestLinks), people);
     const country = countryOf(o), place = o.place as { name?: string } | null;
     const debts = debtsOf(bill, country, now(o.paidBy!), o.tabMarks.map((m) => ({ ...m, debtor: now(m.debtor), payer: now(m.payer) })));
+    const mine = userKey(userId), you = o.members.find((m) => m.userId === userId);
+    if (you?.status === "left" && !only && !debts.some((d) => d.cents > 0 && (d.payer === mine || d.debtor === mine))) return [];
     return [{
-      outingId: o.id, clientKey: o.members.find((m) => m.userId === userId)?.visitClientKey ?? null, place: place?.name ?? "", country, visitDate: o.visitDate,
+      outingId: o.id, clientKey: you?.visitClientKey ?? null, place: place?.name ?? "", country, visitDate: o.visitDate,
       // Someone who took the visit off their own phone is still who owes it: "Someone" owed AED 408 before.
       currency: bill.currency, pot: pot(bill.currency, country), people: o.members.map((m) => m.user), names: [...bill.parts.map((p) => p.name).filter((n): n is string => Boolean(n)), ...o.guests], debts,
     }];

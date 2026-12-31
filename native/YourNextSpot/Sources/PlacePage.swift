@@ -141,9 +141,9 @@ struct PlacePage: View {
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(pastHero ? .visible : .hidden, for: .navigationBar)
         // Over the picture the clock and the buttons are light on dark, whatever the mode.
-        .toolbarColorScheme(pastHero ? nil : .dark, for: .navigationBar)
+        .toolbarColorScheme(pastHero || onStreet ? nil : .dark, for: .navigationBar)
         // Under a sheet the picture still shows at the top, so the clock stays light.
-        .lightClock(!pastHero, shade: heroPhoto)
+        .lightClock(!pastHero && !onStreet, shade: heroPhoto)
         .toolbar(.hidden, for: .tabBar)
         .navigationBarBackButtonHidden()
         .background(SwipeBack())
@@ -155,7 +155,7 @@ struct PlacePage: View {
                     .foregroundStyle(Ember.ink).multilineTextAlignment(.center).opacity(pastHero ? 1 : 0)
             }
             HeroBarItem(placement: .topBarLeading) {
-                Button { dismiss() } label: { HeroBarLabel(icon: "chevron.left", quiet: quietBar, past: pastHero) }
+                Button { dismiss() } label: { HeroBarLabel(icon: "chevron.left", quiet: quietBar, past: pastHero, street: onStreet) }
                     .accessibilityLabel("Back")
                     .offset(x: -HeroBarLabel.inset)
             }
@@ -191,19 +191,19 @@ struct PlacePage: View {
                             Button("Closed for good?", systemImage: "xmark.circle") { Task { await closedPlaces.flag(place) } }
                         }
                     }
-                } label: { HeroBarLabel(icon: "square.and.arrow.up", quiet: quietBar, past: pastHero) }
+                } label: { HeroBarLabel(icon: "square.and.arrow.up", quiet: quietBar, past: pastHero, street: onStreet) }
                     .accessibilityLabel("Share and more")
                     .offset(x: HeroBarLabel.inset)
             }
             HeroBarItem(placement: .topBarTrailing) {
-                Button { sheet = .lists } label: { HeroBarLabel(icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", quiet: quietBar, past: pastHero) }
+                Button { sheet = .lists } label: { HeroBarLabel(icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", quiet: quietBar, past: pastHero, street: onStreet) }
                     .accessibilityLabel(store.isSaved(place) ? "Saved. Change lists" : "Save to a list")
                     .sensoryFeedback(.selection, trigger: store.isSaved(place))
                     .contentTransition(.symbolEffect(.replace))
                     .offset(x: HeroBarLabel.inset)
             }
         }
-        .tint(pastHero ? Ember.ink : Ember.paper)
+        .tint(pastHero || onStreet ? Ember.ink : Ember.paper)
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
                 PrimaryButton(title: history.isEmpty ? String(localized: "I've been! Log it") : String(localized: "Log round \(history.count + 1)"), icon: history.isEmpty ? "plus" : nil) { sheet = Launch.has("-fullLog") ? .fullLog : .log }
@@ -284,25 +284,35 @@ struct PlacePage: View {
 
     /// On the light the buttons sit on a quiet dark wash; glass there comes out brighter than the name.
     private var quietBar: Bool { !heroPhoto && !pastHero }
+    /// The picture is the map of its street, in the page's own light or dark.
+    private var onStreet: Bool { !heroPhoto && enriched.hasStreet }
 
     private var hero: some View {
-        SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto) {
-            // A photo belongs to a visit: your last one here, or the one you're about to log.
-            sheet = history.first.map { .edit($0) } ?? .log
-        }
+        SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto)
         .frame(height: Self.heroHeight)
         .environment(\.stretchingHero, Self.heroHeight)
         .clipShape(OpenTop())
         .accessibilityAddTraits(.isHeader)
     }
 
-    /// No photo of it here: the way to theirs, on their own site.
+    /// No photo of it here: add yours, or see theirs on their own site.
     @ViewBuilder private var theirPhotos: some View {
-        if !heroPhoto, let site = item?.url ?? Self.site(info), SitePhotos.isTheirs(site) {
-            Button("See photos on their site") { sheet = .web(site) }
-                .buttonStyle(.textLink)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .transition(.opacity)
+        if !heroPhoto {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 24) { addPhoto; theirSite }
+                VStack(alignment: .leading, spacing: 0) { addPhoto; theirSite }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .transition(.opacity)
+        }
+    }
+    private var addPhoto: some View {
+        // A photo belongs to a visit: your last one here, or the one you're about to log.
+        Button("Add photo") { sheet = history.first.map { .edit($0) } ?? .log }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
+    }
+    @ViewBuilder private var theirSite: some View {
+        if let site = item?.url ?? Self.site(info), SitePhotos.isTheirs(site) {
+            Button("See photos on their site") { sheet = .web(site) }.buttonStyle(.textLink).fixedSize().frame(minHeight: 44)
         }
     }
 
@@ -658,13 +668,16 @@ struct PlacePage: View {
     private var infoCard: some View {
         VStack(alignment: .leading, spacing: Theme.inside) {
             EmberTitle(title: String(localized: "Details"))
-            Button { chooseMaps = .map } label: {
+            // With no photo the map is already at the top of the page.
+            if !onStreet { Button { chooseMaps = .map } label: {
                 // The map itself takes no touches, so the button needs a shape of its own.
                 smallMap.contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
             .accessibilityElement(children: .ignore).accessibilityLabel("Directions").accessibilityAddTraits(.isButton)
             .modifier(mapsChoice(.map))
+            .transition(.opacity)
+            }
             VStack(spacing: 0) {
                 InfoRow(icon: "mappin.and.ellipse", label: String(localized: "Address"), value: address, chevron: true) {
                     if lookupFailed { Task { await lookUp() } } else { chooseMaps = .address }
@@ -927,12 +940,15 @@ struct HeroBarLabel: View {
     let icon: String
     let quiet: Bool
     let past: Bool
+    /// Over a map, light or dark as the page is.
+    var street = false
     var body: some View {
         Image(systemName: icon).font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(past ? Ember.ink : Ember.paper)
+            .foregroundStyle(past || street ? Ember.ink : Ember.paper)
             .frame(width: 44, height: 44)
             .background {
                 if past { Circle().fill(Ember.wash) }
+                else if street { Circle().fill(Theme.card).overlay { Circle().strokeBorder(Ember.ink.opacity(0.12)) } }
                 else if quiet { Circle().fill(.black.opacity(0.17)) }
                 else { GlassFill(shape: Circle(), dark: true, shadow: false).environment(\.colorScheme, .dark) }
             }

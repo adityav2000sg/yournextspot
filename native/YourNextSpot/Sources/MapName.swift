@@ -177,11 +177,11 @@ struct MapTitle: View {
             .accessibilityLabel(n.said).accessibilityAddTraits([.isHeader, .isStaticText]).accessibilityIdentifier(id)
         }
     }
-    /// The words over eight copies of themselves in the page's colour, each a point and a half out: an edge, with nothing soft in it.
+    /// The words over eight copies of themselves in the map's colour, each a point out: an edge, with nothing soft in it.
     private func edged(_ t: some View) -> some View {
         t.foregroundStyle(Ember.ink).background {
             ForEach(0..<8, id: \.self) { i in
-                t.foregroundStyle(Theme.ground).offset(x: 1.5 * cos(Double(i) * .pi / 4), y: 1.5 * sin(Double(i) * .pi / 4))
+                t.foregroundStyle(Ember.mapEdge).offset(x: cos(Double(i) * .pi / 4), y: sin(Double(i) * .pi / 4))
             }
         }
     }

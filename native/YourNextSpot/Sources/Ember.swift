@@ -65,6 +65,8 @@ enum Ember {
     static let deckA = d(u(0x2A1A17), u(0xEADBD0)), deckB = d(u(0x3A2420), u(0xDCC6B8))
     /// The pressed highlight across a row.
     static let press = d(u(0xFFFFFF, 0.06), u(inkL, 0.05))
+    /// The hard edge round a name on a map, near the map's own land colour, as Apple sets its place names.
+    static let mapEdge = d(u(0x35475C), u(0xFFFFFF))
     /// Behind the clock on a spot's photo: dark at night, a cream veil by day, so the clock reads on any photo.
     static let clockVeil = d(u(0x000000, 0.45), u(0xFFF5EA, 0.78))
     static let spectrum: [Color] = [0xFFF1E2, 0xFFC46B, 0xFF6A3D, 0xE5303F, 0x8E0F1E, 0x3A0710].map(c)

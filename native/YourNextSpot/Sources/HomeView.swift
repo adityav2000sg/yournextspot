@@ -213,6 +213,7 @@ struct HomeView: View {
                 .readableColumn()
             }
             .ignoresSafeArea(edges: .top)
+            .noTopEdgeEffect()   // the map runs clean up behind the clock
             .onScrollGeometryChange(for: CGFloat.self) { g in g.contentOffset.y + g.contentInsets.top } action: { _, y in
                 pull = min(1, max(0, -y / 90))
                 if -y > 90, !refreshing { Task { await refresh() } }

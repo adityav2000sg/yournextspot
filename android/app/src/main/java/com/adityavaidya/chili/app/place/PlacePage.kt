@@ -118,6 +118,7 @@ object SpotsSetup {
         done = true
         Destinations.show<Route.Place> { PlacePage(it.place) }
         com.adityavaidya.chili.app.map.MapPages.register()
+        com.adityavaidya.chili.app.spots.SpotsPages.register()
     }
 }
 

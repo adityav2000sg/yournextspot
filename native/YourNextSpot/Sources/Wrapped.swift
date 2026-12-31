@@ -466,7 +466,7 @@ struct WrappedView: View {
                     .font(Typo.body).foregroundStyle(HT.cream2).padding(.top, 12)
                 if let c = d.crew.first, d.crew.count == 1 || c.n > 1 {
                     VStack(alignment: .leading, spacing: 2) {
-                        HTKicker(text: String(localized: "Partner in crime"))
+                        HTKicker(text: String(localized: "Who you go out with most"))
                         // Level at the top: the same words as on Passport, and nobody's crowned.
                         Text(d.crew.count == 1 ? c.name : d.crew.count == 2 ? String(localized: "\(c.name) and \(d.crew[1].name)") : String(localized: "A \(d.crew.count)-way tie"))
                             .font(Typo.fixedDisplay(30)).tracking(-0.9).fixedSize(horizontal: false, vertical: true)
@@ -797,7 +797,7 @@ struct RecapTeaserCard: View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(WrappedData.title(year)).typo(.section).foregroundStyle(.white)
-                Text("Served 1 December. Every spot you log until then counts.")
+                Text("Ready on 1 December. Every spot you log until then counts.")
                     .font(Typo.secondary).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)

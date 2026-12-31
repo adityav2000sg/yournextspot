@@ -87,7 +87,7 @@ struct ShowdownLiveActivity: Widget {
                     .frame(width: 48, height: 48).background(Self.emberDisc, in: Circle())
                     .shadow(color: OutStyle.ember.opacity(0.6), radius: 10)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(ctx.state.winner == nil ? "Chili Showdown · \(ctx.state.players) playing" : "The group has spoken")
+                    Text(ctx.state.winner == nil ? "Chili Showdown · \(ctx.state.players) playing" : "The group chose")
                         .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
                     Text(ctx.state.winner ?? ctx.state.stage).font(WEmber.display(21))
                         .foregroundStyle(.white).lineLimit(1)

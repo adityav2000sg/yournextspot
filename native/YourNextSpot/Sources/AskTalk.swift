@@ -25,7 +25,7 @@ struct AskSpot: Decodable, Equatable {
 
 /// Everything the screen needs for one answer.
 struct AskReply {
-    enum Do: Equatable { case openVisit(String), addPlace, plan(String), tryCity(String, String) }
+    enum Do: Equatable { case openVisit(String), addPlace, signIn, plan(String), tryCity(String, String) }
     struct Choice: Identifiable { let id: String; let label: String; let visit: Visit }
     struct Pick: Identifiable { let spot: AskSpot; let place: Place; var id: String { place.id }; var onMaps: Bool { place.lat != 0 || place.lng != 0 } }
     struct Face: Identifiable { let friend: Friend; let count: Int; var id: String { friend.id } }
@@ -177,7 +177,7 @@ final class AskTalk: ObservableObject {
 
     /// It was none of them.
     func neither() {
-        stage = .answered(AskReply(pose: .holding(.ring), title: String(localized: "Then I don't have it."), lines: [String(localized: "It may not be logged. Add it now and I'll have it next time.")],
+        stage = .answered(AskReply(pose: .holding(.ring), title: String(localized: "I couldn't find that visit."), lines: [String(localized: "It may not be logged. Add it now and I'll have it next time.")],
                                    action: (.addPlace, String(localized: "Log it now"))))
         turn += 1
     }
@@ -198,7 +198,7 @@ final class AskTalk: ObservableObject {
         let places = Set(s.visits.map(\.place.id)).count
         switch f.intent {
         case .memory, .count, .order: return places == 0 ? [String(localized: "Nothing logged yet")] : [String(localized: "Looking through \(places) places")]
-        case .opinion, .friends: return s.friends.isEmpty ? [String(localized: "No friends on Chili yet")] : [String(localized: "Asking around your \(s.friends.count) friends")]
+        case .opinion, .friends: return s.friends.isEmpty ? [String(localized: "No friends on Chili yet")] : [String(localized: "Checking your \(s.friends.count) friends' spots")]
         case .places: return [f.where.isEmpty ? String(localized: "What you love, near you") : String(localized: "Looking for votes in \(f.where)")]
         case .trip: return [String(localized: "Reading your dates")]
         case .book: return f.booking == "show" || f.booking == "cancel" ? [String(localized: "Looking at your tables")] : [String(localized: "Finding how they take bookings")]
@@ -214,7 +214,7 @@ final class AskTalk: ObservableObject {
             return AskReply(pose: .declining(.drop), title: String(localized: "Please ask them, not me."),
                             lines: [String(localized: "I can't promise a kitchen is safe for you. Call before you go, and tell them again when you sit down.")])
         case .offtopic:
-            return AskReply(pose: .declining(.drop), title: String(localized: "Not my table."),
+            return AskReply(pose: .declining(.drop), title: String(localized: "I can't help with that."),
                             lines: [String(localized: "I know food, drinks and everywhere you've been. Ask me about those.")], more: Self.starters(s))
         case .vague:
             return AskReply(pose: .declining(.question), title: String(localized: "Say a little more?"),
@@ -229,7 +229,7 @@ final class AskTalk: ObservableObject {
                 halfTrip = q
                 return AskReply(pose: .holding(.suitcase), title: String(localized: "Where to?"), lines: [String(localized: "Say the city or the country, and when you're going.")])
             }
-            return AskReply(pose: .holding(.suitcase), title: String(localized: "\(place), then."),
+            return AskReply(pose: .holding(.suitcase), title: String(localized: "A trip to \(place)"),
                             lines: [String(localized: "I'll plan where to eat and drink each day, with a vote behind every place.")], action: (.plan(q), String(localized: "Plan the trip")))
         case .places: return await places(f, q, s, guessed: guessed)
         case .friends: return await friends(f, s)
@@ -259,7 +259,7 @@ final class AskTalk: ObservableObject {
         switch diary.answer(f, question: q) {
         case .nothingLogged:
             return AskReply(pose: .holding(.ring), title: String(localized: "Nothing to remember yet."),
-                            lines: [String(localized: "Log a place you love and I'll never let you forget it. I can still tell you where to go.")],
+                            lines: [String(localized: "Log the places you go to and I can find them for you later. I can still suggest where to go.")],
                             action: (.addPlace, String(localized: "Add a place you love")), more: [String(localized: "Where should I eat now?")])
         case .one(let v, let differ):
             return byId[v.id].map { one($0, mayDiffer: differ) } ?? missing(f, diary)
@@ -276,8 +276,8 @@ final class AskTalk: ObservableObject {
                 return AskReply(pose: .holding(.fork), title: v.dishes.isEmpty ? String(localized: "You didn't write down what you had.") : String(localized: "Try something new."),
                                 lines: [skip.first.map { String(localized: "You weren't sold on the \($0).") }].compactMap { $0 }, counts: skip.first != nil)
             }
-            let again = String(localized: "\(first), again.")
-            var lines = [best.count > 1 ? String(localized: "And the \(best[1]). You loved both.") : String(localized: "It's the one you loved.")]
+            let again = String(localized: "Order the \(first) again")
+            var lines = [best.count > 1 ? String(localized: "You loved the \(best[1]) too.") : String(localized: "It's the one you loved.")]
             if let k = skip.first { lines.append(String(localized: "You weren't sold on the \(k).")) }
             return AskReply(pose: .holding(AskWords.form(first) ?? .fork), title: again, lines: lines, counts: true)
         case .count(let c): return counted(c, f)
@@ -307,7 +307,7 @@ final class AskTalk: ObservableObject {
         let what = f.dishes.first ?? f.place.ifEmpty(f.people.first ?? "")
         let title = what.isEmpty ? String(localized: "I can't find that one.") : String(localized: "No \(what) in your \(d.places) places.")
         if d.places < 10 {
-            return AskReply(pose: .holding(.ring), title: title, lines: [String(localized: "You're \(d.places) places in. Around ten, I start to be really useful.")],
+            return AskReply(pose: .holding(.ring), title: title, lines: [String(localized: "You've logged \(d.places) places. My suggestions get better at around ten.")],
                             action: (.addPlace, String(localized: "Add a few you remember")))
         }
         return AskReply(pose: .holding(.ring), title: title, lines: [String(localized: "It may not be logged. Add it now and I'll have it next time.")],
@@ -385,11 +385,11 @@ final class AskTalk: ObservableObject {
             return AskReply(pose: .split(Float(yes.count) / most, Float(no.count) / most), title: String(localized: "They don't agree."), lines: [says(a), says(b)] + own, counts: true)
         }
         if let v = yes.first ?? no.first ?? latest.values.max(by: { $0.visitDate < $1.visitDate }) {
-            let title = yes.isEmpty ? no.isEmpty ? String(localized: "It's fine.") : String(localized: "I'd skip it.") : String(localized: "Yes. Go.")
+            let title = yes.isEmpty ? no.isEmpty ? String(localized: "It's fine.") : String(localized: "I'd skip it.") : String(localized: "Yes, I'd go.")
             return AskReply(pose: .holding(yes.isEmpty ? .ring : AskForm(v.place.experience)), title: title, lines: [says(v)] + own, counts: true)
         }
         if let m = mine { return one(m, mayDiffer: false) }
-        return AskReply(pose: .holding(.ring), title: String(localized: "No word on that yet."), lines: [s.friends.isEmpty ? String(localized: "You haven't logged it, so I can't say. Ask me again once you've been.") : String(localized: "None of your friends' visits here mention it.")])
+        return AskReply(pose: .holding(.ring), title: String(localized: "I don't know that yet."), lines: [s.friends.isEmpty ? String(localized: "You haven't logged it, so I can't say. Ask me again once you've been.") : String(localized: "None of your friends' visits here mention it.")])
     }
 
     // MARK: Somewhere to go
@@ -407,7 +407,7 @@ final class AskTalk: ObservableObject {
             return AskReply(pose: .holding(AskForm(m.place.experience)), title: m.place.name, lines: [m.spot.vote.line], picks: [m], counts: true)
         }
         guard Connectivity.shared.online else { return theirs() ?? offline() }
-        guard API.token != nil else { return theirs() ?? AskReply(pose: .declining(.drop), title: String(localized: "Sign in first."), lines: [String(localized: "Picks come from your friends and everyone on Chili.")]) }
+        guard API.token != nil else { return theirs() ?? AskReply(pose: .declining(.drop), title: String(localized: "Sign in first."), lines: [String(localized: "Picks come from your friends and everyone on Chili.")], action: (.signIn, String(localized: "Sign in"))) }
         var f = f
         // A table for one isn't something a list can vouch for, so it isn't asked of them.
         let alone = solo

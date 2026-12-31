@@ -88,7 +88,8 @@ struct TalkedAboutShelf: View {
 
     var body: some View {
         let items = talked.places(in: store.city)
-        Group {
+        // A stack, not a Group: an empty Group isn't there, so its task never ran and this never loaded by itself.
+        VStack(alignment: .leading, spacing: 0) {
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     EmberTitle(title: String(localized: "\(locCity(store.city.name))'s talking about")).padding(.bottom, 8)

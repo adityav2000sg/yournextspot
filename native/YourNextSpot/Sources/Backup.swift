@@ -331,7 +331,7 @@ struct BackupRestoreView: View {
 
     private func done(_ r: (visits: Int, lists: Int, wants: Int, photos: Int)) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(r.visits + r.lists + r.wants == 0 ? "Nothing missing." : "Back where it belongs.")
+            Text(r.visits + r.lists + r.wants == 0 ? "Nothing missing." : "Your backup is restored")
                 .typo(.title).foregroundStyle(Theme.ink)
             if r.visits > 0 { Label("\(r.visits) visits back on your map", systemImage: "fork.knife") }
             if r.wants > 0 { Label("\(r.wants) on your hit list", systemImage: "bookmark.fill") }

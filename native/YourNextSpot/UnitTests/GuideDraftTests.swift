@@ -77,4 +77,17 @@ final class GuideDraftTests: XCTestCase {
         let was = GuideDraft.places([v("a", 5)], c)
         XCTAssertEqual(GuideDraft.trimmed(was, visits: [v("a", 5)], c, known: ["a"]), was)
     }
+
+    func testTheRestGoTwoByTwo() {
+        func p(_ k: String, _ note: String? = nil) -> GuidePlace { GuidePlace(key: k, name: k, kind: "bar", verdict: 4, note: note) }
+        let a = p("a"), b = p("b"), c = p("c", "Go at five"), d = p("d")
+        XCTAssertEqual(GuideLayout.rows([a, b, c, d]), [.pair(a, b), .wide(c), .wide(d)])
+        XCTAssertEqual(GuideLayout.rows([a, c, b, d]), [.wide(a), .wide(c), .pair(b, d)])
+    }
+    /// A café an hour away doesn't shrink the city on the map.
+    func testTheMapFramesTheCity() {
+        let city = [(25.20, 55.24), (25.21, 55.25), (25.19, 55.23), (25.22, 55.27)].map { (lat: $0.0, lng: $0.1) }
+        XCTAssertEqual(GuideLayout.framed(city + [(24.75, 55.80)]), [0, 1, 2, 3])
+        XCTAssertEqual(GuideLayout.framed(Array(city.prefix(2)) + [(24.75, 55.80)]), [0, 1, 2])
+    }
 }

@@ -528,7 +528,7 @@ final class TripUITests: XCTestCase {
         // Closing the app doesn't start it again.
         app.terminate(); app.launch(); XCTAssertTrue(kept.waitForExistence(timeout: 30))
         say("Make it five days"); app.buttons["Change my trip"].tap()
-        XCTAssertTrue(app.staticTexts["Third time's the charm."].waitForExistence(timeout: 15), "A third change was free"); sleep(1); shot("c4 the third")
+        XCTAssertTrue(app.staticTexts["You've already changed this trip"].waitForExistence(timeout: 15), "A third change was free"); sleep(1); shot("c4 the third")
         app.buttons["Change it with Pro"].tap(); XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "The Pro screen never came"); shot("c5 Pro")
         app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: 8)); app.buttons["Not now"].tap()
         XCTAssertTrue(kept.waitForExistence(timeout: 8)); XCTAssertTrue(kept.label.contains("Rome")); kept.tap()

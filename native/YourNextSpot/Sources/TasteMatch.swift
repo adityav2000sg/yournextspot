@@ -12,11 +12,11 @@ enum TasteMatch {
 
     static func verdict(_ a: Int) -> Verdict {
         switch a {
-        case 90...: Verdict(name: String(localized: "Taste twins"), line: String(localized: "You'd share a tasting menu without a fight."))
-        case 75..<90: Verdict(name: String(localized: "Same wavelength"), line: String(localized: "You can order for each other and nobody sulks."))
-        case 60..<75: Verdict(name: String(localized: "Mostly aligned"), line: String(localized: "Agree on dinner, debate dessert."))
-        case 40..<60: Verdict(name: String(localized: "Agree to disagree"), line: String(localized: "Split the starters. Argue about the mains."))
-        default: Verdict(name: String(localized: "Opposites attract"), line: String(localized: "One of you is wrong. Dinner will settle it."))
+        case 90...: Verdict(name: String(localized: "Very similar taste"), line: String(localized: "You like almost all the same places."))
+        case 75..<90: Verdict(name: String(localized: "Similar taste"), line: String(localized: "You like most of the same places."))
+        case 60..<75: Verdict(name: String(localized: "Fairly similar taste"), line: String(localized: "You agree more often than not."))
+        case 40..<60: Verdict(name: String(localized: "Mixed taste"), line: String(localized: "You agree about half the time."))
+        default: Verdict(name: String(localized: "Different taste"), line: String(localized: "You usually like different places."))
         }
     }
 

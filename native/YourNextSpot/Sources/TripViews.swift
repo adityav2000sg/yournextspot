@@ -106,7 +106,7 @@ struct TripMakeView: View {
         case .pro:
             let mine = TripWords.country(TripRules.mine ?? ""), there = TripWords.country(maker.country ?? "")
             let again = TripRules.mine == maker.country
-            ask(again ? String(localized: "Third time's the charm.") : String(localized: "Your free trip is \(mine)."),
+            ask(again ? String(localized: "You've already changed this trip") : String(localized: "Your free trip is \(mine)."),
                 again ? String(localized: "Your plan stays as it is. With Chili Pro, change it as often as you like.") : String(localized: "It stays yours. \(there) comes with Chili Pro.")) {
                 VStack(spacing: 8) {
                     EmberButton(title: again ? String(localized: "Change it with Pro") : String(localized: "See Chili Pro")) { offering = true }
@@ -215,7 +215,7 @@ private struct TripCalendarSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(dated ? "Anything booked already?" : "Your calendar knows when.").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text(dated ? "Anything booked already?" : "Look for bookings in your calendar").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
                     Text("Chili looks for flights, hotels and tables you've already booked. Your calendar stays on your phone.").font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -246,8 +246,8 @@ enum TripWords {
         switch t.level {
         case .none: return nil
         case .deep:
-            return (c == "IT" ? String(localized: "You're basically Italian already.") : food.map { String(localized: "You know your \($0) food inside out.") } ?? String(localized: "You know this food inside out."),
-                    spots + " " + String(localized: "So we'll skip the tourist menus and eat where people there eat."))
+            return (c == "IT" ? String(localized: "You've been to a lot of Italian places.") : food.map { String(localized: "You know your \($0) food inside out.") } ?? String(localized: "You know this food inside out."),
+                    spots + " " + String(localized: "So we'll pick places that locals go to."))
         case .some:
             return (food.map { String(localized: "You know your \($0) food.") } ?? String(localized: "You know this food."), spots + (dishes.isEmpty ? "" : " " + String(localized: "You love the \(dishes).")))
         case .taste:
@@ -391,14 +391,14 @@ struct TripBuildView: View {
                 Text("Putting your days in order.").font(Typo.body).foregroundStyle(Ember.ink2)
               } else if let l = scene.leg {
                 Text(l.to.shown).typo(.title).foregroundStyle(Ember.ink)
-                Text("Next stop.").font(Typo.body).foregroundStyle(Ember.ink2)
+                Text("Finding places in the next city.").font(Typo.body).foregroundStyle(Ember.ink2)
               } else if let c = scene.at {
                 Text(c.shown).typo(.title).foregroundStyle(Ember.ink)
-                Text(scene.kept > 0 ? "\(scene.kept) made it, out of \(scene.count)." : slow ? "Still looking. This can take a minute." : scene.count > 1 ? "\(scene.count) places with a vote behind them." : "Reading who loves what here.")
+                Text(scene.kept > 0 ? "Chose \(scene.kept) of \(scene.count) places." : slow ? "Still looking. This can take a minute." : scene.count > 1 ? "\(scene.count) places with a vote behind them." : "Looking for good places here.")
                     .font(Typo.body).foregroundStyle(Ember.ink2).monospacedDigit().contentTransition(.numericText(value: Double(scene.count)))
             } else {
                 Text(scene.country.isEmpty ? " " : TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)
-                Text(scene.cities.count > 1 ? "Finding your cities." : "Reading who loves what here.").font(Typo.body).foregroundStyle(Ember.ink2)
+                Text(scene.cities.count > 1 ? "Finding your cities." : "Looking for good places here.").font(Typo.body).foregroundStyle(Ember.ink2)
               }
             }
         }

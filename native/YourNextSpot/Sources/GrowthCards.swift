@@ -52,7 +52,7 @@ struct FirstThreeCard: View {
         switch e { case .restaurant: String(localized: "Restaurant logged"); case .coffee: String(localized: "Café logged"); case .bar: String(localized: "Bar logged") }
     }
     private func prompt(_ e: Experience) -> String {
-        switch e { case .restaurant: String(localized: "The last good meal you had"); case .coffee: String(localized: "Your go-to café"); case .bar: String(localized: "The last bar worth a second round") }
+        switch e { case .restaurant: String(localized: "The last good meal you had"); case .coffee: String(localized: "Your go-to café"); case .bar: String(localized: "The last good bar you went to") }
     }
 }
 

@@ -339,7 +339,7 @@ struct AppNewsCards: View {
         VStack(spacing: 12) {
             if let v = news.available {
                 card(icon: "arrow.down.app.fill", title: String(localized: "Chili \(v) is out"), close: { news.dismissUpdate() }) {
-                    Text("Fresh fixes and a few new tricks.").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                    Text("This update has fixes and new features.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     Button { openURL(AppNews.storeURL) } label: {
                         Text("Update").font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.onPrimary)
                             .padding(.horizontal, 16).frame(height: 34).emberFill(Capsule())
@@ -382,7 +382,7 @@ struct UpdateRequiredView: View {
             Image("Logo").resizable().scaledToFill().frame(width: 72, height: 72)
                 .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
             Text("Update Chili to keep going").typo(.title).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
-            Text("This version's had a good run. The new one has everything you've logged, waiting where you left it.")
+            Text("Please update Chili to keep using it. Everything you've logged is saved.")
                 .font(Typo.body).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
             Spacer()
             Button { openURL(AppNews.storeURL) } label: {

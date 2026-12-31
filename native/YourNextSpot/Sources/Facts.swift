@@ -144,6 +144,11 @@ enum Facts {
         let visits: Int
         /// "Thursday", or "Thursday and Sunday".
         @MainActor var label: String { weekdays.map(Facts.dayName).formatted(.list(type: .and)) }
+        /// "Thursdays", for "You go out most on". The other languages say it with the day's plain name.
+        @MainActor var often: String {
+            guard Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true else { return label }
+            return weekdays.map { Facts.dayName($0) + "s" }.formatted(.list(type: .and))
+        }
     }
     /// The day you're out the most, with three visits at least. Two level days share it; with three or more level, no day
     /// stands out. Never a day and a meal together: three Sunday dinners aren't your busiest day when Thursday has eight visits.

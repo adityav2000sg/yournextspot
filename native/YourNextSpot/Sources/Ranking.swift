@@ -174,7 +174,7 @@ struct RankCompare: View {
                 .id(rival.id)
                 .transition(.opacity)
         }
-        Button("Too close to call") { answer(.same, i, t) }
+        Button("It's a tie") { answer(.same, i, t) }
             .font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
             .frame(maxWidth: .infinity, minHeight: 40)
         // The first time only: what the taps are for.

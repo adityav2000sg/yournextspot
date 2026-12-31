@@ -104,11 +104,11 @@ enum Notify {
 enum Milestone {
     static func line(_ spots: Int) -> String? {
         switch spots {
-        case 10: String(localized: "Double digits. You're getting good at this.")
-        case 25: String(localized: "25 spots. Friends should be asking you by now.")
-        case 50: String(localized: "50 spots. You're officially the friend people ask.")
-        case 100: String(localized: "100 spots. Certified local legend.")
-        case 250: String(localized: "250 spots. Should we be paying you?")
+        case 10: String(localized: "You've logged 10 spots.")
+        case 25: String(localized: "You've logged 25 spots.")
+        case 50: String(localized: "You've logged 50 spots.")
+        case 100: String(localized: "You've logged 100 spots.")
+        case 250: String(localized: "You've logged 250 spots.")
         default: nil
         }
     }
@@ -155,8 +155,8 @@ enum MonthRecap {
         // The year's Hot Takes and top five come round once: they don't wait for a week with room.
         var yearly = hotTakes
         if hotTakes {
-            c.title = String(localized: "\(WrappedData.title(year)) are in.")
-            c.body = String(localized: "\(yearSpots) spots, one year. Pull up a chair.")
+            c.title = String(localized: "Your \(WrappedData.title(year)) are ready")
+            c.body = String(localized: "You went to \(yearSpots) spots this year.")
         }
         // On 1 November it's the year's top five, when countries have bests to put head to head.
         if cal.component(.month, from: month.start) == 10, Experience.allCases.contains(where: { !YearFinal.run($0, store: .shared).over }) {
@@ -191,7 +191,7 @@ enum WeekNotes {
         if Notify.enabled(.lastCall), ready,
            let when = cal.date(from: DateComponents(year: year, month: 12, day: 30, hour: 18)), when > .now {
             let c = UNMutableNotificationContent()
-            c.title = String(localized: "Last call for \(WrappedData.title(year))")
+            c.title = String(localized: "Your \(WrappedData.title(year)) are up until 31 December")
             c.body = String(localized: "They go away tomorrow night. Watch them once more, or send them to someone.")
             c.sound = .default
             c.threadIdentifier = "recap"
@@ -281,7 +281,7 @@ enum FriendWatch {
         if new.count > 1 {
             store.banner = String(localized: "\(name) and \(new.count - 1) more are now your friends. Go see where they've been.")
         } else if (s.outgoing ?? []).contains(f.id) {
-            store.banner = String(localized: "\(name) said yes. Your maps just got bigger.")
+            store.banner = String(localized: "\(name) accepted your friend request. You can see each other's spots now.")
         } else {
             store.banner = String(localized: "\(name) added you on Chili. Go see where they've been.")
         }
@@ -336,10 +336,10 @@ enum FriendWatch {
                 c.userInfo = ["kind": "friends", "event": "request"]   // the tap opens the request, whatever the language
             } else if let f = saidYes {
                 c.title = String(localized: "\(first(f.name)) said yes. See their spots.")
-                c.body = String(localized: "Your maps just got bigger.")
+                c.body = String(localized: "You can see each other's spots now.")
             } else if let f = addedYou {
                 c.title = String(localized: "\(first(f.name)) added you on Chili")
-                c.body = String(localized: "Your maps are officially an item. Go and see where they've been.")
+                c.body = String(localized: "You're friends now. You can see where they've been.")
             }
             let trigger = when.map { UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: $0), repeats: false) }
             try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "friends-\(UUID().uuidString.prefix(6))", content: c, trigger: trigger))

@@ -63,6 +63,8 @@ targets:
           - CFBundleURLName: firebase-phone
             CFBundleURLSchemes: [app-1-592380280028-ios-5c13ae45f478e60a09c819]
         ITSAppUsesNonExemptEncryption: false
+        # Only to know whether "Share on WhatsApp" has somewhere to go (ShareThree).
+        LSApplicationQueriesSchemes: [whatsapp]
         # Friends you've sent a place to can show in the iPhone's share row (ShareRowFaces).
         NSUserActivityTypes: [INSendMessageIntent]
         # Google Maps Timeline (JSON) and Swarm check-ins or lists (JSON, CSV): "Open in Chili" from Files, Mail or the share sheet.

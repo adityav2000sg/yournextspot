@@ -582,7 +582,8 @@ struct LogVisitView: View {
             }
             .sheet(isPresented: $picking) {
                 WhoWasThereSheet(selected: Binding(get: { with }, set: { with = stays($0) }),
-                                 friendIds: Binding(get: { withIds }, set: { ids in withIds = ids + withIds.filter { hasItToo.contains($0) && !ids.contains($0) } })).environmentObject(store)
+                                 friendIds: Binding(get: { withIds }, set: { ids in withIds = ids + withIds.filter { hasItToo.contains($0) && !ids.contains($0) } }),
+                                 invite: guestInvite, onVisit: { member(named: $0) != nil }).environmentObject(store)
             }
             .onChange(of: photoItems) { _, items in
                 // Each pick adds to what's there, then the picker starts empty again, so opening it twice never
@@ -770,7 +771,7 @@ struct LogVisitView: View {
         let booked = date ?? CalendarWatch.shared.checkingDate(for: spot)
         if editing == nil, let booked {
             visitDate = min(booked, .now)
-            moment = spot.experience.moment(at: booked)
+            moment = CalendarWatch.shared.moment(for: spot, on: booked) ?? spot.experience.moment(at: booked)
         }
         if let v = editing {
             visitDate = v.visitDate
@@ -1277,7 +1278,7 @@ struct LogVisitView: View {
         } else {
             field(String(localized: "Who came along?")) { withRow }.staggerIn(1)
         }
-        if fresh == nil { verdictCard(proxy) } else { field(String(localized: "Pics or it didn't happen")) { photoRow } }
+        if fresh == nil { verdictCard(proxy) } else { field(String(localized: "Add photos")) { photoRow } }
     }
 
     /// When, what kind of outing, and the vibe.
@@ -1327,7 +1328,7 @@ struct LogVisitView: View {
         }
         .staggerIn(3)
         // The words follow the score: a meh visit gets what let it down, not "Hidden gem".
-        field(VibeWords.low(rating) ? String(localized: "What let it down?") : String(localized: "The vibe")) {
+        field(VibeWords.low(rating) ? String(localized: "What wasn't good?") : String(localized: "The vibe")) {
             FlowLayout(spacing: 8) {
                 ForEach(VibeWords.vibes(spot.experience, rating: rating), id: \.self) { v in vibeChip(v) }
                 // Words this visit was saved with that aren't offered any more still show, so nothing vanishes.
@@ -1417,7 +1418,7 @@ struct LogVisitView: View {
                     PickFromMenu(place: spot, dishes: $dishes) { sum, code in
                         if let c = costRow { answers[c] = Money.precise(Currency.symbol(code), sum) }
                     }
-                    DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, tint: Ember.ember,
+                    DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "What you wouldn't order again") : q.placeholder, tint: Ember.ember,
                                    onNext: { withAnimation(Weight.settle) { proxy.scrollTo(DishListEditor.nextField, anchor: UnitPoint(x: 0.5, y: 0.8)) } },
                                    onTyping: {
                                                    keeper.typing = $0; keeper.soon(draftKey, snap)
@@ -1425,7 +1426,7 @@ struct LogVisitView: View {
                                                    if typingDish != some { typingDish = some }
                                                })
                 } else {
-                    TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "So nobody orders it again") : q.placeholder, text: $answers[i])
+                    TextField(q.key == "order" && VibeWords.low(rating) ? String(localized: "What you wouldn't order again") : q.placeholder, text: $answers[i])
                         .font(Typo.body)
                         .padding(16)
                         .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
@@ -1436,8 +1437,8 @@ struct LogVisitView: View {
 
     /// Photos, notes, who can see it, and the way to delete it.
     @ViewBuilder private var closing: some View {
-        if fresh == nil { field(String(localized: "Pics or it didn't happen")) { photoRow } }
-        field(String(localized: "Notes to future you")) {
+        if fresh == nil { field(String(localized: "Add photos")) { photoRow } }
+        field(String(localized: "Your notes")) {
             TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
                 .lineLimit(3...6)
                 .font(Typo.body)
@@ -1575,11 +1576,25 @@ struct LogVisitView: View {
     }
 
     /// Everyone who came, as faces: friends on Chili first (tap to add, tap again to remove; they stay put with a
-    /// tick), then people from Contacts, then the + to add more. Avatars are ready for profile photos and Memoji.
+    /// tick), then people from Contacts. The + to add anyone else comes before them all. Avatars are ready for profile photos and Memoji.
     private var withRow: some View {
         VStack(alignment: .leading, spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 16) {
+                    Button { picking = true } label: {
+                        VStack(spacing: 8) {
+                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
+                                .frame(width: 52, height: 52)
+                                .quiet(Circle())
+                            Text("Add a friend").font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
+                                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: true)   // on two lines, never cut to "Add a fri…"
+                                // Room for the longest word ("znajomego"), a little past the column on either side.
+                                .frame(width: typeSize.isAccessibilitySize ? nil : 72)
+                        }
+                        .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Add a friend")
                     ForEach(rowFriends) { f in
                         let on = withIds.contains(f.id) || with.contains(f.name)
                         Button {
@@ -1612,18 +1627,6 @@ struct LogVisitView: View {
                         .accessibilityAddTraits(.isSelected)
                         .accessibilityHint("Takes them off")
                     }
-                    Button { picking = true } label: {
-                        VStack(spacing: 8) {
-                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
-                                .frame(width: 52, height: 52)
-                                .quiet(Circle())
-                            Text("Add").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)
-                        }
-                        .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Add someone who came")
                 }
                 .padding(.vertical, 4)
                 // Each column is 5 wider than its face on either side: the first face starts at the page's margin.

@@ -110,7 +110,7 @@ final class SmallFixesUITests: XCTestCase {
         for _ in 0..<12 where !(title.isHittable && title.frame.maxY < app.frame.height - 140) { app.swipeUp(velocity: .slow) }
         XCTAssertEqual(app.switches.count, 0, "There's still a switch")
         let ways = app.buttons.matching(identifier: "See it"); XCTAssertEqual(ways.count, 2)
-        ways.element(boundBy: 1).tap(); XCTAssertTrue(app.staticTexts["Pick your finish."].waitForExistence(timeout: 8), "The finishes didn't open")
+        ways.element(boundBy: 1).tap(); XCTAssertTrue(app.staticTexts["Choose how your card looks"].waitForExistence(timeout: 8), "The finishes didn't open")
     }
 
     /// Home says what its map shows, over the search bar, and the page under it still clears the tab bar.

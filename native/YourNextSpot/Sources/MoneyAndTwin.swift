@@ -155,7 +155,7 @@ struct MoneyEntryCard: View {
                 .frame(height: 110, alignment: .bottom)
                 HStack(alignment: .firstTextBaseline) {
                     if months[peak] > 0 {
-                        Text("\(cal.standaloneMonthSymbols[peak]) did the damage: \(Money.format(sym, months[peak])).")
+                        Text("You spent the most in \(cal.standaloneMonthSymbols[peak]): \(Money.format(sym, months[peak])).")
                             .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
                     }
                     Spacer(minLength: 8)
@@ -235,6 +235,7 @@ struct TasteTwinCard: View {
     }
     @ObservedObject private var twins = TasteTwins.shared
     var body: some View {
+        // Nothing at all without a twin, so it leaves no gap: Passport asks for the twin, not this.
         Group {
             if let t = twins.twin {
                 let first = FirstName.of(t.friend.name)
@@ -265,6 +266,5 @@ struct TasteTwinCard: View {
                 }
             }
         }
-        .task(id: session.user?.id) { if session.user != nil { await twins.load() } }
     }
 }

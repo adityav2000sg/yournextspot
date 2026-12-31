@@ -69,7 +69,7 @@ struct WatchHome: View {
                 .listRowBackground(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(WatchEmber.wash))
                 .accessibilityHint("Give it a verdict")
             } else {
-                Text(link.context.month.now == 0 && link.context.nearby.isEmpty ? "Log a spot on your iPhone and it shows up here." : "Nothing waiting on a verdict. Nicely done.").font(.footnote).foregroundStyle(WatchEmber.ink2)
+                Text(link.context.month.now == 0 && link.context.nearby.isEmpty ? "Log a spot on your iPhone and it shows up here." : "You have nothing left to rate.").font(.footnote).foregroundStyle(WatchEmber.ink2)
                     .listRowBackground(Color.clear)
             }
         }

@@ -113,7 +113,7 @@ struct TripsView: View {
                         TripMonth().padding(.top, 12)
                         TripConnectCard()
                         VStack(alignment: .leading, spacing: 12) {
-                            EmberTitle(title: pro.works ? String(localized: "Going somewhere?") : String(localized: "Change of plan?"))
+                            EmberTitle(title: pro.works ? String(localized: "Going somewhere?") : String(localized: "Change your trip"))
                             say(pro.works ? String(localized: "I'm going to Italy next week. Make me a food trip.") : String(localized: "Make it five days, or start a day later."),
                                 pro.works ? String(localized: "Plan my trip") : String(localized: "Change my trip"))
                         }

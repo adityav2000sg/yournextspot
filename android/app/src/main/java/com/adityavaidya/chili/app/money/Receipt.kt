@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import com.adityavaidya.chili.app.pro.ProAsk
+import com.adityavaidya.chili.app.pro.ProAsking
 import com.adityavaidya.chili.core.*
 import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.art.*
@@ -89,7 +91,7 @@ private class ReceiptDraft(val read: ReceiptRead) {
 fun ReceiptButton(country: String, people: Int, shared: Boolean, modifier: Modifier = Modifier, tint: Color = Ember.ember, onDone: (ReceiptResult) -> Unit) {
     val c = LocalContext.current; val scope = rememberCoroutineScope()
     var choosing by remember { mutableStateOf(false) }; var reading by remember { mutableStateOf(false) }; var failed by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf<ReceiptDraft?>(null) }; var ask by remember { mutableStateOf<String?>(null) }; var result by remember { mutableStateOf<String?>(null) }
+    var draft by remember { mutableStateOf<ReceiptDraft?>(null) }; var ask by remember { mutableStateOf<ProAsk?>(null) }; var result by remember { mutableStateOf<String?>(null) }
     fun read(p: List<Uri>) {
         if (p.isEmpty()) return
         reading = true
@@ -112,7 +114,7 @@ fun ReceiptButton(country: String, people: Int, shared: Boolean, modifier: Modif
         else ReceiptRead(listOf(ReceiptItem("Cacio e pepe", 28.0), ReceiptItem("Burrata", 22.0), ReceiptItem("Negroni", 18.0, true), ReceiptItem("Tiramisu", 14.0)), 89.28, "$", 82.0, listOf(ReceiptItem("Sales tax 8.875%", 7.28))))
     }
     val type = { draft = ReceiptDraft(ReceiptRead.typed(country)) }
-    Row(modifier.pressable(enabled = !reading) { if (ProGate.canScan()) snap() else { ProGate.other = { ask = null; type() }; ask = "receipt" } }.fillMaxWidth().emberSurface(corner(Corner.tile)).padding(12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Row(modifier.pressable(enabled = !reading) { if (ProGate.canScan()) snap() else ask = ProAsk.receipt }.fillMaxWidth().emberSurface(corner(Corner.tile)).padding(12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).quiet(CircleShape), Alignment.Center) { Icon(sf("doc.text.viewfinder"), null, Modifier.size(24.dp), tint = tint) }
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(if (reading) L("Reading it…") else L("Snap the receipt"), style = Typo.headline, color = Ember.ink); Text(result ?: L("Scan it, or pick a photo you took earlier."), style = Typo.secondary, color = Ember.ink2) }
         if (reading) Spinner()
@@ -127,7 +129,7 @@ fun ReceiptButton(country: String, people: Int, shared: Boolean, modifier: Modif
         result = if (res.items.isEmpty()) L("Added %@ for you.", Money.exact(res.currency, res.yourCost)) else L("Added %lld items, %@ for you.", res.items.size, Money.exact(res.currency, res.yourCost))
         onDone(res)
     } } }
-    ProFor(ask) { val on = ask != null; ask = null; ProGate.other = null; if (on && ProGate.active()) snap() }
+    ProAsking(ask, { ask = null }, { type() }) { snap() }
 }
 
 private sealed interface Check { object Good : Check; object None : Check; class Short(val have: Double, val want: Double) : Check; class Over(val have: Double, val want: Double) : Check }

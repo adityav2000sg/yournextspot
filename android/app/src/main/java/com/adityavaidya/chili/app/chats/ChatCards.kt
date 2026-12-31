@@ -265,15 +265,15 @@ object ChatBills {
 @Composable
 fun ChatTabLine(friend: Friend) {
     val key = "u:" + friend.id; val p = TabStore.person(key); val t = p?.totals?.firstOrNull(); val first = FirstName.of(friend.name)
-    var ask by remember { mutableStateOf<String?>(null) }; var showing by remember { mutableStateOf(false) }
+    var ask by remember { mutableStateOf<com.adityavaidya.chili.app.pro.ProAsk?>(null) }; var showing by remember { mutableStateOf(false) }
     if (p != null && t != null) Column(Modifier.background(Theme.ground)) {
-        Row(Modifier.fillMaxWidth().rowPress { if (TabStore.opens(key)) showing = true else ask = "tab" }.heightIn(min = 44.dp).padding(horizontal = Theme.margin.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().rowPress { if (TabStore.opens(key)) showing = true else ask = com.adityavaidya.chili.app.pro.ProAsk.tab(TabStore.freeName) }.heightIn(min = 44.dp).padding(horizontal = Theme.margin.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Text(if (p.totals.size > 1) L("Your tab with %@", first) else if (t.amount > 0) L("%@ owes you %@", first, t.words) else L("You owe %@ %@", first, t.words), Modifier.weight(1f), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink)
             EmberChevron()
         }
         Hairline()
     }
-    com.adityavaidya.chili.app.money.ProFor(ask) { ask = null; if (TabStore.opens(key)) showing = true }
+    com.adityavaidya.chili.app.pro.ProAsking(ask, { ask = null }) { showing = true }
     Sheet(showing, { showing = false }) { SheetPages { com.adityavaidya.chili.app.money.TabPersonView(key) { SheetBar(TabStore.person(key)?.first ?: first, close = { showing = false }) } } }
 }
 

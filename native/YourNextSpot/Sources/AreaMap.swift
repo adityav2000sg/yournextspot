@@ -111,7 +111,7 @@ struct Pairs<Item: Identifiable, Tile: View>: View {
 }
 
 /// Plays something.
-struct PlayMark: View {
+struct PlayDisc: View {
     var side: CGFloat = 44
     var body: some View {
         Image(systemName: "play.fill").scaledFont(side * 0.4, .bold, cap: 1.2).foregroundStyle(Theme.inkOnLight)

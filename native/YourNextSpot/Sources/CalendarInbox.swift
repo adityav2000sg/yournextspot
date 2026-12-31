@@ -8,16 +8,16 @@ import EventKit
 // side by side. Nothing already known is asked again, and a place you said yes to and put off comes straight to the verdict.
 
 /// A place the calendar found, with every day it was found on, newest first.
-struct PastFind: Identifiable, Hashable {
+struct CalendarFind: Identifiable, Hashable {
     let place: Place
     let bookings: [CalendarWatch.Booking]
     var id: String { place.id }
     var latest: CalendarWatch.Booking { bookings[0] }
 
-    @MainActor static func all(_ bookings: [CalendarWatch.Booking]) -> [PastFind] {
+    @MainActor static func all(_ bookings: [CalendarWatch.Booking]) -> [CalendarFind] {
         let been = bookings.filter { $0.date < .now && !CalendarWatch.isLogged($0, in: Store.shared) }
         return Dictionary(grouping: been, by: \.place.id).values
-            .map { PastFind(place: $0[0].place, bookings: $0.sorted { $0.date > $1.date }) }
+            .map { CalendarFind(place: $0[0].place, bookings: $0.sorted { $0.date > $1.date }) }
             .sorted { $0.latest.date > $1.latest.date }
     }
 }
@@ -30,7 +30,7 @@ struct WalkBackView: View {
     @ObservedObject private var answers = WaitingAnswers.shared
     @State private var access = EKEventStore.authorizationStatus(for: .event)
     /// The question on the page. It stays until it's answered, even when an older find arrives.
-    @State private var now: PastFind?
+    @State private var now: CalendarFind?
     @State private var yes = false
     /// Days of this place you say you weren't there.
     @State private var off: Set<String> = []
@@ -43,8 +43,8 @@ struct WalkBackView: View {
 
     private enum Answer { case hid([CalendarWatch.Booking]), rated([String], hid: [CalendarWatch.Booking]) }
     private var refused: Bool { !AppConfig.demo && access != .fullAccess && access != .notDetermined }
-    private var finds: [PastFind] { PastFind.all(watch.unlogged) }
-    private var left: [PastFind] { finds.filter { !later.contains($0.id) } }
+    private var finds: [CalendarFind] { CalendarFind.all(watch.unlogged) }
+    private var left: [CalendarFind] { finds.filter { !later.contains($0.id) } }
 
     var body: some View {
         NavigationStack {
@@ -93,11 +93,11 @@ struct WalkBackView: View {
 
     // MARK: The question
 
-    @ViewBuilder private func question(_ f: PastFind, short: Bool) -> some View {
+    @ViewBuilder private func question(_ f: CalendarFind, short: Bool) -> some View {
         if f.bookings.count > 1 { several(f) } else { one(f, short: short) }
     }
 
-    private func one(_ f: PastFind, short: Bool) -> some View {
+    private func one(_ f: CalendarFind, short: Bool) -> some View {
         let b = f.latest
         return VStack(alignment: .leading, spacing: 12) {
             Text(b.when.formatted(.dateTime.month(.wide).year())).typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
@@ -125,7 +125,7 @@ struct WalkBackView: View {
         }
     }
 
-    private func tile(_ f: PastFind) -> some View {
+    private func tile(_ f: CalendarFind) -> some View {
         ZoomLink(value: Route.place(f.place)) { SpotTile(place: f.place, line: f.place.kindLine) }
             .buttonStyle(HeavyPressStyle(shrink: false))
             // Logged from its own page instead: on this day, not today's.
@@ -133,7 +133,7 @@ struct WalkBackView: View {
             .accessibilityHint("Opens the spot's page, to check it's the right one")
     }
 
-    private func several(_ f: PastFind) -> some View {
+    private func several(_ f: CalendarFind) -> some View {
         let on = f.bookings.filter { !off.contains($0.id) }.count
         return VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 8) {
@@ -170,7 +170,7 @@ struct WalkBackView: View {
 
     // MARK: The buttons at the foot
 
-    private func dock(_ f: PastFind) -> some View {
+    private func dock(_ f: CalendarFind) -> some View {
         Group {
             if f.bookings.count > 1 {
                 if f.bookings.allSatisfy({ off.contains($0.id) }) {
@@ -221,7 +221,7 @@ struct WalkBackView: View {
 
     // MARK: Answers
 
-    private func show(_ f: PastFind) {
+    private func show(_ f: CalendarFind) {
         withAnimation(Weight.settle) {
             now = f; off = []; picked = nil
             yes = f.bookings.count == 1 && answers.confirmed.contains(WaitingInbox.rateID(f.latest))
@@ -230,11 +230,11 @@ struct WalkBackView: View {
     private func next() {
         if let f = left.first(where: { $0.id != now?.id || picked == nil }) ?? left.first { show(f) } else { withAnimation(Weight.settle) { now = nil; picked = nil } }
     }
-    private func no(_ f: PastFind) {
+    private func no(_ f: CalendarFind) {
         last = .hid(f.bookings)
         f.bookings.forEach(watch.hide)   // the change to `unlogged` brings the next one
     }
-    private func putOff(_ f: PastFind) {
+    private func putOff(_ f: CalendarFind) {
         later.insert(f.id)
         next()
     }
@@ -316,12 +316,12 @@ struct CalendarReading: View {
 
 /// Every find still to answer, by year, with a no and a yes on each. A yes goes to its question for the verdict.
 struct PastFindsList: View {
-    let open: (PastFind) -> Void
+    let open: (CalendarFind) -> Void
     @ObservedObject private var watch = CalendarWatch.shared
     @ObservedObject private var store = Store.shared
     @State private var rest = false
     var body: some View {
-        let all = PastFind.all(watch.unlogged), cal = Calendar.current
+        let all = CalendarFind.all(watch.unlogged), cal = Calendar.current
         let years = Dictionary(grouping: all) { cal.component(.year, from: $0.latest.when) }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -345,7 +345,7 @@ struct PastFindsList: View {
         .sheet(isPresented: $rest) { CalendarFindsView().environmentObject(store) }
     }
 
-    private func row(_ f: PastFind) -> some View {
+    private func row(_ f: CalendarFind) -> some View {
         HStack(spacing: 12) {
             Button { open(f) } label: {
                 HStack(spacing: 12) {
@@ -369,7 +369,7 @@ struct PastFindsList: View {
         }
         .padding(.vertical, 8)
     }
-    private func under(_ f: PastFind) -> String? {
+    private func under(_ f: CalendarFind) -> String? {
         if f.bookings.count > 1 {
             let days = f.bookings.dropFirst().prefix(2).map { $0.when.formatted(.dateTime.month(.abbreviated).year()) }
             return String(localized: "\(f.bookings.count) times, also \(days.joined(separator: ", "))")

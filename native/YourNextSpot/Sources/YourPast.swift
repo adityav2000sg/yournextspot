@@ -48,7 +48,7 @@ struct YourPastView: View {
     }
 
     var body: some View {
-        let lit = lit, finds = PastFind.all(watch.unlogged), cal = Calendar.current
+        let lit = lit, finds = CalendarFind.all(watch.unlogged), cal = Calendar.current
         let this = cal.component(.year, from: .now)
         let years = Set(lit.map { cal.component(.year, from: $0.day) }).union([this]).sorted(by: >)
         let year = picked ?? years.first { y in lit.contains { cal.component(.year, from: $0.day) == y } } ?? this
@@ -115,7 +115,7 @@ struct YourPastView: View {
     }
 
     /// What there is to do here, in the colour of the first one.
-    private func lead(_ n: Int, _ f: PastFind) -> some View {
+    private func lead(_ n: Int, _ f: CalendarFind) -> some View {
         Button { walking = true } label: {
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {

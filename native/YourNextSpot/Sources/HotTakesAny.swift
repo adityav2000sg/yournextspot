@@ -60,9 +60,9 @@ struct HotTakesShelf: View {
                 if let first = cities.first {
                     VStack(alignment: .leading, spacing: 12) {
                         EmberTitle(title: String(localized: "Cities"))
-                        button(first) { MapTile(id: first.id, at: points(first), title: first.name, line: visits(first), pro: !free(first)) { PlayMark() } }
+                        button(first) { MapTile(id: first.id, at: points(first), title: first.name, line: visits(first), pro: !free(first)) { PlayDisc() } }
                         Pairs(items: Array(cities.dropFirst())) { p in
-                            button(p) { MapTile(id: p.id, at: points(p), title: p.name, line: visits(p), step: .section, map: 112, pro: !free(p), narrow: true) { PlayMark(side: 36) } }
+                            button(p) { MapTile(id: p.id, at: points(p), title: p.name, line: visits(p), step: .section, map: 112, pro: !free(p), narrow: true) { PlayDisc(side: 36) } }
                         }
                     }
                 }
@@ -97,7 +97,7 @@ private struct YearTile: View {
                 if pro { ProPill() }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            PlayMark(side: small ? 36 : 60)
+            PlayDisc(side: small ? 36 : 60)
         }
         .foregroundStyle(Ember.paper).padding(small ? 16 : 20)
         .frame(maxWidth: .infinity, minHeight: small ? 128 : 208, maxHeight: .infinity, alignment: .bottom)

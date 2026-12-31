@@ -73,7 +73,7 @@ struct WaitingItem: Identifiable {
         /// Rated with no signal: only its name is missing.
         case unnamed(UnnamedLog)
         /// Calendar finds older than a week.
-        case past([PastFind])
+        case past([CalendarFind])
     }
     let id: String
     let kind: Kind
@@ -161,7 +161,7 @@ enum WaitingInbox {
         out += OutingStore.shared.who.map { WaitingItem(id: "who|" + $0.id, kind: .who($0), date: nil) }
         out += all.filter { !putOff($0) }
         out += (people + all).filter(putOff)
-        let older = PastFind.all(watch.unlogged.filter { $0.date <= .now.addingTimeInterval(-Self.week) })
+        let older = CalendarFind.all(watch.unlogged.filter { $0.date <= .now.addingTimeInterval(-Self.week) })
         if let f = older.first { out.append(WaitingItem(id: "past", kind: .past(older), date: f.latest.when)) }
         let queued = RateQueue.shared.places.count
         if queued > 0 { out.append(WaitingItem(id: "imports", kind: .imports(queued), date: nil)) }
@@ -413,9 +413,9 @@ struct WaitingRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    static func pastDays(_ f: [PastFind]) -> [CalendarWatch.Booking] { f.flatMap(\.bookings).sorted { $0.date > $1.date } }
-    static func pastTitle(_ f: [PastFind]) -> String { String(localized: "\(pastDays(f).count) past visits found in your calendar") }
-    static func pastLine(_ f: [PastFind]) -> String {
+    static func pastDays(_ f: [CalendarFind]) -> [CalendarWatch.Booking] { f.flatMap(\.bookings).sorted { $0.date > $1.date } }
+    static func pastTitle(_ f: [CalendarFind]) -> String { String(localized: "\(pastDays(f).count) past visits found in your calendar") }
+    static func pastLine(_ f: [CalendarFind]) -> String {
         String(localized: "The oldest is from \((pastDays(f).last?.when ?? .now).formatted(.dateTime.month(.wide).year()))")
     }
 
@@ -774,7 +774,7 @@ struct WaitingAllView: View {
     }
 
     private func section(_ p: Part, _ mine: [WaitingItem]) -> some View {
-        let finds = mine.compactMap { i -> [PastFind]? in if case .past(let f) = i.kind { f } else { nil } }.first
+        let finds = mine.compactMap { i -> [CalendarFind]? in if case .past(let f) = i.kind { f } else { nil } }.first
         let rows = mine.filter { $0.id != "past" }
         return VStack(alignment: .leading, spacing: 4) {
             EmberTitle(title: title(p))
@@ -799,7 +799,7 @@ struct WaitingAllView: View {
     }
 
     /// Four of the days themselves, how many there are, and one way in.
-    private func past(_ f: [PastFind]) -> some View {
+    private func past(_ f: [CalendarFind]) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
                 ForEach(WaitingRow.pastDays(f).prefix(4)) { DayTile(day: $0.when, kind: $0.place.experience) }

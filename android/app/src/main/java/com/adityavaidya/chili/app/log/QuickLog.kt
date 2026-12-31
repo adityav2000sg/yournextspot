@@ -162,6 +162,8 @@ fun LogHost() {
     var start by remember { mutableStateOf<QuickLogStart?>(null) }
     androidx.compose.runtime.SideEffect { LogDoors.open = { start = it } }
     QuickLogCover(start) { start = null }
+    // Save to a list, from any page that offers it (PlaceDoors.lists).
+    com.adityavaidya.chili.app.spots.SpotsParts.saving?.let { p -> com.adityavaidya.chili.app.spots.SaveToListSheet(p) { com.adityavaidya.chili.app.spots.SpotsParts.saving = null } }
 }
 
 /** Log it over everything, as the iPhone's sheet. */

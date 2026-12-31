@@ -152,6 +152,7 @@ object ProNudge {
 /** Over the tabs: looks when Chili opens and when it comes back, and holds what comes up by itself. */
 @Composable
 fun ProOverTabs(tab: String) {
+    com.adityavaidya.chili.app.passport.GuideSheets()
     val a = LocalContext.current as? android.app.Activity ?: return
     val now by rememberUpdatedState(tab); val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {

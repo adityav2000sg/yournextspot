@@ -52,10 +52,17 @@ object MineSetup {
         Destinations.show<Route.Trip> { TripPlanView(it.id) }
         Destinations.show<Sub> { it.screen() }
         Destinations.show<Route.TypePage> { TypePageView() }
+        Destinations.show<Route.EatingType> { EatingTypeView() }
+        Destinations.show<Route.Coverage> { CoverageView() }
+        Slots.typeHero = { t, f -> FriendTypeHero(t, f) }
+        PassportParts.guideCities = { GuideStore.cities() }; PassportParts.makeGuide = { AppRouter.makeGuide = it }
+        Destinations.show<GuideSeen> { GuidePreview(it.city) }
+        GuideStore.start()
         Destinations.show<AllTypes> { AllTypesView() }
         ProGate.active = { Pro.works }; ProGate.canBuy = { Pro.canBuy }; ProGate.canScan = { FreeRules.canScan }; ProGate.scanned = { FreeRules.scanned() }
         Slots.profile = { ProfileView() }
         Slots.pro = { from -> LocalDismiss.current?.let { close -> CompositionLocalProvider(LocalDark provides true) { ChiliProView(ProFrom.entries.firstOrNull { it.name == from } ?: ProFrom.other, close = close) } } }
+        com.adityavaidya.chili.app.spots.SpotsDoors.filtersOpen = { FreeRules.open }
         Slots.friendsOffer = { FriendsOfferRow() }
         TripParts.log = { LogDoors.open(QuickLogStart(it)) }
         TripParts.pro = { close -> CompositionLocalProvider(LocalDark provides true) { ChiliProView(ProFrom.trip, carriesOn = true, close = close) } }
@@ -97,7 +104,7 @@ object MineSetup {
         "pro" to { ProPage() }, "offer" to { val pages = LocalPages.current; Dark { ChiliProView(ProFrom.settings) { pages.pop() } } }, "film" to { Dark { ProFilm(null) {} } },
         "bought" to { GoingProView(GoingPro.Kind.bought, "Carry on") {} }, "gift" to { GoingProView(GoingPro.Kind.gift, "Open Chili") {} },
         "ask-receipt" to { ProAsking(ProAsk.receipt, {}) }, "banner" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding().padding(20.dp)) { ProBanner(); FriendsOfferRow() } },
-        "type" to { TypePageView() }, "types" to { AllTypesView() }, "diet" to { DietarySettingsView() }, "finish" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding()) { FinishPicker() } },
+        "type" to { TypePageView() }, "types" to { AllTypesView() }, "habits" to { EatingTypeView() }, "coverage" to { CoverageView() }, "guide" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "") }, "guide-seen" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "", startSeen = true) }, "diet" to { DietarySettingsView() }, "finish" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding()) { FinishPicker() } },
     )
     @Composable private fun Dark(content: @Composable () -> Unit) = CompositionLocalProvider(LocalDark provides true, content = content)
 }

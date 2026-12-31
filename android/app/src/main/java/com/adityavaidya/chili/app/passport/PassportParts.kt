@@ -4,12 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.adityavaidya.chili.core.Experience
 import com.adityavaidya.chili.kit.nav.Page
-import com.adityavaidya.chili.kit.nav.Route
+import com.adityavaidya.chili.app.spots.SpotsIn
+import com.adityavaidya.chili.app.spots.SpotsScope
 
 /** What Passport opens or shows that another part of the app builds. Each is filled where it's built; until then that part isn't there. */
 object PassportParts {
     /** Your spots, narrowed to a kind, a city or an area (SpotsScope). */
-    var spots: (kind: Experience?, city: String?, area: String?, areaCity: String?) -> Page = { _, _, _, _ -> Route.Spots }
+    var spots: (kind: Experience?, city: String?, area: String?, areaCity: String?) -> Page = { k, c, a, ac -> SpotsIn(SpotsScope(k, c, a, ac)) }
     /** Your taste twin among your friends, and what you've spent (MoneyAndTwin.swift). Nothing to say: draw nothing. */
     var tasteTwin: (@Composable (Modifier) -> Unit)? = null
     var money: (@Composable (Modifier) -> Unit)? = null

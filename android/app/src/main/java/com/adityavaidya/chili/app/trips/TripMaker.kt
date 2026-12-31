@@ -590,12 +590,12 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
 
         suspend fun hours(spots: List<TripSpot>, c: TripCity, most: Double): Map<String, String> = coroutineScope {
             spots.map { s -> async {
-                withTimeoutOrNull((most * 1000).toLong()) { quiet { PlaceInfoStore.info(s.place(c).copy(cuisine = ""))?.hours } }?.takeIf { OpeningHours.of(it) != null }?.let { s.id to it }
+                withTimeoutOrNull((most * 1000).toLong()) { quiet { PlaceInfoStore.info(s.place(c).copy(cuisine = ""))?.hours } }?.takeIf { OpeningHours(it) != null }?.let { s.id to it }
             } }.awaitAll().filterNotNull().toMap()
         }
         /** Not open when they'd be there, or about to close. */
         fun shut(raw: String, d: TripDay, m: TripMeal): Boolean {
-            val h = OpeningHours.of(raw) ?: return false
+            val h = OpeningHours(raw) ?: return false
             if (h.everyDay24) return false
             // OpeningHours counts from Monday, the calendar from Sunday.
             val i = (d.weekday + 5) % 7

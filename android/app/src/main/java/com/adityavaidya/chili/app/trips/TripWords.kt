@@ -60,7 +60,7 @@ object TripWords {
     fun why(s: TripSpot, dishes: List<TripDish>): String = dish(s, dishes) ?: s.votes.firstOrNull { it.kind != "crowd" }?.line ?: ""
     /** "Open until 11 PM", on the day they'd be there. Nothing when its hours aren't known. */
     fun hours(raw: String?, at: Instant?, c: TripCity): String? {
-        val x = raw?.let(OpeningHours::of)?.status(at ?: return null, c.zone) ?: return null
+        val x = raw?.let { OpeningHours(it) }?.status(at ?: return null, c.zone ?: java.time.ZoneId.systemDefault()) ?: return null
         return if (x.first) x.second else null
     }
     /** When something in the calendar is. */

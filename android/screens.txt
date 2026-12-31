@@ -42,3 +42,8 @@ dark big passport-bars 12 --es tab passport --ei down 0 --es only bar
 dark big type 9 --es page type
 light small type 9 --es page type
 light big types 8 --es page types
+dark big habits 9 --es page habits
+light small habits 9 --es page habits
+dark big coverage 9 --es page coverage
+light big guide 10 --es page guide
+dark small guide 10 --es page guide

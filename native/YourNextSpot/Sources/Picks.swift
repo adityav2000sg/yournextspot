@@ -92,6 +92,15 @@ final class PickCount: ObservableObject {
     func isLast(_ p: Place) -> Bool { !newMonth && kept.day == Self.day && Self.keys(p).contains { kept.last.contains($0) } }
 
     fileprivate func use(_ p: Place) { use(Self.keys(p), had(p)) }
+    /// Looked at in passing on the way to Surprise me, which counts its own: the one just used isn't.
+    func giveBack(_ p: Place) {
+        guard !Self.off, !newMonth, kept.used > 0, had(p) else { return }
+        let gone = Set(Self.keys(p))
+        kept.today.removeAll { gone.contains($0) }
+        kept.last.removeAll { gone.contains($0) }
+        kept.used -= 1
+        if let d = try? JSONEncoder().encode(kept) { UserDefaults.standard.set(d, forKey: Self.key) }
+    }
     fileprivate func use(asking q: String) { use(Self.keys(q), had(asking: q)) }
     private func use(_ keys: [String], _ had: Bool) {
         guard !Self.off, Connectivity.shared.online, !Launch.has("-offline"), !had, used < Pro.freePicks else { return }

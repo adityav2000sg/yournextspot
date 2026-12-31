@@ -83,10 +83,10 @@ final class ProNudgeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["pro.banner"].waitForExistence(timeout: 15)); sleep(1); look("banner reworded")
         XCTAssertTrue(app.buttons["pro.banner"].label.contains("Hungry already?")); app.terminate()
         launch(["-proBanner", "0", "-proBannerSet", #"{"on":false}"#])
-        XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 15)); sleep(5)
+        XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 15)); sleep(5)
         XCTAssertFalse(app.buttons["pro.banner"].exists, "Switched off, and still there"); app.terminate()
         launch(["-pro", "-proBanner", "0"])
-        XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 15)); sleep(3)
+        XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 15)); sleep(3)
         XCTAssertFalse(app.buttons["pro.banner"].exists, "Still sold to someone with Pro")
     }
     /// Nothing comes up without its turn.

@@ -42,7 +42,7 @@ final class ProBuyUITests: XCTestCase {
     /// Three picks used: Surprise is the plan page.
     private func plans(_ more: String...) {
         open(["-picks", "3"] + more)
-        XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 25)); app.buttons["Surprise"].tap()
+        XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 25)); app.surpriseMe()
         XCTAssertTrue(restore.waitForExistence(timeout: 15), "The plans never came"); XCTAssertTrue(buy.waitForExistence(timeout: 15), "No button"); sleep(1)
     }
     private func pro(_ why: String) {
@@ -73,13 +73,13 @@ final class ProBuyUITests: XCTestCase {
         plans(); buy.tap()
         XCTAssertTrue(says("Asked. Pro turns on by itself once they say yes.").waitForExistence(timeout: 20), "Asking said nothing"); look("asked")
         XCTAssertFalse(on.exists, "Pro before the yes")
-        close(); XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 8)); app.terminate()
+        close(); app.backHome(); app.terminate()
         let waiting = try XCTUnwrap(store.allTransactions().first { $0.pendingAskToBuyConfirmation })
         try store.approveAskToBuyTransaction(identifier: waiting.identifier)
-        open(["-picks", "3"]); XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 25))
+        open(["-picks", "3"]); XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 25))
         if on.waitForExistence(timeout: 15) { look("the yes came"); on.tap(); sleep(2) }
         if app.buttons["Close"].firstMatch.exists { close(); sleep(1) }
-        app.buttons["Surprise"].tap(); XCTAssertTrue(app.buttons["Another"].waitForExistence(timeout: 25), "The yes didn't turn Pro on")
+        app.surpriseMe(); XCTAssertTrue(app.buttons["Another"].waitForExistence(timeout: 25), "The yes didn't turn Pro on")
     }
     // MARK: Still Pro, and then not
 
@@ -88,15 +88,15 @@ final class ProBuyUITests: XCTestCase {
         for plan in ["Yearly", "Monthly"] {
             store.resetToDefaultState(); store.clearTransactions(); store.disableDialogs = true
             plans(); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", plan)).firstMatch.tap(); buy.tap(); pro("\(plan) didn't turn Pro on")
-            open(["-picks", "3", "-proBanner", "1"]); XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 25))
-            XCTAssertFalse(sold.exists, "\(plan): paid, and still sold Pro"); app.buttons["Surprise"].tap()
+            open(["-picks", "3", "-proBanner", "1"]); XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 25))
+            XCTAssertFalse(sold.exists, "\(plan): paid, and still sold Pro"); app.surpriseMe()
             XCTAssertTrue(app.buttons["Another"].waitForExistence(timeout: 25), "\(plan) was forgotten")
         }
     }
     /// Over: the limit is back, the visits are all there, and coming back costs money from the first day, said before paying.
     @MainActor func testOverAndBackAgain() async throws {
         let visits = says(" visits")
-        open(["-picks", "3"]); XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 25)); XCTAssertTrue(visits.waitForExistence(timeout: 10)); let before = visits.label
+        open(["-picks", "3"]); XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 25)); XCTAssertTrue(visits.waitForExistence(timeout: 10)); let before = visits.label
         try await store.buyProduct(identifier: monthly); sleep(3)
         try store.expireSubscription(productIdentifier: monthly); sleep(12)   // it takes the test store a while to tell Chili
         plans(); look("over, the plans again")

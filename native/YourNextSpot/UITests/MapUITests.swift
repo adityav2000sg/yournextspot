@@ -62,7 +62,7 @@ let areas = ["Al Quoz", "Downtown Dubai", "Business Bay", "DIFC", "City Walk", "
             print("NAME \(at): \(name.label)"); shot("m0 " + want + " " + at)
             if name.label != want { wrong.append("\(at) says \(name.label), not \(want)") }
             XCTAssertGreaterThan(name.frame.minX, app.buttons["Back"].firstMatch.frame.maxX, "The name runs under Back")
-            XCTAssertLessThan(name.frame.maxX, app.buttons["Find a spot"].firstMatch.frame.minX, "The name runs under the search button")
+            XCTAssertLessThan(name.frame.maxX, app.buttons["Search for a spot"].firstMatch.frame.minX, "The name runs under the search button")
             app.terminate()
         }
         XCTAssertEqual(wrong, [])

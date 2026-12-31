@@ -19,30 +19,26 @@ extension Rating {
     }
 }
 
-/// The four round actions under the map. They carry Surprise and Showdown, so nothing from "Can't decide?" is lost.
+/// Under the map: log where you are, or find somewhere to go. Surprise and Showdown are on the page the second one opens:
+/// three buttons here used to answer one question. (Boss, 31 December 2026: "Yes, and build all four".)
 struct HomeActions: View {
-    @EnvironmentObject var sd: Showdown
     var onLog: () -> Void
-    var onRecommend: () -> Void
-    var onSurprise: () -> Void
+    var onWhere: () -> Void
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            RoundAction(icon: "plus", label: String(localized: "Log it"), primary: true, action: onLog)
-                .frame(maxWidth: .infinity)
-                .accessibilityHint("Logs the place you're in, or asks which one")
-            RoundAction(icon: "safari", label: String(localized: "Recommend"), action: onRecommend)
-                .frame(maxWidth: .infinity)
-                .accessibilityHint("Explore spots near you or in any area, with a top pick")
-            RoundAction(icon: "dice", label: String(localized: "Surprise"), action: onSurprise)
-                .zoomTile("surprise", corner: 0)
-                .frame(maxWidth: .infinity)
-                .accessibilityHint("Choose how far you'll go and what you're after, then we pick")
-            RoundAction(icon: "flag", label: String(localized: "Showdown")) { sd.open() }
-                .zoomTile("showdown", corner: 0)
-                .frame(maxWidth: .infinity)
-                .accessibilityHint("Everyone swipes and one spot wins")
+        // Side by side when both fit on one line; in the largest text one under the other.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { log; find }
+            VStack(spacing: 12) { log; find }
         }
-        .modifier(RoundLabels(labels: [String(localized: "Log it"), String(localized: "Recommend"), String(localized: "Surprise"), String(localized: "Showdown")]))
+    }
+    private var log: some View {
+        PrimaryButton(title: String(localized: "Log it"), icon: "plus", action: onLog)
+            .accessibilityHint("Logs the place you're in, or asks which one")
+    }
+    private var find: some View {
+        Button(action: onWhere) { Label("Find a spot", systemImage: "safari") }
+            .buttonStyle(QuietButtonStyle(height: 52))
+            .accessibilityHint("Explore spots near you or in any area, with a top pick")
     }
 }
 

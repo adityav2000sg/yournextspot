@@ -798,6 +798,11 @@ struct ExploreView: View {
     @State private var mapRegion: MKCoordinateRegion?
     @State private var selected: String?
     @State private var offering = false
+    /// Surprise me, over this page: closing it comes back here.
+    @State private var surprising = false
+    /// The free pick this page has just counted, while nothing has been done with it.
+    @State private var passing: Place?
+    @EnvironmentObject private var sd: Showdown
     @State private var opened: Place?
     @State private var article: WebPage?
     @State private var taps = 0
@@ -883,9 +888,11 @@ struct ExploreView: View {
             guard let top, !m.loading, top.vouched else { return }
             try? await Task.sleep(for: .milliseconds(1200))
             // Today's again, with none left: that one place shows, but it doesn't open the rest.
-            guard !Task.isCancelled, m.counted != m.look, pro.canPick else { return }
+            guard !Task.isCancelled, !surprising, m.counted != m.look, pro.canPick else { return }
             m.counted = m.look
+            let before = picks.used
             pro.usedPick(top.place)
+            passing = picks.used > before ? top.place : nil
         }
         .onChange(of: m.framing) { _, _ in frame() }
         // The spots are in: close enough to tell them apart, not all of them under one dot.
@@ -909,6 +916,9 @@ struct ExploreView: View {
         #if !APPCLIP
         .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .picks) }
         #endif
+        .fullScreenCover(isPresented: $surprising) {
+            SurpriseReveal(onOpen: { p in open(p) }, onSearch: { typing = true })
+        }
         .fullScreenCover(item: $opened) { p in
             ExploreFade(close: { plain { opened = nil } }) { done in
                 NavigationStack {
@@ -944,6 +954,7 @@ struct ExploreView: View {
 
     private func open(_ p: Place) {
         taps += 1
+        if passing?.id == p.id { passing = nil }
         typing = false
         plain { opened = p }
     }
@@ -965,8 +976,13 @@ struct ExploreView: View {
 
     private var bar: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if !typing {
+                HStack(spacing: 12) {
+                    IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { leave() }
+                    Text("Find a spot").typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                }
+            }
             HStack(spacing: 12) {
-                if !typing { IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { leave() } }
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink2)
                     TextField("", text: $m.query)
@@ -1114,7 +1130,7 @@ struct ExploreView: View {
                 }
                 if !m.query.trimmingCharacters(in: .whitespaces).isEmpty {
                     if finder.query.isEmpty {
-                        Button { find() } label: { suggestionRow(icon: "fork.knife", title: String(localized: "Find a spot"), subtitle: "\u{201C}\(m.query)\u{201D}") }
+                        Button { find() } label: { suggestionRow(icon: "fork.knife", title: String(localized: "Search"), subtitle: "\u{201C}\(m.query)\u{201D}") }
                             .buttonStyle(.row)
                     } else if finder.loading {
                         ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
@@ -1283,6 +1299,7 @@ struct ExploreView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("results.top")
+                        ways(locked: locked).padding(.top, 16)
                         if !store.friends.isEmpty { withFriends.padding(.top, 16) }
                         if let n = m.note {
                             Text(n).font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 16)
@@ -1291,7 +1308,7 @@ struct ExploreView: View {
                         if let top {
                             ExploreTopPick(spot: top, origin: m.distanceOrigin, working: m.ranking, lastFree: !pro.canPick, article: $article, turns: $turns,
                                            onOpen: { open(top.place) },
-                                           onAnother: { taps += 1; m.note = nil; m.another(after: top, in: list) },
+                                           onAnother: { taps += 1; passing = nil; m.note = nil; m.another(after: top, in: list) },
                                            onNotForMe: { why in taps += 1; m.notForMe(top, because: why, in: list) })
                                 .padding(.top, 16)
                                 // Not the bare id: its row in the list has that, and the list kept showing the old card for it.
@@ -1339,6 +1356,31 @@ struct ExploreView: View {
                     withAnimation(Weight.fade) { proxy.scrollTo(id == top?.id ? "top." + id : id, anchor: .top) }
                 }
             }
+        }
+    }
+
+    /// The two other ways to settle it: Chili picks one, or everybody swipes.
+    private func ways(locked: Bool) -> some View {
+        let surprise = Button {
+            taps += 1
+            // One look at this page and one surprise are one pick, whichever came first.
+            if let p = passing { passing = nil; picks.giveBack(p) }
+            if !locked { m.counted = m.look }
+            plain { surprising = true }
+        } label: { Label("Pick for me", systemImage: "dice") }
+        .buttonStyle(QuietButtonStyle(height: 44))
+        .accessibilityHint("Chili picks one place for you")
+        let showdown = Button {
+            taps += 1
+            leave()
+            // It opens over the whole app, so this page has to be gone first.
+            Task { try? await Task.sleep(for: .milliseconds(700)); sd.open() }
+        } label: { Label("Pick with friends", systemImage: "person.2") }
+        .buttonStyle(QuietButtonStyle(height: 44))
+        .accessibilityHint("Everyone swipes and one spot wins")
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { surprise; showdown }
+            VStack(spacing: 8) { surprise; showdown }
         }
     }
 

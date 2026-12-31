@@ -23,7 +23,7 @@ final class ProPicksUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-demo", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-picks", picks] + more + extra
         app.launch()
-        XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 15))
         sleep(1)
     }
     private var offer: XCUIElement { app.buttons["Restore"] }
@@ -54,7 +54,7 @@ final class ProPicksUITests: XCTestCase {
     /// 0, 1, 2, 3 used, and the fourth is the offer.
     func testSurpriseCountsToThree() {
         open("0")
-        app.buttons["Surprise"].tap()
+        app.surpriseMe()
         XCTAssertTrue(another.waitForExistence(timeout: 15))
         sleep(1)
         XCTAssertFalse(last.exists)
@@ -74,13 +74,13 @@ final class ProPicksUITests: XCTestCase {
         look("back on the last pick")
         XCTAssertLessThan(app.buttons["Close"].firstMatch.frame.width, 60, "The X takes up the whole screen for VoiceOver")
         close()
-        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 8))
+        app.backHome()
         // Kept after the app is closed.
         open("kept")
-        app.buttons["Surprise"].tap()
+        app.surpriseMe()
         XCTAssertTrue(offer.waitForExistence(timeout: 8), "The count was forgotten")
         close()
-        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 8))
+        app.backHome()
         sleep(1)
         look("home after the offer")
         XCTAssertTrue(app.buttons["Log it"].isHittable, "Home doesn't answer after closing the offer")
@@ -89,7 +89,7 @@ final class ProPicksUITests: XCTestCase {
     /// Bought from Surprise: straight on to the pick, and Another carries on. Over, it locks again.
     func testBuyingGoesOnToThePick() throws {
         open("3")
-        app.buttons["Surprise"].tap()
+        app.surpriseMe()
         XCTAssertTrue(offer.waitForExistence(timeout: 8))
         buy()
         XCTAssertTrue(another.waitForExistence(timeout: 25), "Buying didn't go on to the pick")
@@ -100,14 +100,14 @@ final class ProPicksUITests: XCTestCase {
         try store.expireSubscription(productIdentifier: yearly)
         open("3")
         sleep(3)
-        app.buttons["Surprise"].tap()
+        app.surpriseMe()
         XCTAssertTrue(offer.waitForExistence(timeout: 8), "Pro is over, so it's the offer again")
     }
 
     /// Bought partway through, on the third pick's Another.
     func testBoughtMidway() {
         open("2")
-        app.buttons["Surprise"].tap()
+        app.surpriseMe()
         XCTAssertTrue(last.waitForExistence(timeout: 15))
         another.tap()
         XCTAssertTrue(offer.waitForExistence(timeout: 8))
@@ -119,7 +119,7 @@ final class ProPicksUITests: XCTestCase {
     /// Already paid on this Apple Account: Restore, and on to the pick.
     @MainActor func testRestored() async throws {
         open("3")
-        app.buttons["Surprise"].tap()
+        app.surpriseMe()
         XCTAssertTrue(offer.waitForExistence(timeout: 8))
         try await store.buyProduct(identifier: yearly)
         // The App Store may have said so already; otherwise Restore does.
@@ -133,7 +133,7 @@ final class ProPicksUITests: XCTestCase {
     /// Recommend counts too, and once they're used up only the top pick's place changes.
     func testRecommendSharesThem() {
         open("2")
-        app.buttons["Recommend"].tap()
+        app.buttons["Find a spot"].tap()
         XCTAssertTrue(app.buttons["Another pick"].waitForExistence(timeout: 40), "No top pick")
         XCTAssertTrue(last.waitForExistence(timeout: 8))
         look("recommend, the last free one")
@@ -154,7 +154,7 @@ final class ProPicksUITests: XCTestCase {
     /// Opening Recommend is one pick, whatever you change in it; Another is one each.
     func testLookingAroundRecommendIsOnePick() {
         open("0")
-        app.buttons["Recommend"].tap()
+        app.buttons["Find a spot"].tap()
         let next = app.buttons["Another pick"]
         func settled(_ what: String) {
             if !next.waitForExistence(timeout: 40) {
@@ -190,7 +190,7 @@ final class ProPicksUITests: XCTestCase {
         store = empty
         open("3")
         sleep(2)
-        app.buttons["Surprise"].tap()
+        app.surpriseMe()
         for _ in 0..<2 {
             XCTAssertTrue(another.waitForExistence(timeout: 15), "Locked with nothing to buy")
             XCTAssertFalse(offer.exists); XCTAssertFalse(last.exists)
@@ -198,9 +198,9 @@ final class ProPicksUITests: XCTestCase {
         }
         look("surprise, nothing to buy")
         close()
-        XCTAssertTrue(app.buttons["Recommend"].waitForExistence(timeout: 8))
+        app.backHome()
         sleep(1)
-        app.buttons["Recommend"].tap()
+        app.buttons["Find a spot"].tap()
         let next = app.buttons["Another pick"]
         XCTAssertTrue(next.waitForExistence(timeout: 40), "No top pick with nothing to buy")
         sleep(3); next.tap(); sleep(3)
@@ -212,16 +212,16 @@ final class ProPicksUITests: XCTestCase {
         store = try SKTestSession(configurationFileNamed: "ChiliPro")
         store.disableDialogs = true; store.clearTransactions()
         app.activate()
-        XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 10))
         sleep(3)
-        app.buttons["Surprise"].tap()
+        app.surpriseMe()
         XCTAssertTrue(offer.waitForExistence(timeout: 8), "There are prices, so it should be locked")
         look("locked once there are prices")
     }
 
     /// Three a month: locked, still locked with the clock moved back, open again next month, and moving back after that gives nothing.
     func testANewMonthBringsThreeMore() {
-        func surprise() { app.buttons["Surprise"].tap() }
+        func surprise() { app.surpriseMe() }
         // The third, for real, so it's kept.
         open("2")
         surprise()
@@ -245,13 +245,13 @@ final class ProPicksUITests: XCTestCase {
         XCTAssertTrue(offer.waitForExistence(timeout: 8), "Going back a month gave picks")
         // Recommend says so too, and opens the month after.
         close()
-        sleep(1)
-        app.buttons["Recommend"].tap()
+        app.backHome()
+        app.buttons["Find a spot"].tap()
         XCTAssertTrue(app.buttons["morePicks"].waitForExistence(timeout: 40))
         sleep(1)
         look("recommend, locked this month")
         open("kept", "-monthsOn", "2"); sleep(2)
-        app.buttons["Recommend"].tap()
+        app.buttons["Find a spot"].tap()
         XCTAssertTrue(app.buttons["Another pick"].waitForExistence(timeout: 40), "Recommend is still locked in a new month")
         XCTAssertFalse(app.buttons["morePicks"].exists)
     }
@@ -259,7 +259,7 @@ final class ProPicksUITests: XCTestCase {
     /// Nothing counts while you're offline.
     func testOfflineIsFree() {
         open("2", "-offline")
-        app.buttons["Surprise"].tap()
+        app.surpriseMe()
         XCTAssertTrue(another.waitForExistence(timeout: 15))
         another.tap(); sleep(6)
         XCTAssertTrue(another.waitForExistence(timeout: 15))

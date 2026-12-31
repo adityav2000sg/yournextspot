@@ -151,8 +151,8 @@ struct HomeView: View {
                     // Somewhere none of your spots are: say so, rather than quietly showing another city.
                     AwayCard(onSearch: { showSearch = true }).padding(.horizontal, Theme.margin).gapAbove(24)
 
-                    HomeActions(onLog: { router.logNearest() }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { withoutSlide { showSurprise = true } })
-                        .padding(.horizontal, 12).staggerIn(1).gapAbove(24)
+                    HomeActions(onLog: { router.logNearest() }, onWhere: { withoutSlide { showNow = true } })
+                        .padding(.horizontal, Theme.margin).staggerIn(1).gapAbove(24)
 
                     #if !APPCLIP
                     ProBanner().padding(.horizontal, Theme.margin).gapAbove(24)
@@ -791,7 +791,7 @@ struct FullMapView: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("Find a spot")
+                    .accessibilityLabel("Search for a spot")
                 }
             }
             .padding(.horizontal, Theme.margin)

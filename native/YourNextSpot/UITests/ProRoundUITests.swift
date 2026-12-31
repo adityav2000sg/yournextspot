@@ -24,7 +24,7 @@ final class ProRoundUITests: XCTestCase {
     }
     private func home(_ args: String...) {
         open(args)
-        XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 25)); sleep(2)
+        XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 25)); sleep(2)
     }
     private func look(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
     /// The X you can see: the page underneath has one too, and XCTest finds that first.
@@ -80,7 +80,7 @@ final class ProRoundUITests: XCTestCase {
         if line.label == "asking" { return XCTFail("iOS never got its answer. On screen: \(ios.alerts.buttons.allElementsBoundByIndex.map(\.label))") }
         XCTAssertTrue(alerts("Alerts before there's a free week") { $0 == "none" }.isEmpty)
 
-        app.buttons["Surprise"].tap()
+        app.surpriseMe()
         XCTAssertTrue(app.buttons["Try a month free"].waitForExistence(timeout: 15), "The offer never came"); sleep(1)
         app.buttons["Try a month free"].tap()
         let on = app.buttons["goingPro.go"]
@@ -133,7 +133,7 @@ final class ProRoundUITests: XCTestCase {
     func testNoPlans() {
         home("-proFail", "-picks", "3")
         XCTAssertFalse(app.buttons["pro.banner"].exists, "Sells Pro with nothing to buy")
-        app.buttons["Surprise"].tap()
+        app.surpriseMe()
         let more = app.buttons["Another"]
         for _ in 0..<2 {
             XCTAssertTrue(more.waitForExistence(timeout: 25), "Locked with nothing to buy"); XCTAssertFalse(app.buttons["Restore"].exists, "An offer with nothing in it")

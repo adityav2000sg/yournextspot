@@ -756,7 +756,7 @@ struct SurpriseReveal: View {
                     close { onSearch?() }
                 }
             } label: {
-                Label(nearest == nil ? "Find a spot" : "Show me", systemImage: nearest == nil ? "magnifyingglass" : "arrow.right")
+                Label(nearest == nil ? "Search" : "Show me", systemImage: nearest == nil ? "magnifyingglass" : "arrow.right")
                     .font(Typo.headline).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .emberFill(Capsule())

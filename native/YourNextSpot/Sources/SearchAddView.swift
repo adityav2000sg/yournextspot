@@ -98,7 +98,7 @@ struct SearchAddView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.ground)
-            .navigationTitle("Find a spot")
+            .navigationTitle("Search")
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { if let onClose { onClose() } else { dismiss() } } } }
@@ -519,7 +519,7 @@ struct SearchAddView: View {
                         .foregroundStyle(Ember.ember)
                         .frame(width: 46, height: 46).background(.white, in: Circle())
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Surprise me").typo(.group).foregroundStyle(.white)
+                        Text("Pick for me").typo(.group).foregroundStyle(.white)
                         Text("Near you, with a vote behind it").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
                     }
                     Spacer(minLength: 0)

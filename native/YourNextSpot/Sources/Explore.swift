@@ -1330,7 +1330,7 @@ struct ExploreView: View {
 
     private func resultsPanel(list: [ExploreSpot], top: ExploreSpot?, locked: Bool, full: CGFloat, bottom: CGFloat) -> some View {
         let vouched = list.filter { $0.vouched && $0.id != top?.id }
-        let rest = list.filter { !$0.vouched }
+        let rest = list.filter { !$0.vouched }, voted = list.count - rest.count
         return ExploreSheet(detent: $detent, full: full, onMove: { taps += 1 }) {
             VStack(alignment: .leading, spacing: 8) {
                 Capsule().fill(Ember.ghost).frame(width: 38, height: 5).frame(maxWidth: .infinity).padding(.top, 8)
@@ -1339,7 +1339,7 @@ struct ExploreView: View {
                     Spacer(minLength: 8)
                 }
                 Text(m.loading ? String(localized: "Looking around…")
-                     : [String(localized: "\(list.count) spots"), String(localized: "\(list.filter(\.vouched).count) with a vote")].joined(separator: ", "))
+                     : [String(localized: "\(list.count) spots"), voted == 0 ? nil : String(localized: "\(voted) with a vote")].compactMap(\.self).joined(separator: ", "))
                     .font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 12)

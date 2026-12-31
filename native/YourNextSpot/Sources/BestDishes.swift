@@ -264,6 +264,8 @@ struct BestDishPlacesView: View {
         .background(Theme.ground)
         .navigationTitle(dish.name)
         .navigationBarTitleDisplayMode(.inline)
+        // The name stands large right under the bar. The title stays for the back button and VoiceOver.
+        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .solidTopEdge()

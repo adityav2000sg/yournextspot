@@ -205,7 +205,7 @@ struct CriticsView: View {
     static func rows(_ s: CriticsScore) -> [(String, String)] {
         var out: [(String, String)] = []
         if s.been > 0 {
-            out.append((s.loved == 0 ? s.been == 1 ? String(localized: "You didn't like the one you tried") : String(localized: "You loved none of their \(s.been)") : String(localized: "You loved \(s.loved) of their \(s.been)"),
+            out.append((s.loved == 0 ? s.been == 1 ? String(localized: "You didn't love the one you tried") : String(localized: "You loved none of their \(s.been)") : String(localized: "You loved \(s.loved) of their \(s.been)"),
                         String(localized: "Places on a best list that you've been to")))
         }
         if let t = s.toughest {

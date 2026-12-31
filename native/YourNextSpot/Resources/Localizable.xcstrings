@@ -98418,6 +98418,35 @@
         }
       }
     },
+    "This is a first guess, from one place.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es una primera idea, a partir de un solo sitio."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É um primeiro palpite, a partir de um só lugar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É um primeiro palpite, a partir de um só sítio."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To pierwszy strzał, na podstawie jednego miejsca."
+          }
+        }
+      }
+    },
     "You like more than one kind of place.": {
       "extractionState": "manual",
       "localizations": {
@@ -116952,31 +116981,31 @@
         }
       }
     },
-    "You didn't like the one you tried": {
+    "You didn't love the one you tried": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No te gustó el que probaste"
+            "value": "No te encantó el que probaste"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Você não gostou do que experimentou"
+            "value": "Você não amou o que experimentou"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não gostaste do que experimentaste"
+            "value": "Não adoraste o que experimentaste"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "To jedno miejsce ci się nie spodobało"
+            "value": "To jedno miejsce cię nie zachwyciło"
           }
         }
       }

@@ -1016,7 +1016,7 @@ private struct RevealStep: View {
         if share(.restaurant) >= 0.7 { return (String(localized: "The Table Hunter"), String(localized: "You mostly go to restaurants.")) }
         // The line only claims what you named: no nightcap for someone who said no bar.
         let everyKind = share(.bar) > 0 && share(.coffee) > 0 && share(.restaurant) > 0
-        return (String(localized: "The All-Rounder"), everyKind ? String(localized: "You like cafés, restaurants and bars.") : String(localized: "You like more than one kind of place."))
+        return (String(localized: "The All-Rounder"), everyKind ? String(localized: "You like cafés, restaurants and bars.") : places.count < 2 ? String(localized: "This is a first guess, from one place.") : String(localized: "You like more than one kind of place."))
     }
 
     /// The metal card's colour for the early read, from the server's own palette.

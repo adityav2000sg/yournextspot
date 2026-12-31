@@ -39,3 +39,15 @@ shareone light home shareone
 clinkhere dark friends clinkhere
 clink dark friends clink
 clink-small dark friends clinkhere 0 small
+chats dark friends chats
+chats-light light friends chatsold
+chats-small dark friends chatsold 0 small
+chatold light friends chatold
+friendsoon dark friends friendsoon 1
+friend-small dark friends friend 2 small
+bothbeen light friends bothbeen
+crewask dark friends crewask
+invite light friends invite
+clinkhere-light light friends clinkhere
+waiting dark home waiting
+waiting-low light home waiting 2

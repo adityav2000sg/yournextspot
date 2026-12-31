@@ -235,7 +235,7 @@ private fun ClinkView(close: () -> Unit) {
                 Crossfade(theirName, label = "who") { n ->
                     Text(n?.let { L("%@ is here", it) } ?: L("Hold your phones together"), wide.fillMaxWidth(), style = TypoStep.Title.style, color = Ember.cream, textAlign = TextAlign.Center)
                 }
-                val sub = when { theirName == null -> L("They open Clink on their Chili too. Top edges together, and you're friends."); link.canMeasure -> L("Top to top, like a toast."); else -> L("Tap to make it official.") }
+                val sub = when { theirName == null -> L("They open Clink on their Chili too. Top edges together, and you're friends."); link.canMeasure -> L("Hold the tops of your phones together."); else -> L("Tap to add each other as friends.") }
                 Text(sub, wide, style = Typo.body, color = Color.White.copy(0.7f), textAlign = TextAlign.Center)
                 if (theirName != null && !link.canMeasure) EmberButton(L("Clink with %@", theirName), Modifier.padding(horizontal = 48.dp).padding(top = 8.dp), icon = "hand.wave.fill") { link.clinkNow() }
                 if (failed) Text(L("That didn't go through. Try once more."), wide, style = Typo.secondary, color = Ember.saffronText, textAlign = TextAlign.Center)
@@ -297,7 +297,7 @@ private fun ClinkResult(f: Friend, match: Int?, shown: Int, both: Int?, close: (
             Text(TasteMatch.verdict(match).line, wide, style = Typo.body, color = pale, textAlign = TextAlign.Center)
         } else {
             Text(L("You and %@", FirstName.of(f.name)), wide, style = TypoStep.Large.style, color = Color.White, textAlign = TextAlign.Center)
-            Text(if (both != null && both > 0) L("Friends now. You've both been to %lld of the same spots.", both) else L("Friends now. Your first shared spot starts tonight."), wide, style = Typo.body, color = pale, textAlign = TextAlign.Center)
+            Text(if (both != null && both > 0) L("Friends now. You've both been to %lld of the same spots.", both) else L("You're friends now. You can log a spot together."), wide, style = Typo.body, color = pale, textAlign = TextAlign.Center)
         }
         EmberButton(L("Done"), Modifier.padding(horizontal = 48.dp).padding(top = 12.dp)) { close() }
     }

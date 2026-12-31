@@ -85,14 +85,18 @@ fun OutingsHost(resumed: Boolean) {
     val r = AppRouter
     OutingInviteSheet(r.openOuting) { r.openOuting = null }
     RevealSheet(r.reveal) { r.reveal = null }
+    com.adityavaidya.chili.app.friends.InviteAskHost()
     com.adityavaidya.chili.app.chats.ShareInSheet()
     com.adityavaidya.chili.app.chats.SendPlaceSheet(ChatStage.sending) { ChatStage.sending = null }
     // Chats: whether they're open where you are, and what's new, while Chili is on screen.
     LaunchedEffect(Session.user?.id, resumed) { ChatStage.on = resumed; if (!resumed) return@LaunchedEffect
         while (true) { ChatCountry.look(); Chats.load(); if (AppConfig.demo) return@LaunchedEffect; Chats.flush(); ChatTrips.flush(); ReelInbox.load(); delay(30_000) } }
-    var all by remember { mutableStateOf(false) }
-    Sheet(all, { all = false }) { WaitingAllView(WaitingInbox.openImports) }
-    SideEffect { com.adityavaidya.chili.app.home.HomeDoors.onYourPlate = { m -> OnYourPlate(m, WaitingInbox.openImports) { all = true } } }
+    // "Add photos, dishes and the bill", from a question or an invite: the full card for that visit.
+    LaunchedEffect(r.fullCard) { val f = r.fullCard ?: return@LaunchedEffect; r.fullCard = null
+        val v = f.visitId?.let { id -> Store.visits.firstOrNull { it.id == id } }; val o = f.outingId?.let { OutingStore.byId[it] }; val p = v?.place ?: o?.place?.place ?: f.place ?: return@LaunchedEffect
+        com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(p, editing = v, date = f.date, joining = if (v == null) o else null)) }
+    Sheet(WaitingPage.up, { WaitingPage.up = false }) { WaitingAllView(WaitingInbox.openImports) }
+    SideEffect { com.adityavaidya.chili.app.home.HomeDoors.onYourPlate = { m -> OnYourPlate(m, WaitingInbox.openImports) { WaitingPage.up = true } } }
     LaunchedEffect(Session.user?.id, resumed) { if (!resumed) return@LaunchedEffect; GuestVisit.waiting?.let { GuestVisit.claim(it) }; delay(2500); openNewOutingInvite() }
     // Within seconds when something about your people changed: a new friend, a tag, their visit.
     LaunchedEffect(resumed) {

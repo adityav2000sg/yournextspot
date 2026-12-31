@@ -33,7 +33,7 @@ import kotlinx.serialization.json.*
 
 // Friends as one list, ranked (FriendsRanking in Leaderboard.swift), and what you both want to try (Social.swift).
 
-private class RankRow(val friend: Friend, val me: Boolean, val rank: Int?, val count: Int?, val line: String, val chat: Boolean = false, val new: Boolean = false)
+private class RankRow(val friend: Friend, val me: Boolean, val rank: Int?, val count: Int?, val line: String)
 
 /**
  * You and everyone you know, ranked, each of you once, with what you did last. Which period is on the line of tabs, and
@@ -61,8 +61,6 @@ fun FriendsRanking(ask: FriendQuestions, modifier: Modifier = Modifier, actions:
     if (out.none { it.me }) out.add(0, RankRow(Friend(Session.user?.id ?: "me", Session.user?.displayName ?: L("You"), Session.user?.avatarVersion), true, null, null, myLine))
     // The board only has people who show on it. Friends who don't are still your friends.
     known.filter { it.friend.id !in there }.forEach { r -> out += RankRow(r.friend, false, null, if (period == BoardPeriod.All && metric == BoardMetric.NewSpots && r.summary.sharing) r.summary.spots else null, r.line) }
-    val went = known.associate { it.friend.id to it.last?.visitDate }
-    val all = out.map { r -> if (r.me) r else Chats.line(r.friend.id, went[r.friend.id])?.let { RankRow(r.friend, false, r.rank, r.count, it.words, true, it.new) } ?: r }
 
     val still = LocalReduceMotion.current
     val faded by androidx.compose.animation.core.animateFloatAsState(if (loading) 0.45f else 1f, if (still) androidx.compose.animation.core.snap() else Weight.fade(), label = "board")
@@ -73,18 +71,17 @@ fun FriendsRanking(ask: FriendQuestions, modifier: Modifier = Modifier, actions:
             }
         }
         Column(Modifier.graphicsLayer { alpha = faded }) {
-            // Somebody waiting for an answer is never hidden behind See all.
-            (all.take(most) + all.drop(most).filter { it.new }).forEach { r -> key(if (r.me) "me" else r.friend.id) { Lined(below = true) {
+            out.take(most).forEach { r -> key(if (r.me) "me" else r.friend.id) { Lined(below = true) {
                 val name = if (r.me) L("You") else r.friend.name
-                val said = listOfNotNull(r.rank?.let { L("Number %lld", it) } ?: if (board == null) null else L("Not on the board yet"), name, r.count?.let(metric::count), if (r.new) L("New message") else null, r.line.ifEmpty { null }).joinToString(", ")
+                val said = listOfNotNull(r.rank?.let { L("Number %lld", it) } ?: if (board == null) null else L("Not on the board yet"), name, r.count?.let(metric::count), r.line.ifEmpty { null }).joinToString(", ")
                 val row: @Composable () -> Unit = {
-                    FriendRankRow(r.rank, r.count, name, r.line, r.me || r.rank == 1, if (r.new) maxOf(1, Chats.unread(r.friend.id)) else 0, Modifier.clearAndSetSemantics { contentDescription = said }) { if (r.me) MyFace(48.dp) else Avatar(r.friend, 48.dp) }
+                    FriendRankRow(r.rank, r.count, name, r.line, r.me || r.rank == 1, Modifier.clearAndSetSemantics { contentDescription = said }) { if (r.me) MyFace(48.dp) else Avatar(r.friend, 48.dp) }
                 }
                 if (r.me) Box(Modifier.rowPress { AppRouter.tab = "passport" }) { row() }
-                else HoldMenu(actions(r.friend)) { Box(Modifier.rowPress { pages.push(if (r.chat) Route.Chat(r.friend) else Route.Person(r.friend)) }) { row() } }
+                else HoldMenu(actions(r.friend)) { Box(Modifier.rowPress { pages.push(Route.Person(r.friend)) }) { row() } }
             } } }
         }
-        if (all.size > most) { Box(Modifier.rowPress { pages.push(AllFriendsPage) }) { PlainRowLabel(L("See all %lld friends", Store.friends.size)) }; Hairline() }
+        if (out.size > most) { Box(Modifier.rowPress { pages.push(AllFriendsPage) }) { PlainRowLabel(L("See all %lld friends", Store.friends.size)) }; Hairline() }
         if (board == null && period in Leaderboards.failed) LoadFailedRow(Modifier.padding(top = 12.dp), L("Couldn't load the leaderboard.")) { Leaderboards.load(period, force = true) }
         // Settings answers first, so this goes the moment you flip the switch.
         if (board != null && !(Session.user?.leaderboards ?: board.youShow)) Text(L("Friends don't see you on this. Turn it on in Settings, Privacy."), Modifier.padding(top = 12.dp), style = Typo.footnote, color = Ember.ink2)
@@ -94,17 +91,16 @@ fun FriendsRanking(ask: FriendQuestions, modifier: Modifier = Modifier, actions:
 
 /** Rank, face, name with what they did last, and the count. The ranks share a left edge and the counts a right one. */
 @Composable
-fun FriendRankRow(rank: Int?, count: Int?, name: String, line: String, top: Boolean, unread: Int = 0, modifier: Modifier = Modifier, face: @Composable () -> Unit) {
-    val new = unread > 0; val room = 27.dp * LocalDensity.current.fontScale
+fun FriendRankRow(rank: Int?, count: Int?, name: String, line: String, top: Boolean, modifier: Modifier = Modifier, face: @Composable () -> Unit) {
+    val room = 27.dp * LocalDensity.current.fontScale
     Row(modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Text(rank?.toString() ?: "", Modifier.widthIn(min = room), style = TypoStep.Group.style, color = if (top) Ember.ink else Ember.ink2, maxLines = 1)
         face()
         Column(Modifier.weight(1f).words(), Arrangement.spacedBy(4.dp)) {
             Text(name, style = Typo.headline, color = Ember.ink)
-            if (line.isNotEmpty()) Text(line, style = Typo.subheadline.copy(fontWeight = if (new) FontWeight.Medium else FontWeight.Normal), color = if (new) Ember.ink else Ember.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (line.isNotEmpty()) Text(line, style = Typo.subheadline, color = Ember.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (new) Box(Modifier.defaultMinSize(24.dp, 24.dp).background(Ember.yes, Capsule).padding(horizontal = 8.dp), Alignment.Center) { Text(if (unread > 99) "99+" else "$unread", style = Typo.footnote.copy(fontWeight = FontWeight.SemiBold), color = Ember.paper, maxLines = 1) }
-        else if (count != null) Text("$count", style = TypoStep.Section.style, color = Ember.ink, maxLines = 1)
+        if (count != null) Text("$count", style = TypoStep.Section.style, color = Ember.ink, maxLines = 1)
     }
 }
 

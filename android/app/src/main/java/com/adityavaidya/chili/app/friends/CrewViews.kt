@@ -41,16 +41,14 @@ fun CrewsSection(modifier: Modifier = Modifier, start: () -> Unit) {
         if (all.isEmpty() && Crews.loadFailed) LoadFailedRow(title = L("Couldn't load your crews.")) { Crews.load() }
         else Column(Modifier.fillMaxWidth().plate(corner(Corner.card)).padding(horizontal = 16.dp, vertical = 4.dp)) {
             all.forEach { c -> key(c.id) { Lined(below = true) {
-                val said = if (Chats.isOn) Chats.line("crew:" + c.id, null) else null
                 Row(Modifier.fillMaxWidth().rowPress { pages.push(Route.Crew(c.id)) }.padding(vertical = 12.dp).heightIn(min = 36.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                     CrewPair(c.members)
                     Column(Modifier.weight(1f).words(), Arrangement.spacedBy(4.dp)) {
                         Text(c.name, style = Typo.headline, color = Ember.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         val turn = c.nextPicker?.let { if (Crews.isMe(it)) L("Your turn to pick") else L("%@'s turn to pick", FirstName.of(it.name)) }
-                        val line = said?.words ?: listOfNotNull(turn, if (c.places == 0) null else L("%lld places on the list", c.places)).joinToString(", ").ifEmpty { L("%lld of you", c.members.size) }
-                        Text(line, style = Typo.subheadline.copy(fontWeight = if (said?.new == true) FontWeight.SemiBold else FontWeight.Normal), color = if (said?.new == true) Ember.ink else Ember.ink2, maxLines = if (said == null) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                        val line = listOfNotNull(turn, if (c.places == 0) null else L("%lld places on the list", c.places)).joinToString(", ").ifEmpty { L("%lld of you", c.members.size) }
+                        Text(line, style = Typo.subheadline, color = Ember.ink2)
                     }
-                    if (Chats.unread("crew:" + c.id) > 0) Box(Modifier.size(10.dp).background(Ember.ember, CircleShape).semantics { contentDescription = L("New message") })
                     EmberChevron()
                 }
             } } }

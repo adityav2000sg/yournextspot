@@ -363,7 +363,7 @@ fun FriendCodeCard(onContacts: () -> Unit, onEnterCode: () -> Unit) {
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) { if (copied) { delay(2000); copied = false } }
     Column(Modifier.fillMaxWidth().aura(0.28f, 380.dp), Arrangement.spacedBy(16.dp)) {
-        Poster(L("Bring your people."))
+        Poster(L("Invite your friends"))
         Session.user?.inviteCode?.let { code ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(L("Your friend code"), style = Typo.subheadline, color = Ember.ink2)

@@ -83,8 +83,15 @@ fun FollowButton(person: Friend, modifier: Modifier = Modifier, chosen: Boolean 
     }
     if (now.youFollow == Relation.Step.None) EmberButton(title, m, height = height, wide = wide, enabled = !working) {
         go { if (Follows.follow(person)?.friends == true) Store.banner = L("You and %@ are friends now.", first) }
-    } else GlassButton(title, m, height = height, wide = wide, enabled = !working) { asking = true }
+    }
     val sent = now.youFollow == Relation.Step.Requested
+    // The arrow says there's something behind it, and nothing ends on the first tap.
+    if (now.youFollow != Relation.Step.None) TapMenu(if (working) emptyList() else listOf(MenuItem(if (sent) L("Cancel request") else L("Unfollow"), "person.badge.minus", destructive = true) { asking = true }), "$title, ${person.name}", modifier) {
+        Row((if (wide) Modifier.fillMaxWidth() else Modifier).alpha(if (working) 0.45f else 1f).heightIn(min = height).glass(Capsule, shadow = false).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f, fill = false), style = scaled(15f, FontWeight.SemiBold, 1.6f), color = Ember.ink, maxLines = 1)
+            Icon(sf("chevron.down"), null, Modifier.size(15.dp), tint = Ember.ink)
+        }
+    }
     Choice(asking, { asking = false }, if (sent) L("Cancel your request to %@?", first) else L("Unfollow %@?", first),
         if (now.friends) L("You'll stop being friends. They aren't told.") else if (now.youFollow == Relation.Step.Following) L("They aren't told.") else null,
         listOf(DialogButton(if (sent) L("Cancel request") else L("Unfollow"), ButtonKind.Destructive) { go { Follows.unfollow(person) } }, DialogButton(L("Keep it"), ButtonKind.Cancel)))

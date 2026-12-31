@@ -6,7 +6,10 @@ import { Prisma } from "@prisma/client";
 import { env, hasR2 } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
-import { downloadUrl } from "../lib/r2.js";
+import { canClean } from "../lib/cleanMedia.js";
+import { photosSeen, type Closeness } from "../lib/follows.js";
+import { mask } from "../lib/mask.js";
+import { downloadUrl, readRange } from "../lib/r2.js";
 import { befriend, blockedIds } from "../lib/social.js";
 import { visitPlace } from "../lib/friendStats.js";
 import { slidingWindow } from "../lib/rateLimit.js";
@@ -21,7 +24,7 @@ import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, claimS
  * Shared visits: log a spot with friends and they're tagged. Each tagged friend gets one push, and the visit goes
  * into their Passport only once they add their own rating (PUT /visits/:clientKey with `outingId`). The place, the
  * day, who came, the photos and the bill are shared; ratings, ranks, vibes, dishes and notes stay each person's own.
- * Photos are only ever shown to people who joined, the bill to them and to anyone who's said they were there. Mounted under /native.
+ * Photos are only ever shown to people who joined and may see that person's photos anywhere else, the bill to them and to anyone who's said they were there. Mounted under /native.
  */
 export const outingsRouter = Router();
 
@@ -90,7 +93,8 @@ async function yourMatch(userId: string, o: { place: Prisma.JsonValue; visitDate
 
 /**
  * Everything the viewer may see of one outing. Invited: the place, the day, who tagged them and who's in, so they can
- * say yes or no. Said yes: the bill too. Joined: also everyone's rating and photos. Anyone blocked either way is left out.
+ * say yes or no. Said yes: the bill too. Joined: also everyone's rating, and the photos of whoever shows you theirs
+ * (photosSeen). Anyone blocked either way is left out.
  */
 async function outingView(outingId: string, viewerId: string) {
   const o = await prisma.outing.findUnique({
@@ -103,21 +107,26 @@ async function outingView(outingId: string, viewerId: string) {
   const shown = o.members.filter((m) => (m.status === "invited" || m.status === "joined") && !blocked.has(m.userId));
   const joined = mine.status === "joined";
 
-  // Each joined person's own visit: their rating, and (for people in it) their photos.
+  // Each joined person's own visit: their rating, and their photos if they show you those.
   const visits = joined
     ? await prisma.visitEntry.findMany({
         where: { outingId: o.id, userId: { in: shown.filter((m) => m.status === "joined").map((m) => m.userId) }, justMe: false, AND: [{ OR: [{ userId: viewerId }, NOT_REPORTED] }] },
         select: { id: true, userId: true, clientKey: true, verdict: true },
       })
     : [];
-  const withPhotos = visits.filter((v) => v.clientKey).map((v) => ({ userId: v.userId, visitClientKey: v.clientKey! }));
-  const media = joined && hasR2 && withPhotos.length
+  const seen = joined && hasR2 ? await photosSeen(viewerId, visits.map((v) => v.userId)) : new Map<string, Closeness>();
+  const withPhotos = visits.filter((v) => v.clientKey && seen.has(v.userId)).map((v) => ({ userId: v.userId, visitClientKey: v.clientKey! }));
+  let media = withPhotos.length
     ? await prisma.cloudPhoto.findMany({
         where: { uploaded: true, OR: withPhotos },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
         take: 60,
       })
     : [];
+  // A file can say where and when it was taken: anyone but a friend gets it from us, cleaned, as on that person's page.
+  const close = (id: string) => id === viewerId || seen.get(id) === "friend";
+  const fit = await Promise.all(media.map((p) => close(p.userId) || canClean(p, readRange)));
+  media = media.filter((_, i) => fit[i]);
   // Who a typed-in name turned out to be, so the app puts them in its place ("Zed" opened the link: it's Cleo).
   const claimed = joined
     ? await prisma.outingGuest.findMany({ where: { outingId: o.id, claimedById: { not: null } }, select: { name: true, claimedById: true } })
@@ -169,7 +178,9 @@ async function outingView(outingId: string, viewerId: string) {
     ...(joined ? {
       media: await Promise.all(media.map(async (p) => ({
         id: p.id, userId: p.userId, kind: p.contentType.startsWith("video/") ? "video" : "photo", contentType: p.contentType,
-        url: await downloadUrl(p.objectKey), mine: p.userId === viewerId,
+        url: close(p.userId) ? await downloadUrl(p.objectKey)
+          : `/api/native/people/${p.userId}/visits/${mask(visits.find((v) => v.userId === p.userId)!.id)}/media/${mask(p.id)}`,
+        mine: p.userId === viewerId,
       }))),
     } : {
       yourMatch: await yourMatch(viewerId, o),

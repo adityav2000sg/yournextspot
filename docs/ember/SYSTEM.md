@@ -26,6 +26,8 @@ All six follow the reader's text size. Two sizes never sit next to each other wi
 ## Text: SF, four sizes
 
 17 body and row titles, 15 second lines, 13 captions, 11 tab labels and photo credits only. Weights: regular, medium, semibold.
+
+Words never touch what holds them: 12 at least to the line, photo or card edge above and below, 16 inside a card. A row on a settings page gets it from `SettingsPage`; the check's `edge` rule catches a row or a card without it.
 Numbers in a column are tabular and right-aligned in a fixed column.
 
 **Which one goes where**

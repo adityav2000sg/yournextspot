@@ -221,6 +221,49 @@ struct FaceStack: View {
     }
 }
 
+/// Asked once, where the matches would be: lists are private until you say yes. The answer can be changed in Privacy.
+struct TellMatchesQuestion: View {
+    @ObservedObject private var session = Session.shared
+    @EnvironmentObject private var store: Store
+    static var title: String { String(localized: "Tell friends when you both want to try a place?") }
+    static var detail: String { String(localized: "Only for places they've saved too. Everything else on your hit list and lists stays private.") }
+    private var due: Bool {
+        if AppConfig.demo { return Launch.has("-askMatches") && session.user?.tellMatches == nil }
+        guard let me = session.user else { return false }
+        // Nothing saved yet, nothing to ask about.
+        return me.tellMatches == nil && me.shareVisits && (!store.wantToGo.isEmpty || store.lists.contains { !$0.places.isEmpty })
+    }
+    var body: some View {
+        if due {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(Self.title).font(Typo.headline).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text(Self.detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 24) { answers }
+                    VStack(alignment: .leading, spacing: 4) { answers }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+            .transition(.opacity)
+        }
+    }
+    @ViewBuilder private var answers: some View {
+        TextLink(title: String(localized: "Yes, tell them"), chevron: false) { answer(true) }.tapTarget().accessibilityIdentifier("matches.yes")
+        TextLink(title: String(localized: "Keep private"), chevron: false) { answer(false) }.tapTarget().accessibilityIdentifier("matches.no")
+    }
+    private func answer(_ yes: Bool) {
+        Task {
+            await session.update(tellMatches: yes)
+            if yes { await Social.shared.refresh() }
+        }
+    }
+}
+
 /// "You and Priya both want to try": a row of picture cards with a Plan it button.
 struct BothWantSection: View {
     @ObservedObject private var social = Social.shared

@@ -99,6 +99,7 @@ struct FriendsView: View {
                             .padding(.horizontal, Theme.margin).gapAbove(12)
                             CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
                                 .padding(.horizontal, Theme.margin).gapAbove(32)
+                            TellMatchesQuestion().padding(.horizontal, Theme.margin).gapAbove(32)
                             BothWantSection().gapAbove(32)
                         }
                         PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(24)

@@ -263,6 +263,8 @@ struct MeUser: Codable, Equatable {
     var photosShown: Bool { sharePhotos ?? false }
     var shareCompany: Bool?
     var shareSpend: Bool?
+    /// "Tell friends when you both want to try a place?" nil: not asked yet, so lists stay private.
+    var tellMatches: Bool?
     /// On friends' leaderboards (counts only). nil from a server that doesn't have boards yet: treated as on.
     var leaderboards: Bool?
     /// The server's AI extras (Gemini) are on. Off unless it says so: then the app hides what only they can do.
@@ -544,11 +546,11 @@ final class Session: NSObject, ObservableObject {
     }
 
     func update(displayName: String? = nil, shareVisits: Bool? = nil, publicList: Bool? = nil,
-                publicProfile: Bool? = nil, shareCompany: Bool? = nil, shareSpend: Bool? = nil, leaderboards: Bool? = nil, account: String? = nil) async {
+                publicProfile: Bool? = nil, shareCompany: Bool? = nil, shareSpend: Bool? = nil, leaderboards: Bool? = nil, account: String? = nil, tellMatches: Bool? = nil) async {
         struct Body: Encodable {
             let displayName: String?; let shareVisits: Bool?; let publicList: Bool?
             let publicProfile: Bool?; let shareCompany: Bool?; let shareSpend: Bool?; let leaderboards: Bool?
-            let account: String?
+            let account: String?; let tellMatches: Bool?
         }
         struct R: Decodable { let user: MeUser }
         // Show the switch moved straight away; the server's answer settles it.
@@ -559,10 +561,11 @@ final class Session: NSObject, ObservableObject {
             if let shareSpend { u.shareSpend = shareSpend }
             if let leaderboards { u.leaderboards = leaderboards }
             if let account { u.account = account }
+            if let tellMatches { u.tellMatches = tellMatches }
             save(u)
         }
         let body = Body(displayName: displayName, shareVisits: shareVisits, publicList: publicList,
-                        publicProfile: publicProfile, shareCompany: shareCompany, shareSpend: shareSpend, leaderboards: leaderboards, account: account)
+                        publicProfile: publicProfile, shareCompany: shareCompany, shareSpend: shareSpend, leaderboards: leaderboards, account: account, tellMatches: tellMatches)
         let ok = await Store.shared.saving {
             let r: R = try await API.call("PATCH", "/me", body: body)
             self.save(r.user)

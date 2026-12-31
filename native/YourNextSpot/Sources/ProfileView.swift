@@ -504,6 +504,14 @@ struct PrivacyPage: View {
                     }
                     .tint(Ember.ember)
                     Section {
+                        Toggle("Tell friends when you both want to try a place", isOn: Binding(
+                            get: { session.user?.tellMatches ?? false },
+                            set: { v in Task { await session.update(tellMatches: v); await Social.shared.refresh() } }))
+                            .tint(Ember.ember)
+                    } header: { Text("Your lists") } footer: {
+                        Text(TellMatchesQuestion.detail + " " + String(localized: "When it's off, friends only hear about places on a list you've shared."))
+                    }
+                    Section {
                         Toggle("Show me on friends' leaderboards", isOn: Binding(
                             get: { session.user?.leaderboards ?? true },
                             set: { v in Task { await session.update(leaderboards: v) } }))

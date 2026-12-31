@@ -65,9 +65,9 @@ final class OutNowUITests: XCTestCase {
     private func log(_ verdict: String) {
         let b = app.buttons["I've been! Log it"].firstMatch
         XCTAssertTrue(b.waitForExistence(timeout: 40), "The place page didn't come back. App: \(labels(try? app.snapshot()).prefix(30).joined(separator: " | "))"); b.tap()
-        let v = app.buttons[verdict].firstMatch
-        XCTAssertTrue(v.waitForExistence(timeout: 10)); sleep(1); v.tap()
-        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 10), "Not saved")
+        XCTAssertTrue(app.asksHowItWas(), "Log it never asked"); sleep(1)
+        app.say(verdict)
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 20), "Not saved")
     }
 
     /// Home, then the Lock Screen pulled down over it.

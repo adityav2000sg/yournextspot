@@ -148958,6 +148958,93 @@
           }
         }
       }
+    },
+    "I couldn't read that one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No he podido entender esa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consegui entender essa."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não consegui perceber essa."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tego nie udało mi się odczytać."
+          }
+        }
+      }
+    },
+    "Tell me a dish, a place or a person you remember, or ask me where to eat.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dime un plato, un sitio o una persona que recuerdes, o pregúntame dónde comer."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diga um prato, um lugar ou uma pessoa de que se lembra, ou pergunte onde comer."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diz-me um prato, um sítio ou uma pessoa de que te lembres, ou pergunta-me onde comer."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podaj danie, miejsce albo osobę, którą pamiętasz, lub zapytaj, gdzie zjeść."
+          }
+        }
+      }
+    },
+    "I looked for those words in your visits and found nothing. Ask me again when you have a signal.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "He buscado esas palabras en tus visitas y no he encontrado nada. Pregúntame otra vez cuando tengas cobertura."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurei essas palavras nas suas visitas e não encontrei nada. Pergunte de novo quando tiver sinal."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurei essas palavras nas tuas visitas e não encontrei nada. Pergunta-me outra vez quando tiveres rede."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Szukam tych słów w Twoich wizytach i nic nie ma. Zapytaj ponownie, gdy będzie zasięg."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

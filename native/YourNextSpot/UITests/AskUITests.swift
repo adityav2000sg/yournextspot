@@ -155,6 +155,8 @@ final class AskUITests: XCTestCase {
     func testANoSendsNothingAndStillAnswers() {
         unasked = true; diary(); open(); ask("Where did I have hummus")
         XCTAssertTrue(id("ask.consent.no").waitForExistence(timeout: 6)); id("ask.consent.no").tap(); found(); XCTAssertTrue(has("Al Safadi")); shot("c2 after a no")
+        // A real sentence, read on the phone: somewhere to go, never "I can't find that one".
+        ask("I need a place to go for New Years dinner"); found(for: 50); XCTAssertTrue(id("ask.pick.0").exists); let first = picked(); ask("with my wife"); found(for: 50); XCTAssertTrue(picked().isDisjoint(with: first)); XCTAssertFalse(has("I can't find that one."))
         ask("How many coffees this year?"); found(); XCTAssertFalse(id("ask.consent").exists, "A no was asked about again"); XCTAssertTrue(has("Claude has to read your question for that.")); shot("c3 a count after a no")
         // The chips under the first screen obey it too.
         id("ask.new").tap(); XCTAssertTrue(id("ask.title").waitForExistence(timeout: 4)); let chip = id("ask.more.0"); XCTAssertTrue(chip.waitForExistence(timeout: 5)); chip.tap(); found(for: 40)
@@ -197,6 +199,8 @@ final class AskUITests: XCTestCase {
         diary(); open(); sleep(4); app.terminate(); launch(["-offline"]); sleep(3)
         ask("Tiramisu"); found(); XCTAssertTrue(has("Cicheti")); sleep(1); shot("a33 offline, still found")
         ask("Where should I eat now?"); found(); XCTAssertTrue(has("You're offline.")); sleep(1); shot("a34 offline, no picks")
+        ask("I need a place to go for New Years dinner"); found(); XCTAssertTrue(has("You're offline.")); app.buttons["Try again"].firstMatch.tap(); found()
+        XCTAssertEqual(id("ask.question").label, "I need a place to go for New Years dinner"); XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "I need a place to go for New Years dinner")).count, 1, "Try again said it twice")
     }
 
     // MARK: Booking a table

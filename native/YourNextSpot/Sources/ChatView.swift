@@ -702,10 +702,18 @@ enum ReportReason {
     /// A person, or something they posted.
     static var all: [(String, String)] {
         [(String(localized: "Inappropriate"), "inappropriate"), (String(localized: "Spam"), "spam"), (String(localized: "Harassment"), "harassment"),
-         (String(localized: "Misleading"), "misleading"), (String(localized: "This is illegal"), "illegal"), (String(localized: "Something else"), "other")]
+         (String(localized: "Misleading"), "misleading"), (String(localized: "Shows me without my permission"), showsMe),
+         (String(localized: "They're under 16"), "under16"), (String(localized: "This is illegal"), "illegal"),
+         (String(localized: "A child is being harmed"), "child"), (String(localized: "Something else"), "other")]
     }
     /// A comment or a message.
-    static var forWords: [(String, String)] { all.filter { $0.1 != "misleading" } }
+    static var forWords: [(String, String)] { all.filter { $0.1 != "misleading" && $0.1 != showsMe } }
+    static let showsMe = "shows-me"
+    /// Said once it's sent.
+    static func thanks(_ reason: String) -> String {
+        reason == "child" ? String(localized: "Thank you. We look at these first. If a child is in danger now, call the police.")
+            : String(localized: "Thanks. We'll look at it within 24 to 48 hours.")
+    }
 }
 
 // MARK: - The place, and where the two of you have got to

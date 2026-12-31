@@ -972,15 +972,18 @@ struct TogetherSection: View {
             MediaViewer(items: media(outing), start: o.index)
         }
         .confirmationDialog("Report this photo?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
-            Button("Report", role: .destructive) {
-                if let m = reporting, let o = outing, let who = o.people.first(where: { $0.id == m.userId }), let vid = who.visitId {
-                    let fv = FriendVisit(id: vid, friend: who.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
-                                         rating: who.rating ?? .solid, note: "")
-                    Task { await store.report(visit: fv, user: nil, reason: "inappropriate") }
-                }
-            }
+            Button("Shows me without my permission") { report(ReportReason.showsMe) }
+            Button("Report", role: .destructive) { report("inappropriate") }
         }
         .sensoryFeedback(.selection, trigger: opening)
+    }
+
+    private func report(_ reason: String) {
+        if let m = reporting, let o = outing, let who = o.people.first(where: { $0.id == m.userId }), let vid = who.visitId {
+            let fv = FriendVisit(id: vid, friend: who.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
+                                 rating: who.rating ?? .solid, note: "")
+            Task { await store.report(visit: fv, user: nil, reason: reason) }
+        }
     }
 
     private struct Opening: Identifiable { let index: Int; var id: Int { index } }

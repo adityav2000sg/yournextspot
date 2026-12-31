@@ -1751,12 +1751,14 @@ final class Store: ObservableObject {
         enqueue(.unblock(f.id))
     }
 
+    /// Reported from this phone since Chili opened. The feed keeps pages of its own, and the server leaves these out of the next one.
+    @Published private(set) var reportedVisits: Set<String> = []
     func report(visit: FriendVisit?, user: Friend?, reason: String) async {
         struct Body: Encodable { let visitId: String?; let userId: String?; let reason: String }
         await saving {
             let _: API.Empty = try await API.call("POST", "/reports", body: Body(visitId: visit?.id, userId: user?.id, reason: reason))
-            if let visit { self.friendVisits.removeAll { $0.id == visit.id } }
-            self.banner = String(localized: "Thanks. We'll look at it within 24 to 48 hours.")
+            if let visit { self.reportedVisits.insert(visit.id); self.friendVisits.removeAll { $0.id == visit.id } }
+            self.banner = ReportReason.thanks(reason)
         }
     }
 

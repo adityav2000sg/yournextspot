@@ -204,10 +204,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         if let a = Launch.value("-exploreArea"), !a.hasPrefix("-"), await preselect(area: a) { return }
         #endif
         framing += 1
-        // Something may have been chosen already, while this waited for your location.
-        let before = chose
         reload()
-        chose = before
     }
 
     /// Without a location: the city in `-city` (demo screenshots), else the city Home shows.
@@ -400,7 +397,6 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     // MARK: Loading
 
     func reload() {
-        chose = true
         task?.cancel()
         generation += 1
         let gen = generation
@@ -651,7 +647,9 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
 
     static func friendLine(_ fs: [Friend], _ r: Rating) -> String {
         guard let first = fs.first.map({ FirstName.of($0.name) }) else { return ExploreVouch.says(String(localized: "A friend"), r) }
-        return ExploreVouch.says(fs.count == 1 ? first : String(localized: "\(first) and \(fs.count - 1) more"), r)
+        // Two friends are both named: "Priya and 1 more" left you guessing who.
+        let who = fs.count == 1 ? first : fs.count == 2 ? String(localized: "\(first) and \(FirstName.of(fs[1].name))") : String(localized: "\(first) and \(fs.count - 1) more")
+        return ExploreVouch.says(who, r)
     }
 
     private static func vouch(_ v: SmartPicks.Vouch) -> ExploreVouch? {
@@ -719,10 +717,6 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     }
 
     // MARK: Pick for me
-
-    /// A kind, an area, a distance, a search or who's coming was picked here, not only what the page opens with.
-    private var chose = false
-    var narrowed: Bool { chose || openNow || hitListOnly || friendsOnly || maxPrice != nil }
 
     /// Pick for me, out of what this page shows: any of its best five you haven't been to, with a vote or on your hit list.
     func pick(skipping: Set<String>, from shown: () -> [ExploreSpot]) async -> TotalSurprise.Outcome {
@@ -1322,15 +1316,15 @@ struct ExploreView: View {
 
     private struct PickSeen: Equatable { let id: String?; let look: Int; let seen: Bool }
     private func pickSeen(_ top: ExploreSpot?) -> PickSeen { PickSeen(id: m.loading ? nil : top?.id, look: m.look, seen: seen == top?.id) }
-    /// Pick for me, out of what was chosen here. Nil: nothing was, so from everywhere near you.
-    private var among: (@MainActor (Set<String>) async -> TotalSurprise.Outcome)? {
-        guard m.narrowed else { return nil }
-        return { @MainActor (out: Set<String>) async -> TotalSurprise.Outcome in await m.pick(skipping: out, from: { shownSpots }) }
+    /// Pick for me, out of what this page says it's showing, whether you chose it or it opened that way: "Restaurants,
+    /// within 1.5 km" never gives a bar across town.
+    private var among: @MainActor (Set<String>) async -> TotalSurprise.Outcome {
+        { @MainActor (out: Set<String>) async -> TotalSurprise.Outcome in await m.pick(skipping: out, from: { shownSpots }) }
     }
 
     private func resultsPanel(list: [ExploreSpot], top: ExploreSpot?, locked: Bool, full: CGFloat, bottom: CGFloat) -> some View {
         let vouched = list.filter { $0.vouched && $0.id != top?.id }
-        let rest = list.filter { !$0.vouched }
+        let rest = list.filter { !$0.vouched }, voted = list.count - rest.count
         return ExploreSheet(detent: $detent, full: full, onMove: { taps += 1 }) {
             VStack(alignment: .leading, spacing: 8) {
                 Capsule().fill(Ember.ghost).frame(width: 38, height: 5).frame(maxWidth: .infinity).padding(.top, 8)
@@ -1339,7 +1333,7 @@ struct ExploreView: View {
                     Spacer(minLength: 8)
                 }
                 Text(m.loading ? String(localized: "Looking around…")
-                     : [String(localized: "\(list.count) spots"), String(localized: "\(list.filter(\.vouched).count) recommended")].joined(separator: ", "))
+                     : [String(localized: "\(list.count) spots"), voted == 0 ? nil : String(localized: "\(voted) recommended")].compactMap(\.self).joined(separator: ", "))
                     .font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 12)
@@ -1413,26 +1407,30 @@ struct ExploreView: View {
 
     /// The two other ways to settle it: Chili picks one, or everybody swipes.
     private func ways(locked: Bool) -> some View {
-        let surprise = Button {
+        // Side by side they share the width, so the longer one keeps to its words: half of it broke "Pick with friends" in two.
+        func surprise(_ snug: Bool) -> some View { Button {
             taps += 1
             // One look at this page and one surprise are one pick, whichever came first.
             if let p = passing { passing = nil; picks.giveBack(p) }
             if !locked { m.counted = m.look }
             plain { surprising = true }
-        } label: { Label("Pick for me", systemImage: "dice") }
+        } label: { Label("Pick for me", systemImage: "dice").fixedSize(horizontal: snug, vertical: false) }
         .buttonStyle(QuietButtonStyle(height: 44))
-        .accessibilityHint("Chili picks one place for you")
-        let showdown = Button {
+        .accessibilityHint("Chili picks one place for you") }
+        func showdown(_ snug: Bool, short: Bool = false) -> some View { Button {
             taps += 1
             leave()
             // It opens over the whole app, so this page has to be gone first.
             Task { try? await Task.sleep(for: .milliseconds(700)); sd.open() }
-        } label: { Label("Pick with friends", systemImage: "person.2") }
+        } label: { Label(short ? "With friends" : "Pick with friends", systemImage: "person.2").fixedSize(horizontal: snug, vertical: false) }
         .buttonStyle(QuietButtonStyle(height: 44))
-        .accessibilityHint("Everyone swipes and one spot wins")
+        .accessibilityLabel("Pick with friends")
+        .accessibilityHint("Everyone swipes and one spot wins") }
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { surprise; showdown }
-            VStack(spacing: 8) { surprise; showdown }
+            HStack(spacing: 8) { surprise(true); showdown(true) }
+            // The small iPhone: the longer one says it shorter, so the two still sit side by side.
+            HStack(spacing: 8) { surprise(true); showdown(true, short: true) }
+            VStack(spacing: 8) { surprise(false); showdown(false) }
         }
     }
 

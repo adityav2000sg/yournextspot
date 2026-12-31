@@ -41,6 +41,8 @@ struct WalkBackView: View {
     @State private var later: Set<String> = []
     @State private var last: Answer?
     @State private var days = 0
+    /// The visits these answers made, newest answer first, to open once there's nothing left to ask.
+    @State private var made: [String] = []
     @State private var list = false
 
     private enum Answer { case hid([CalendarWatch.Booking]), rated([String], hid: [CalendarWatch.Booking]) }
@@ -227,10 +229,35 @@ struct WalkBackView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text(days > 0 ? String(localized: "\(days) days added") : later.isEmpty ? String(localized: "All caught up") : String(localized: "You can finish this later"))
                     .typo(.hero).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                let added = made.compactMap { id in store.visits.first { $0.id == id } }
+                if !added.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Open one to add photos, who came or what you had.").font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 12)
+                        ForEach(added) { v in
+                            if v.id != added.first?.id { Hairline() }
+                            NavigationLink(value: Route.visit(v.id)) { madeRow(v) }.buttonStyle(.row)
+                        }
+                    }
+                }
                 EmberButton(title: String(localized: "Done")) { dismiss() }
             }
             .padding(.top, 48)
         }
+    }
+
+    private func madeRow(_ v: Visit) -> some View {
+        HStack(spacing: 16) {
+            PlaceThumb(place: v.place, size: CGSize(width: 112, height: 112), corner: 14).frame(width: 56, height: 56)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(v.place.name).typo(.group).foregroundStyle(Ember.ink)
+                Text(v.visitDate.dayWords).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            EmberChevron()
+        }
+        .padding(.vertical, 12).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Answers
@@ -265,6 +292,7 @@ struct WalkBackView: View {
             there.forEach { watch.finished($0, store: store) }
             gone.forEach(watch.hide)
             days += there.count
+            made = Array(ids) + made
             last = .rated(Array(ids), hid: gone)
             picked = nil
             next()
@@ -281,6 +309,7 @@ struct WalkBackView: View {
             for id in ids { if let v = store.visits.first(where: { $0.id == id }) { back = v.place.id; store.deleteVisit(v) } }
             hid.forEach(watch.restore)
             days -= ids.count
+            made.removeAll(where: ids.contains)
             watch.reconcile(store: store)
         }
         if let f = finds.first(where: { $0.id == back }) { show(f) }

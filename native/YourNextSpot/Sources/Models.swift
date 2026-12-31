@@ -2948,8 +2948,10 @@ enum Money {
 
     private static func join(_ symbol: String, _ n: String) -> String {
         if symbol.isEmpty { return n }
-        return symbol.count == 3 && symbol == symbol.uppercased() && symbol.allSatisfy(\.isLetter) ? "\(n) \(symbol)" : "\(symbol)\(n)"
+        return after(symbol) ? "\(n) \(symbol)" : "\(symbol)\(n)"
     }
+    /// "260.00 AED" but "$260.00": a currency's letters go behind the figure, also beside a field.
+    static func after(_ symbol: String) -> Bool { symbol.count == 3 && symbol == symbol.uppercased() && symbol.allSatisfy(\.isLetter) }
 }
 
 struct Usual {

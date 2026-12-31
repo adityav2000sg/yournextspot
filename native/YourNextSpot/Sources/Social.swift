@@ -45,7 +45,12 @@ final class Social: ObservableObject {
         let places: [CityPlace]
     }
 
-    @Published private(set) var bothWant: [Want] = []
+    @Published private(set) var bothWant: [Want] = sample
+    /// -demo -bothWant: Mei wants to try Odette too. Without the flag the demo has no match, as on the store's pictures.
+    private static var sample: [Want] {
+        guard AppConfig.demo, Launch.has("-bothWant") else { return [] }
+        return [Want(place: PlaceDTO(DemoSpots.place("odette")), friends: [Person(id: "f-mei", name: "Mei", avatarVersion: nil)], list: "want")]
+    }
     @Published private(set) var bothBeen: [Been] = []
     /// Friends' favourites where you are right now, when that isn't your home city.
     @Published private(set) var trip: Trip?
@@ -217,6 +222,49 @@ struct FaceStack: View {
             ForEach(people.prefix(3), id: \.id) { f in
                 Avatar(friend: f, size: size).overlay(Circle().strokeBorder(Theme.ground, lineWidth: 2))
             }
+        }
+    }
+}
+
+/// Asked once, where the matches would be: lists are private until you say yes. The answer can be changed in Privacy.
+struct TellMatchesQuestion: View {
+    @ObservedObject private var session = Session.shared
+    @EnvironmentObject private var store: Store
+    static var title: String { String(localized: "Tell friends when you both want to try a place?") }
+    static var detail: String { String(localized: "Chili looks at your hit list and your own lists. Friends only hear about places they've saved too.") }
+    private var due: Bool {
+        if AppConfig.demo { return Launch.has("-askMatches") && session.user?.tellMatches == nil }
+        guard let me = session.user else { return false }
+        // Nothing saved yet, nothing to ask about.
+        return me.asksMatches == true && me.tellMatches == nil && me.shareVisits && (!store.wantToGo.isEmpty || store.lists.contains { !$0.places.isEmpty })
+    }
+    var body: some View {
+        if due {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(Self.title).font(Typo.headline).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text(Self.detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 24) { answers }
+                    VStack(alignment: .leading, spacing: 4) { answers }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+            .transition(.opacity)
+        }
+    }
+    @ViewBuilder private var answers: some View {
+        TextLink(title: String(localized: "Yes, tell them"), chevron: false) { answer(true) }.tapTarget().accessibilityIdentifier("matches.yes")
+        TextLink(title: String(localized: "Keep private"), chevron: false) { answer(false) }.tapTarget().accessibilityIdentifier("matches.no")
+    }
+    private func answer(_ yes: Bool) {
+        Task {
+            await session.update(tellMatches: yes)
+            if yes { await Social.shared.refresh() }
         }
     }
 }

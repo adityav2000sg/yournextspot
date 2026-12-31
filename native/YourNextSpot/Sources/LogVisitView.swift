@@ -41,6 +41,8 @@ struct LogVisitView: View {
     @State private var answers: [String] = ["", ""]
     /// What you ordered, dish by dish.
     @State private var dishes: [OrderItem] = []
+    /// The ones the last photographed bill put there.
+    @State private var billDishes: [OrderItem] = []
     @State private var note = ""
     @State private var with: [String] = []
     /// The Chili friends among them, by id: they're tagged and get a notification.
@@ -1426,9 +1428,10 @@ struct LogVisitView: View {
                 if asksWhoPaid { whoPaid }
             }
             ReceiptButton(tint: spot.experience.textColor, country: spot.country, people: people, shared: costIsTable) { r in
+                // Beside what's there: with one dish typed, the bill's were left out while the form said "Added 2 items".
+                let bill = dishes.adding(bill: r.items, instead: r.items.isEmpty ? [] : billDishes)
                 withAnimation(Weight.settle) {
-                    // Fill in what you had only if you haven't typed it yourself.
-                    if !r.items.isEmpty, dishes.isEmpty { dishes = r.items.map { OrderItem(name: $0) } }
+                    if !r.items.isEmpty { (dishes, billDishes) = bill }
                     // In the currency's own decimals: a third of ¥1,000 is ¥333.
                     let unit = Currency.digits(r.currency, country: spot.country) == 0 ? 1.0 : 100
                     let yours = (r.yourCost * unit).rounded() / unit
@@ -1442,6 +1445,7 @@ struct LogVisitView: View {
                         else { setSplitMode(.amount); splitWhole = t; editShare("me", String(format: unit == 1 ? "%.0f" : "%.2f", yours)) }
                     }
                 }
+                return bill.new.count
             }
             // What it cost sits with the bill and the receipt, not further down the page.
             if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
@@ -1500,7 +1504,7 @@ struct LogVisitView: View {
     @ViewBuilder private var closing: some View {
         if !verdictFirst { field(String(localized: "Add photos")) { photoRow } }
         field(String(localized: "Your notes")) {
-            TextField("What to order, what to skip, where to sit", text: $note, axis: .vertical)
+            TextField("What to order, what to skip, where to sit", text: $note, prompt: Text("What to order, what to skip, where to sit").foregroundStyle(Ember.ink2), axis: .vertical)
                 .lineLimit(3...6)
                 .font(Typo.body)
                 .padding(16)
@@ -1511,7 +1515,7 @@ struct LogVisitView: View {
         if joining == nil, Session.shared.user?.shareVisits == true || justMe == true {
             field(String(localized: "Who can see this?")) {
                 HStack(spacing: 12) {
-                    option(String(localized: "Friends"), "person.2.fill", on: justMe != true) { setJustMe(false) }
+                    option(audience, "person.2.fill", on: justMe != true) { setJustMe(false) }
                     option(String(localized: "Just me"), "lock.fill", on: justMe == true) { setJustMe(true) }
                 }
                 if justMe == true {
@@ -1765,6 +1769,15 @@ struct LogVisitView: View {
     }
 
     /// Two big choices side by side; the chosen one solid.
+    /// Who sees a visit that isn't Just me. "Friends" on a public account wasn't true: anyone can.
+    private var audience: String {
+        switch Session.shared.user?.account {
+        case "public": String(localized: "Everyone")
+        case "private": String(localized: "Followers")
+        default: String(localized: "Friends")
+        }
+    }
+
     private func option(_ title: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(Weight.settle) { tap() } } label: {
             HStack(spacing: 8) {

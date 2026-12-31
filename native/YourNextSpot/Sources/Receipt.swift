@@ -202,9 +202,11 @@ enum ReceiptReader {
     }
 
     /// Before the number, or after it ("12,50 €", "1.234,50 zł", "45.00 AED").
-    private static let signs = #"(?:S\$|HK\$|R\$|A\$|NZ\$|C\$|NT\$|MX\$|[£$€₹¥₩฿₱₫₺]|(?<![A-Za-z])(?:RM|Rs\.?|Rp\.?|Dhs?\.?|zł|AED|INR|SGD|USD|GBP|EUR|JPY|PLN|MYR|HKD|THB|IDR|QAR|SAR|CHF))"#
+    private static let signs = #"(?:(?<![A-Za-z])(?:US|SG|CA|AU|HK|NZ|NT|MX|S|R|A|C)\$|[£$€₹¥₩฿₱₫₺]|(?<![A-Za-z])(?:RM|Rs\.?|Rp\.?|Dhs?\.?|zł|AED|INR|SGD|USD|AUD|CAD|NZD|GBP|EUR|JPY|PLN|MYR|HKD|THB|IDR|QAR|SAR|CHF))"#
+    /// Dollars said in full: "US$100" was read as "S$100", Singapore's. As a code, so the spot's own "$" can't take it over either.
+    private static let dollars = ["US$": "USD", "SG$": "SGD", "CA$": "CAD", "AU$": "AUD"]
     /// After it: the currency, a tax letter ("12.50 A"), and a minus or a bracket that takes it off the bill.
-    private static let tail = #"\s{0,2}(?:([£€₹円元đ₫]|zł|(?:AED|INR|SGD|USD|GBP|EUR|JPY|PLN|MYR|HKD|THB|IDR|QAR|SAR|CHF|VND|KRW|COP|CLP|Dhs?)\b\.?)|(?!AM|PM)[A-Z*]{1,2}(?![A-Za-z]))?\s{0,2}(/-|-|\))?\s*$"#
+    private static let tail = #"\s{0,2}(?:([£€₹円元đ₫]|zł|(?:AED|INR|SGD|USD|AUD|CAD|NZD|GBP|EUR|JPY|PLN|MYR|HKD|THB|IDR|QAR|SAR|CHF|VND|KRW|COP|CLP|Dhs?)\b\.?)|(?!AM|PM)[A-Z*]{1,2}(?![A-Za-z]))?\s{0,2}(/-|-|\))?\s*$"#
     // "1,412.00", "1,25,000.00", "1.234,50" and "38.00". Without cents only right after the currency ("Rs. 650", "¥1,200"):
     // a number on its own is as often a quantity or a table. Never the end of a longer number: 1,412.00 isn't 412.00.
     private static let priceRe = try! NSRegularExpression(pattern: "(" + signs + #")?\s{0,3}(?<![\d.,])(\d{1,3}(?:,\d{2,3})+\.\d{2}|\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,6}[.,]\d{2})"# + tail)
@@ -227,7 +229,7 @@ enum ReceiptReader {
             guard let m = priced ?? wholeRe.firstMatch(in: line, range: all) ?? (loose ? looseRe.firstMatch(in: line, range: all) : nil) else { continue }
             let sym = part(m, 1).isEmpty ? part(m, 3) : part(m, 1)
             // "Rs" is rupees in four countries: the spot's own country says which.
-            if !sym.isEmpty { currency = sym.hasPrefix("Rs") ? "" : sym == "円" || sym == "元" ? "¥" : sym == "đ" ? "₫" : sym }
+            if !sym.isEmpty { currency = sym.hasPrefix("Rs") ? "" : sym == "円" || sym == "元" ? "¥" : sym == "đ" ? "₫" : dollars[sym] ?? sym }
             let amount = Money.number(part(m, 2)) ?? 0
             let label = ns.substring(to: m.range.location).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
             let lower = label.lowercased(), spoken = words(lower)
@@ -350,7 +352,8 @@ struct ReceiptButton: View {
     /// Everyone at the table, you included (1 when it's just your bill).
     var people: Int
     var shared: Bool
-    var onDone: (ReceiptResult) -> Void
+    /// Fills the form in, and says how many dishes were new there.
+    var onDone: (ReceiptResult) -> Int
     @State private var scanning = false
     @State private var choosing = false
     @State private var showPhotos = false
@@ -420,14 +423,17 @@ struct ReceiptButton: View {
         .sheet(item: Binding(get: { read.map(ReadBox.init) }, set: { if $0 == nil { read = nil } })) { box in
             ReceiptSheet(read: box.read, draft: draft, people: people, shared: shared, tint: tint) { res in
                 read = nil
-                result = res.items.isEmpty
+                let added = onDone(res)
+                result = added == 0
                     ? String(localized: "Added \(Money.exact(res.currency, res.yourCost)) for you.")
-                    : String(localized: "Added \(res.items.count) items, \(Money.exact(res.currency, res.yourCost)) for you.")
-                onDone(res)
+                    : String(localized: "Added \(added) items, \(Money.exact(res.currency, res.yourCost)) for you.")
             }
             .presentationDetents([.large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
         }
-        .sensoryFeedback(.success, trigger: result)
+        .sensoryFeedback(.success, trigger: result) { $1 != nil }
+        // Another split, another share: "100.00 USD for you" stayed when 50 of it was yours.
+        .onChange(of: shared) { _, _ in result = nil }
+        .onChange(of: people) { _, _ in result = nil }
         .proAsk($ask, other: { open(.typed(in: country)) }, then: snap)
     }
 
@@ -595,6 +601,7 @@ struct ReceiptSheet: View {
                                 }
                             }
                             .listRowBackground(it.unsure ? Theme.amber.opacity(0.14) : Theme.card)
+                            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }   // or it starts under the "AED" behind the price
                             .onChange(of: it.name) { _, _ in it.unsure = false }
                             .onChange(of: it.price) { _, _ in it.unsure = false }
                         }
@@ -612,6 +619,7 @@ struct ReceiptSheet: View {
                                     PriceField(value: $c.price, currency: cur)
                                 }
                                 .listRowBackground(c.unsure ? Theme.amber.opacity(0.14) : Theme.card)
+                                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }   // or it starts under the "AED" behind the price
                                 .onChange(of: c.price) { _, _ in c.unsure = false }
                             }
                             .onDelete { draft.charges.remove(atOffsets: $0) }
@@ -629,11 +637,13 @@ struct ReceiptSheet: View {
                         HStack {
                             Text("Total").font(Typo.headline)
                             Spacer()
-                            Text(cur).foregroundStyle(Ember.ink2)
+                            if !Money.after(cur) { Text(cur).foregroundStyle(Ember.ink2) }
                             TextField("0.00", text: $draft.totalText).accessibilityIdentifier("receipt.total").keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                                 .font(Typo.headline.monospacedDigit()).frame(minWidth: 40).fixedSize()
                                 .focused($onTotal)
+                            if Money.after(cur) { Text(cur).foregroundStyle(Ember.ink2) }
                         }
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                         .id("total")
                     } footer: {
                         if read.total == nil, !read.typed {
@@ -707,8 +717,11 @@ struct ReceiptSheet: View {
                 Task { try? await Task.sleep(for: .milliseconds(on ? 350 : 600)); guard on || !typing else { return }; withAnimation(Weight.settle) { proxy.scrollTo("total", anchor: .center) } }
             }
             // Any figure can bring in a row or a notice above it, which pushed the field under the keyboard.
-            .onChange(of: draft.totalText) { _, _ in
+            .onChange(of: draft.totalText) { old, new in
                 guard onTotal else { return }
+                // To the cent, like every amount: "286.001" was taken as typed.
+                let clean = CostField.entered(new, after: old, decimals: cur == "¥" ? 2 : Currency.digits(cur))   // "¥" could be yuan
+                if clean != new { draft.totalText = clean; return }
                 Task { try? await Task.sleep(for: .milliseconds(100)); withAnimation(Weight.settle) { proxy.scrollTo("total", anchor: .center) } }
             }
             .safeAreaInset(edge: .bottom) {
@@ -809,9 +822,10 @@ private struct PriceField: View {
     @State private var text = ""
     var body: some View {
         HStack(spacing: 4) {
-            if !currency.isEmpty { Text(currency).foregroundStyle(Ember.ink2) }
+            if !currency.isEmpty, !Money.after(currency) { Text(currency).foregroundStyle(Ember.ink2) }
             TextField("0.00", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                 .frame(minWidth: 72).fixedSize()   // 125,000.00 needs more room than 38.00
+            if Money.after(currency) { Text(currency).foregroundStyle(Ember.ink2) }
         }
         .font(Typo.body.monospacedDigit())
         .onAppear { text = ReceiptSheet.plain(value) }

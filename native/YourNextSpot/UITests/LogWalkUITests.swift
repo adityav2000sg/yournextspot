@@ -131,6 +131,21 @@ final class LogWalkUITests: XCTestCase {
         XCTAssertEqual(invites(ben).count, 0, "Ben was asked again")
     }
 
+    /// A saved dish opens on one line, and the first tap on Add a dish is the one that counts.
+    func testASavedDishDoesNotTakeTheNextTap() {
+        open(ana); twoTaps("Solid"); dish("Burrata"); finish()
+        until("the dish saved") { self.answer("dishes").contains("Burrata") }
+        again(); logIt(); addToIt()
+        let row = app.textFields.matching(NSPredicate(format: "value == 'Burrata'")).firstMatch
+        let burrata = row.waitForExistence(timeout: 3) ? row : app.textViews.matching(NSPredicate(format: "value == 'Burrata'")).firstMatch
+        find(burrata); let tall = burrata.frame.height
+        XCTAssertLessThan(tall, 34, "One short dish is \(tall) points tall")
+        let next = app.textFields["Add a dish"].firstMatch
+        find(next).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The first tap was lost")
+        XCTAssertEqual(burrata.frame.height, tall, accuracy: 1, "The row changed height under the tap")
+    }
+
     /// Deleted: gone from the server with its photo, and an invite nobody answered goes with it.
     func testDeletingTakesTheInviteAndThePhoto() {
         open(ana); twoTaps("Solid"); tag(); photo(); bill("1225.00"); finish()
@@ -413,8 +428,9 @@ final class LogWalkUITests: XCTestCase {
     /// Done on the form, then Done on the card to share, and home.
     private func finish() {
         reach(app.buttons.matching(identifier: "Done")).tapWhenReady()
-        XCTAssertTrue(app.buttons["Show it off"].firstMatch.waitForExistence(timeout: 30), "No card at the end: \(words())"); sleep(3)
-        app.buttons["Done"].firstMatch.tapWhenReady(); sleep(2)
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 30), "No card at the end: \(words())"); sleep(3)
+        // The form is still counted behind the card, with a Done of its own.
+        reach(app.buttons.matching(identifier: "Done")).tapWhenReady(); sleep(2)
     }
     private func closed(_ add: () -> Void, check: () -> Void) {
         open(ana); twoTaps("Solid"); add(); shut()

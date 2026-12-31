@@ -1312,7 +1312,7 @@ model ChatMessage {
   roomId    String
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
-  /// "text", "place" (sent a place), "want" (wants to go too), "day" (picked or changed the day), "vote" (asked where to go),
+  /// "text", "place" (sent a place), "want" (wants to go too), "day" (picked or changed the day), "off" (called it off), "vote" (asked where to go),
   /// "trip" (sent a trip), "tripnew" (changed it), "stop" (added a place to it), "list" (added a place to the crew's list)
   /// or "in" (came into the crew's chat). `text` is the place's name for "stop" and "list".
   kind      String

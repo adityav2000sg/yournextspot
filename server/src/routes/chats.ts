@@ -626,10 +626,14 @@ chatsRouter.delete("/chats/messages/:id", requireAuth, async (req, res) => {
   if (!went || !at || !card?.day) return;
   const { day, time } = card, mine = await prisma.user.findUnique({ where: { id: userId }, select: { timeZone: true } });
   if (!stillAhead(day, time, mine?.timeZone ?? null)) return;
-  // The same alert as the day's own, so "picked the day" doesn't stay on the lock screen beside it.
-  void tell(userId, at.chat, at.m.roomId, `day-${card.id}`, (who, l) => pushText.chatOff(who, placeNameOf(card.place) || yourSpot[l], dayWords(day, time, l), l),
-    (who, l) => `${pushText.chatOff(who, placeNameOf(card.place) || yourSpot[l], "", l).title}, ${dayWords(day, time, l)}`, new Set(card.wants.map((w) => w.userId)));
+  tellOff(userId, at.chat, at.m.roomId, card, day, time);
 });
+
+/** Whoever was going hears that it's off. The same alert as the day's own, so "picked the day" doesn't stay on the lock screen beside it. */
+function tellOff(userId: string, chat: Chat, roomId: string, card: { id: string; place: Prisma.JsonValue; wants: { userId: string }[] }, day: string, time: string | null) {
+  void tell(userId, chat, roomId, `day-${card.id}`, (who, l) => pushText.chatOff(who, placeNameOf(card.place) || yourSpot[l], dayWords(day, time, l), l),
+    (who, l) => `${pushText.chatOff(who, placeNameOf(card.place) || yourSpot[l], "", l).title}, ${dayWords(day, time, l)}`, new Set(card.wants.map((w) => w.userId)));
+}
 
 // ---------- A place's own state ----------
 
@@ -681,26 +685,31 @@ chatsRouter.put("/chats/places/:cardId/day", requireAuth, async (req, res) => {
   const no = await refusal(userId, []);
   if (no) return res.status(no.status).json(no.body);
   const day = body.data.day, hour = day ? body.data.time ?? null : null;
+  const mine = await prisma.user.findUnique({ where: { id: userId }, select: { timeZone: true } });
   const out = await prisma.$transaction(async (tx) => {
     const room = await touch(tx, userId, at.chat, false);
     const now = room && await tx.chatPlace.findUnique({ where: { id: at.card.id } });
     if (!room || !now) return null;
     const changed = now.day !== day || now.time !== hour;
+    const off = !day && now.day && stillAhead(now.day, now.time, mine?.timeZone ?? null) ? { day: now.day, time: now.time } : null;
     if (changed) {
       await tx.chatPlace.update({ where: { id: now.id }, data: { day, time: hour } });
       // One line per place for the day: the newest replaces the one before.
-      await tx.chatMessage.deleteMany({ where: { cardId: now.id, kind: "day" } });
+      await tx.chatMessage.deleteMany({ where: { cardId: now.id, kind: { in: ["day", "off"] } } });
+      // A day still ahead taken off again is a plan called off: the place stays, with a line that says so. After the day it only means nobody went.
+      if (off) await tx.chatMessage.create({ data: { id: `off-${now.id}-${room.rev}`, roomId: room.id, userId, kind: "off", cardId: now.id } });
       if (day) {
         await tx.chatWant.createMany({ data: [{ cardId: now.id, userId }], skipDuplicates: true });
         await tx.chatMessage.create({ data: { id: `day-${now.id}-${room.rev}`, roomId: room.id, userId, kind: "day", cardId: now.id } });
       }
     }
-    return { room, changed, card: await tx.chatPlace.findUniqueOrThrow({ where: { id: now.id }, include: cardInclude }) };
+    return { room, changed, off, card: await tx.chatPlace.findUniqueOrThrow({ where: { id: now.id }, include: cardInclude }) };
   });
   if (!out) return res.status(404).json(NOT_THERE);
   res.json({ place: showCard(out.card, at.chat.hidden), rev: out.room.rev });
   if (out.changed && day) void tell(userId, at.chat, out.room.id, `day-${out.card.id}`, (who, l) => pushText.chatDay(who, placeNameOf(out.card.place) || yourSpot[l], dayWords(day, hour, l), l),
     (_, l) => `${placeNameOf(out.card.place) || yourSpot[l]}, ${dayWords(day, hour, l)}`);
+  if (out.off) tellOff(userId, at.chat, out.room.id, out.card, out.off.day, out.off.time);
 });
 
 // ---------- "Where on Thursday?" ----------

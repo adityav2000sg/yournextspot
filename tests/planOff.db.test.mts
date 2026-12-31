@@ -69,6 +69,25 @@ test("calling off a plan tells the other one", { skip: !process.env.DATABASE_URL
     assert.deepEqual(await heard(0), [], "No day, no plan");
     await call(ben, "DELETE", `/chats/messages/${await plan(before, null)}`);
     assert.deepEqual(await heard(0), [], "It was days ago");
+    // Off by the one who didn't send it: the place stays, with a line that says who, and the other one hears it once.
+    const kinds = async () => (await prisma.chatMessage.findMany({ where: { room: { seats: { some: { userId: ana.id } } } }, orderBy: { createdAt: "asc" } })).map((m) => `${m.kind}:${m.userId === ana.id ? "ana" : "ben"}`);
+    const card = async (day: string) => { await plan(day, "20:00"); return (await prisma.chatPlace.findFirstOrThrow({ where: { room: { seats: { some: { userId: ana.id } } } }, orderBy: { id: "desc" } })).id; };
+    const b = await card(later);
+    await call(ana, "PUT", `/chats/places/${b}/day`, { day: null, time: null });
+    assert.deepEqual(await heard(1), [{ title: "Ana called off Kinoya", body: dayWords(later, "20:00", "en") }]);
+    assert.deepEqual(await kinds(), ["place:ben", "off:ana"]);
+    await call(ana, "PUT", `/chats/places/${b}/day`, { day: null, time: null });
+    assert.deepEqual(await heard(0), [], "Told twice about the same plan");
+    // Another day takes the line's place.
+    await call(ben, "PUT", `/chats/places/${b}/day`, { day: later, time: null });
+    await heard(1);
+    assert.deepEqual(await kinds(), ["place:ben", "day:ben"]);
+    // The night has been, and they didn't go: nothing to tell.
+    await call(ben, "PUT", `/chats/places/${b}/day`, { day: before, time: null });
+    await heard(1);
+    await call(ben, "PUT", `/chats/places/${b}/day`, { day: null, time: null });
+    assert.deepEqual(await heard(0), [], "It was days ago, and nobody went");
+    assert.deepEqual(await kinds(), ["place:ben"]);
   } finally {
     await prisma.chatRoom.deleteMany({ where: { seats: { some: { userId: { in: people.map((p) => p.id) } } } } });
     await prisma.user.deleteMany({ where: { id: { in: people.map((p) => p.id) } } });

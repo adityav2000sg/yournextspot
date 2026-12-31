@@ -734,6 +734,11 @@ struct PlaceThumb: View {
                         }
                     }
                     .transition(.opacity)
+            } else if hero, !noStreet, let ours = KindPhoto.image(place, small: max(size.width, size.height) < 300) {
+                // Not before we've looked, or it would flash up ahead of your own photo.
+                if looked { Color.clear.overlay(Image(uiImage: ours).resizable().scaledToFill())
+                    .overlay { if let words { PhotoShade(from: words) } }
+                } else { Ember.wash }
             } else if hero {
                 GeometryReader { g in
                     let end = (g.size.height * (street ?? words ?? 1)).rounded()
@@ -749,7 +754,11 @@ struct PlaceThumb: View {
                     }
                 }
             } else if looked {
-                PinTile(kind: place.experience)
+                if !noStreet, let ours = KindPhoto.image(place, small: true) {
+                    Color.clear.overlay(Image(uiImage: ours).resizable().scaledToFill())
+                } else {
+                    PinTile(kind: place.experience)
+                }
             } else {
                 Ember.wash
             }

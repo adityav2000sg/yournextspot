@@ -75,7 +75,7 @@ struct FriendVisitView: View {
     /// The place has a real photo at the top, when the visit has none.
     @State private var heroPhoto = false
     /// No photo at all: the top of the page is the map of its street.
-    private var onStreet: Bool { media.isEmpty && !heroPhoto && visit.place.hasStreet }
+    private var onStreet: Bool { media.isEmpty && !heroPhoto && !KindPhoto.on && visit.place.hasStreet }
     @State private var scrolled = false
     @Environment(\.dismiss) private var dismiss
     /// Bumped by the comment count up top: scrolls down to the conversation.
@@ -189,7 +189,7 @@ struct FriendVisitView: View {
         .solidTopEdge(scrolled)
         // Over the picture the clock and the buttons are light on dark, whatever the mode, as on a place's page.
         .toolbarColorScheme(scrolled || onStreet ? nil : .dark, for: .navigationBar)
-        .lightClock(!scrolled && !inSheet && !onStreet, shade: !media.isEmpty || heroPhoto)
+        .lightClock(!scrolled && !inSheet && !onStreet, shade: !media.isEmpty || heroPhoto || KindPhoto.on)
         // The same back button as on a place's page: the system's was hard to see over a pale photo.
         .navigationBarBackButtonHidden(!inSheet)
         .background { if !inSheet { SwipeBack() } }

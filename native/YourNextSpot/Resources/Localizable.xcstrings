@@ -39879,35 +39879,6 @@
         }
       }
     },
-    "Friday dinner": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cena de viernes"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jantar de sexta"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jantar de sexta"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Piątkowa kolacja"
-          }
-        }
-      }
-    },
     "Friend alerts are off": {
       "extractionState": "manual",
       "localizations": {
@@ -53267,35 +53238,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nie zalogowano"
-          }
-        }
-      }
-    },
-    "Not sure yet": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no lo sé"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ainda na dúvida"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ainda não sei"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jeszcze nie wiem"
           }
         }
       }
@@ -142863,6 +142805,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Z powodu czatów zaktualizowaliśmy regulamin i politykę prywatności."
+          }
+        }
+      }
+    },
+    "Your busiest day, with %lld of your %lld visits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu día con más visitas: %lld de %lld."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu dia com mais visitas: %lld de %lld."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu dia com mais visitas: %lld de %lld."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój dzień z największą liczbą wizyt: %lld z %lld."
+          }
+        }
+      }
+    },
+    "Your busiest days, with %lld of your %lld visits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus días con más visitas: %lld de %lld."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus dias com mais visitas: %lld de %lld."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os teus dias com mais visitas: %lld de %lld."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje dni z największą liczbą wizyt: %lld z %lld."
           }
         }
       }

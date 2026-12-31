@@ -834,7 +834,7 @@ private struct BestPicture: View {
     }
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 600), corner: 0, hero: true, words: pictured ? 0.55 : place.hasStreet ? 0.5 : 0.3, credited: true))
+            Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 600), corner: 0, hero: true, words: pictured || KindPhoto.on ? 0.55 : place.hasStreet ? 0.5 : 0.3, credited: true))
             HStack(alignment: .bottom, spacing: 12) {
                 Text("1").typo(.poster).foregroundStyle(Ember.paper).accessibilityLabel("Number 1")
                     .padding(.bottom, -16)
@@ -846,7 +846,7 @@ private struct BestPicture: View {
             }
             .padding(.horizontal, 20).padding(.bottom, 16)
         }
-        .frame(height: pictured ? 300 : place.hasStreet ? 260 : 180)
+        .frame(height: pictured || KindPhoto.on ? 300 : place.hasStreet ? 260 : 180)
         .onReceive(PlaceImages.shared.changed) { id in
             if id == place.id { withAnimation(Weight.settle) { pictured = PlaceImages.shared.source(place, credited: true) != nil } }
         }

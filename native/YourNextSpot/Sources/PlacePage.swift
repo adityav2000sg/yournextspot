@@ -143,7 +143,7 @@ struct PlacePage: View {
         // Over the picture the clock and the buttons are light on dark, whatever the mode.
         .toolbarColorScheme(pastHero || onStreet ? nil : .dark, for: .navigationBar)
         // Under a sheet the picture still shows at the top, so the clock stays light.
-        .lightClock(!pastHero && !onStreet, shade: heroPhoto)
+        .lightClock(!pastHero && !onStreet, shade: heroPhoto || KindPhoto.on)
         .toolbar(.hidden, for: .tabBar)
         .navigationBarBackButtonHidden()
         .background(SwipeBack())
@@ -280,9 +280,9 @@ struct PlacePage: View {
     private var ownPhotos: [String] { history.flatMap(\.photoFiles).filter(Photos.has) }
 
     /// On the light the buttons sit on a quiet dark wash; glass there comes out brighter than the name.
-    private var quietBar: Bool { !heroPhoto && !pastHero }
+    private var quietBar: Bool { !heroPhoto && !KindPhoto.on && !pastHero }
     /// The picture is the map of its street, in the page's own light or dark.
-    private var onStreet: Bool { !heroPhoto && enriched.hasStreet }
+    private var onStreet: Bool { !heroPhoto && !KindPhoto.on && enriched.hasStreet }
 
     private var hero: some View {
         SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto)

@@ -88,7 +88,19 @@ final class MenuUITests: XCTestCase {
         }
     }
 
-    /// No photo: the map of its street, light and dark, with the pin in sight. Without a signal the same page, and the name
+    /// No photo: Chili's own picture for its kind, with the name exactly where it is over a photo. The map is further down.
+    func testAPictureForItsKind() {
+        var foot: CGFloat = 0
+        for (n, args) in [("photo", ["-heroPhotos", "1"]), ("light", ["-appearance", "1"]), ("dark", ["-appearance", "2"])] {
+            launch(args)
+            XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15)); sleep(1); shot("kind-\(n)"); fits()
+            XCTAssertFalse(app.staticTexts["street"].exists)
+            let name = app.staticTexts.matching(identifier: "Bar Cicheti").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+            if foot == 0 { foot = name.frame.maxY } else { XCTAssertEqual(name.frame.maxY, foot, accuracy: 1, "The name isn't where it is over a photo") }
+        }
+    }
+
+    /// The street, when Chili's own pictures are off (as in the App Clip). No photo: the map of its street, light and dark, with the pin in sight. Without a signal the same page, and the name
     /// is where it is once a photo comes.
     func testTheStreetWithoutAPhoto() {
         var foot: CGFloat = 0

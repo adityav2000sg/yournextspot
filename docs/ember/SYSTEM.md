@@ -80,7 +80,7 @@ edge. Never at a number typed in by hand.
 
 - Flat chili (`Ember.yes`) for the main action and for special moments. No gradient bands, no gradient-filled numbers or words, no glow.
 - Light and shine belong to the Chili card only.
-- The one other gradient: a spot with no photo wears its kind's colour, lit from the top right, all inside one hue (`KindLight`).
+- The one other gradient: where a spot has no photo and none of Chili's own pictures may stand in (something saved or sent), it wears its kind's colour, lit from the top right, all inside one hue (`KindLight`). Elsewhere it's a picture for its kind (`KindPhoto`, docs/brand/IMAGES.md).
 - Text is `ink` or `ink2`. `ink3` is for shapes, never for words (2.6:1 on cream).
 - Two families of colour, and they share honey and red:
   - Kind: red restaurant, honey café, green bar. On map pins, chips and a spot with no photo.

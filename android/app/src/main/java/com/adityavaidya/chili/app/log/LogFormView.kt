@@ -62,6 +62,7 @@ import com.adityavaidya.chili.kit.art.PlaceThumb
 import com.adityavaidya.chili.kit.art.RatingSlider
 import com.adityavaidya.chili.kit.art.VibeWords
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
@@ -139,7 +140,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
     val tint = e.textColor
     val fresh = f.fresh
 
-    fun close() { f.discardMedia(); dismiss() }
+    fun close() { FormDrafts.finish(f.draftKey, saved = false); f.discardMedia(); dismiss() }
     fun leave() { if (f.changed || f.typingDish) confirmDiscard = true else close() }
     fun save() { f.save { f.over = true; dismiss() } }
 
@@ -148,11 +149,23 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
         f.prefill()
         // After the form settles (a moment picked from the date and so on), that's the starting point.
         if (f.baseline == null) f.baseline = f.fingerprint
+        // What was on it when Chili closed comes back over that.
+        f.bringBack()
         f.refreshShared()
+    }
+    // Written down a moment after each change, on this phone only (FormDraft), until it's saved or thrown away.
+    LaunchedEffect(Unit) {
+        snapshotFlow { f.fingerprint to (f.savedVisit != null || f.over) }.collectLatest { (_, done) ->
+            if (done) { FormDrafts.finish(f.draftKey, saved = true); return@collectLatest }
+            delay(500)
+            val d = f.snap()
+            if (d != null) FormDrafts.save(d, f.draftKey) else if (FormDrafts.exists(f.draftKey)) FormDrafts.finish(f.draftKey, saved = false)
+        }
     }
     DisposableEffect(Unit) {
         onDispose {
-            f.discardMedia()
+            // A draft still being kept holds on to its photos; one that's done with lets them go.
+            if (!FormDrafts.exists(f.draftKey) || f.savedVisit != null || f.over) f.discardMedia()
             // Closed without Done: it's saved all the same, and the way back is offered on the page behind.
             if (fresh != null && !f.over && f.savedVisit == null) Store.releaseUndo()
         }

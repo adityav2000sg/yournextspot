@@ -119,6 +119,8 @@ object SpotsSetup {
         done = true
         Destinations.show<Route.Place> { PlacePage(it.place) }
         com.adityavaidya.chili.app.map.MapPages.register()
+        // Half-filled forms two weeks old go.
+        com.adityavaidya.chili.app.log.FormDrafts.tidy()
         com.adityavaidya.chili.app.spots.SpotsPages.register()
         com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }
         // Home's Surprise and Find a spot's Surprise me.

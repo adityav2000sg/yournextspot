@@ -300,6 +300,8 @@ object Session {
         save(null)
         Links.dietaryForget()
         LocalData.wipeAccount(parkFor = if (keepUnsynced) id else null)
+        // Half-filled forms stay for that person; a deleted account's all go.
+        com.adityavaidya.chili.app.log.FormDrafts.reset(keepFor = if (keepUnsynced) id else null)
     }
 
     /** The server says this sign-in is over. Only if it's still the one in use. */

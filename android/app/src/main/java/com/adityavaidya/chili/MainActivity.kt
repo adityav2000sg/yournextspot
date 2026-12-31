@@ -146,9 +146,9 @@ class MainActivity : ComponentActivity() {
 
     private fun readInvite(i: Intent?) {
         val uri = i?.data ?: return
-        if (uri.path?.startsWith("/invite/") == true) pendingInvite = uri.toString()
-        // A Showdown link (https://<server>/showdown/K7MXQ4): straight into that game.
-        if (uri.path?.startsWith("/showdown/") == true) uri.lastPathSegment?.takeIf { it.isNotBlank() }?.let { com.adityavaidya.chili.app.showdown.ShowdownDoors.open(it) }
+        // 1.3.6: every kind of link (a Showdown, a guest visit, a list, a guide, Hot Takes, an invite) goes to OpenLink.
+        if (i.getBooleanExtra("legacy", false)) { if (uri.path?.startsWith("/invite/") == true) pendingInvite = uri.toString() }
+        else com.adityavaidya.chili.app.shell.OpenLink.handle(uri)
     }
 }
 

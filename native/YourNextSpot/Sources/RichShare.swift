@@ -61,7 +61,7 @@ enum RichShare {
     }
 
     /// Opens the share sheet over whatever is on screen.
-    @MainActor static func present(image: UIImage?, url: URL?, text: String, title: String, counts what: ShareWhat? = nil, alert: Bool = false) {
+    @MainActor static func present(image: UIImage?, url: URL?, text: String, title: String, counts what: ShareWhat? = nil, alert: Bool = false, sent: (() -> Void)? = nil) {
         var items: [Any] = []
         if let image {
             // Instagram can't take a link, but its Link sticker offers whatever is on the clipboard: put the link there.
@@ -75,6 +75,7 @@ enum RichShare {
         if !text.isEmpty { items.append(TextItem(text)) }
         let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
         if let what { vc.count(what, alert: alert) }
+        else if let sent { vc.completionWithItemsHandler = { _, done, _, _ in if done { Task { @MainActor in sent() } } } }
         guard var top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
         while let p = top.presentedViewController { top = p }
         vc.anchorPopover(in: top.view)   // iPad: a share sheet needs a place to sit, or the app stops

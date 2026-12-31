@@ -410,6 +410,49 @@ private struct Grain: View {
     }
 }
 
+// MARK: - The places you named in setup, as a story (ShareThree)
+
+struct ThreeStory: View {
+    let places: [Place]
+    let title: String
+    let code: String
+
+    @MainActor static func picture(_ places: [Place], title: String, code: String) -> UIImage? {
+        let r = ImageRenderer(content: ThreeStory(places: places, title: title, code: code))
+        r.scale = 3
+        return r.uiImage
+    }
+
+    var body: some View {
+        ZStack {
+            S.c(0x150206)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title).font(S.bric(30)).tracking(-0.4).lineLimit(4).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 12)
+                ForEach(places) { p in
+                    HStack(spacing: 12) {
+                        ExperienceIcon(experience: p.experience, color: S.cream).frame(width: 20, height: 20)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(p.name).font(S.bric(18)).lineLimit(2).minimumScaleFactor(0.7)
+                            Text(p.areaName ?? p.area).font(S.sans(11)).opacity(0.85).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16).frame(height: 76)
+                    .background(p.experience.flat, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                }
+                Spacer(minLength: 10)
+                CTA(hook: String(localized: "Share yours on Chili"), code: code)
+            }
+            .padding(.top, S.top).padding(.bottom, S.bottom + 8).padding(.horizontal, S.side)
+        }
+        .frame(width: S.size.width, height: S.size.height)
+        .foregroundStyle(S.cream)
+        .environment(\.colorScheme, .dark)
+        .dynamicTypeSize(.large)
+    }
+}
+
 // MARK: - The share screen: swipe to pick a card, then Share
 
 struct StoryShareSheet: View {

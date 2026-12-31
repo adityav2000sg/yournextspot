@@ -582,7 +582,8 @@ struct LogVisitView: View {
             }
             .sheet(isPresented: $picking) {
                 WhoWasThereSheet(selected: Binding(get: { with }, set: { with = stays($0) }),
-                                 friendIds: Binding(get: { withIds }, set: { ids in withIds = ids + withIds.filter { hasItToo.contains($0) && !ids.contains($0) } })).environmentObject(store)
+                                 friendIds: Binding(get: { withIds }, set: { ids in withIds = ids + withIds.filter { hasItToo.contains($0) && !ids.contains($0) } }),
+                                 invite: guestInvite, onVisit: { member(named: $0) != nil }).environmentObject(store)
             }
             .onChange(of: photoItems) { _, items in
                 // Each pick adds to what's there, then the picker starts empty again, so opening it twice never
@@ -1575,11 +1576,25 @@ struct LogVisitView: View {
     }
 
     /// Everyone who came, as faces: friends on Chili first (tap to add, tap again to remove; they stay put with a
-    /// tick), then people from Contacts, then the + to add more. Avatars are ready for profile photos and Memoji.
+    /// tick), then people from Contacts. The + to add anyone else comes before them all. Avatars are ready for profile photos and Memoji.
     private var withRow: some View {
         VStack(alignment: .leading, spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 16) {
+                    Button { picking = true } label: {
+                        VStack(spacing: 8) {
+                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
+                                .frame(width: 52, height: 52)
+                                .quiet(Circle())
+                            Text("Add a friend").font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
+                                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: true)   // on two lines, never cut to "Add a fri…"
+                                // Room for the longest word ("znajomego"), a little past the column on either side.
+                                .frame(width: typeSize.isAccessibilitySize ? nil : 72)
+                        }
+                        .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Add a friend")
                     ForEach(rowFriends) { f in
                         let on = withIds.contains(f.id) || with.contains(f.name)
                         Button {
@@ -1612,18 +1627,6 @@ struct LogVisitView: View {
                         .accessibilityAddTraits(.isSelected)
                         .accessibilityHint("Takes them off")
                     }
-                    Button { picking = true } label: {
-                        VStack(spacing: 8) {
-                            Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
-                                .frame(width: 52, height: 52)
-                                .quiet(Circle())
-                            Text("Add").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1)
-                                .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: false)
-                        }
-                        .frame(minWidth: 62, maxWidth: typeSize.isAccessibilitySize ? nil : 62)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Add someone who came")
                 }
                 .padding(.vertical, 4)
                 // Each column is 5 wider than its face on either side: the first face starts at the page's margin.

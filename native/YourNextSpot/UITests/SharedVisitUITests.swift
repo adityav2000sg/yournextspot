@@ -307,13 +307,35 @@ final class SharedVisitUITests: XCTestCase {
         shot("named once on the place's page")
     }
 
+    /// "Add a friend" is the first circle, and somebody who isn't one gets their link from the same page.
+    func testSendingTheLinkWhereYouAddThem() {
+        log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        openVisit(as: ana, "Tanjong Beans")
+        app.buttons["Edit"].firstMatch.tapWhenReady()
+        let add = find(app.buttons["Add a friend"].firstMatch)
+        XCTAssertLessThan(add.frame.minX, app.frame.width / 3, "Not the first circle")
+        shot("add a friend comes first")
+        add.tapWhenReady()
+        let search = app.searchFields.firstMatch
+        search.tapWhenReady()
+        search.typeText("Zed")
+        app.buttons["Add Zed"].tapWhenReady()
+        let send = app.buttons["Send Zed a link"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Send \(ben.name) a link"].exists, "Ben is a friend already")
+        shot("send the link")
+        send.tapWhenReady()
+        XCTAssertTrue(app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: 15), "No share sheet")
+        until("the link made") { (self.outings(self.ana).first?["guests"] as? [String]) == ["Zed"] }
+    }
+
     /// Somebody who shares a friend's first name is somebody else. "Ben Zq" used to take Ben off, or tag him by mistake.
     func testASecondBenIsSomebodyElse() {
         let key = log(ana, Self.cafe, with: [ben.name], tag: [ben])
         openVisit(as: ana, "Tanjong Beans")
         app.buttons["Edit"].firstMatch.tapWhenReady()
-        find(app.buttons["Add someone who came"].firstMatch)
-        app.buttons["Add someone who came"].firstMatch.tapWhenReady()
+        find(app.buttons["Add a friend"].firstMatch)
+        app.buttons["Add a friend"].firstMatch.tapWhenReady()
         let search = app.searchFields.firstMatch
         search.tapWhenReady()
         search.typeText("Ben")

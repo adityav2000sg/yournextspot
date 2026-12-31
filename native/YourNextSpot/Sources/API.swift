@@ -255,6 +255,8 @@ struct MeUser: Codable, Equatable {
     var account: String?
     /// Following is on. nil or false: friends only, as before.
     var follows: Bool?
+    /// Setup ends with sharing the places you named (ShareThree.swift). nil or false: it doesn't.
+    var shareThree: Bool?
     var followerCount: Int?
     var followingCount: Int?
     var isPublic: Bool { publicProfile ?? sharePhotos ?? false }

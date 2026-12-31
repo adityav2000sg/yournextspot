@@ -116,6 +116,7 @@ fun FriendsView() {
                         FriendsEmpty(L("Know someone already?"), L("Send them your invite link and swap spots."), margin.padding(top = 32.dp), TypoStep.Section, L("Send your invite"), "square.and.arrow.up", invite)
                         if (followsMore) Box(margin.padding(top = 32.dp)) { FeedRow() }
                         CrewsSection(margin.padding(top = 32.dp)) { crew = true }
+                        ClinkEntry(margin.padding(top = 24.dp)) { Clinking.open = true }
                     }
                     else -> {
                         // Everyone once, ranked, with what they did last.
@@ -131,6 +132,7 @@ fun FriendsView() {
                                 add(MenuItem(L("Block"), "hand.raised", destructive = true) { ask.blocking = f })
                             }
                         }
+                        ClinkEntry(margin.padding(top = 24.dp)) { Clinking.open = true }
                         val feed = Store.friendVisits.isNotEmpty() || followsMore; val rows = FriendsParts.all.filter { it.shows() }
                         Column(margin.padding(top = 12.dp)) {
                             // Past visits to link, and your tab: only while there's something in them.
@@ -151,6 +153,7 @@ fun FriendsView() {
     Slots.profile?.let { p -> Sheet(profile, { profile = false }) { p() } }
     CrewCreateSheet(crew, { crew = false }) { stack.push(Route.Crew(it)) }
     AddFriendsSheet(adding) { adding = false }
+    ClinkCover()
     Alert(coding, { coding = false }, L("Join a Showdown"), L("Type the code from whoever started it."), listOf(DialogButton(L("Cancel"), ButtonKind.Cancel) { code = "" }, DialogButton(L("Join")) { val c = code; code = ""; if (c.isNotEmpty()) Slots.showdownJoin?.invoke(c) })) {
         BoxField(code, { code = it }, L("Game code"), caps = KeyboardCapitalization.Characters, correct = false)
     }

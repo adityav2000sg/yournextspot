@@ -78,8 +78,10 @@ test("places to go come from friends, three people or more, and the lists, and n
     assert.ok(!(await ask({}, { not: ["Noodle Room", "Loved Bar"] })).spots.some((s) => ["Noodle Room", "Loved Bar"].includes(s.name)));
     await log(asha, "Shawerma Corner");
     assert.ok((await ask({})).spots.some((s) => s.name === "Shawerma Corner"));
+    for (const u of [asha, sam, lee, kim]) await log(u, "Loved Coffee", { customCategory: "coffee" as const });
     const eve = await ask({ occasion: "New Year's Eve dinner" }, { said: ["New Years dinner"], today: "2026-12-31" });
-    assert.ok(eve.spots.length > 0 && !eve.spots.some((s) => s.name === "Shawerma Corner"));
+    assert.ok(eve.spots.length > 0 && !eve.spots.some((s) => ["Shawerma Corner", "Loved Coffee", "Loved Bar"].includes(s.name)), "a dinner is a restaurant");
+    assert.deepEqual((await ask({ occasion: "New Year's Eve dinner" }, { said: ["Something else"], today: "2026-12-31", not: ["Noodle Room", "Steak Room", "Three People Ramen", "Two People Ramen"] })).spots, [], "and when they run out it's nothing, not a café");
     assert.deepEqual(eve.unproven, [], "nobody is told what can't be vouched for when nobody asked");
     assert.equal((await ask({ intent: "safety" })).status, 400);
     assert.equal((await ask({}, { city: "" })).status, 400);

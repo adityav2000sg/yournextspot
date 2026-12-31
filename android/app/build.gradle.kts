@@ -70,6 +70,8 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    // Clink: two phones at one table find each other. Free, and nothing goes through the internet.
+    implementation("com.google.android.gms:play-services-nearby:19.3.0")
 
     implementation("com.squareup.okhttp3:okhttp:5.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
@@ -81,6 +83,8 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
     // Reading a receipt: Google's free text reader and paper scanner, both on the phone (Vision and VisionKit on the iPhone).
+    // When and where a photo was taken, HEIC included.
+    implementation("androidx.exifinterface:exifinterface:1.4.1")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
     implementation("org.maplibre.gl:android-sdk:11.13.5")

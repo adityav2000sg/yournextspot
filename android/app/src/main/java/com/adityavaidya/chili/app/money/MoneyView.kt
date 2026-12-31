@@ -163,7 +163,7 @@ fun MoneyView() {
 /** `HStack` of equal widths, as wide as there is. Too narrow for the longest word: FirstThatFits takes the next one. */
 @Composable
 private fun EqualRow(gap: Dp, content: @Composable () -> Unit) = androidx.compose.ui.layout.Layout(content) { ms, c ->
-    val g = gap.roundToPx(); val need = ms.maxOf { it.maxIntrinsicWidth(0) }; val w = maxOf(need, (c.maxWidth - g * (ms.size - 1)) / ms.size); val ps = ms.map { it.measure(Constraints.fixedWidth(w)) }
+    val g = gap.roundToPx(); val need = ms.maxOf { it.maxIntrinsicWidth(0) }; val w = if (c.hasBoundedWidth) maxOf(need, (c.maxWidth - g * (ms.size - 1)) / ms.size) else need; val ps = ms.map { it.measure(Constraints.fixedWidth(w)) }
     layout(w * ms.size + g * (ms.size - 1), ps.maxOf { it.height }) { ps.forEachIndexed { i, q -> q.placeRelative(i * (w + g), 0) } }
 }
 @Composable

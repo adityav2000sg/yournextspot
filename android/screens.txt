@@ -68,3 +68,36 @@ light small showdown-away 8 --es tab home --es open showdown-away
 dark big showdown-swipe 6 --es tab home --es open showdown-swipe
 light big showdown-finals 7 --es tab home --es open showdown-finals
 dark big showdown-done 8 --es tab home --es open showdown-done
+light big hot-takes 8 --es page hot-takes
+dark big recap-0 9 --es page recap --ei slide 0
+dark big recap-1 9 --es page recap --ei slide 1
+dark big recap-2 9 --es page recap --ei slide 2
+dark big recap-3 9 --es page recap --ei slide 3
+dark small recap-4 9 --es page recap --ei slide 4
+dark big recap-5 9 --es page recap --ei slide 5
+dark small recap-6 9 --es page recap --ei slide 6
+dark big recap-7 9 --es page recap --ei slide 7
+dark big recap-8 9 --es page recap --ei slide 8
+light big goal 8 --es page goal --ei goal 27
+dark small goal 8 --es page goal --ei goal 27
+dark big year 8 --es page year
+light small year 8 --es page year
+light big final 8 --es page final --ez final true
+dark big story 9 --es page story
+light big goal-story 9 --es page goal-story --ei goal 27
+dark big composer 9 --es page composer
+light small composer 9 --es page composer
+dark big video 14 --es page video
+light big past 10 --es page past --ez pastFinds true
+dark small past 10 --es page past --ez pastFinds true
+light big past-reading 10 --es page past --ez scanDemo true
+light big walk 11 --es page past --ez pastFinds true --ez walk true
+dark small walk 11 --es page past --ez pastFinds true --ez walk true
+light big finds 9 --es page finds --ez pastFinds true
+dark big finds-all 9 --es page finds-all --ez pastFinds true
+light big past-visits 9 --es page past-visits
+dark small past-visits 9 --es page past-visits
+light big critics 9 --es page critics
+dark small critics-visit 9 --es page critics-visit
+light big past-photos 9 --es page past-photos --ez pastPhotos true
+dark small past-photos 9 --es page past-photos

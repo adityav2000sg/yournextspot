@@ -184,6 +184,8 @@ fun AppleMap(
                 .build()
             WebView(context).apply {
                 setBackgroundColor(Color.TRANSPARENT)
+                // Drawn on a surface of its own: under rounded corners and the tab bar's glass, Android closes the app otherwise.
+                setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                 if (still) { isClickable = false; isFocusable = false; setOnTouchListener { _, _ -> true } }
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true

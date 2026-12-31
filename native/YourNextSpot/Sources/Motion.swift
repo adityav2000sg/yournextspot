@@ -4,34 +4,15 @@ import SwiftUI
 
 extension View {
     /// For what's inside a ScrollView whose picture runs to the top of the screen: pulled down past the top, the page stays
-    /// where it is. The picture used to grow to fill the room, with its map and pin; without that, a gap opened above it.
-    func staysPut() -> some View {
-        visualEffect { c, proxy in c.offset(y: -max(0, proxy.frame(in: .scrollView).minY)) }
-    }
+    /// where it is, however it was opened. The picture used to grow, and out of a tile the same pull closed the page some of the
+    /// time, with a black band over the picture on the way. Back and the swipe from the edge close it.
+    func staysPut() -> some View { modifier(StaysPut()) }
 }
-
-/// Pulling a page down from its top does one thing: it closes the page, where the page came out of a tile. The list's own
-/// give took the same pull half the time, so it's off while the page is at its top, and back once you've scrolled.
-struct OnePull: UIViewRepresentable {
-    func makeUIView(context: Context) -> Finder { Finder() }
-    func updateUIView(_ v: Finder, context: Context) {}
-    final class Finder: UIView {
-        private var watch: NSKeyValueObservation?
-        override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false }
-        required init?(coder: NSCoder) { return nil }
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            guard window != nil, watch == nil else { return }
-            var up = superview
-            while let v = up, !(v is UIScrollView) { up = v.superview }
-            guard let list = up as? UIScrollView else { return }
-            watch = list.observe(\.contentOffset, options: [.initial, .new]) { s, _ in
-                MainActor.assumeIsolated {
-                    let gives = s.contentOffset.y > -s.adjustedContentInset.top + 40
-                    if s.bounces != gives { s.bounces = gives }
-                }
-            }
-        }
+private struct StaysPut: ViewModifier {
+    @Environment(\.grewFromTile) private var grew
+    func body(content: Content) -> some View {
+        content.visualEffect { c, proxy in c.offset(y: -max(0, proxy.frame(in: .scrollView).minY)) }
+            .background { if grew { PullStaysHere().accessibilityHidden(true) } }
     }
 }
 

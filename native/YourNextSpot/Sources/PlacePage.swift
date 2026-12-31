@@ -127,7 +127,6 @@ struct PlacePage: View {
             .environment(\.titleStep, .group)
             .readableColumn()
             .staysPut()
-            .background(OnePull())
         }
         .ignoresSafeArea(edges: .top)
         // No frosted band behind the bar over the photo: the buttons sit straight on it in their own glass.

@@ -104,24 +104,32 @@ final class MenuUITests: XCTestCase {
         return (14..<h).flatMap { y in px[(y * w)..<(y * w + 94)] }
     }
 
-    /// Out of a row or a tile: a pull down from the top closes the page every time, and a pull further down only scrolls.
-    func testAPullFromTheTopCloses() {
+    /// Out of a row or a tile: a pull down from the top moves nothing and never closes the page. Back and the edge swipe do.
+    func testAPullFromTheTopStays() {
         app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-dayTwo", "-hitlist"]
         app.launch()
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Odette'")).firstMatch, page = app.buttons["Directions"]
-        func pull(_ v: XCUIGestureVelocity) {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)), withVelocity: v, thenHoldForDuration: 0)
+        func pull(_ v: XCUIGestureVelocity, _ hold: Double = 0) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)), withVelocity: v, thenHoldForDuration: hold)
         }
-        XCTAssertTrue(row.waitForExistence(timeout: 25))
-        for (n, v) in [("slow", XCUIGestureVelocity.slow), ("usual", .default), ("fast", .fast)] {
-            row.tap(); XCTAssertTrue(page.waitForExistence(timeout: 15)); sleep(3); shot("close-\(n)-open")
-            pull(v); sleep(2); shot("close-\(n)-after")
-            XCTAssertTrue(page.waitForNonExistence(timeout: 5) && row.isHittable, "A \(n) pull from the top didn't close it")
+        XCTAssertTrue(row.waitForExistence(timeout: 25)); row.tap()
+        XCTAssertTrue(page.waitForExistence(timeout: 15)); sleep(3); shot("stays-open")
+        let at = page.frame
+        for (n, v) in [("slow", XCUIGestureVelocity.slow), ("usual", .default), ("fast", .fast), ("again", .fast)] {
+            pull(v); shot("stays-\(n)")
+            XCTAssertTrue(page.isHittable, "A \(n) pull closed the page"); XCTAssertEqual(page.frame.minY, at.minY, accuracy: 1, "It moved")
         }
-        row.tap(); XCTAssertTrue(page.waitForExistence(timeout: 15)); sleep(3)
-        for _ in 0..<3 { down() }
-        pull(.default); sleep(2); shot("close-scrolled")
-        XCTAssertFalse(row.isHittable, "A pull halfway down the page closed it")
+        let rest = Self.picture()
+        var held: [UInt8] = []
+        let taken = expectation(description: "a picture while it's held")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 3) { held = Self.picture(); self.shot("stays-held"); taken.fulfill() }
+        pull(.fast, 5); wait(for: [taken], timeout: 10)
+        let off = zip(rest, held).filter { abs(Int($0) - Int($1)) > 24 }.count
+        XCTAssertLessThan(Double(off) / Double(max(1, rest.count)), 0.01, "The page moved, or a band came over the picture")
+        app.buttons["Back"].firstMatch.tap(); XCTAssertTrue(page.waitForNonExistence(timeout: 5)); XCTAssertTrue(row.isHittable)
+        row.tap(); XCTAssertTrue(page.waitForExistence(timeout: 15)); sleep(2)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5), "The swipe from the edge didn't close it")
     }
 
     /// Open now keeps the spots whose hours we don't have, apart; Nearest first changes only itself.

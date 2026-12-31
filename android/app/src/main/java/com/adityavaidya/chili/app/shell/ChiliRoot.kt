@@ -97,6 +97,9 @@ fun ChiliRoot(startTab: String? = null) {
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(l) }
     }
     val dark = when (appearanceChoice) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
+    // The clock and battery follow Chili's look, not the phone's: a dark Chili on a light phone had them black on black.
+    val root = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect { (context as? android.app.Activity)?.window?.let { w -> androidx.core.view.WindowCompat.getInsetsController(w, root).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark } } }
     val router = remember { Router() }
     CompositionLocalProvider(LocalDark provides dark, LocalReduceMotion provides reduceMotion(context), LocalRouter provides router) {
         var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false) || AppConfig.demo) }

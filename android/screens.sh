@@ -65,7 +65,7 @@ if [ -n "$LIST" ] && [ -f "$LIST" ]; then
     echo "$(date +%T) $name" >> shots/progress.txt
     if [ "$size" = small ]; then A shell wm size 1080x1920; A shell wm density 480; else A shell wm size reset; A shell wm density reset; fi
     A shell am force-stop $APP
-    A shell am start -n $APP/com.adityavaidya.chili.MainActivity --ez demo true --es tab "$tab" --es look "$look" --es open "$open"
+    A shell am start -n $APP/com.adityavaidya.chili.MainActivity --ez demo true --es tab "$tab" --es look "$look" --es open "$open" --ez maps $([ "${name%-map}" != "$name" ] && echo true || echo false)
     sleep 9; clear_dialogs
     snap "$name"
     read W H < <(timeout 20 adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /')

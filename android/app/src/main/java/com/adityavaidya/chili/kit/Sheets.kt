@@ -174,15 +174,15 @@ fun SheetBar(title: String, close: (() -> Unit)? = LocalDismiss.current, trailin
 @Composable
 fun SheetPages(stack: PageStack = remember { PageStack() }, root: @Composable () -> Unit) { PageStackView(stack, root = root) }
 
-/** `.fullScreenCover`: comes up from the bottom over everything. */
+/** `.fullScreenCover`: comes up from the bottom over everything. `dark`: a page that is dark in both looks says so, for the clock over it. */
 @Composable
-fun FullCover(show: Boolean, onDismiss: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+fun FullCover(show: Boolean, onDismiss: () -> Unit, dark: Boolean = LocalDark.current, content: @Composable BoxScope.() -> Unit) {
     val state = remember { MutableTransitionState(false) }
     state.targetState = show
     if (!state.currentState && !state.targetState && state.isIdle) return
     SomethingOpen.Note()
     Dialog({ onDismiss() }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        BareWindow(LocalDark.current)
+        BareWindow(dark)
         AnimatedVisibility(state, enter = slideInVertically(Weight.swiftSpring(0.5f, 1f)) { it }, exit = slideOutVertically(Weight.swiftSpring(0.4f, 1f)) { it }) {
             androidx.compose.runtime.CompositionLocalProvider(LocalDismiss provides onDismiss) { Box(Modifier.fillMaxSize().background(Theme.ground), content = content) }
         }

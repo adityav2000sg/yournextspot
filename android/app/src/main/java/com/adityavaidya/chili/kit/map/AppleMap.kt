@@ -49,6 +49,8 @@ object MapKitToken {
     /** Null until the server has answered once. */
     var on by mutableStateOf<Boolean?>(null)
         private set
+    /** Test pictures without the web map, which can take the emulator down. */
+    fun closeForDemo() { if (com.adityavaidya.chili.core.AppConfig.demo) on = false }
 
     suspend fun get(): String? = lock.withLock {
         if (token != null && until.isAfter(Instant.now().plusSeconds(120))) return token

@@ -133,6 +133,8 @@ object SpotsSetup {
         com.adityavaidya.chili.core.TotalSurprise.loadFirstPicks = { com.adityavaidya.chili.app.home.FirstPicks.load() }
         com.adityavaidya.chili.core.TotalSurprise.firstPicksEmpty = { com.adityavaidya.chili.app.home.FirstPicks.picks.isEmpty() }
         com.adityavaidya.chili.app.spots.SpotsPages.register()
+        // Visit photos backed up to the account, and brought back on a new phone.
+        com.adityavaidya.chili.core.PhotoSync.start()
         // "Pick from the menu" above the dishes on the log form.
         com.adityavaidya.chili.app.log.LogFormParts.pickFromMenu = { place, dishes, onDishes, onSum -> PickFromMenu(place, dishes, onDishes, onSum) }
         com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }
@@ -489,10 +491,15 @@ private fun HadSection(place: Place, history: List<Visit>, modifier: Modifier = 
     val shown = if (all) had else had.take(5)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         EmberTitle(L("What you've had here"))
+        val pages = LocalPages.current
+        val dishes = remember(Store.visits) { com.adityavaidya.chili.app.passport.BestDish.make(Store.visits) }
         Column {
             shown.forEachIndexed { i, d ->
                 if (i > 0) Hairline()
-                MenuDishRow(d.name, d.line, index?.find(d.name)?.shown(code) ?: "")
+                // Every place you've had it.
+                val page = dishes.firstOrNull { it.id == com.adityavaidya.chili.app.passport.BestDish.key(d.name) }
+                MenuDishRow(d.name, d.line, index?.find(d.name)?.shown(code) ?: "", opens = page != null,
+                    modifier = Modifier.rowPress(enabled = page != null) { page?.let { pages.push(com.adityavaidya.chili.app.passport.DishPage(it)) } })
             }
         }
         if (had.size > shown.size) TextLink(L("See all %lld", had.size)) { all = true }

@@ -108,6 +108,8 @@ light big critics 9 --es page critics
 dark small critics-visit 9 --es page critics-visit
 light big past-photos 9 --es page past-photos --ez pastPhotos true
 dark small past-photos 9 --es page past-photos
+dark big sharedlist 6 --es tab home --es open sharedlist
+light big sharedlist 6 --es tab home --es open sharedlist
 dark big how-1 9 --es page how --ei how 1
 dark big how-2 12 --es page how --ei how 2
 dark small how-3 9 --es page how --ei how 3

@@ -152,7 +152,7 @@ object MineSetup {
         CalendarWatch.start(); Links.calendarSweep = { CalendarWatch.sweep() }
         // Waiting on you asks about the last week only; what's older waits in Your past.
         WaitingInbox.bookings = { val now = Instant.now(); CalendarWatch.unlogged.filter { it.at < now && it.at > now.minusSeconds(7 * 86_400) }.map { WaitingInbox.Booking(it.id, it.place, it.at, it.title.orEmpty(), it.source) } }
-        WaitingInbox.past = { val old = Instant.now().minusSeconds(7 * 86_400); com.adityavaidya.chili.app.past.CalendarFind.all(CalendarWatch.unlogged.filter { it.date <= old }).flatMap { it.bookings }.sortedByDescending { it.date }.takeIf { it.isNotEmpty() }?.let { l -> WaitingInbox.Past(l.map { it.day to it.place.experience }, L("From your calendar")) } }
+        WaitingInbox.past = { val old = Instant.now().minusSeconds(7 * 86_400); com.adityavaidya.chili.app.past.CalendarFind.all(CalendarWatch.unlogged.filter { it.date <= old }).flatMap { it.bookings }.sortedByDescending { it.date }.takeIf { it.isNotEmpty() }?.let { l -> WaitingInbox.Past(l.map { it.day to it.place.experience }, CalendarWatch.sources(l)) } }
         fun real(b: WaitingInbox.Booking) = CalendarWatch.unlogged.firstOrNull { it.id == b.id }
         WaitingInbox.hideBooking = { real(it)?.let(CalendarWatch::hide) }; WaitingInbox.bookingDone = { real(it)?.let(CalendarWatch::finished) }; WaitingInbox.scan = { CalendarWatch.scan() }
         ProfileParts.setupNote = { val n = CalendarWatch.unlogged.count { it.at < Instant.now() }; if (n > 0) L("%lld to log", n) else null }

@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -294,7 +295,7 @@ fun <T> Segment(options: List<Pair<T, String>>, selection: T, onSelect: (T) -> U
 @Composable
 fun <T> LineTabs(options: List<Pair<T, String>>, selection: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
     val context = LocalContext.current
-    val line = Ember.line
+    val line = Ember.line; val ink = Ember.ink
     Box(modifier.fillMaxWidth()) {
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(line))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -306,13 +307,14 @@ fun <T> LineTabs(options: List<Pair<T, String>>, selection: T, onSelect: (T) -> 
                             .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, role = Role.Tab) {
                                 if (!on) { Haptics.play(context, Feel.Selection); onSelect(value) }
                             }
-                            .semantics { selected = on },
+                            .semantics { selected = on }
+                            // Drawn, not laid out: a rule that fills the width took the whole line and pushed the other words off it.
+                            .drawBehind { if (on) drawRect(ink, androidx.compose.ui.geometry.Offset(0f, size.height - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx())) },
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         // Semibold keeps its room, so nothing moves when you choose.
                         Text(title, style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Color.Transparent, maxLines = 1)
                         Text(title, style = Typo.body.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), color = if (on) Ember.ink else Ember.ink2, maxLines = 1)
-                        if (on) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(Ember.ink))
                     }
                 }
             }

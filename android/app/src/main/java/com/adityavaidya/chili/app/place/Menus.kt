@@ -126,8 +126,8 @@ data class HadDish(val name: String, val times: Int, val star: Boolean) {
         else -> ""
     }
     companion object {
-        /** "Negroni, Tiramisu" typed as one line is two dishes. */
-        private fun split(name: String) = name.split(Regex("\\s*[,+&/]\\s*|\\s+and\\s+")).map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(name) }
+        /** "Negroni, Tiramisu" typed as one line is two dishes, as on their own pages (BestDish). */
+        private fun split(name: String) = com.adityavaidya.chili.app.passport.BestDish.split(name).ifEmpty { listOf(name) }
         /** Standouts first, then what you keep ordering, then the latest. */
         fun of(history: List<Visit>): List<HadDish> {
             val out = mutableListOf<HadDish>()

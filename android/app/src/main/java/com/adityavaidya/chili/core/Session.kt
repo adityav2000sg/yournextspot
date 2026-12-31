@@ -335,6 +335,7 @@ object Session {
         (user?.id ?: Store.owner)?.let { id -> Store.discardParked(id); Parked.discard(id) }
         Photos.deleteAll()
         Videos.deleteAll()
+        PhotoSync.reset()
         signOut(keepUnsynced = false, cancel = false)
         true
     } catch (e: ApiError) { error = e.text; false }

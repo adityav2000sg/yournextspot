@@ -235,7 +235,8 @@ struct TasteTwinCard: View {
     }
     @ObservedObject private var twins = TasteTwins.shared
     var body: some View {
-        Group {
+        // A stack, not a Group: an empty Group isn't there, so its task never ran and this never loaded by itself.
+        VStack(alignment: .leading, spacing: 0) {
             if let t = twins.twin {
                 let first = FirstName.of(t.friend.name)
                 VStack(alignment: .leading, spacing: 16) {

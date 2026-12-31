@@ -533,7 +533,8 @@ struct YearGoalMoment: View {
 
     var body: some View {
         Group {
-            if let h = hit {
+            // Straight from the visits the first time: waiting for `hit`, nothing was here to appear, so it was never set.
+            if let h = hit ?? work() {
                 if h.count == h.goal { done(h) } else {
                     Text(h.count < h.goal ? "Spot \(h.count) of \(h.goal)" : "Spot \(h.count), past your goal of \(h.goal)")
                         .font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true)

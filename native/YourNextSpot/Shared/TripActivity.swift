@@ -33,11 +33,11 @@ enum TripNudge {
         if let attachment, let a = try? UNNotificationAttachment(identifier: "art", url: attachment, options: nil) { c.attachments = [a] }
         let req = UNNotificationRequest(identifier: "nudge-" + placeID, content: c,
                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(60, seconds), repeats: false))
-        UNUserNotificationCenter.current().add(req)
+        AlertLine.add(req)
     }
 
     static func cancel(placeID: String) {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["nudge-" + placeID])
+        AlertLine.remove(["nudge-" + placeID])
     }
 }
 

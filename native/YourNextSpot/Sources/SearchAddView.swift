@@ -615,6 +615,9 @@ extension Place {
         if let spot, Precinct.tooWide(s, at: spot) { return nil }
         // Melbourne's council wards ("Nicholls Ward", which is Fitzroy) are nobody's neighbourhood.
         if country.uppercased() == "AU", s.hasSuffix(" Ward") { return nil }
+        // Indonesia's regencies are as wide as a county.
+        if country.uppercased() == "ID", s.hasPrefix("Kabupaten ") { return nil }
+        if country.uppercased() == "ID", s.hasPrefix("Kecamatan ") { return cleanArea(String(s.dropFirst(10)), country: country, at: spot) }
         let words = s.split(whereSeparator: \.isWhitespace).map(String.init)
         func isName(_ w: String) -> Bool {
             let l = w.lowercased().trimmingCharacters(in: .punctuationCharacters)

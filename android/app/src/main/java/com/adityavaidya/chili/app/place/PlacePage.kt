@@ -121,6 +121,10 @@ object SpotsSetup {
         com.adityavaidya.chili.app.map.MapPages.register()
         // Half-filled forms two weeks old go.
         com.adityavaidya.chili.app.log.FormDrafts.tidy()
+        // Day one's three, for Surprise when nothing's in reach.
+        com.adityavaidya.chili.core.TotalSurprise.firstPicks = { com.adityavaidya.chili.app.home.FirstPicks.open().map { it.place to it.why } }
+        com.adityavaidya.chili.core.TotalSurprise.loadFirstPicks = { com.adityavaidya.chili.app.home.FirstPicks.load() }
+        com.adityavaidya.chili.core.TotalSurprise.firstPicksEmpty = { com.adityavaidya.chili.app.home.FirstPicks.picks.isEmpty() }
         com.adityavaidya.chili.app.spots.SpotsPages.register()
         com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }
         // Home's Surprise and Find a spot's Surprise me.

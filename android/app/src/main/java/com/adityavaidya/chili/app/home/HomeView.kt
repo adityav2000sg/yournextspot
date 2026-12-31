@@ -1,5 +1,8 @@
 package com.adityavaidya.chili.app.home
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import com.adityavaidya.chili.core.AppleSearch
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
@@ -157,6 +160,8 @@ fun HomeView() {
                     Modifier.padding(horizontal = Theme.margin.dp).padding(top = top + 8.dp))
                 HomeDoors.onYourPlate(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
                 HomeEmpty(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(16.dp))
+                FirstPicksLookup()
+                FirstPicksShelf(Modifier.gapAbove(32.dp))
                 ListsShelf()
             } else {
                 HomeHero(top)
@@ -177,6 +182,8 @@ fun HomeView() {
                         if (!Store.justStarted) VisitStrip(Modifier.padding(horizontal = Theme.margin.dp).padding(top = 16.dp))
                     }
                 }
+                // Just starting, with nobody here yet: three vouched places near you.
+                if (Store.justStarted && Store.friends.isEmpty()) FirstPicksShelf(Modifier.padding(top = SECTION))
                 // Waiting on you: bookings to log, spots to rate, a trip, a friend match.
                 HomeDoors.onYourPlate(Modifier.padding(horizontal = Theme.margin.dp).padding(top = SECTION))
                 if (Store.visits.isNotEmpty() && !Store.justStarted) BestOfCard(Modifier.padding(top = SECTION))
@@ -235,6 +242,8 @@ private fun HomeHero(top: Dp) {
     val nameLine = HomeHero.nameLine()
     var kind by remember { mutableStateOf<Experience?>(null) }
     val control = remember { AppleMapControl() }
+    // Home's map is on screen: Apple's places can be looked up through it (first picks, and others while Home shows).
+    DisposableEffect(control) { if (AppleSearch.control == null) AppleSearch.control = control; onDispose { if (AppleSearch.control === control) AppleSearch.control = null } }
     val city = Store.city
     LaunchedEffect(city.id) { kind = null }
     val (allVisited, allWants) = Store.allPins
@@ -608,4 +617,14 @@ private fun QuickStart(experience: Experience, title: String, sub: String, modif
         Text(title, style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink, maxLines = 2)
         Text(sub, style = Typo.caption, color = Ember.ink2, maxLines = 2)
     }
+}
+
+/** Empty Home has no map on screen, and Apple's places come only with Apple's map: a still one, out of sight, for the first picks. */
+@Composable
+private fun FirstPicksLookup() {
+    if (Store.friends.isNotEmpty() || com.adityavaidya.chili.kit.map.MapKitToken.on == false) return
+    val control = remember { AppleMapControl() }
+    DisposableEffect(control) { if (AppleSearch.control == null) AppleSearch.control = control; onDispose { if (AppleSearch.control === control) AppleSearch.control = null } }
+    com.adityavaidya.chili.kit.map.AppleMap(emptyList(), LocalDark.current, Modifier.size(1.dp).graphicsLayer { alpha = 0f }, control = control,
+        start = com.adityavaidya.chili.kit.map.MapRegion(Store.city.lat, Store.city.lng, 0.1, 0.1), still = true)
 }

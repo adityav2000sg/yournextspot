@@ -33,7 +33,6 @@
                 <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPrefix="/o/" />
                 <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPrefix="/l/" />
                 <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPrefix="/g/" />
-                <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPrefix="/h/" />
                 <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPattern="/@.*/..*" />
             </intent-filter>
             <!-- Chili's own links (yournextspot://showdown/CODE, list, guide, outing, hottakes, place, mylist, log, invite). -->

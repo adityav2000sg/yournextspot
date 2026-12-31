@@ -49,7 +49,7 @@ object OpenLink {
         }
         // Hot Takes: yours from the app's own link; someone else's page (…/h/<token>) in a browser inside Chili.
         if (own && url.host == "hottakes") { AppRouter.tab = "passport"; AppRouter.openRecap = true; return true }
-        if (!own && parts.firstOrNull() == "h") { AppRouter.openWeb = url.toString(); return true }
+        if (!own && parts.firstOrNull() == "h") { com.adityavaidya.chili.kit.Leave.web(ChiliApp.instance, url.toString()); return true }
         // One of your own lists. (yournextspot://list/<token> is kept for shared lists.)
         if (own && url.host == "mylist") {
             val id = parts.firstOrNull() ?: return true

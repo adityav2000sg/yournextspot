@@ -11,7 +11,8 @@ extension Locale {
 // MARK: - What the map is showing, by name
 //
 // Home and the full map say where you are: the place, and what it's in beside it, always that way round. "Al Wasl, Dubai",
-// then "Dubai, United Arab Emirates", "United Arab Emirates", "Middle East", "Asia", "Worldwide". Plain words, nothing to tap.
+// then "Dubai, United Arab Emirates", "United Arab Emirates", "Middle East", "Asia", "Worldwide". The words sit in the
+// search bar (MapSearch).
 // Which one it is comes from what fills the screen (MapSense), on the phone, so it changes under your fingers and needs no
 // signal. Only a neighbourhood, or a town too small to be on the phone, is looked up, once the map comes to rest (MapArea).
 
@@ -85,7 +86,7 @@ final class MapName: ObservableObject {
 
     /// The map came to rest here.
     /// `lower`: how far under the middle of the map the middle of its clear part is, as a share of its height. Home's top is under the
-    /// title and the filters, and close in that's another neighbourhood.
+    /// search bar and the filters, and close in that's another neighbourhood.
     func rest(_ c: MapCameraUpdateContext, lower: Double = 0) {
         moving(c, lower: lower)
         let v = view(c, lower), at = CLLocationCoordinate2D(latitude: v.lat, longitude: v.lng)
@@ -153,44 +154,44 @@ final class MapName: ObservableObject {
     private func say(_ n: MapWords?) { if let n, n != name { name = n } }
 }
 
-/// The name over a map: a title, never a control. Plain words on the page's own colour (`MapHead`), the place first and what it's in
-/// smaller on the same line, or under it when there's no room. No glass, plate or outline: those are for what you can tap.
+/// The search bar over a map, on Home and on the full map. It says where the map is, with what you can look for under that, so
+/// nothing else has to: no title, no veil, and the map runs to the top of the screen. One glass bar, because all of it is tapped.
 /// Observed in here, so a new name draws these words again and never the map or its pins.
-struct MapTitle: View {
+struct MapSearch: View {
     @ObservedObject var named: MapName
     /// Until the map has settled once.
     let before: String
-    /// Home: a page's title, from the left. The full map: between its two buttons.
-    var page = false
+    let label: LocalizedStringKey, id: String
+    let action: () -> Void
     var body: some View {
-        if let n = named.name ?? MapWords(before) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) { title(n); under(n) }.fixedSize()
-                VStack(alignment: page ? .leading : .center, spacing: 0) { title(n).minimumScaleFactor(0.7); under(n).minimumScaleFactor(0.87) }
+        let n = named.name ?? MapWords(before)
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: "magnifyingglass").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Ember.ink2)
+                VStack(alignment: .leading, spacing: 0) {
+                    if let n {
+                        // All of it, or the place alone: never cut off while there's a shorter way.
+                        ViewThatFits(in: .horizontal) {
+                            Text(n.said).font(.system(.headline)).fixedSize()
+                            Text(n.title).font(.system(.headline)).minimumScaleFactor(0.8)
+                        }
+                        .foregroundStyle(Ember.ink)
+                        .contentTransition(.opacity).animation(Weight.fade, value: n)
+                    }
+                    ViewThatFits(in: .horizontal) {
+                        Text("Search spots, areas, dishes").font(.system(n == nil ? .body : .footnote)).fixedSize()
+                        Text("Search").font(.system(n == nil ? .body : .footnote))
+                    }
+                    .foregroundStyle(Ember.ink2)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
             }
-            .lineLimit(1)
-            .contentTransition(.opacity).animation(Weight.fade, value: n)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(n.said).accessibilityAddTraits([.isHeader, .isStaticText]).accessibilityIdentifier(page ? "home.place" : "map.name")
+            .padding(.horizontal, 20).padding(.vertical, 4).frame(minHeight: 52)
+            .glass(Capsule(), dark: false)
+            .contentShape(Capsule())
         }
-    }
-    private func title(_ n: MapWords) -> some View { Text(n.title).typo(page ? .title : .group).foregroundStyle(Ember.ink) }
-    @ViewBuilder private func under(_ n: MapWords) -> some View {
-        if let u = n.under { Text(u).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
-    }
-}
-
-/// The page's own colour over the top of a map, solid behind the status bar and the title and gone by the buttons under them, from
-/// side to side: the title sits on the page, and the map comes out from under it.
-struct MapHead: View {
-    /// Down to the foot of the title.
-    let solid: CGFloat
-    private static let melt: CGFloat = 44
-    var body: some View {
-        VStack(spacing: 0) {
-            Theme.ground.frame(height: solid)
-            LinearGradient(colors: [Theme.ground, Theme.ground.opacity(0.72), Theme.ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: Self.melt)
-        }
-        .allowsHitTesting(false).accessibilityHidden(true)
+        .buttonStyle(.pressable)
+        .accessibilityLabel(label).accessibilityValue(n?.said ?? "").accessibilityIdentifier(id)
     }
 }

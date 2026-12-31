@@ -759,29 +759,18 @@ struct FullMapView: View {
         .sensoryFeedback(.selection, trigger: taps)
     }
 
-    /// Back, the title and the kind pills, each on its own glass over the map, always there.
+    /// Back, the search bar that says where you are, and the kind pills, each on its own glass over the map, always there.
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ZStack {
-                MapTitle(named: named, before: title)
-                    .padding(.horizontal, 56)   // design-ok: clear of the round buttons
-                HStack {
-                    Button { taps += 1; dismiss() } label: {
-                        Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
-                            .frame(width: 44, height: 44).glass(Circle(), dark: false)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Back")
-                    Spacer()
-                    Button { taps += 1; searching = true } label: {
-                        Image(systemName: "magnifyingglass").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
-                            .frame(width: 44, height: 44).glass(Circle(), dark: false)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Find a spot")
+            HStack(spacing: 8) {
+                Button { taps += 1; dismiss() } label: {
+                    Image(systemName: "chevron.left").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
+                        .frame(width: 52, height: 52).glass(Circle(), dark: false)
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Back")
+                MapSearch(named: named, before: title, label: "Find a spot", id: "map.name") { taps += 1; searching = true }
             }
             .padding(.horizontal, Theme.margin)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -800,8 +789,6 @@ struct FullMapView: View {
         }
         .padding(.top, 4).padding(.bottom, 8)
         .frame(maxWidth: .infinity)
-        // The title is on the page's own colour, as on Home, up behind the status bar; the filters under it float on the map.
-        .background(alignment: .top) { MapHead(solid: 148).offset(y: -100) }
     }
 
     private var map: some View {

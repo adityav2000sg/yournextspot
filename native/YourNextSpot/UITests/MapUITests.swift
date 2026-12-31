@@ -29,14 +29,14 @@ final class MapUITests: XCTestCase {
         XCTAssertEqual(search.frame.midY, face.frame.midY, accuracy: 2, "Search and your picture aren't on one line")
         XCTAssertLessThanOrEqual(search.frame.maxX, face.frame.minX - 8)
         map.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.72)).tap()
-        let name = app.staticTexts["map.name"]
+        let name = app.buttons["map.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 12), "The full map never opened"); sleep(4); shot("m2 full map")
-        var seen = [name.label]
-        func look(_ s: String) { sleep(3); if seen.last != name.label { seen.append(name.label) }; shot(s) }
+        var seen = [name.where_]
+        func look(_ s: String) { sleep(3); if seen.last != name.where_ { seen.append(name.where_) }; shot(s) }
         for i in 0..<4 { big().pinch(withScale: 3, velocity: 3); look("m3 in \(i)") }
-        let close = name.label
+        let close = name.where_
         // Two fingers tapped once is one step out. A pinch by the test slides the map instead.
-        for i in 0..<12 where name.label != "Worldwide" { big().twoFingerTap(); usleep(700_000); big().twoFingerTap(); look("m4 out \(i)") }
+        for i in 0..<12 where name.where_ != "Worldwide" { big().twoFingerTap(); usleep(700_000); big().twoFingerTap(); look("m4 out \(i)") }
         print("NAMES", seen.joined(separator: " > "))
         // Apple knows no neighbourhood here, only "Sector": one of the names people use, or between them the city's. Brooklyn is looked at below.
 let areas = ["Al Quoz", "Downtown Dubai", "Business Bay", "DIFC", "City Walk", "Al Satwa", "Jumeirah", "Umm Suqeim", "Al Barsha", "Dubai Marina", "Dubai Hills"]
@@ -55,13 +55,13 @@ let areas = ["Al Quoz", "Downtown Dubai", "Business Bay", "DIFC", "City Walk", "
                            ("39.5,-98.3,17000", "United States"), ("40.72,-73.98,180", "New York, United States"), ("40.72,-73.98,900", "New York, United States"), ("40.678,-73.944,8", "Crown Heights, New York"),
                            ("50,10,10500", "Europe"), ("1.29,103.85,200", "Singapore"), ("-8.45,115.15,500", "Bali, Indonesia")] {
             launch("home", also: ["-map", "-mapAt", at])
-            let name = app.staticTexts["map.name"]
+            let name = app.buttons["map.name"]
             XCTAssertTrue(name.waitForExistence(timeout: 40), "The full map never opened")
-            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", want), object: name)], timeout: 12)
-            print("NAME \(at): \(name.label)"); shot("m0 " + want + " " + at)
-            if name.label != want { wrong.append("\(at) says \(name.label), not \(want)") }
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", want), object: name)], timeout: 12)
+            print("NAME \(at): \(name.where_)"); shot("m0 " + want + " " + at)
+            if name.where_ != want { wrong.append("\(at) says \(name.where_), not \(want)") }
             XCTAssertGreaterThan(name.frame.minX, app.buttons["Back"].firstMatch.frame.maxX, "The name runs under Back")
-            XCTAssertLessThan(name.frame.maxX, app.buttons["Find a spot"].firstMatch.frame.minX, "The name runs under the search button")
+            XCTAssertLessThanOrEqual(name.frame.maxX, app.frame.maxX - 16, "The bar runs off the screen")
             app.terminate()
         }
         XCTAssertEqual(wrong, [])
@@ -106,4 +106,9 @@ let areas = ["Al Quoz", "Downtown Dubai", "Business Bay", "DIFC", "City Walk", "
         _ = done.wait(timeout: .now() + 12)
         return out
     }
+}
+
+extension XCUIElement {
+    /// What the search bar over a map says it's showing: "Al Wasl, Dubai".
+    var where_: String { value as? String ?? "" }
 }

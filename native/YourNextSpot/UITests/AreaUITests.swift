@@ -86,10 +86,10 @@ final class AreaUITests: XCTestCase {
         for (at, want) in [("25.2028826,55.2505697,3", "Al Wasl, Dubai"), ("51.5245995,-0.0770893,3", "Shoreditch, London"), ("40.8128,-73.9446,3", "Harlem, New York"),
                            ("22.2777,114.1753,3", "Wan Chai, Hong Kong"), ("-37.7985,144.9780,3", "Fitzroy, Melbourne")] {
             let app = go(["-tab", "home", "-map", "-mapAt", at])
-            let name = app.staticTexts["map.name"]
+            let name = app.buttons["map.name"]
             XCTAssertTrue(name.waitForExistence(timeout: 30), "The full map never opened")
-            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", want), object: name)], timeout: 15)
-            shot("area-map " + want); if !name.label.contains(want) || name.label.contains(" Ward") { said.append("\(want): \(name.label)") }
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", want), object: name)], timeout: 15)
+            shot("area-map " + want); if !name.where_.contains(want) || name.where_.contains(" Ward") { said.append("\(want): \(name.where_)") }
             app.terminate()
         }
         XCTAssertEqual(said, [], "The map says something else")

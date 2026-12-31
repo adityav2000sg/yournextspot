@@ -65,6 +65,8 @@ struct AskView: View {
     @State private var placed = false
     /// The room the conversation has, so the newest question can always sit at the top of it.
     @State private var room: CGFloat = 0
+    /// When they last asked something.
+    @State private var asking = Date.distantPast
 
     /// Part-way through a friend's name: they're offered above the field, in the place of what to ask next.
     private var naming: Bool { writing && !FriendBubbles.fitting(text, store).isEmpty }
@@ -194,9 +196,10 @@ struct AskView: View {
             }
             .scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in room = h }
-            .onChange(of: talk.turns.last?.id) { withAnimation(still ? Weight.fade : Weight.settle) { to.scrollTo("now", anchor: .top) } }
+            .onChange(of: talk.turns.last?.id) { asking = .now; withAnimation(still ? Weight.fade : Weight.settle) { to.scrollTo("now", anchor: .top) } }
             // The keyboard going away makes the room taller, and what is said last stays in it.
-            .onChange(of: room) { to.scrollTo("now", anchor: .top) }
+            // Only right after asking: back from a place's page, they're still where they had read to.
+            .onChange(of: room) { if -asking.timeIntervalSinceNow < 2 { to.scrollTo("now", anchor: .top) } }
         }
         .transition(.opacity)
     }

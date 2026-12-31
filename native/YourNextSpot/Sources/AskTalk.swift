@@ -117,7 +117,7 @@ final class AskTalk: ObservableObject {
     @Published var turn = 0
     private var last: AskFilters?
     /// What the answer on screen was asked with, understood or guessed.
-    private var asked: AskFilters?
+    var asked: AskFilters?
     var run = 0
     /// A booking that asked "which place?" or "which one?": what it already knows.
     var halfTable: BookingNote?

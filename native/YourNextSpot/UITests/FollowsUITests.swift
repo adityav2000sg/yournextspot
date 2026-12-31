@@ -32,7 +32,7 @@ final class FollowsUITests: XCTestCase {
         app.buttons["keepUsername"].tapWhenReady()
         until("Cleo's account") { self.me(self.signIn("Cleo " + self.tag))["account"] as? String == "public" }
         // Past the one offer after setup.
-        let home = app.buttons["Profile"].firstMatch
+        let home = app.buttons["Settings"].firstMatch
         for _ in 0..<20 where !(home.exists && home.isHittable) {
             for x in [app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
             sleep(1)

@@ -238,6 +238,22 @@ struct BothWantSection: View {
 /// "You and Priya both want to try": a full-bleed photo band, the spot in big type, and an ember Make a plan.
 struct BothWantBand: View {
     let match: Social.Want
+    @ObservedObject private var chats = Chats.shared
+    /// The ones whose Chili has chats.
+    private var reachable: [Friend] { Chats.isOn ? match.friends.map(\.friend).filter { f in chats.canChat.map { $0.contains(f.id) } ?? true } : [] }
+    /// Your chat with them, with the place ready to send. With several, you say who. Nobody with chats: the share sheet, as before.
+    @ViewBuilder private var plan: some View {
+        if reachable.isEmpty {
+            ShareLink(item: Social.planMessage(match)) { Text("Make a plan") }.buttonStyle(CreamButtonStyle())
+        } else if reachable.count == 1 {
+            Button("Make a plan") { Chats.shared.plan(match.place.place, with: reachable[0]) }.buttonStyle(CreamButtonStyle())
+        } else {
+            Menu {
+                MenuItems { ForEach(reachable) { f in Button(f.name, systemImage: "bubble.left") { Chats.shared.plan(match.place.place, with: f) } } }
+            } label: { Text("Make a plan") }
+            .menuStyle(.button).buttonStyle(CreamButtonStyle())
+        }
+    }
     private var who: String {
         let names = match.friends.map(\.first)
         switch names.count {
@@ -265,8 +281,7 @@ struct BothWantBand: View {
                         Text(match.place.place.kindLine).scaledFont(15, cap: 1.5).foregroundStyle(match.place.place.experience.lightText).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
-                    ShareLink(item: Social.planMessage(match)) { Text("Make a plan") }
-                        .buttonStyle(CreamButtonStyle())
+                    plan
                 }
             }
             .padding(.horizontal, Theme.margin)

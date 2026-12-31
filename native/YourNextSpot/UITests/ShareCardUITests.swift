@@ -18,11 +18,11 @@ final class ShareCardUITests: XCTestCase {
     }
     private func text(_ t: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch }
 
-    /// "I want to go": the card says so and closes by itself, and the app has it the next time it opens.
+    /// "Add to Hit list": the card says so and closes by itself, and the app has it the next time it opens.
     func testWantFromTheCard() {
         launch(["-shareCard", "one"])
         ShareSheet.openChili(app)
-        let want = app.buttons["I want to go"].firstMatch, been = app.buttons["I've been"].firstMatch
+        let want = app.buttons["Add to Hit list"].firstMatch, been = app.buttons["I've been"].firstMatch
         XCTAssertTrue(want.waitForExistence(timeout: 30), "The card never came"); sleep(1); shot("card-sure")
         XCTAssertTrue(want.isHittable && been.isHittable && app.buttons["Another place"].isHittable, "Something is cut off")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Send it to '")).firstMatch.isHittable, "No friends on the card")
@@ -68,7 +68,7 @@ final class ShareCardUITests: XCTestCase {
         box.tap(); box.typeText("Burnt Ends")
         let hit = app.buttons.matching(identifier: "share.place").matching(NSPredicate(format: "label CONTAINS 'Burnt Ends'")).firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 20), "Nothing found"); shot("card-typed"); hit.tap()
-        XCTAssertTrue(app.buttons["I want to go"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add to Hit list"].firstMatch.waitForExistence(timeout: 5))
     }
 }
 

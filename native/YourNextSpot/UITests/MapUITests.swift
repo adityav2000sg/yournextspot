@@ -25,7 +25,7 @@ final class MapUITests: XCTestCase {
         let map = app.buttons["Your map"].firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 40), "Home never opened"); sleep(4); shot("m1 home")
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "You're in ", "Showing Dubai")).firstMatch.exists, "The city name is still on Home")
-        let search = app.buttons["Search and add"].firstMatch, face = app.buttons["Profile"].firstMatch
+        let search = app.buttons["Search and add"].firstMatch, face = app.buttons["Settings"].firstMatch
         XCTAssertEqual(search.frame.midY, face.frame.midY, accuracy: 2, "Search and your picture aren't on one line")
         XCTAssertLessThanOrEqual(search.frame.maxX, face.frame.minX - 8)
         map.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.72)).tap()
@@ -62,7 +62,7 @@ let areas = ["Al Quoz", "Downtown Dubai", "Business Bay", "DIFC", "City Walk", "
             print("NAME \(at): \(name.label)"); shot("m0 " + want + " " + at)
             if name.label != want { wrong.append("\(at) says \(name.label), not \(want)") }
             XCTAssertGreaterThan(name.frame.minX, app.buttons["Back"].firstMatch.frame.maxX, "The name runs under Back")
-            XCTAssertLessThan(name.frame.maxX, app.buttons["Find a spot"].firstMatch.frame.minX, "The name runs under the search button")
+            XCTAssertLessThan(name.frame.maxX, app.buttons["Search for a spot"].firstMatch.frame.minX, "The name runs under the search button")
             app.terminate()
         }
         XCTAssertEqual(wrong, [])

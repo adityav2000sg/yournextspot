@@ -31,7 +31,7 @@ final class AskUITests: XCTestCase {
         app.typeText(" I had\n"); XCTAssertTrue(id("ask.looking").waitForExistence(timeout: 6)); shot("a3 looking")
         found(); sleep(2); shot("a4 found")
         XCTAssertTrue(has("Cicheti")); XCTAssertTrue(has("My note about Cicheti.")); XCTAssertFalse(has("results"))
-        id("ask.action").tap(); XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 12) || has("My note about Cicheti.")); sleep(1); shot("a5 the visit")
+        id("ask.action").tap(); XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 12) || has("My note about Cicheti.")); sleep(1); shot("a5 the visit")
     }
     func testAPhotoComesUp() { diary(); open(["-askPhoto"]); ask("That tiramisu I had"); found(); sleep(3); shot("a6 with a photo") }
     func testTwoFitThenOneIsChosen() {
@@ -145,7 +145,7 @@ final class AskUITests: XCTestCase {
         XCTAssertTrue(has("Claude, an AI made by Anthropic")); XCTAssertTrue(id("ask.consent.policy").exists); XCTAssertEqual(id("ask.question").label, "That tiramisu I had")
         XCTAssertGreaterThanOrEqual(id("ask.consent.no").frame.height, 43.5); XCTAssertGreaterThanOrEqual(id("ask.consent.yes").frame.height, 51.5)
         XCTAssertEqual(read(me), 0, "Something was sent before the yes")
-        for b in ["ask.consent.yes", "ask.consent.no"] { XCTAssertTrue(id(b).isHittable, "\(b) is out of sight"); XCTAssertLessThanOrEqual(id(b).frame.maxY, app.tabBars.firstMatch.frame.minY + 1) }
+        for b in ["ask.consent.yes", "ask.consent.no", "ask.consent.policy"] { XCTAssertTrue(id(b).isHittable, "\(b) is out of sight"); XCTAssertLessThanOrEqual(id(b).frame.maxY, app.tabBars.firstMatch.frame.minY + 1) }
         id("ask.consent.yes").tap(); found(); XCTAssertTrue(has("Cicheti")); XCTAssertEqual(read(me), 1)
         ask("The bar with Sam"); found(); XCTAssertFalse(id("ask.consent").exists); XCTAssertEqual(read(me), 2)
         app.terminate(); open(); ask("Odette"); found(); XCTAssertFalse(id("ask.consent").exists, "Asked again after opening the app again")
@@ -154,12 +154,12 @@ final class AskUITests: XCTestCase {
     func testTheYesAndTheNoAreInSightAtTheLargestText() {
         size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         unasked = true; diary(); open(); ask("Hi"); XCTAssertTrue(id("ask.consent").waitForExistence(timeout: 6)); sleep(1); shot("c5 largest")
-        for b in ["ask.consent.yes", "ask.consent.no"] { XCTAssertTrue(id(b).isHittable, "\(b) is out of sight"); XCTAssertLessThanOrEqual(id(b).frame.maxY, app.tabBars.firstMatch.frame.minY + 1) }
+        for b in ["ask.consent.yes", "ask.consent.no", "ask.consent.policy"] { XCTAssertTrue(id(b).isHittable, "\(b) is out of sight"); XCTAssertLessThanOrEqual(id(b).frame.maxY, app.tabBars.firstMatch.frame.minY + 1) }
         id("ask.consent.no").tap(); found(); XCTAssertEqual(read(me), 0)
     }
     func testANoSendsNothingAndStillAnswers() {
         unasked = true; diary(); open(); ask("Where did I have hummus")
-        XCTAssertTrue(id("ask.consent.no").waitForExistence(timeout: 6)); id("ask.consent.no").tap(); found(); XCTAssertTrue(has("Al Safadi")); shot("c2 after a no")
+        XCTAssertTrue(id("ask.consent.no").waitForExistence(timeout: 6)); XCTAssertTrue(id("ask.consent.policy").isHittable, "The privacy policy is cut off"); id("ask.consent.no").tap(); found(); XCTAssertTrue(has("Al Safadi")); shot("c2 after a no")
         // A real sentence, read on the phone: somewhere to go, never "I can't find that one".
         ask("I need a place to go for New Years dinner"); found(for: 50); XCTAssertTrue(id("ask.pick.0").exists); let first = picked(); ask("with my wife"); found(for: 50); XCTAssertTrue(picked().isDisjoint(with: first)); XCTAssertFalse(has("I can't find that one."))
         ask("How many coffees this year?"); found(); XCTAssertFalse(id("ask.consent").exists, "A no was asked about again"); XCTAssertTrue(has("Claude has to read your question for that.")); shot("c3 a count after a no")

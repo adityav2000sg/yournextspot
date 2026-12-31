@@ -1112,7 +1112,7 @@ struct SDWinnerScreen: View {
                     sharing = ShareCardContent(place: place, rating: w.verdict, rankLine: String(localized: "Won our Chili Showdown"),
                                                dateLine: Date.now.formatted(.dateTime.day().month(.wide).year()))
                 }
-                bigButton(store.isSaved(place) ? String(localized: "On your list") : String(localized: "Save it"), icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", filled: false) {
+                bigButton(store.isSaved(place) ? String(localized: "On your Hit list") : String(localized: "Add to Hit list"), icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", filled: false) {
                     if !store.isSaved(place) { store.setHitList(place, on: true) }
                 }
             }

@@ -65,7 +65,7 @@ final class MapLookUITests: XCTestCase {
     func testBackSearchAndKindsAnswer() {
         let app = open(["-tab", "home", "-map", "-mapAt", "1.283,103.845,12"])
         XCTAssertTrue(app.staticTexts["map.name"].waitForExistence(timeout: 30)); sleep(5)
-        for n in ["Back", "Find a spot", "Near me"] { XCTAssertTrue(app.buttons[n].firstMatch.isHittable, "\(n) can't be tapped") }
+        for n in ["Back", "Search for a spot", "Near me"] { XCTAssertTrue(app.buttons[n].firstMatch.isHittable, "\(n) can't be tapped") }
         app.buttons["Bars"].firstMatch.tap(); sleep(2); shot("t6-bars")
         XCTAssertFalse(app.buttons["Bar Cicheti"].exists, "A restaurant is still up")
         app.buttons["Back"].firstMatch.tap()

@@ -45,7 +45,7 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(identifier: "pin").firstMatch.waitForExistence(timeout: 15))
         // Open water, away from the pins and the search bar.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.41)).tap()
-        XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 20), "The map didn't open")
+        XCTAssertTrue(app.buttons["Search for a spot"].waitForExistence(timeout: 20), "The map didn't open")
         sleep(2)
         // Home keeps its own Zuma underneath, so the one that can be tapped. From across the city it can share a numbered
         // pin with its neighbours: a tap on that goes closer.

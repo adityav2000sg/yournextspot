@@ -399,7 +399,7 @@ struct AskView: View {
                 ForEach(Array(r.picks.enumerated()), id: \.element.id) { i, p in
                     if i > 0 { Hairline() }
                     Button { if p.onMaps { path.append(Route.place(p.place)); if isLast { openedPlace() } } else { unplaced = p.place.name } } label: {
-                        row(p.place.name, p.onMaps ? [p.place.subtitle, p.spot.vote.line] : [p.spot.vote.line, String(localized: "\(p.place.city). Not found on Apple Maps.")], opens: p.onMaps)
+                        row(p.place.name, p.onMaps ? [p.place.subtitle, p.spot.vote.line, p.spot.listed ?? "", p.spot.been && p.spot.vote.kind != "own" ? String(localized: "You've been here.") : ""] : [p.spot.vote.line, String(localized: "\(p.place.city). Not found on Apple Maps.")], opens: p.onMaps)
                     }
                     .buttonStyle(RowStyle()).accessibilityIdentifier(isLast ? "ask.pick.\(i)" : "")
                 }
@@ -417,8 +417,8 @@ struct AskView: View {
                 if i > 0 { Hairline() }
                 if let p = o.place {
                     Button {
-                        if let v = o.visitId { AppRouter.shared.ownVisitToOpen = v }
-                        path.append(Route.place(p)); if isLast { openedPlace() }
+                        let mine = o.visitId.flatMap { id in store.visits.contains { $0.id == id } ? id : nil }
+                        path.append(mine.map(Route.visit) ?? Route.place(p)); if isLast { openedPlace() }
                     } label: { row(o.title, [o.line], opens: true) }
                         .buttonStyle(RowStyle()).accessibilityIdentifier(isLast ? "ask.row.\(i)" : "")
                 } else { row(o.title, [o.line], opens: false).accessibilityElement(children: .combine) }
@@ -654,9 +654,8 @@ struct AskView: View {
     private func act(_ what: AskReply.Do, _ r: AskReply) {
         switch what {
         case .openVisit(let id):
-            guard let v = store.visits.first(where: { $0.id == id }) else { return }
-            AppRouter.shared.ownVisitToOpen = id
-            path.append(Route.place(v.place))
+            guard store.visits.contains(where: { $0.id == id }) else { return }
+            path.append(Route.visit(id))
             openedPlace()
         case .addPlace: adding = true
         case .signIn: signing = true

@@ -102,7 +102,7 @@ final class AloneUITests: XCTestCase {
         let search = app.buttons["Search any spot"]
         XCTAssertTrue(search.waitForExistence(timeout: 20)); sleep(1)
         search.tap()
-        let surprise = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Surprise me'")).firstMatch
+        let surprise = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick for me'")).firstMatch
         XCTAssertTrue(surprise.waitForExistence(timeout: 10)); sleep(4); shot("search-new")
         let near = app.staticTexts.matching(NSPredicate(format: "label == 'Near you'")).firstMatch   // the heading, not the words on the button
         if near.exists { XCTAssertLessThan(surprise.frame.minY, near.frame.minY, "Surprise me is under everything nearby") }

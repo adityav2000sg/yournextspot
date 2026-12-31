@@ -20,10 +20,10 @@ final class ProPriceUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-demo", "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-picks", "3"] + more + extra
         app.launch()
-        XCTAssertTrue(app.buttons["Surprise"].waitForExistence(timeout: 20)); sleep(2)
+        XCTAssertTrue(app.buttons["Find a spot"].waitForExistence(timeout: 20)); sleep(2)
     }
     private var restore: XCUIElement { app.buttons["Restore"] }
-    private func offer() { app.buttons["Surprise"].tap(); XCTAssertTrue(restore.waitForExistence(timeout: 10), "The offer never came"); sleep(1) }
+    private func offer() { app.surpriseMe(); XCTAssertTrue(restore.waitForExistence(timeout: 10), "The offer never came"); sleep(1) }
     private func tile(_ s: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
     /// Straight after buying: the going-Pro moment, then its button.
     private func goingPro() { let on = app.buttons["goingPro.go"]; XCTAssertTrue(on.waitForExistence(timeout: 40), "Bought, and nothing happened"); sleep(1); on.tap() }
@@ -54,7 +54,7 @@ final class ProPriceUITests: XCTestCase {
     func testBuyingMonthly() { open(); offer(); tile("Monthly").tap(); app.buttons["pro.buy"].tap(); goingPro(); bought("The monthly plan didn't turn Pro on") }
     func testBuyingForGoodLastsAndIsRestored() {
         open(); offer(); tile("For good").tap(); app.buttons["pro.buy"].tap(); goingPro(); bought("Lifetime didn't turn Pro on")
-        open(); app.buttons["Surprise"].tap(); bought("Lifetime was forgotten after closing the app")
+        open(); app.surpriseMe(); bought("Lifetime was forgotten after closing the app")
     }
     @MainActor func testRestoringForGood() async throws {
         open(); offer()
@@ -81,7 +81,7 @@ final class ProPriceUITests: XCTestCase {
         row.tap(); XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Yours for good' OR value CONTAINS 'Yours for good'")).firstMatch.waitForExistence(timeout: 10)); sleep(1); look("p4 still renewing")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'still renews'")).firstMatch.exists, "Doesn't say the subscription goes on")
         try store.expireSubscription(productIdentifier: monthly)
-        open(); app.buttons["Surprise"].tap(); bought("Pro ended with the subscription")
+        open(); app.surpriseMe(); bought("Pro ended with the subscription")
     }
     /// Money back from Apple: Pro goes, even while Chili is open, and nothing they logged goes with it.
     @MainActor func testARefundTakesProAndNothingElse() async throws {
@@ -99,7 +99,7 @@ final class ProPriceUITests: XCTestCase {
     /// Someone on monthly today keeps Pro, and can go to paid once.
     @MainActor func testMonthlyStaysAndCanBecomeForGood() async throws {
         try await store.buyProduct(identifier: monthly)
-        open(); app.buttons["Surprise"].tap(); bought("Monthly lost Pro")
+        open(); app.surpriseMe(); bought("Monthly lost Pro")
     }
     /// 25% off for three friends: on the way, then theirs. No worked-out price anywhere.
     @MainActor func testTheFriendsDiscount() throws {

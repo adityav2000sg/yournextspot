@@ -250,14 +250,14 @@ struct SurprisePage: View {
             .accessibilityIdentifier("surprise.go")
             HStack(spacing: 12) {
                 Button { store.setHitList(place, on: !saved) } label: {
-                    Label(saved ? "Saved" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark")
+                    Label("Hit list", systemImage: saved ? "bookmark.fill" : "bookmark")
                         .font(Typo.headline).foregroundStyle(Self.cream)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(Color.white.opacity(0.08), in: Capsule())
                         .contentTransition(.opacity)
                 }
                 .buttonStyle(HeavyPressStyle())
-                .accessibilityValue(saved ? "On your hit list" : "")
+                .accessibilityLabel(saved ? "On your Hit list" : "Add to Hit list")
                 .accessibilityIdentifier("surprise.save")
                 Button(action: onAnother) {
                     Label("Another", systemImage: "arrow.clockwise")

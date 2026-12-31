@@ -211,6 +211,17 @@ struct TripDaysView: View {
                 case .meal(let m): meal(trip, d, m, went, next == "\(d.id)|\(m.id)")
                 }
             }
+            if asked, case let names = unknown(all, d, went), !names.isEmpty {
+                Text("Opening hours unknown: \(names.formatted(.list(type: .and)))").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+    /// Said once under the day, not on every row.
+    private func unknown(_ all: [Line], _ d: TripDayPlan, _ went: [String: Visit]) -> [String] {
+        all.compactMap { l in
+            guard case .meal(let m) = l, ahead(m, d), case .spot(let s) = m.what, s.hours == nil, went[s.id] == nil else { return nil }
+            return s.name
         }
     }
     @ViewBuilder private func meal(_ trip: BuiltTrip, _ d: TripDayPlan, _ m: TripMeal, _ went: [String: Visit], _ first: Bool) -> some View {
@@ -266,7 +277,6 @@ struct TripDaysView: View {
                     if let h = TripWords.hours(s.hours, m.at, m.city) { Text(h).font(Typo.secondary).foregroundStyle(Ember.ink2) }
                     else if ahead(m, d) {
                         if let h = s.hours { if TripMaker.shut(h, d.day, m) { Text("Closed at that time").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink) } }
-                        else if asked { Text("Opening hours unknown").font(Typo.secondary).foregroundStyle(Ember.ink2) }
                     }
                 }
             }

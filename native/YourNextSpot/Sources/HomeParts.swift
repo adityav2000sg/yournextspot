@@ -344,7 +344,7 @@ struct ProfileCircle: View {
             .contentShape(Circle())
         }
         .buttonStyle(.circle)
-        .accessibilityLabel("Profile")
+        .accessibilityLabel("Settings")
     }
 }
 
@@ -835,7 +835,7 @@ struct LatelyCarousel: View {
             HStack(spacing: 12) {
                 ForEach(Array((store.cityVisits.isEmpty ? store.visits : store.cityVisits).prefix(12).enumerated()), id: \.element.id) { i, v in
                     // A visit in another city says so on the card, so Lately reads right when you travel.
-                    ZoomLink(value: Route.place(v.place)) {
+                    ZoomLink(value: Route.visit(v.id)) {
                         LatelyTile(visit: v, elsewhere: v.place.cityKey == store.city.id || v.place.cityKey == "Elsewhere" ? nil : store.city(for: v.place).name)
                     }
                         .buttonStyle(.pressable)

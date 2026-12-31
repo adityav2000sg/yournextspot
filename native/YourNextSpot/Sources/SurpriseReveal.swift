@@ -462,6 +462,8 @@ struct SurpriseReveal: View {
     var onOpen: (Place) -> Void
     /// "Nothing new with a vote behind it": the one way on, to find a spot.
     var onSearch: (() -> Void)? = nil
+    /// Find a spot, once something was chosen there: the pick comes out of that. Without it, from everywhere near you.
+    var among: (@MainActor (Set<String>) async -> TotalSurprise.Outcome)? = nil
 
     #if DEBUG
     /// `-surpriseReveal` opens the reveal on launch; `-surpriseResult` goes straight to the card (screenshots).
@@ -613,7 +615,9 @@ struct SurpriseReveal: View {
         if d > 0, !reduceMotion { haptics.waiting() }
         let skipping = skipped
         Task {
-            let o = await TotalSurprise.find(store: store, skipping: skipping) { n in if id == run { names = n } }
+            let o: TotalSurprise.Outcome
+            if let among { o = await among(skipping) }
+            else { o = await TotalSurprise.find(store: store, skipping: skipping) { n in if id == run { names = n } } }
             guard id == run else { return }
             // The spot's picture, for the door to open onto: a moment for it at most, then it fades in when it comes.
             if case .found(let p, _) = o {
@@ -721,7 +725,7 @@ struct SurpriseReveal: View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
             // Seen some already: they can come round again. Never a dead end.
-            Text(skipped.isEmpty ? "Nothing new near you right now" : "You've seen every spot with a vote around here")
+            Text(skipped.isEmpty ? (among == nil ? "Nothing new near you right now" : "Nothing new with a vote for what you chose") : "You've seen every spot with a vote around here")
                 .typo(.title).foregroundStyle(Self.cream)
                 .fixedSize(horizontal: false, vertical: true)
             if let n = nearest {
@@ -730,7 +734,7 @@ struct SurpriseReveal: View {
                     .font(Typo.body).foregroundStyle(Self.cream.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(!net.online ? "You're offline, and picks need a signal." : store.friends.isEmpty ? "Save a spot you want to try, and it can turn up here."
+                Text(!net.online ? "You're offline, and picks need a signal." : among != nil ? "Try a wider area or another kind." : store.friends.isEmpty ? "Save a spot you want to try, and it can turn up here."
                      : "When a friend rates somewhere Obsessed or Go back, or you save a spot to your hit list, it can turn up here.")
                     .font(Typo.body).foregroundStyle(Self.cream.opacity(0.7))
                     .fixedSize(horizontal: false, vertical: true)
@@ -756,7 +760,7 @@ struct SurpriseReveal: View {
                     close { onSearch?() }
                 }
             } label: {
-                Label(nearest == nil ? "Find a spot" : "Show me", systemImage: nearest == nil ? "magnifyingglass" : "arrow.right")
+                Label(nearest == nil ? "Search" : "Show me", systemImage: nearest == nil ? "magnifyingglass" : "arrow.right")
                     .font(Typo.headline).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .emberFill(Capsule())

@@ -425,7 +425,7 @@ struct NotificationSettings: View {
 /// A calendar booking you haven't logged by the next morning: "How was X last night?" at 9:30, opening the log on
 /// the booking's date. Logging the place takes it back.
 enum MorningAfter {
-    @MainActor static func schedule(place: Place, json: Data, booked: Date, ended: Date, booking: String) {
+    @MainActor static func schedule(place: Place, json: Data, booked: Date, ended: Date, booking: String, chat: String? = nil) {
         let id = "morning-" + place.id
         guard NudgeBook.may(.howWasIt) else { return }
         let cal = Calendar.current
@@ -438,6 +438,8 @@ enum MorningAfter {
         c.sound = .default
         c.threadIdentifier = "nudges"
         c.userInfo = ["kind": "calendar", "place": json.base64EncodedString(), "date": booked.timeIntervalSince1970, "booking": booking]
+        // Planned in a chat: a tap opens that chat, where the question already has whoever went on it.
+        if let chat { c.userInfo["chat"] = chat }
         let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)
         AlertLine.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
         NudgeBook.add(id, .howWasIt, place: place.id, at: when)

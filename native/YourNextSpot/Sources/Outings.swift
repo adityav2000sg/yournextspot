@@ -687,6 +687,20 @@ struct OutingInviteSheet: View {
             // Not for the moment it takes to close after you've picked.
             if !o.invited, picked == nil {
                 Text("It's in your Passport already.").font(Typo.body).foregroundStyle(Ember.ink2)
+                #if !APPCLIP
+                if let v = store.visits.first(where: { $0.outingId == o.id }) {
+                    Button("Open the visit") {
+                        dismiss()
+                        // Its page opens over the app, so this has to be gone first.
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(700))
+                            AppRouter.shared.ownVisitToOpen = v.id
+                            Trips.shared.showPlace = v.place
+                        }
+                    }
+                    .buttonStyle(QuietButtonStyle())
+                }
+                #endif
             } else if saidYes || o.accepted {
                 rate(o).transition(.opacity)
             } else {
@@ -936,7 +950,6 @@ struct TogetherSection: View {
     let visit: Visit
     @EnvironmentObject var store: Store
     @ObservedObject private var outings = OutingStore.shared
-    @State private var take: FriendVisit?
     @State private var opening: Int?
     @State private var reporting: Outing.Media?
 
@@ -963,12 +976,6 @@ struct TogetherSection: View {
         }
         .task(id: visit.outingId) {
             if let id = visit.outingId { _ = await outings.get(id) }
-        }
-        .sheet(item: $take) { fv in
-            NavigationStack {
-                FriendVisitView(visit: fv, inSheet: true).appDestinations()
-            }
-            .environmentObject(store)
         }
         .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
             MediaViewer(items: media(outing), start: o.index)
@@ -997,11 +1004,9 @@ struct TogetherSection: View {
     private func people(_ o: Outing) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(o.people.enumerated()), id: \.element.id) { i, m in
-                Button {
-                    guard m.joined, let vid = m.visitId else { return }
-                    take = FriendVisit(id: vid, friend: m.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
-                                       rating: m.rating ?? .solid, note: "")
-                } label: {
+                // The name opens the person, the verdict what they said about it.
+                HStack(spacing: 0) {
+                  NavigationLink(value: Route.friend(store.friends.first { $0.id == m.id } ?? m.friend)) {
                     HStack(spacing: 12) {
                         Avatar(friend: m.friend, size: 40)
                         VStack(alignment: .leading, spacing: 4) {
@@ -1013,15 +1018,27 @@ struct TogetherSection: View {
                             }
                         }
                         Spacer(minLength: 8)
-                        if m.joined, let r = m.rating { RatingMark(rating: r, size: 26) }
-                        if m.joined, m.visitId != nil { EmberChevron() }
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .padding(.leading, 16).padding(.vertical, 12)
                     .contentShape(Rectangle())
+                  }
+                  .buttonStyle(.row)
+                  .accessibilityLabel(m.joined ? Text(m.first) : Text("\(m.first) hasn't rated it yet"))
+                  .accessibilityHint("Opens their page")
+                  if m.joined, let vid = m.visitId {
+                    NavigationLink(value: Route.friendVisit(FriendVisit(id: vid, friend: m.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
+                                                                        rating: m.rating ?? .solid, note: ""))) {
+                        HStack(spacing: 8) {
+                            if let r = m.rating { RatingMark(rating: r, size: 26) }
+                            EmberChevron()
+                        }
+                        .padding(.horizontal, 16).frame(minHeight: 64)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("\(m.first): \(m.rating?.word ?? String(localized: "rated")). See their take")
+                  }
                 }
-                .buttonStyle(.row)
-                .disabled(!m.joined || m.visitId == nil)
-                .accessibilityLabel(m.joined ? "\(m.first): \(m.rating?.word ?? String(localized: "rated")). See their take" : "\(m.first) hasn't rated it yet")
                 if i < o.people.count - 1 { Hairline().padding(.leading, 16) }
             }
             ForEach(o.guestNames, id: \.self) { g in

@@ -162,7 +162,7 @@ struct TasteMatchPart: View {
     }
 
     private var all: some View {
-        NavigationLink { BothBeenList(friend: friend, rows: both) } label: {
+        NavigationLink(value: Route.bothBeen(friend)) {
             LinkLabel(title: String(localized: "All \(both.count) places you've both been"))
         }
         .buttonStyle(.textLink)

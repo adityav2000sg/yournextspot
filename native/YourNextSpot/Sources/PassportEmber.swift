@@ -334,38 +334,6 @@ struct EmberHeroNumbers: View {
     }
 }
 
-/// Hot Takes in season (and the November teaser): a flat red band, edge to edge.
-struct HotTakesBand: View {
-    let year: Int
-    var ready: Bool
-    var action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(WrappedData.title(year)).typo(.section).foregroundStyle(Ember.paper)
-                    Text(ready ? String(localized: "A look back at everywhere you went this year.") : String(localized: "Ready on 1 December, in \(WrappedData.daysToGo) days. Every spot you log until then counts."))
-                        .font(.system(.subheadline)).foregroundStyle(Ember.paper.opacity(0.88))
-                }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                if ready {
-                    Image(systemName: "play.fill").scaledFont(18, .bold, cap: 1.35).foregroundStyle(Ember.emberLo)
-                        .offset(x: 1.5)
-                        .frame(width: 52, height: 52)
-                        .background(Circle().fill(Ember.paper))
-                }
-            }
-            .padding(.horizontal, Theme.margin).padding(.vertical, 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Ember.emberLo)
-            .sameInBothModes()
-        }
-        .buttonStyle(.pressable)
-        .disabled(!ready)
-    }
-}
-
 /// What kind of critic you are: one sentence, the count behind it, then your verdicts ripening left to right.
 struct EmberCritic: View {
     let d: PassportData
@@ -638,14 +606,9 @@ struct EmberBests: View {
                         ForEach(0..<2, id: \.self) { col in
                             let i = row * 2 + col
                             if i < cells.count {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(cells[i].0).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
-                                    // One size for all four, small enough for a two-word name; a longer one takes a second line.
-                                    FullName(cells[i].1, step: .group).foregroundStyle(Ember.ink)
-                                    Text(cells[i].2).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                                Group {
+                                    if let p = cells[i].place { ZoomLink(value: Route.place(p)) { cell(cells[i], opens: true) }.buttonStyle(.pressable) } else { cell(cells[i]) }
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .accessibilityElement(children: .combine)
                                 .padding(.vertical, 16).padding(.leading, col == 1 ? 16 : 0).padding(.trailing, col == 0 ? 16 : 0)
                                 .overlay(alignment: .leading) { if col == 1 { Rectangle().fill(Ember.line).frame(width: 1) } }
                             } else {
@@ -657,32 +620,59 @@ struct EmberBests: View {
             }
         }
     }
+
+    private func cell(_ b: PassportData.Best, opens: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(b.title).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                // One size for all four, small enough for a two-word name; a longer one takes a second line.
+                FullName(b.answer, step: .group).foregroundStyle(Ember.ink)
+                if opens { EmberChevron() }
+            }
+            Text(b.detail).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
 }
 
 /// Partner in crime: a big face in a chili ring, the name big, and the lines under it.
 struct EmberCrew: View {
     @EnvironmentObject var session: Session
     let d: PassportData
+    var filter: Experience? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             EmberTitle(title: d.crewTitle)
-            HStack(spacing: 16) {
-                Group {
-                    if !d.crewTied.isEmpty { FaceStack(people: d.crewTied, size: 52) }
-                    else if let f = d.crewFriend { Avatar(friend: f, size: 92) }
-                    else { MyFace(size: 92) }
-                }
-                .frame(width: 92, height: 92)
-                .padding(8)
-                .overlay(Circle().strokeBorder(Ember.yes, lineWidth: 2.5))
-                VStack(alignment: .leading, spacing: 4) {
-                    FullName(d.crewName, step: .title).foregroundStyle(Ember.ink)
-                    Text(d.crewDetail).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
-                }
-            }
-            .accessibilityElement(children: .combine)
+            // Their visits with you, all of them. Level with somebody else, there's nobody to open.
+            if let f = d.crewFriend {
+                NavigationLink(value: Route.visitsWith(f.name, filter)) { who(opens: true) }.buttonStyle(.pressable)
+            } else { who() }
             Text(d.crewFoot).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func who(opens: Bool = false) -> some View {
+        HStack(spacing: 16) {
+            Group {
+                if !d.crewTied.isEmpty { FaceStack(people: d.crewTied, size: 52) }
+                else if let f = d.crewFriend { Avatar(friend: f, size: 92) }
+                else { MyFace(size: 92) }
+            }
+            .frame(width: 92, height: 92)
+            .padding(8)
+            .overlay(Circle().strokeBorder(Ember.yes, lineWidth: 2.5))
+            VStack(alignment: .leading, spacing: 4) {
+                FullName(d.crewName, step: .title).foregroundStyle(Ember.ink)
+                Text(d.crewDetail).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
+            }
+            .multilineTextAlignment(.leading)
+            if opens { Spacer(minLength: 0); EmberChevron() }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 

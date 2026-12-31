@@ -6,7 +6,7 @@ struct HomeView: View {
     @EnvironmentObject var store: Store
     @State private var namingList = false
     @State private var ask: ProAsk?
-    @State private var path: [Route] = Launch.has("-place") ? (Store.shared.place(Launch.value("-place").flatMap { $0.hasPrefix("-") ? nil : $0 } ?? "cicheti").map { [.place($0)] } ?? []) : (Launch.has("-map") ? [.map] : Self.debugPath)
+    @State private var path: [Route] = Launch.has("-place") ? (Store.shared.place(Launch.value("-place").flatMap { $0.hasPrefix("-") ? nil : $0 } ?? "cicheti").map { p in [.place(p)] + Self.debugVisit(at: p) } ?? []) : (Launch.has("-map") ? [.map] : Self.debugPath)
     @State private var showSearch = Launch.has("-search")
     @State private var showProfile = Launch.has("-profile")
     @State private var showAll = false
@@ -93,6 +93,14 @@ struct HomeView: View {
         withTransaction(t, change)
     }
 
+    /// -place <id> -visit: the place, then your last visit there.
+    private static func debugVisit(at p: Place) -> [Route] {
+        #if DEBUG
+        if Launch.has("-visit"), let v = Store.shared.visits(at: p).first { return [.visit(v.id)] }
+        #endif
+        return []
+    }
+
     /// Room between Ember sections.
     static let section = Theme.section
 
@@ -100,6 +108,7 @@ struct HomeView: View {
     private static var debugPath: [Route] {
         #if DEBUG
         if Launch.has("-visits") { return [.visits] }
+        if let id = Launch.value("-visitPage") { return [.visit(id)] }
         if Launch.has("-spotsList") { return [.spots] }
         if Launch.has("-hitlist") { return [.list(Store.hitListKey)] }
         if let id = Launch.value("-listOpen") { return [.list(id)] }
@@ -142,8 +151,8 @@ struct HomeView: View {
                     // Somewhere none of your spots are: say so, rather than quietly showing another city.
                     AwayCard(onSearch: { showSearch = true }).padding(.horizontal, Theme.margin).gapAbove(24)
 
-                    HomeActions(onLog: { router.logNearest() }, onRecommend: { withoutSlide { showNow = true } }, onSurprise: { withoutSlide { showSurprise = true } })
-                        .padding(.horizontal, 12).staggerIn(1).gapAbove(24)
+                    HomeActions(onLog: { router.logNearest() }, onWhere: { withoutSlide { showNow = true } })
+                        .padding(.horizontal, Theme.margin).staggerIn(1).gapAbove(24)
 
                     #if !APPCLIP
                     ProBanner().padding(.horizontal, Theme.margin).gapAbove(24)
@@ -782,7 +791,7 @@ struct FullMapView: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("Find a spot")
+                    .accessibilityLabel("Search for a spot")
                 }
             }
             .padding(.horizontal, Theme.margin)

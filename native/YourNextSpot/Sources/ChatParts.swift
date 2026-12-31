@@ -95,6 +95,33 @@ struct ChatStrip: View {
     }
 }
 
+/// The place a plan is about, above the box: nothing goes to your friend until you send it.
+struct ReadyPlace: View {
+    let place: Place
+    let first: String
+    var send: () -> Void
+    var close: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            PlaceThumb(place: place, size: CGSize(width: 150, height: 150), corner: 12).frame(width: 52, height: 52).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(place.name).font(Typo.headline).foregroundStyle(Ember.ink).lineLimit(2)
+                Text("Send it to \(first), then pick a day together.").font(Typo.secondary).foregroundStyle(Ember.ink2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Send", action: send).buttonStyle(.cream).accessibilityIdentifier("chat.ready.send")
+            Button(action: close) {
+                Image(systemName: "xmark").scaledFont(13, .bold, cap: 1.35).foregroundStyle(Ember.ink2).frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel("Cancel")
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("chat.ready")
+    }
+}
+
 /// Your friend is writing.
 struct TypingBubble: View {
     let first: String

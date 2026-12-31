@@ -452,7 +452,7 @@ struct FriendVisitView: View {
             // Their take sold you: one tap puts the place on your Hit list.
             if !store.visited(visit.place) {
                 let on = store.wantToGo.contains(visit.place)
-                CreamButton(title: on ? String(localized: "On your Hit list") : String(localized: "I want to go"), icon: on ? "checkmark" : "plus") {
+                CreamButton(title: on ? String(localized: "On your Hit list") : String(localized: "Add to Hit list"), icon: on ? "checkmark" : "plus") {
                     // Saved as from them: the Hit list row says "From Priya".
                     store.wantFrom(visit)
                 }
@@ -467,7 +467,7 @@ struct FriendVisitView: View {
         ZoomLink(value: Route.friend(visit.friend)) {
             HStack(spacing: 12) {
                 Avatar(friend: visit.friend, size: 32)
-                Text("See \(name)'s Passport").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                Text("See \(name)'s profile").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 Spacer(minLength: 8)
                 EmberChevron()
             }

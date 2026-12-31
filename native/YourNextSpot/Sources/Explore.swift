@@ -204,7 +204,10 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         if let a = Launch.value("-exploreArea"), !a.hasPrefix("-"), await preselect(area: a) { return }
         #endif
         framing += 1
+        // Something may have been chosen already, while this waited for your location.
+        let before = chose
         reload()
+        chose = before
     }
 
     /// Without a location: the city in `-city` (demo screenshots), else the city Home shows.
@@ -397,6 +400,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     // MARK: Loading
 
     func reload() {
+        chose = true
         task?.cancel()
         generation += 1
         let gen = generation
@@ -714,6 +718,42 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         assemble()
     }
 
+    // MARK: Pick for me
+
+    /// A kind, an area, a distance, a search or who's coming was picked here, not only what the page opens with.
+    private var chose = false
+    var narrowed: Bool { chose || openNow || hitListOnly || friendsOnly || maxPrice != nil }
+
+    /// Pick for me, out of what this page shows: any of its best five you haven't been to, with a vote or on your hit list.
+    func pick(skipping: Set<String>, from shown: () -> [ExploreSpot]) async -> TotalSurprise.Outcome {
+        let by = Date.now + 6
+        while loading || ranking, Date.now < by, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+        let all = shown()
+        let voted = Set(candidates(all).map(\.id))
+        var open = all.filter { s in
+            let saved = s.vouches.contains { $0.kind == .hitList } && !skipped.contains(s.id) && !ClosedPlaces.shared.isClosed(s.place)
+            return (saved || voted.contains(s.id)) && !s.vouches.isEmpty && !skipping.contains(s.id) && !store.visited(s.place)
+        }
+        if withFriends.isEmpty { open.sort { ($0.rank ?? 99) < ($1.rank ?? 99) } } else { open.sort { $0.group + $0.strength > $1.group + $1.strength } }
+        guard let s = open.prefix(5).randomElement(), let v = s.vouches.max(by: { $0.strength < $1.strength }) else {
+            return .nothing(nearest.flatMap { skipping.contains($0.pick.place.id) ? nil : $0 })
+        }
+        let kind: String
+        switch v.kind {
+        case .friend: kind = "friend"
+        case .mine, .hitList: kind = "favourite"
+        case .guide: kind = "guide"
+        case .press: kind = "press"
+        default: kind = "chili"
+        }
+        let r = s.ranked
+        var pick = Surprise.Pick(place: s.place, reason: v.line, rating: r?.rating, ratingCount: r?.ratingCount, tags: r?.tags, signature: r?.signature,
+                                 buzz: r?.buzz, mapsUri: r?.google?.mapsUri, priceLevel: r?.google?.priceLevel,
+                                 vouch: SmartPicks.Vouch(kind: kind, line: v.line, source: v.source, url: v.url))
+        pick.familiar = !s.friends.isEmpty || store.wantToGo.contains(s.place)
+        return .found(pick, [])
+    }
+
     // MARK: The top pick
 
     /// The pick: the ranking's favourite that has a vote behind it, else the strongest vote. Never one without a vote.
@@ -798,6 +838,13 @@ struct ExploreView: View {
     @State private var mapRegion: MKCoordinateRegion?
     @State private var selected: String?
     @State private var offering = false
+    /// Surprise me, over this page: closing it comes back here.
+    @State private var surprising = false
+    /// The free pick this page has just counted, while nothing has been done with it.
+    @State private var passing: Place?
+    /// The top pick whose name has been on the screen: until then it hasn't been given, and doesn't count.
+    @State private var seen: String?
+    @EnvironmentObject private var sd: Showdown
     @State private var opened: Place?
     @State private var article: WebPage?
     @State private var taps = 0
@@ -866,7 +913,7 @@ struct ExploreView: View {
                     .transition(.opacity)
                 }
                 // iPad: the map fills the window; the panel, search and suggestions keep to one centred column.
-                resultsPanel(list: list, top: top, locked: locked, full: h).readableColumn()
+                resultsPanel(list: list, top: top, locked: locked, full: h, bottom: geo.frame(in: .global).maxY).readableColumn()
                 if typing { suggestions.readableColumn().transition(.opacity) }
             }
             .animation(Weight.fade, value: moved)
@@ -879,13 +926,16 @@ struct ExploreView: View {
         .onAppear { withAnimation(Weight.fade) { shown = true } }
         .task { await m.start() }
         // Settled on one, with its vote: that's a pick. A better one landing a moment later in the same look isn't another.
-        .task(id: PickSeen(id: m.loading ? nil : top?.id, look: m.look)) {
-            guard let top, !m.loading, top.vouched else { return }
+        .task(id: pickSeen(top)) {
+            // On a small iPhone the card starts below the screen.
+            guard let top, !m.loading, top.vouched, seen == top.id else { return }
             try? await Task.sleep(for: .milliseconds(1200))
             // Today's again, with none left: that one place shows, but it doesn't open the rest.
-            guard !Task.isCancelled, m.counted != m.look, pro.canPick else { return }
+            guard !Task.isCancelled, !surprising, m.counted != m.look, pro.canPick else { return }
             m.counted = m.look
+            let before = picks.used
             pro.usedPick(top.place)
+            passing = picks.used > before ? top.place : nil
         }
         .onChange(of: m.framing) { _, _ in frame() }
         // The spots are in: close enough to tell them apart, not all of them under one dot.
@@ -909,6 +959,10 @@ struct ExploreView: View {
         #if !APPCLIP
         .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .picks) }
         #endif
+        .fullScreenCover(isPresented: $surprising) {
+            SurpriseReveal(onOpen: { p in open(p) }, onSearch: { typing = true },
+                           among: among)
+        }
         .fullScreenCover(item: $opened) { p in
             ExploreFade(close: { plain { opened = nil } }) { done in
                 NavigationStack {
@@ -944,6 +998,7 @@ struct ExploreView: View {
 
     private func open(_ p: Place) {
         taps += 1
+        if passing?.id == p.id { passing = nil }
         typing = false
         plain { opened = p }
     }
@@ -965,8 +1020,13 @@ struct ExploreView: View {
 
     private var bar: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if !typing {
+                HStack(spacing: 12) {
+                    IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { leave() }
+                    Text("Find a spot").typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                }
+            }
             HStack(spacing: 12) {
-                if !typing { IconCircle(icon: "xmark", label: String(localized: "Close"), size: 44) { leave() } }
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink2)
                     TextField("", text: $m.query)
@@ -1114,7 +1174,7 @@ struct ExploreView: View {
                 }
                 if !m.query.trimmingCharacters(in: .whitespaces).isEmpty {
                     if finder.query.isEmpty {
-                        Button { find() } label: { suggestionRow(icon: "fork.knife", title: String(localized: "Find a spot"), subtitle: "\u{201C}\(m.query)\u{201D}") }
+                        Button { find() } label: { suggestionRow(icon: "fork.knife", title: String(localized: "Search"), subtitle: "\u{201C}\(m.query)\u{201D}") }
                             .buttonStyle(.row)
                     } else if finder.loading {
                         ProgressView().frame(maxWidth: .infinity).padding(.vertical, 20)
@@ -1260,9 +1320,15 @@ struct ExploreView: View {
         return m.withFriends.isEmpty ? String(localized: "\(what) near you") : m.groupLine(.title(what))
     }
 
-    private struct PickSeen: Equatable { let id: String?; let look: Int }
+    private struct PickSeen: Equatable { let id: String?; let look: Int; let seen: Bool }
+    private func pickSeen(_ top: ExploreSpot?) -> PickSeen { PickSeen(id: m.loading ? nil : top?.id, look: m.look, seen: seen == top?.id) }
+    /// Pick for me, out of what was chosen here. Nil: nothing was, so from everywhere near you.
+    private var among: (@MainActor (Set<String>) async -> TotalSurprise.Outcome)? {
+        guard m.narrowed else { return nil }
+        return { @MainActor (out: Set<String>) async -> TotalSurprise.Outcome in await m.pick(skipping: out, from: { shownSpots }) }
+    }
 
-    private func resultsPanel(list: [ExploreSpot], top: ExploreSpot?, locked: Bool, full: CGFloat) -> some View {
+    private func resultsPanel(list: [ExploreSpot], top: ExploreSpot?, locked: Bool, full: CGFloat, bottom: CGFloat) -> some View {
         let vouched = list.filter { $0.vouched && $0.id != top?.id }
         let rest = list.filter { !$0.vouched }
         return ExploreSheet(detent: $detent, full: full, onMove: { taps += 1 }) {
@@ -1283,6 +1349,7 @@ struct ExploreView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("results.top")
+                        ways(locked: locked).padding(.top, 16)
                         if !store.friends.isEmpty { withFriends.padding(.top, 16) }
                         if let n = m.note {
                             Text(n).font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 16)
@@ -1290,8 +1357,10 @@ struct ExploreView: View {
                         }
                         if let top {
                             ExploreTopPick(spot: top, origin: m.distanceOrigin, working: m.ranking, lastFree: !pro.canPick, article: $article, turns: $turns,
+                                           bottom: bottom,
+                                           onSeen: { if $0 { seen = top.id } else if seen == top.id { seen = nil } },
                                            onOpen: { open(top.place) },
-                                           onAnother: { taps += 1; m.note = nil; m.another(after: top, in: list) },
+                                           onAnother: { taps += 1; passing = nil; m.note = nil; m.another(after: top, in: list) },
                                            onNotForMe: { why in taps += 1; m.notForMe(top, because: why, in: list) })
                                 .padding(.top, 16)
                                 // Not the bare id: its row in the list has that, and the list kept showing the old card for it.
@@ -1339,6 +1408,31 @@ struct ExploreView: View {
                     withAnimation(Weight.fade) { proxy.scrollTo(id == top?.id ? "top." + id : id, anchor: .top) }
                 }
             }
+        }
+    }
+
+    /// The two other ways to settle it: Chili picks one, or everybody swipes.
+    private func ways(locked: Bool) -> some View {
+        let surprise = Button {
+            taps += 1
+            // One look at this page and one surprise are one pick, whichever came first.
+            if let p = passing { passing = nil; picks.giveBack(p) }
+            if !locked { m.counted = m.look }
+            plain { surprising = true }
+        } label: { Label("Pick for me", systemImage: "dice") }
+        .buttonStyle(QuietButtonStyle(height: 44))
+        .accessibilityHint("Chili picks one place for you")
+        let showdown = Button {
+            taps += 1
+            leave()
+            // It opens over the whole app, so this page has to be gone first.
+            Task { try? await Task.sleep(for: .milliseconds(700)); sd.open() }
+        } label: { Label("Pick with friends", systemImage: "person.2") }
+        .buttonStyle(QuietButtonStyle(height: 44))
+        .accessibilityHint("Everyone swipes and one spot wins")
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { surprise; showdown }
+            VStack(spacing: 8) { surprise; showdown }
         }
     }
 
@@ -1410,6 +1504,9 @@ struct ExploreTopPick: View {
     @Binding var article: WebPage?
     /// Each tap on refresh is one full turn of its arrow.
     @Binding var turns: Int
+    /// Where the screen ends, and told whether the photo with its name is above that.
+    var bottom: CGFloat = .infinity
+    var onSeen: (Bool) -> Void = { _ in }
     var onOpen: () -> Void
     var onAnother: () -> Void
     var onNotForMe: (TastePrefs.NotForMe) -> Void
@@ -1444,6 +1541,7 @@ struct ExploreTopPick: View {
                         .frame(height: 200)
                         .frame(maxWidth: .infinity)
                         .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                        .onGeometryChange(for: Bool.self) { [bottom] in $0.frame(in: .global).maxY <= bottom + 1 } action: { onSeen($0) }
                     Text(ExploreRow.meta(spot, origin: origin)).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1460,7 +1558,7 @@ struct ExploreTopPick: View {
                     m.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
                 }
                 let saved = store.wantToGo.contains(place)
-                GlassButton(title: saved ? String(localized: "Saved") : String(localized: "Save"), icon: saved ? "bookmark.fill" : "bookmark", height: 44) {
+                GlassButton(title: String(localized: "Hit list"), icon: saved ? "bookmark.fill" : "bookmark", height: 44) {
                     store.undoable(saved ? String(localized: "Took \(place.name) off your Hit list") : String(localized: "Added \(place.name) to your Hit list")) { store.setHitList(place, on: !saved) }
                 }
                 Menu {

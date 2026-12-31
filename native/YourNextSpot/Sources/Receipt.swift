@@ -570,8 +570,13 @@ struct ReceiptSheet: View {
         pickMine ? items.filter { mine.contains($0.id) }.map(\.price).reduce(0, +) * extrasFactor : billTotal / Double(max(1, people))
     }
 
+    /// The keyboard is up. Save steps aside then, or it covers the very number being typed.
+    @State private var typing = false
+    @FocusState private var onTotal: Bool
+
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             List {
                 Group {
                 if step == 0 {
@@ -627,7 +632,9 @@ struct ReceiptSheet: View {
                             Text(cur).foregroundStyle(Ember.ink2)
                             TextField("0.00", text: $draft.totalText).accessibilityIdentifier("receipt.total").keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                                 .font(Typo.headline.monospacedDigit()).frame(minWidth: 40).fixedSize()
+                                .focused($onTotal)
                         }
+                        .id("total")
                     } footer: {
                         if read.total == nil, !read.typed {
                             Text("Couldn't read the total. Check the bottom of the receipt and type it in.").foregroundStyle(Theme.amberText)
@@ -693,12 +700,26 @@ struct ReceiptSheet: View {
                         }
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+            // Once the keyboard has settled, the total is in sight, while typing and after Done.
+            .onChange(of: onTotal) { _, on in
+                Task { try? await Task.sleep(for: .milliseconds(350)); guard on || !typing else { return }; withAnimation(Weight.settle) { proxy.scrollTo("total", anchor: .center) } }
+            }
+            // A higher total brings in "Service, tax and the rest" above it, which pushed the field under the keyboard.
+            .onChange(of: leftover > 0.01) { _, _ in
+                guard onTotal else { return }
+                Task { try? await Task.sleep(for: .milliseconds(100)); withAnimation(Weight.settle) { proxy.scrollTo("total", anchor: .center) } }
+            }
             .safeAreaInset(edge: .bottom) {
+                if !typing {
                 PrimaryButton(title: shared && step == 0 ? String(localized: "Next: your share") : String(localized: "Save")) {
                     if shared && step == 0 { withAnimation { draft.step = 1 } } else { save() }
                 }
                 .disabled((items.isEmpty && total == nil) || (step == 1 && pickMine && mine.isEmpty))
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12).bottomGround()
+                }
+            }
             }
             .sheet(isPresented: $draft.adding) {
                 AddReceiptItem(draft: draft, currency: cur, tint: tint) { draft.items.append($0) }

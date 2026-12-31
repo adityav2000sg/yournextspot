@@ -10,13 +10,12 @@ struct PlacePage: View {
     var take: FriendVisit? = nil
     /// Every sheet this page can show, on one modifier, so two never fight over the same view.
     private enum Sheet: Identifiable {
-        case log, fullLog, edit(Visit), visit(Visit), lists, web(URL), menu, send
+        case log, fullLog, edit(Visit), lists, web(URL), menu, send
         var id: String {
             switch self {
             case .log: "log"
             case .fullLog: "full-log"
             case .edit(let v): "edit-" + v.id
-            case .visit(let v): "visit-" + v.id
             case .lists: "lists"
             case .web(let u): "web-" + u.absoluteString
             case .menu: "menu"
@@ -38,7 +37,6 @@ struct PlacePage: View {
     @State private var saved = false
     @State private var deleting: Visit?
     @State private var sharing: ShareCardContent?
-    @State private var opened = 0
     @State private var info: PlaceInfo?
     /// City and area in letters this phone reads, for a spot Apple only named in its own (the names AreaRepair would give it).
     @State private var named: (city: String, area: String)?
@@ -129,7 +127,6 @@ struct PlacePage: View {
             .environment(\.titleStep, .group)
             .readableColumn()
             .staysPut()
-            .background(OnePull())
         }
         .ignoresSafeArea(edges: .top)
         // No frosted band behind the bar over the photo: the buttons sit straight on it in their own glass.
@@ -169,6 +166,21 @@ struct PlacePage: View {
                         Button("Share a card", systemImage: "rectangle.portrait.on.rectangle.portrait") {
                             sharing = ShareCardContent.make(place: enriched, visit: history.first, store: store)
                         }
+                    }
+                } label: { HeroBarLabel(icon: "square.and.arrow.up", quiet: quietBar, past: pastHero, street: onStreet) }
+                    .accessibilityLabel("Share")
+                    .offset(x: HeroBarLabel.inset)
+            }
+            HeroBarItem(placement: .topBarTrailing) {
+                Button { sheet = .lists } label: { HeroBarLabel(icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", quiet: quietBar, past: pastHero, street: onStreet) }
+                    .accessibilityLabel(store.isSaved(place) ? "Saved. Change lists" : "Save to a list")
+                    .sensoryFeedback(.selection, trigger: store.isSaved(place))
+                    .contentTransition(.symbolEffect(.replace))
+                    .offset(x: HeroBarLabel.inset)
+            }
+            HeroBarItem(placement: .topBarTrailing) {
+                Menu {
+                    MenuItems {
                         // For the venue: print it, or send it to them. It points people to Chili.
                         Button("Table card for the venue", systemImage: "qrcode") {
                             RichShare.present(image: VenueTableCard.image(enriched, rating: history.first?.rating), url: nil,
@@ -194,15 +206,8 @@ struct PlacePage: View {
                             Button("Closed for good?", systemImage: "xmark.circle") { Task { await closedPlaces.flag(place) } }
                         }
                     }
-                } label: { HeroBarLabel(icon: "square.and.arrow.up", quiet: quietBar, past: pastHero, street: onStreet) }
-                    .accessibilityLabel("Share and more")
-                    .offset(x: HeroBarLabel.inset)
-            }
-            HeroBarItem(placement: .topBarTrailing) {
-                Button { sheet = .lists } label: { HeroBarLabel(icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", quiet: quietBar, past: pastHero, street: onStreet) }
-                    .accessibilityLabel(store.isSaved(place) ? "Saved. Change lists" : "Save to a list")
-                    .sensoryFeedback(.selection, trigger: store.isSaved(place))
-                    .contentTransition(.symbolEffect(.replace))
+                } label: { HeroBarLabel(icon: "ellipsis", quiet: quietBar, past: pastHero, street: onStreet) }
+                    .accessibilityLabel("More")
                     .offset(x: HeroBarLabel.inset)
             }
         }
@@ -228,11 +233,6 @@ struct PlacePage: View {
             case .log: QuickLogView(place: enriched)
             case .fullLog: LogVisitView(place: enriched)
             case .edit(let v): LogVisitView(place: v.place, editing: v)
-            case .visit(let v):
-                VisitDetailView(visit: store.visits.first { $0.id == v.id } ?? v,
-                                onEdit: { sheet = .edit(v) },
-                                onShare: { after(sheetCloses: { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }) },
-                                onDelete: { after(sheetCloses: { withAnimation { store.undoable(String(localized: "Deleted your visit to \(v.place.name)")) { store.deleteVisit(v) } } }) })
             case .lists: SaveToListSheet(place: place).presentationDetents([.medium, .large]).presentationBackground(Theme.ground).presentationCornerRadius(28)
             case .web(let url): SafariView(url: url).ignoresSafeArea()
             case .send: SendPlaceSheet(place: enriched)
@@ -249,13 +249,7 @@ struct PlacePage: View {
                 if let c = Launch.value("-cost") { v.answers["cost"] = c }
                 sheet = .edit(v)
             }
-            if Launch.once("-visit"), let v = history.first { sheet = .visit(v) }
             #endif
-            // Opened from a chili or comment push about your visit here: straight to that visit and its comments.
-            if let key = AppRouter.shared.ownVisitToOpen, let v = history.first(where: { $0.id == key }) {
-                AppRouter.shared.ownVisitToOpen = nil
-                sheet = .visit(v)
-            }
             await load()
         }
         .task { await readableNames() }
@@ -263,15 +257,8 @@ struct PlacePage: View {
             let d = await FriendDishes.at(place, visits: store.friendVisits)
             withAnimation(Weight.fade) { friendDishes = d }
         }
-        .sensoryFeedback(.selection, trigger: opened)
         // The app's own cap (YourNextSpotApp) doesn't reach a page opened over it, from search or Explore.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-    }
-
-    /// Close the visit sheet, then do something that needs the page (a share or a delete).
-    private func after(sheetCloses action: @escaping () -> Void) {
-        sheet = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: action)
     }
 
     /// Your own photo from a visit beats anything we can find online.
@@ -367,6 +354,7 @@ struct PlacePage: View {
                         Text(history.count == 1 ? String(localized: "Been once") : String(localized: "Been \(history.count) times")).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                         Text(lastTime(v)).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
+                    WhoCame(visit: v)
                 }
                 // Only when the place says so itself (a vegan café, a halal kitchen): never a guess.
                 if fits { FitsYouChip().transition(.opacity) }
@@ -471,7 +459,10 @@ struct PlacePage: View {
                 VStack(spacing: 0) {
                     ForEach(Array(shown.enumerated()), id: \.offset) { i, d in
                         if i > 0 { Hairline() }
-                        MenuDishRow(name: d.name, note: d.line, price: index?.find(d.name)?.shown(code) ?? "")
+                        NavigationLink(value: Route.dish(BestDish.key(d.name))) {
+                            MenuDishRow(name: d.name, note: d.line, price: index?.find(d.name)?.shown(code) ?? "", opens: true)
+                        }
+                        .buttonStyle(.row).accessibilityIdentifier("place.dish")
                     }
                 }
                 if had.count > shown.count {
@@ -644,7 +635,7 @@ struct PlacePage: View {
             EmberTitle(title: String(localized: "Your visits"))
             VStack(spacing: 0) {
                 ForEach(Array(history.enumerated()), id: \.element.id) { i, v in
-                    VisitRow(visit: v) { opened += 1; sheet = .visit(v) } actions: {
+                    VisitRow(visit: v) {
                         Button("Edit this visit", systemImage: "pencil") { sheet = .edit(v) }
                         Button("Share", systemImage: "square.and.arrow.up") { sharing = ShareCardContent.make(place: enriched, visit: v, store: store) }
                         Button("Delete this visit", systemImage: "trash", role: .destructive) { deleting = v }.tint(.red)
@@ -673,6 +664,13 @@ struct PlacePage: View {
                     if lookupFailed { Task { await lookUp() } } else { chooseMaps = .address }
                 }
                 .modifier(mapsChoice(.address))
+                if let n = areaSpots {
+                    Hairline()
+                    NavigationLink(value: Route.spotsIn(SpotsScope(area: place.areaName, areaCity: place.cityKey))) {
+                        InfoLine(label: place.areaName ?? "", value: String(localized: "\(n) of your spots"), chevron: true)
+                    }
+                    .buttonStyle(.row)
+                }
                 // The street, to help you find the door. Never the picture of the place.
                 if let scene {
                     LookAroundPreview(initialScene: scene, allowsNavigation: true, showsRoadLabels: true, badgePosition: .bottomTrailing)
@@ -716,6 +714,13 @@ struct PlacePage: View {
             }
             .transition(.opacity)
         }
+    }
+
+    /// How many of your spots are in this area, once there's another one to see.
+    private var areaSpots: Int? {
+        guard let a = place.areaName else { return nil }
+        let there = Set(store.visits.filter { $0.place.areaName == a && $0.place.cityKey == place.cityKey }.map { Outlet.key($0.place) })
+        return there.subtracting([Outlet.key(place)]).isEmpty ? nil : there.count
     }
 
     private var smallMap: some View {
@@ -822,19 +827,25 @@ struct InfoRow: View {
     var chevron = false
     var action: () -> Void
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(label).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
-                    Text(value).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 0)
-                if chevron { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3) }
+        Button(action: action) { InfoLine(label: label, value: value, chevron: chevron) }
+            .buttonStyle(.row)
+    }
+}
+
+struct InfoLine: View {
+    let label: String, value: String
+    var chevron = false
+    var body: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label).scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
+                Text(value).font(.system(.body)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading)
             }
-            .padding(.vertical, 16)
-            .contentShape(Rectangle())
+            Spacer(minLength: 0)
+            if chevron { Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3) }
         }
-        .buttonStyle(.row)
+        .padding(.vertical, 16)
+        .contentShape(Rectangle())
     }
 }
 
@@ -864,7 +875,6 @@ struct IdentifiedImage: Identifiable {
 /// One of your visits in a row: a picture, the day, and what you had. All of it opens; the dots are for changing it.
 struct VisitRow<Actions: View>: View {
     let visit: Visit
-    let open: () -> Void
     @ViewBuilder var actions: Actions
 
     /// What says most about it: the dishes, else what you wrote, else who came.
@@ -877,7 +887,7 @@ struct VisitRow<Actions: View>: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Button(action: open) {
+            ZoomLink(value: Route.visit(visit.id)) {
                 HStack(spacing: 12) {
                     picture
                     VStack(alignment: .leading, spacing: 4) {

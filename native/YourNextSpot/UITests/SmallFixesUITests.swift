@@ -46,7 +46,7 @@ final class SmallFixesUITests: XCTestCase {
     func testAnAreaOpensYourSpotsThere() {
         open(["-tab", "passport"])
         let rows = app.buttons.matching(identifier: "area.row"), first = rows.firstMatch
-        XCTAssertTrue(app.buttons["Profile"].firstMatch.waitForExistence(timeout: 30)); sleep(2)
+        XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 30)); sleep(2)
         for _ in 0..<20 where !(first.exists && first.frame.midY < app.frame.height * 0.7) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(first.exists, "No areas on Passport"); sleep(1)
         XCTAssertLessThanOrEqual(rows.count, 5)
@@ -60,11 +60,11 @@ final class SmallFixesUITests: XCTestCase {
     }
 
     func testTheVideoIsSeenFirst() {
-        open(["-tab", "passport"])
+        open(["-tab", "passport", "-yourYears"])
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'My year on the map'")).firstMatch
-        XCTAssertTrue(app.buttons["Profile"].firstMatch.waitForExistence(timeout: 30)); sleep(2)
+        XCTAssertTrue(app.staticTexts["Your years"].firstMatch.waitForExistence(timeout: 30)); sleep(2)
         for _ in 0..<30 where !(row.exists && row.frame.midY < app.frame.height * 0.75) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(row.exists, "No way to the video on Passport"); sleep(1); row.tap()
+        XCTAssertTrue(row.exists, "No way to the video on Your years"); sleep(1); row.tap()
         let share = app.buttons["Share video"].firstMatch, sheet = app.otherElements["ActivityListView"].firstMatch
         XCTAssertTrue(share.waitForExistence(timeout: 10), "The page didn't open"); XCTAssertFalse(share.isEnabled, "Nothing to share yet")
         let before = share.frame

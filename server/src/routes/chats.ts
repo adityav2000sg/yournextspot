@@ -287,13 +287,14 @@ chatsRouter.get("/chats", requireAuth, async (req, res) => {
       prisma.chatMessage.findFirst({ where: { roomId: c.room.id, ...seenIn(c) }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], include: lastOne }),
       crewUnread(userId, c),
     ]);
-    return { row: { ...head, rev: c.room.rev, unread: count, last: last ? showLast(last, userId) : null }, got: last ? { id: c.room.id, at: last.createdAt, had: c.seat.gotAt } : undefined, at: { id: c.room.id, who: crewKey(c.crew.id), hidden: c.hidden } };
+    return { row: { ...head, rev: c.room.rev, unread: count, last: last ? showLast(last, userId) : null }, got: last ? { id: c.room.id, at: last.createdAt, had: c.seat.gotAt } : undefined, at: { id: c.room.id, who: crewKey(c.crew.id), hidden: c.hidden, sees: seenIn(c) } };
   }))).filter((c) => c !== null);
   // Days this person has agreed to, in any chat they can open now: Trips shows them beside booked tables. A day back, so no time zone loses tonight's.
   const seats = new Map([...friends.flatMap((f) => { const r = rooms.find((x) => x.pairKey === pairKey(userId, f.id)); return r ? [[r.id, { who: f.id, hidden: [] as string[] }] as const] : []; }),
     ...crews.flatMap((c) => (c.at ? [[c.at.id, { who: c.at.who, hidden: c.at.hidden }] as const] : []))]);
   const agreed = await prisma.chatPlace.findMany({
-    where: { roomId: { in: [...seats.keys()] }, day: { gte: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10) }, wants: { some: { userId } } },
+    // In a crew only what this person can see: nothing left of it but words by somebody blocked, and it isn't theirs.
+    where: { OR: [{ roomId: { in: [...seats.keys()] }, room: { crewId: null } }, ...crews.flatMap((c) => (c.at ? [{ roomId: c.at.id, messages: { some: c.at.sees } }] : []))], day: { gte: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10) }, wants: { some: { userId } } },
     include: cardInclude, orderBy: [{ day: "asc" }, { id: "asc" }], take: 50,
   });
   await arrived(userId, [

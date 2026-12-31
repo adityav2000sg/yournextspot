@@ -45,7 +45,12 @@ final class Social: ObservableObject {
         let places: [CityPlace]
     }
 
-    @Published private(set) var bothWant: [Want] = []
+    @Published private(set) var bothWant: [Want] = sample
+    /// -demo -bothWant: Mei wants to try Odette too. Without the flag the demo has no match, as on the store's pictures.
+    private static var sample: [Want] {
+        guard AppConfig.demo, Launch.has("-bothWant") else { return [] }
+        return [Want(place: PlaceDTO(DemoSpots.place("odette")), friends: [Person(id: "f-mei", name: "Mei", avatarVersion: nil)], list: "want")]
+    }
     @Published private(set) var bothBeen: [Been] = []
     /// Friends' favourites where you are right now, when that isn't your home city.
     @Published private(set) var trip: Trip?

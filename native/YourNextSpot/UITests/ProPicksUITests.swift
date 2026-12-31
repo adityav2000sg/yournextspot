@@ -29,6 +29,11 @@ final class ProPicksUITests: XCTestCase {
     private var offer: XCUIElement { app.buttons["Restore"] }
     private var last: XCUIElement { app.staticTexts["That was your last free pick this month."] }
     private var another: XCUIElement { app.buttons["Another"] }
+    /// "Another", once the door in front of it is open: until then a person can't see it, but XCTest finds it.
+    private func anotherOne() {
+        for _ in 0..<30 where !another.isHittable { usleep(300_000) }
+        another.tap()
+    }
     /// TEST_RUNNER_LOOK_OUT=/some/folder also writes the pictures there.
     private func look(_ n: String) {
         let shot = app.screenshot(), a = XCTAttachment(screenshot: shot)
@@ -59,13 +64,13 @@ final class ProPicksUITests: XCTestCase {
         sleep(1)
         XCTAssertFalse(last.exists)
         look("surprise 1")
-        another.tap(); sleep(6)
+        anotherOne(); sleep(6)
         XCTAssertTrue(another.waitForExistence(timeout: 15))
         XCTAssertFalse(last.exists)
-        another.tap()
+        anotherOne()
         XCTAssertTrue(last.waitForExistence(timeout: 15), "The third should say it's the last")
         look("surprise 3, the last free one")
-        another.tap()
+        anotherOne()
         XCTAssertTrue(offer.waitForExistence(timeout: 8), "The fourth should be the offer")
         look("the offer")
         close()
@@ -95,7 +100,7 @@ final class ProPicksUITests: XCTestCase {
         XCTAssertTrue(another.waitForExistence(timeout: 25), "Buying didn't go on to the pick")
         XCTAssertFalse(last.exists)
         look("bought, then the pick")
-        for _ in 0..<2 { another.tap(); sleep(5); XCTAssertTrue(another.waitForExistence(timeout: 15)); XCTAssertFalse(offer.exists) }
+        for _ in 0..<2 { anotherOne(); sleep(5); XCTAssertTrue(another.waitForExistence(timeout: 15)); XCTAssertFalse(offer.exists) }
         // Expired.
         try store.expireSubscription(productIdentifier: yearly)
         open("3")
@@ -109,7 +114,7 @@ final class ProPicksUITests: XCTestCase {
         open("2")
         app.surpriseMe()
         XCTAssertTrue(last.waitForExistence(timeout: 15))
-        another.tap()
+        anotherOne()
         XCTAssertTrue(offer.waitForExistence(timeout: 8))
         buy()
         XCTAssertTrue(another.waitForExistence(timeout: 25))
@@ -218,7 +223,7 @@ final class ProPicksUITests: XCTestCase {
         for _ in 0..<2 {
             XCTAssertTrue(another.waitForExistence(timeout: 15), "Locked with nothing to buy")
             XCTAssertFalse(offer.exists); XCTAssertFalse(last.exists)
-            another.tap(); sleep(6)
+            anotherOne(); sleep(6)
         }
         look("surprise, nothing to buy")
         close()
@@ -261,7 +266,7 @@ final class ProPicksUITests: XCTestCase {
             sleep(1)
             XCTAssertEqual(last.exists, n == 3, "Pick \(n) of the new month")
             if n == 3 { look("last free pick of the new month") }
-            another.tap()
+            anotherOne()
             if n < 3 { sleep(6) }
         }
         XCTAssertTrue(offer.waitForExistence(timeout: 8), "A fourth in the new month")
@@ -285,7 +290,7 @@ final class ProPicksUITests: XCTestCase {
         open("2", "-offline")
         app.surpriseMe()
         XCTAssertTrue(another.waitForExistence(timeout: 15))
-        another.tap(); sleep(6)
+        anotherOne(); sleep(6)
         XCTAssertTrue(another.waitForExistence(timeout: 15))
         XCTAssertFalse(last.exists); XCTAssertFalse(offer.exists)
     }

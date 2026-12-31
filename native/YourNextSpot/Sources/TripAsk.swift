@@ -70,10 +70,18 @@ struct TripAsk: Equatable {
         return a
     }
 
+    /// "With 4 friends", "3 of us", "a group of 6": how many they are is never a day.
+    private static func withoutHeads(_ s: String) -> String {
+        let who = "friends?|people|persons?|ppl|pax|of us|of them|kids?|children|child|adults?|couples?|guests?|guys|girls|boys|mates|colleagues|coworkers|teens|toddlers|babies|amig[oa]s?|personas?|niñ[oa]s?|hij[oa]s?|adult[oa]s?|parejas?|compañer[oa]s|colegas|de nosotr[oa]s|pessoas?|crianças?|filh[oa]s?|casais|casal|de nós|os[oó]b[ay]?|os[oó]b|przyjaci[oó][lł]|przyjaciele|znajomych|znajomymi|dzieci|dziećmi|doros[lł]ych|doros[lł]e|pary|par|z nas"
+        let kind = "(?:(?:close|good|old|small|little|young|other|more|buenos|grandes|bons|małych) )?"
+        return s.replacingOccurrences(of: "(?i)(?<![0-9-])\\b[0-9]{1,2}(?:-[0-9]{1,2})? +(?=\(kind)(?:\(who))\\b)", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "(?i)\\b((?:party|group|family|grupo|familia|família) (?:of|de)) +[0-9]{1,2}\\b(?! *-)", with: "$1", options: .regularExpression)
+    }
+
     static func read(_ said: String, today: TripDay, also: [TripCity] = []) -> TripAsk {
         var a = TripAsk()
-        let text = mended(said)
-        a.unsure = text != said
+        let mended = mended(said), text = withoutHeads(mended)
+        a.unsure = mended != said
         // A comma between two cities is an "and".
         let row = text.replacingOccurrences(of: "[,;&+/]", with: " and ", options: .regularExpression), all = TripCities.find(in: row, also: also)
         // Where they come from, and what it's instead of, isn't where they're going: "from Dubai to Milan". Alone, it's all there is.
@@ -108,6 +116,8 @@ struct TripAsk: Equatable {
                 a.country = every[0].country; a.city = mine.last; a.cities = mine.count > 1 ? mine : []; a.nights = mine.count > 1 ? n : []
                 a.first = b.first; a.last = b.first?.adding(n.reduce(0, +)); a.length = b.first == nil ? n.reduce(0, +) + 1 : nil; a.around = b.around
             }
+            // Whose nights they are isn't clear: asked, not given to the wrong city.
+            else if stay(TripCities.fold(written(row)).split(separator: " ").map(String.init)) != nil { a.length = nil; a.last = nil }
             a.others = every.filter { $0.country != a.country }
         }
         // Two dates are one stay. A third one, or a second that led nowhere, wasn't understood.
@@ -204,10 +214,17 @@ struct TripAsk: Equatable {
         func says(_ s: [String]) -> Bool { !dated(s).isEmpty || stay(s) != nil }
         let after = at.indices.map { i in Array(w[at[i].upperBound..<(i + 1 < at.count ? at[i + 1].lowerBound : w.count)]) }
         let ahead = at.indices.map { i in Array(w[(i > 0 ? at[i - 1].upperBound : 0)..<at[i].lowerBound]) }
-        let parts = ahead.allSatisfy(says) ? ahead : after.allSatisfy(says) ? after : []
+        /// "London for 3 nights, then Rome for 2": nights again.
+        func again(_ p: [[String]], _ i: Int) -> Int? {
+            guard i > 0, dated(p[i]).allSatisfy({ $0.m == nil && $0.weekday == nil }), stay(p[i]) == nil, stay(p[0]) != nil,
+                  let k = p[i].firstIndex(where: { ["for", "por", "na", "durante"].contains($0) }), k + 1 < p[i].count,
+                  k + 2 == p[i].count || ["and", "then", "y", "e", "i", "luego", "depois", "potem"].contains(p[i][k + 2]) else { return nil }
+            return (Int(p[i][k + 1]) ?? numbers[p[i][k + 1]]).flatMap { (1...30).contains($0) ? $0 : nil }
+        }
+        let parts = ahead.allSatisfy(says) ? ahead : after.indices.allSatisfy({ says(after[$0]) || again(after, $0) != nil }) ? after : []
         guard !parts.isEmpty else { return }
         var from = a.first.map { min($0, today) } ?? today, nights: [Int] = [], first: TripDay?, cursor: TripDay?
-        let named = parts.map { dated($0) }
+        let named = parts.indices.map { again(parts, $0) == nil ? dated(parts[$0]) : [] }
         /// The next time that day comes round.
         func on(_ x: Day, _ i: Int) -> TripDay? {
             if let k = x.weekday { let n = (k - from.weekday + 7) % 7; return from.adding(n == 0 && (x.ends || from == today) ? 7 : n) }
@@ -235,9 +252,9 @@ struct TripAsk: Equatable {
             if i == 0, start == nil, let e = end, let f = a.first, f < e { start = f }
             if first == nil { first = start }
             if let s = start, let e = end { guard s < e, s.days(to: e) <= 90 else { return }; nights.append(s.days(to: e)); cursor = e; from = e }
-            else if let n = stay(parts[i]) {
+            else if let n = stay(parts[i]) ?? again(parts, i) {
                 // "Three days in Rome" at the end of a trip is two nights and the day home.
-                let days = Set(parts[i]).isDisjoint(with: ["night", "nights", "noche", "noches", "noite", "noites", "noc", "noce", "nocy"])
+                let days = Set(again(parts, i) == nil ? parts[i] : parts[0]).isDisjoint(with: ["night", "nights", "noche", "noches", "noite", "noites", "noc", "noce", "nocy"])
                 let k = max(1, i == parts.count - 1 && days ? n - 1 : n)
                 nights.append(k); cursor = start.map { $0.adding(k) }; if let c = cursor { from = c }
             } else { return }
@@ -249,7 +266,7 @@ struct TripAsk: Equatable {
     /// The word before the city says it's not one they're going to.
     private static func isLeft(_ text: String, _ i: Int, from: Bool = true) -> Bool {
         let w = TripCities.fold(text).split(separator: " ").map(String.init)
-        if i >= 1, w.indices.contains(i), (from ? ["from", "desde", "zamiast"] : ["zamiast"]).contains(w[i - 1]) { return true }
+        if i >= 1, w.indices.contains(i), (from ? ["from", "desde", "zamiast", "not", "nao", "nie"] : ["zamiast", "not", "nao", "nie"]).contains(w[i - 1]) { return true }
         return i >= 2 && w.indices.contains(i) && ["instead of", "en vez de", "em vez de", "vez de", "lugar de"].contains(w[(i - 2)..<i].joined(separator: " "))
     }
 

@@ -126,4 +126,20 @@ final class TripAskTests: XCTestCase {
         let c = TripAsk.read("mlan 10 to 14 feb back london 15th", today: today).with(s, today: today)
         XCTAssertEqual(c.city?.name, "Milan"); XCTAssertEqual(c.last, TripDay(2027, 2, 14)); XCTAssertEqual(c.others.map(\.name), ["London"])
     }
+    /// How many are going is never a day, in any of the five languages.
+    func testPeopleArentDays() {
+        let today = TripDay(2026, 12, 31)
+        for s in ["Goa with 4 friends 10-14 jan", "Goa for 2 people, 10 to 14 January", "3 of us to Goa 10-14 jan", "Goa 10-14 jan with 2 kids", "group of 6 to Goa 10-14 jan", "Goa con 4 amigos del 10 al 14 de enero", "Goa com 2 crianças de 10 a 14 de janeiro", "Goa od 10 do 14 stycznia, 4 osoby"] {
+            let a = TripAsk.read(s, today: today)
+            XCTAssertEqual(a.first, TripDay(2027, 1, 10), s); XCTAssertEqual(a.last, TripDay(2027, 1, 14), s); XCTAssertFalse(a.unsure, s)
+        }
+    }
+    func testNightsStayWithTheirCity() {
+        let today = TripDay(2026, 12, 31), a = TripAsk.read("London for 3 nights then Rome for 2", today: today)
+        XCTAssertEqual(a.city?.name, "London"); XCTAssertEqual(a.length, 4); XCTAssertNil(a.first); XCTAssertEqual(a.others.map(\.name), ["Rome"])
+        XCTAssertEqual(TripAsk.read("Milan for 3 nights then Rome for 2", today: today).nights, [3, 2])
+        XCTAssertNil(TripAsk.read("Rome for a bit and 3 nights in Paris", today: today).length)
+        let b = TripAsk.read("Not Rome, Milan instead 3 to 6 March", today: today)
+        XCTAssertEqual(b.city?.name, "Milan"); XCTAssertEqual(b.cities, []); XCTAssertEqual(b.first, TripDay(2027, 3, 3))
+    }
 }

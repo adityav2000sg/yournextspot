@@ -100,11 +100,11 @@ final class WalletCard: ObservableObject {
         lastFinish = finish
     }
 
-    /// What the pass looks like: which drawing of the card, and the finish on it. A card added before 1.3.6 has the old
-    /// drawing, so it's swapped the next time Chili opens.
+    /// What the pass looks like: which drawing of the card, and the finish on it. A card with an older number in
+    /// front is swapped the next time Chili opens: 2 was 1.3.6's drawing, 3 is "Usually out" naming a day, not "Sunday dinners".
     private static var look: String {
         let u = Session.shared.user
-        return "2:" + (u?.edition == nil ? "" : "first:") + (u?.cardFinish ?? "")
+        return "3:" + (u?.edition == nil ? "" : "first:") + (u?.cardFinish ?? "")
     }
 
     func added() {

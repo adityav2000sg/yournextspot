@@ -80,8 +80,10 @@ final class SurpriseDoorUITests: XCTestCase {
         XCTAssertLessThan(go.frame.minY - map.frame.maxY, 60, "There's an empty stretch above Go")
         XCTAssertLessThanOrEqual(another.frame.maxY, app.frame.height)
         for b in [go, another, app.buttons["surprise.save"]] { XCTAssertTrue(b.isHittable) }
-        let photo = colour(app.screenshot().image, -30, 0.02)
-        XCTAssertGreaterThan(photo.r + photo.g + photo.b, 60, "The picture doesn't reach the top of the screen")
+        // Just under the clock's line and right of the X, where nothing of the phone's own is drawn: picture, or the map's land.
+        let sky = colour(app.screenshot().image, app.frame.width * 0.3, 0.055)
+        print("STREET surprise under the clock \(sky.r),\(sky.g),\(sky.b)")
+        XCTAssertGreaterThan(sky.r + sky.g + sky.b, 60, "The picture doesn't reach the top of the screen")
     }
 
     /// Tapping the door hurries it along.

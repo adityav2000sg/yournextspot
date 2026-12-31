@@ -59,10 +59,6 @@ struct SurpriseDoor: View {
     let exitLength: Double
     /// The screen underneath at the moment you tapped, which goes dark first. Nil on Another.
     let snapshot: UIImage?
-    /// The spot behind the door. Nil until it's known.
-    let place: Place?
-    /// The page has taken over the picture: only the door itself is left, on its way out.
-    var leaving = false
 
     @State private var art: DoorArt?
 
@@ -76,17 +72,12 @@ struct SurpriseDoor: View {
             TimelineView(.animation) { tl in
                 let m = DoorMoment(now: tl.date, start: start, exitStart: exitStart, exitLength: exitLength)
                 ZStack(alignment: .topLeading) {
-                    if !leaving {
-                        ZStack {
-                            Ember.night
-                            if let place {
-                                RoomPicture(place: place).frame(width: size.width, height: size.height)
-                                    .brightness(0.35 * m.glare).saturation(1 - 0.25 * m.glare)
-                                LinearGradient(colors: [Self.glow, Self.glowDeep], startPoint: .leading, endPoint: .trailing).opacity(m.glare)
-                            }
-                        }
-                        // The page behind has the same picture: this one just goes.
-                        .transition(.identity)
+                    // The spot's page is under all this, finished before the door moves. The light in there is all you see of it
+                    // at first, and it settles as the door swings.
+                    if exitStart == nil {
+                        Ember.night
+                    } else if m.glare > 0 {
+                        LinearGradient(colors: [Self.glow, Self.glowDeep], startPoint: .leading, endPoint: .trailing).opacity(m.glare)
                     }
                     if let art { door(art, m, leaf) }
                     Canvas { ctx, s in Self.front(ctx, s, m, leaf) }
@@ -202,8 +193,8 @@ struct SurpriseDoor: View {
     }
 }
 
-/// The room behind the door, and the top of the page once you're in: the spot's real photo, or with none, its colour as
-/// warm light. Never a giant icon or a street view.
+/// The room behind the door: the spot's real photo, as big as the screen, until the page settles it to the top. Only for a
+/// spot with a photo; without one the door opens straight onto the page, with its street.
 struct RoomPicture: View {
     let place: Place
     @State private var photo: UIImage?

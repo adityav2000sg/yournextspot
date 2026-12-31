@@ -8,6 +8,10 @@ struct SurprisePage: View {
     let pick: Surprise.Pick
     /// Straight in through the door: the picture starts as big as the screen and settles to the top.
     var through = false
+    /// The door is open. Until then the page is made ready behind it.
+    var open = true
+    /// Everything that shows as the door opens is here: the photo or the street, how far it is and how long it's open.
+    var onReady: () -> Void = {}
     var onGo: () -> Void
     var onOpen: () -> Void
     var onAnother: () -> Void
@@ -19,8 +23,8 @@ struct SurprisePage: View {
     @State private var settled = false
     /// Its name is on it.
     @State private var named = false
-    /// Drawing Apple's map is slow enough to catch in the settling, so it waits for that.
-    @State private var mapped = false
+    /// The picture has arrived at the top and handed over to the one with the name on it.
+    @State private var arrived = false
     /// No photo, so the street is at the top already: under the words, only how far and how long.
     @State private var street = false
     @State private var bar: CGFloat = 0
@@ -28,6 +32,8 @@ struct SurprisePage: View {
     @State private var dish: (name: String, line: String)?
     @State private var away: String?
     @State private var hours: String?
+    @State private var drawn = false
+    @State private var learned = false
 
     private var place: Place { pick.place }
     private static let cream = Ember.cream
@@ -41,7 +47,7 @@ struct SurprisePage: View {
             let hero = street ? max(240, room - words - 16 - footer - 24) : max(240, min(full * 0.45, room - below))
             let map = min(240, max(Self.leastMap, room - hero - words - 16 - footer - 24))
             ZStack(alignment: .top) {
-                if !(named && mapped) {
+                if through, !arrived {
                     RoomPicture(place: place).frame(width: g.size.width, height: settled ? hero : full).clipped()
                 }
                 VStack(spacing: 0) {
@@ -50,14 +56,14 @@ struct SurprisePage: View {
                             picture(hero, top: top)
                             VStack(alignment: .leading, spacing: 0) { rows }
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
-                            if !street || footer > 0 { whereabouts(map).modifier(Rise(up: settled, place: 2)).padding(.top, 16).padding(.bottom, 24) } else { Color.clear.frame(height: 24) }
+                            if !street || footer > 0 { whereabouts(map).modifier(Rise(up: up, place: 2)).padding(.top, 16).padding(.bottom, 24) } else { Color.clear.frame(height: 24) }
                         }
                         .padding(.horizontal, Theme.margin)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .scrollIndicators(.hidden)
                     .scrollBounceBehavior(.basedOnSize)
-                    actions.modifier(Rise(up: settled, place: 3))
+                    actions.modifier(Rise(up: up, place: 3))
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bar = $0 }
                 }
                 .padding(.bottom, g.safeAreaInsets.bottom)
@@ -66,21 +72,24 @@ struct SurprisePage: View {
             .frame(width: g.size.width, height: full, alignment: .top)
             .ignoresSafeArea()
         }
-        .task { await arrive() }
-        .task(id: place.id) { await learn() }
+        .task(id: open) { if open { await arrive() } }
+        .task(id: place.id) { await learn(); learned = true }
+        .onChange(of: learned && (through || drawn || !place.hasStreet), initial: true) { _, all in if all { onReady() } }
     }
 
+    private var up: Bool { settled || !through }
     private static let leastMap: CGFloat = 120
     /// The line under the map: how far, and until when.
     private var footer: CGFloat { away == nil && hours == nil ? 0 : 46 }
 
     private func arrive() async {
-        guard through, !reduceMotion else { settled = true; named = true; mapped = true; return }
+        guard through, !arrived else { return }
+        guard !reduceMotion else { settled = true; named = true; arrived = true; return }
         withAnimation(.spring(response: 0.55, dampingFraction: 0.9)) { settled = true }
         try? await Task.sleep(for: .milliseconds(420))
         withAnimation(.easeOut(duration: 0.3)) { named = true }
         try? await Task.sleep(for: .milliseconds(380))
-        mapped = true
+        arrived = true
     }
 
     // MARK: The picture
@@ -90,7 +99,8 @@ struct SurprisePage: View {
             // Room at the top for the clock and the X.
             SpotHero(place: place, size: RoomPicture.size, detail: place.kindLine, topInset: top + 52, credited: true)
                 .overlay(alignment: .top) {
-                    LinearGradient(colors: [.black.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 60).allowsHitTesting(false)
+                    // Over a photo, for the clock and the X. The street has its own.
+                    if !street { LinearGradient(colors: [.black.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom).frame(height: top + 60).allowsHitTesting(false) }
                 }
                 .frame(height: height)
                 .frame(maxWidth: .infinity)
@@ -99,9 +109,10 @@ struct SurprisePage: View {
         }
         .buttonStyle(HeavyPressStyle(shrink: false))
         .onPreferenceChange(StreetUp.self) { up in Task { @MainActor in withAnimation(Weight.fade) { street = up } } }
+        .onPreferenceChange(StreetDrawn.self) { up in Task { @MainActor in drawn = up } }
         .accessibilityHint("Opens the full page")
         .padding(.horizontal, -Theme.margin)
-        .opacity(named ? 1 : 0)
+        .opacity(named || !through ? 1 : 0)
     }
 
     // MARK: The words
@@ -122,7 +133,7 @@ struct SurprisePage: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("surprise.headline")
         .padding(.top, 16)
-        .modifier(Rise(up: settled, place: 0))
+        .modifier(Rise(up: up, place: 0))
         if let dish {
             VStack(alignment: .leading, spacing: 0) {
                 Rectangle().fill(Self.cream.opacity(0.13)).frame(height: 1).padding(.vertical, 12)
@@ -134,13 +145,13 @@ struct SurprisePage: View {
                 .accessibilityElement(children: .combine)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .modifier(Rise(up: settled, place: 1))
+            .modifier(Rise(up: up, place: 1))
             .transition(.opacity)
         }
-        if Pro.shared.wasLastFree(place) {
+        if Pro.shared.wasLastFree(place) || Pro.shared.willBeLastFree(place) {
             Text("That was your last free pick this month.").font(Typo.secondary).foregroundStyle(Self.cream.opacity(0.65))
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 12)
-                .modifier(Rise(up: settled, place: 1))
+                .modifier(Rise(up: up, place: 1))
         }
     }
 
@@ -152,17 +163,13 @@ struct SurprisePage: View {
                 if !street {
                 ZStack {
                     Ember.nightCard
-                    if mapped {
                         Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 700, longitudinalMeters: 700)), interactionModes: []) {
                             Annotation(place.name, coordinate: place.coordinate, anchor: .bottom) { StandingPin(face: .been(place.experience), size: 40) }
                                 .annotationTitles(.hidden)
                         }
                         .mapStyle(.standard(pointsOfInterest: .excludingAll))
-                        .transition(.opacity)
-                    }
                 }
                 .frame(height: height)
-                .animation(Weight.fade, value: mapped)
                 }
                 if away != nil || hours != nil {
                     ViewThatFits(in: .horizontal) {

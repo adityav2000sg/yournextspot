@@ -25,6 +25,10 @@ extension Pro {
     /// Asking Chili shares the same three. The same question again the same day is the same one.
     func canAsk(_ q: String) -> Bool { canPick || PickCount.shared.had(asking: q) }
     func usedAsk(_ q: String) { if active { ProTally.asked(q) } else if !notSold { PickCount.shared.use(asking: q) } }
+    /// The one that will use up the last of them, for a page that's made ready before it's on screen.
+    func willBeLastFree(_ p: Place) -> Bool {
+        !works && canBuy && !notSold && !PickCount.off && PickCount.shared.used == Self.freePicks - 1 && !PickCount.shared.had(p)
+    }
     /// The one that used up the last of them: say so on it.
     func wasLastFree(_ p: Place) -> Bool { !works && !canPick && PickCount.shared.isLast(p) }
 }

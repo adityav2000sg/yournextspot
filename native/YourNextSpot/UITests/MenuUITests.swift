@@ -93,7 +93,8 @@ final class MenuUITests: XCTestCase {
     func testTheStreetWithoutAPhoto() {
         defer { XCUIDevice.shared.appearance = .unspecified }
         var foot: CGFloat = 0
-        for (n, look, args) in [("light", XCUIDevice.Appearance.light, ["-streetSeen"]), ("dark", .dark, ["-streetSeen"]), ("nosignal", .dark, ["-streetSeen", "-noStreet"])] {
+        let runs: [(String, XCUIDevice.Appearance, [String])] = [("light", .light, ["-streetSeen"]), ("dark", .dark, ["-streetSeen"]), ("nosignal", .dark, ["-streetSeen", "-noStreet"])]
+        for (n, look, args) in runs {
             XCUIDevice.shared.appearance = look
             launch(args)
             let street = app.staticTexts["street"].firstMatch

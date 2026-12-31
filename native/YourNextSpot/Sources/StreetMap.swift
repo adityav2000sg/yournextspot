@@ -124,7 +124,9 @@ struct PinTile: View {
 
         // Moved up the street, so the spot sits lower than the middle. Where it really landed is asked of the picture.
         let far = max(280, min(520, size.height * 2)), tilt = 52.0, turn = 24.0
-        let metres = Double(foot - size.height / 2) * 2 * Double(far) * tan(15 * .pi / 180) / Double(size.height) / cos(tilt * .pi / 180)
+        let lean: Double = tilt * Double.pi / 180, half: Double = tan(15 * Double.pi / 180)
+        let point: Double = 2 * Double(far) * half / Double(size.height)   // metres in one point, straight on
+        let metres: Double = Double(foot - size.height / 2) * point / cos(lean)
         for shift in [metres, 0] {
             let o = MKMapSnapshotter.Options()
             o.size = size
@@ -145,7 +147,8 @@ struct PinTile: View {
     }
 
     private static func moved(_ c: CLLocationCoordinate2D, by m: Double, towards heading: Double) -> CLLocationCoordinate2D {
-        let h = heading * .pi / 180
-        return .init(latitude: c.latitude + m * cos(h) / 111_320, longitude: c.longitude + m * sin(h) / (111_320 * max(0.05, cos(c.latitude * .pi / 180))))
+        let h: Double = heading * Double.pi / 180, degree: Double = 111_320
+        let wide: Double = degree * max(0.05, cos(c.latitude * Double.pi / 180))
+        return CLLocationCoordinate2D(latitude: c.latitude + m * cos(h) / degree, longitude: c.longitude + m * sin(h) / wide)
     }
 }

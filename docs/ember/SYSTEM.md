@@ -16,6 +16,9 @@ numbers can only go down. Exempt, because they are drawn at a fixed size: share 
 | `Typo.section` | 24 | BricolageChili24 | 0 | a section's heading |
 | `Typo.group` | 20 | BricolageChili20 | 0 | a group on a form or sheet, a small number |
 
+Each cut also carries Arabic letters (IBM Plex Sans Arabic, set to fit Bricolage's line), put in by `scripts/arabic-titles.py`. Run it again
+on any new cut, or iOS draws Arabic names in a font of its own that can be far taller than the line.
+
 Never squeeze further by hand: tracking belongs to the token (`.typo(.title)` sets font and tracking together).
 One exception, and only this one. **The spot count** at the top of Passport is sized to the words beside it, not to the scale:
 its digits run from the top of the tallest letter on the first line ("spots,") to the baseline of the last ("of opinions."),

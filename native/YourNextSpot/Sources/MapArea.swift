@@ -27,6 +27,8 @@ enum MapArea {
         // Melbourne's wards: Apple's city is the neighbourhood ("Fitzroy"), so the city is left to the map.
         if let d = p.subLocality, !d.isEmpty, Precinct.plain(d, country: cc).isEmpty { return (p.locality, nil) }
         let city = Place.cityState(country: cc, lat: c?.latitude ?? 0, lng: c?.longitude ?? 0) ?? p.locality ?? p.subAdministrativeArea ?? p.administrativeArea
-        return (Place.town(p) ?? Place.cleanArea(p.subLocality, country: cc, at: c), city)
+        // Never a street: "Tampines", not "Tampines Avenue 1".
+        let road = p.subLocality != nil && p.subLocality == p.thoroughfare
+        return (Place.town(p) ?? (road ? nil : Place.cleanArea(p.subLocality, country: cc, at: c)), city)
     }
 }

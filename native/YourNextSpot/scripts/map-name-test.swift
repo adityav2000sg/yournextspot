@@ -1,4 +1,4 @@
-// What the map calls itself, from the street to the world, over 47 places. Run it with scripts/map-name-test.sh.
+// What the map calls itself, from the street to the world, over 65 places. Run it with scripts/map-name-test.sh.
 import Foundation
 
 func f(_ p: String) -> Data? { FileManager.default.contents(atPath: "Resources/" + p + ".json") }
@@ -52,7 +52,19 @@ let places: [(String, Double, Double, String)] = [
     ("Rio", -22.95, -43.2, "Rio de Janeiro"), ("São Paulo", -23.55, -46.64, "São Paulo"), ("Buenos Aires", -34.6, -58.4, "Buenos Aires"), ("Singapore", 1.29, 103.85, "Singapore"), ("Delhi", 28.61, 77.21, "Delhi"), ("Mumbai", 19.02, 72.85, "Mumbai"),
     ("Tokyo", 35.68, 139.76, "Tokyo"), ("Osaka", 34.69, 135.5, "Osaka"), ("Seoul", 37.56, 126.98, "Seoul"), ("Bangkok", 13.75, 100.5, "Bangkok"), ("Phuket", 7.9, 98.35, "Phuket"), ("Kuta", -8.72, 115.17, "Bali"), ("Hong Kong", 22.28, 114.16, "Hong Kong"),
     ("Fitzroy", -37.8, 144.98, "Melbourne"), ("Sydney", -33.87, 151.21, "Sydney"), ("Rome", 41.9, 12.49, "Rome"), ("Milan", 45.46, 9.19, "Milan"), ("Lisbon", 38.72, -9.14, "Lisbon"), ("Porto", 41.15, -8.61, "Porto"), ("Madrid", 40.42, -3.7, "Madrid"),
-    ("Barcelona", 41.39, 2.17, "Barcelona"), ("Warsaw", 52.23, 21.01, "Warsaw"), ("Istanbul", 41.02, 28.97, "Istanbul"), ("Geneva", 46.2, 6.15, "Geneva"), ("Cairo", 30.04, 31.24, "Cairo")]
+    ("Barcelona", 41.39, 2.17, "Barcelona"), ("Warsaw", 52.23, 21.01, "Warsaw"), ("Istanbul", 41.02, 28.97, "Istanbul"), ("Geneva", 46.2, 6.15, "Geneva"), ("Cairo", 30.04, 31.24, "Cairo"),
+    // Boss, 31 December 2026: "make sure it works at a global scale". Home, and cities cut by a river or a border.
+    ("Tampines", 1.3526, 103.9447, "Singapore"), ("Tampines Avenue 1", 1.3450, 103.9330, "Singapore"), ("Tampines North", 1.3640, 103.9430, "Singapore"), ("Jurong West", 1.3404, 103.7090, "Singapore"), ("Woodlands, by the causeway", 1.4382, 103.7890, "Singapore"),
+    ("Buda", 47.4960, 19.0300, "Budapest"), ("Pest", 47.5000, 19.0600, "Budapest"), ("Prague, on the bridge", 50.0865, 14.4114, "Prague"), ("Detroit, on the river", 42.3290, -83.0450, "Detroit"), ("El Paso, on the border", 31.7600, -106.4870, "El Paso"),
+    ("Basel, by three countries", 47.5670, 7.5950, "Basel"), ("Johor Bahru", 1.4655, 103.7578, "Johor Bahru")]
+// Places too small to be on the phone: asked of Apple once the map stops, close in and at a town's width, then the country.
+for (n, la, lo) in [("Hatta", 24.7960, 56.1170), ("Bibury, a village", 51.7590, -1.8330), ("the Highlands, nothing for miles", 57.3000, -4.9000), ("the desert south of Liwa", 22.9000, 53.8000),
+                        ("Baarle, two countries in one village", 51.4410, 4.9310), ("Hallstatt", 47.5620, 13.6490)] {
+    let near = at(la, lo, 3), town = at(la, lo, 12), far = at(la, lo, 90)
+    print("\(n): \(say(near)) > \(say(town)) > \(say(far))")
+    if rank(near) != 1 { bad += 1; print("BAD  \(n) close in: \(say(near))") }
+    if say(far).hasPrefix("in ") { bad += 1; print("BAD  \(n) at 90 km: \(say(far))") }
+}
 for (n, la, lo, city) in places {
     var was: MapSpot?, said: [String] = [], top = 0
     for i in 0...60 {

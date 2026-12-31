@@ -107,7 +107,8 @@ final class MapName: ObservableObject {
             if found == nil, town == nil, cc == nil { await sea(at); return }
             let country = cc.flatMap(MapWords.country), city = found?.city ?? town.map(MapWords.city)
             // A neighbourhood in its city; no neighbourhood, or one called the same: the city in its country.
-            if let n = MapWords(found?.area, in: city), n.under != nil { say(n) } else { say(MapWords(city ?? found?.area, in: country) ?? MapWords(country)) }
+            let close = v.width < MapSense.nearTo * 1.08      // a village seen from 15 km is the village, not one end of it
+            if close, let n = MapWords(found?.area, in: city), n.under != nil { say(n) } else { say(MapWords(city ?? found?.area, in: country) ?? MapWords(country)) }
         }
     }
 

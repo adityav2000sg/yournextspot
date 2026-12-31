@@ -252,7 +252,7 @@ struct MapSense: Sendable {
     private func town(_ v: MapView2D, was: MapSpot?) -> Town? {
         guard v.width < 420 else { return nil }
         let held: Int? = { switch was { case .city(let t): t.id; case .near(let t): t?.id; default: nil } }()
-        let dots = v.dots
+        let dots = v.dots, under = v.width < 25 ? underMiddle(v)?.cc : nil
         var best: (Town, Double)?
         for t in towns {
             guard abs(t.lat - v.lat) < 6 else { continue }
@@ -275,6 +275,8 @@ struct MapSense: Sendable {
             guard off < (v.width > 60 ? 0.7 : 1) else { continue }
             // Close in, the town you're over is the one, however big its neighbour is.
             let score = t.people.squareRoot() * exp(-3.2 * off * off) * lead * (off == 0 && v.width < 25 ? 1.6 : 1)
+                // Nor does the one across the border: Johor Bahru, with Singapore over the water.
+                * (off > 0 && under.map { $0 != t.country } ?? false ? 0.4 : 1)
             if score > best?.1 ?? 0 { best = (t, score) }
         }
         return best?.0

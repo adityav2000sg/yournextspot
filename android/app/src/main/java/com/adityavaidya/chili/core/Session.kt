@@ -296,6 +296,7 @@ object Session {
         val id = user?.id ?: Store.owner
         if (cancel) Api.token?.let { SignOutQueue.add(it) }
         Links.pushStopped()
+        com.adityavaidya.chili.app.nudges.NudgeSetup.signedOut()
         // A visit's link this person opened with no signal is theirs, not the next account's.
         prefs.edit().remove("outing.waiting").apply()
         Keychain.set(null, "token")

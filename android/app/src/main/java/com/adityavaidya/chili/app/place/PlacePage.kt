@@ -136,6 +136,8 @@ object SpotsSetup {
         // Visit photos backed up to the account, and brought back on a new phone.
         com.adityavaidya.chili.core.PhotoSync.start()
         com.adityavaidya.chili.app.onboarding.SetupPages.register()
+        // Notes: How was it?, walk-past, before a table, the month's best.
+        com.adityavaidya.chili.app.nudges.NudgeSetup.start()
         // "Pick from the menu" above the dishes on the log form.
         com.adityavaidya.chili.app.log.LogFormParts.pickFromMenu = { place, dishes, onDishes, onSum -> PickFromMenu(place, dishes, onDishes, onSum) }
         com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }
@@ -340,8 +342,8 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
         }
     }
     Choice(chooseMaps, { chooseMaps = false }, L("Open in"), buttons = listOf(
-        DialogButton(L("Apple Maps")) { chooseMaps = false; openApple() },
-        DialogButton(L("Google Maps")) { chooseMaps = false; openGoogle() },
+        DialogButton(L("Apple Maps")) { chooseMaps = false; openApple(); com.adityavaidya.chili.app.nudges.Trips.start(place) },
+        DialogButton(L("Google Maps")) { chooseMaps = false; openGoogle(); com.adityavaidya.chili.app.nudges.Trips.start(place) },
         DialogButton(L("Cancel"), ButtonKind.Cancel) { chooseMaps = false },
     ))
     MenuSheet(menuOpen, place, HadDish.of(history), friendDishes) { menuOpen = false }

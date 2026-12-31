@@ -27,6 +27,8 @@ struct TripAsk: Equatable {
     var hasPlace: Bool { country != nil }
     var hasDates: Bool { first != nil && last != nil }
 
+    /// It says something a trip can be made or changed with.
+    var says: Bool { hasPlace || first != nil || last != nil || around != nil || length != nil || shift != nil || grow != nil }
     /// Everything a trip starts with was said, and all of it was understood.
     var isClear: Bool { hasPlace && !unsure && (hasDates || first == nil && (around != nil || length != nil)) }
 

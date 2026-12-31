@@ -312,7 +312,7 @@ enum ChatTrips {
     }
 }
 
-/// From a trip's menu: which chat it goes to.
+/// From a trip's share button: which friend it goes to, or out of Chili as words.
 struct SendTripSheet: View {
     let trip: BuiltTrip
     @ObservedObject private var chats = Chats.shared
@@ -342,6 +342,15 @@ struct SendTripSheet: View {
                         .buttonStyle(.row).lineBelow()
                         .accessibilityLabel("Send it to \(f.name)")
                     }
+                    ShareLink(item: trip.words { _ in true }) {
+                        HStack(spacing: 16) {
+                            Image(systemName: "square.and.arrow.up").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).frame(width: 40, height: 40)
+                            Text("Send another way").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                            EmberChevron()
+                        }
+                        .padding(.vertical, 12).frame(minHeight: 60).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.row).accessibilityIdentifier("trip.share.out")
                 }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 24)

@@ -4,6 +4,9 @@ dark big goal-story-11 9 --es page goal-story --ei goal 11
 dark big story 9 --es page story
 light small import-beli 10 --es import beli
 dark small ask-find 30 --es tab ask --es ask 'ramen'
+light big trips-empty 8 --es tab trips --ez maps false
+dark small trip 8 --es tab trips --es tripsMade done --es page trip --ez maps false
+dark big trips-many 8 --es tab trips --es tripsMade many --es tripAccess yes --ez maps false
 dark big passport 12 --es tab passport --ei down 0 --ez maps false
 dark small passport 12 --es tab passport --ei down 0 --ez maps false
 dark big passport-2 12 --es tab passport --ei down 1500 --ez maps false

@@ -797,10 +797,13 @@ final class TripUITests: XCTestCase {
     private func open(_ calendar: String?, _ sentence: String?, access: String = "yes", pro: Bool = false, dated: Bool = true, also: [String] = []) {
         app.launchArguments = arguments(calendar, access: access, pro: pro, dated: dated, also: also)
         app.launch()
-        let f = app.descendants(matching: .any)["tripSentence"].firstMatch
-        XCTAssertTrue(f.waitForExistence(timeout: 30), "Trips never opened")
+        // With a trip offered from the calendar, the field waits behind "Going somewhere else?".
+        let f = app.descendants(matching: .any)["tripSentence"].firstMatch, else_ = app.descendants(matching: .any)["trips.another"].firstMatch
+        for _ in 0..<30 where !(f.exists || else_.exists) { sleep(1) }
+        XCTAssertTrue(f.exists || else_.exists, "Trips never opened")
         sleep(1); shot("t1 trips")
         guard let sentence else { return }
+        if else_.exists { scrollTo(else_); else_.tap() }
         say(sentence); app.buttons["Plan my trip"].tap()
     }
     private func milan() {

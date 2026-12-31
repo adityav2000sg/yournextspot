@@ -67,7 +67,32 @@
     return false;
   };
 
+  let found = [];
+  const say = (n, v) => bridge.results(n, JSON.stringify(v));
+  const spot = (p) => ({ id: p.id || null, name: p.name || "", lat: p.coordinate.latitude, lng: p.coordinate.longitude, address: p.formattedAddress || "",
+    city: p.locality || p.subAdministrativeArea || "", country: p.countryCode || "", region: p.administrativeArea || "" });
+
   window.chiliTrip = {
+    // Towns and cities while typing, and then the one picked.
+    cities: (n, text) => later(() => {
+      const o = { language: bridge.language(), includePointsOfInterest: false, includeQueries: false, includeAddresses: true };
+      if (mapkit.AddressFilter) o.addressFilter = mapkit.AddressFilter.including([mapkit.AddressCategory.Locality, mapkit.AddressCategory.AdministrativeArea]);
+      new mapkit.Search(o).autocomplete(text, (err, data) => {
+        if (err) return say(n, []);
+        found = (data.results || []).slice(0, 8);
+        say(n, found.map((r) => ({ lines: r.displayLines || [], lat: r.coordinate ? r.coordinate.latitude : null, lng: r.coordinate ? r.coordinate.longitude : null })));
+      });
+    }),
+    city: (n, i) => later(() => {
+      if (!found[i]) return say(n, []);
+      new mapkit.Search({ language: bridge.language() }).search(found[i], (err, data) => say(n, err ? [] : (data.places || []).slice(0, 1).map(spot)));
+    }),
+    // A hotel, a place or a street around a city.
+    find: (n, text, lat, lng, span) => later(() => {
+      const o = { language: bridge.language(), includeAddresses: true };
+      if (span > 0) o.region = region(lat, lng, span, span);
+      new mapkit.Search(o).search(text, (err, data) => say(n, err ? [] : (data.places || []).slice(0, 8).map(spot)));
+    }),
     set: (s) => later(() => {
       last = s;
       const seen = new Set();

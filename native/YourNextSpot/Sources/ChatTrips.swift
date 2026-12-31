@@ -113,17 +113,16 @@ struct ChatTripCard: View {
     var onUnsend: (() -> Void)?
     @State private var open = false
 
-    private var faces: [Place] { Array((trip.trip.days.flatMap(\.stops).map(\.place) + trip.stops.map(\.place)).prefix(3)) }
+    private var stops: [ChatTrip.Stop] { trip.trip.days.flatMap(\.stops) }
 
     var body: some View {
         Button { open = true } label: {
             VStack(alignment: .leading, spacing: 0) {
-                if !faces.isEmpty {
-                    HStack(spacing: 4) {
-                        ForEach(faces) { p in Color.clear.overlay(PlaceThumb(place: p, size: CGSize(width: 400, height: 400), corner: 0)).clipped() }
-                    }
-                    .frame(height: 120).accessibilityHidden(true)
+                #if !APPCLIP
+                if stops.contains(where: { $0.lat != 0 || $0.lng != 0 }) {
+                    ChatTripMap(stops: stops).frame(height: 160).accessibilityHidden(true)
                 }
+                #endif
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(trip.trip.title).typo(.section).foregroundStyle(Ember.ink)

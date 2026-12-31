@@ -299,7 +299,6 @@ final class Crews: ObservableObject {
 
 struct CrewsSection: View {
     @ObservedObject private var crews = Crews.shared
-    @ObservedObject private var chats = Chats.shared
     @EnvironmentObject var store: Store
     /// The page's own state: this section moves when your first friend turns up, and an open sheet mustn't close with it.
     @Binding var creating: Bool
@@ -337,13 +336,10 @@ struct CrewsSection: View {
                 CrewPair(people: c.members)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(c.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
-                    let said = Chats.isOn ? chats.line("crew:" + c.id, since: nil) : nil
-                    Text(said?.words ?? subtitle(c)).font(.system(.subheadline, weight: said?.new == true ? .semibold : .regular)).foregroundStyle(said?.new == true ? Ember.ink : Ember.ink2)
-                        .lineLimit(said == nil ? nil : 2).fixedSize(horizontal: false, vertical: true)
+                    Text(subtitle(c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading).words()
-                if chats.unread("crew:" + c.id) { Circle().fill(Ember.ember).frame(width: 10, height: 10).accessibilityLabel("New message") }
                 EmberChevron()
             }
             .padding(.vertical, 12)

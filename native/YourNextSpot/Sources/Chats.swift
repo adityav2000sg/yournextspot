@@ -286,7 +286,6 @@ final class Chats: ObservableObject {
     }
 
     /// Something new in it, and its alerts aren't off.
-    func unread(_ id: String) -> Bool { (rows[id]?.unread ?? 0) > 0 && crews[id]?.muted != true }
 
     // MARK: Where there are no chats
 
@@ -805,7 +804,9 @@ final class Chats: ObservableObject {
 
     private func seedDemo() {
         guard rooms.isEmpty, !Launch.early else { return }
-        canChat = ["f-priya", "f-arjun", "f-mei"]
+        // -chatOld: Mei's Chili is too old for chats.
+        let old = Launch.has("-chatOld")
+        canChat = old ? ["f-priya", "f-arjun"] : ["f-priya", "f-arjun", "f-mei"]
         let place = DemoSpots.place("atlas-bar"), after = Launch.has("-chatAfter")
         let night = Calendar.current.date(byAdding: .day, value: after ? -1 : 2, to: .now) ?? .now
         let planned = after || Launch.has("-chatPlan")
@@ -818,7 +819,7 @@ final class Chats: ObservableObject {
         if planned { said += [m("d3", true, .want, nil, 40), m("d4", true, .text, "Only if you're buying the first round", 39), m("d5", false, .day, nil, 30)] }
         rooms = ["f-priya": Room(rev: 1, canChat: true, messages: said, cards: [card.id: card], more: false)]
         // Nobody has written to these two yet: an empty chat, as the server would answer.
-        for id in ["f-arjun", "f-mei"] { rooms[id] = Room(rev: 1, canChat: true, messages: [], cards: [:], more: false) }
+        for id in ["f-arjun", "f-mei"] { rooms[id] = Room(rev: 1, canChat: !(old && id == "f-mei"), messages: [], cards: [:], more: false) }
         let last = said.last!
         rows = ["f-priya": Row(friend: Friend(id: "f-priya", name: "Priya"), unread: planned ? 0 : 2,
                                last: .init(mine: last.mine, kind: last.kind, text: last.text, createdAt: last.createdAt, placeName: place.name))]

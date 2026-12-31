@@ -204,8 +204,8 @@ struct SparkCanvas: View {
                 ctx.draw(s.warm > 0.6 || i == 0 ? hot : dot, in: CGRect(x: p.x - px / 2, y: p.y - px / 2, width: px, height: px))
             }
         } symbols: {
-            Self.glow(core: Ember.c(0xFFC09A), Ember.ember).tag(0)   // design-ok: a spark in the film
-            Self.glow(core: Ember.c(0xFFF1E2), Ember.c(0xFF8A4A)).tag(1)   // design-ok: a spark in the film
+            Self.glow(core: Ember.c(0xFFC09A), Ember.ember).tag(0)
+            Self.glow(core: Ember.c(0xFFF1E2), Ember.c(0xFF8A4A)).tag(1)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -219,7 +219,7 @@ struct SparkCanvas: View {
 }
 
 /// The globe the first screen keeps: the world in dots, and every city's light, flown back out of the mark.
-private struct CityGlobe: View, Animatable {
+struct CityGlobe: View, Animatable {
     let t: Double
     /// Where the mark landed, and the corner it goes to: the lights leave from wherever it is.
     let landed: CGRect, corner: CGRect
@@ -257,8 +257,8 @@ private struct CityGlobe: View, Animatable {
             // The ball, its edge brighter towards the foot, and the land.
             ctx.opacity = shown
             let ball = Path(ellipseIn: CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2))
-            let skin: [Gradient.Stop] = day ? [.init(color: Ember.c(0xFFFDF9), location: 0), .init(color: Ember.c(0xF6E4D2), location: 1)]   // design-ok: the globe
-                : [.init(color: Ember.c(0x241513), location: 0), .init(color: Ember.c(0x170E0C), location: 0.7), .init(color: Ember.c(0x1F1110), location: 1)]   // design-ok: the globe
+            let skin: [Gradient.Stop] = day ? [.init(color: Ember.c(0xFFFDF9), location: 0), .init(color: Ember.c(0xF6E4D2), location: 1)]
+                : [.init(color: Ember.c(0x241513), location: 0), .init(color: Ember.c(0x170E0C), location: 0.7), .init(color: Ember.c(0x1F1110), location: 1)]
             ctx.fill(ball, with: .radialGradient(Gradient(stops: skin), center: CGPoint(x: centre.x - radius * 0.2, y: centre.y - radius * 0.35), startRadius: radius * 0.1, endRadius: radius * 1.3))
             let edge = day ? Ember.emberLo : Ember.emberHi
             ctx.stroke(ball, with: .linearGradient(Gradient(colors: [edge.opacity(day ? 0.05 : 0.12), edge.opacity(day ? 0.3 : 0.75)]),
@@ -273,7 +273,7 @@ private struct CityGlobe: View, Animatable {
             }
             for (i, p) in land.enumerated() {
                 ctx.opacity = shown * (0.25 + 0.6 * (Double(i) + 0.5) / 5)
-                ctx.fill(p, with: .color(day ? Ember.c(0xC9A48C) : Ember.c(0x7A4038)))   // design-ok: the globe
+                ctx.fill(p, with: .color(day ? Ember.c(0xC9A48C) : Ember.c(0x7A4038)))
             }
 
             // The lights, out of the mark and home.
@@ -292,8 +292,8 @@ private struct CityGlobe: View, Animatable {
                 ctx.draw(s.warm > 0.5 || i == 0 ? hot : dot, in: CGRect(x: x + dx * g - dy / d * bend - px / 2, y: y + dy * g + dx / d * bend - px / 2, width: px, height: px))
             }
         } symbols: {
-            SparkCanvas.glow(core: day ? Ember.emberLo : Ember.c(0xFFC09A), day ? Ember.emberLo : Ember.ember).tag(0)   // design-ok: a light on the globe
-            SparkCanvas.glow(core: day ? Ember.emberLo : Ember.c(0xFFF1E2), day ? Ember.emberLo : Ember.c(0xFF8A4A)).tag(1)   // design-ok: a light on the globe
+            SparkCanvas.glow(core: day ? Ember.emberLo : Ember.c(0xFFC09A), day ? Ember.emberLo : Ember.ember).tag(0)
+            SparkCanvas.glow(core: day ? Ember.emberLo : Ember.c(0xFFF1E2), day ? Ember.emberLo : Ember.c(0xFF8A4A)).tag(1)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

@@ -16,8 +16,9 @@ def block(t, start):
 r = rd('Receipt.swift')
 o = "import Foundation\n" + block(r, 'struct ReceiptItem') + "\n" + block(r, 'struct ReceiptRead: ') + "\nstruct ReceiptLine { let text: String; let confidence: Float }\n"
 o += "enum ReceiptReader {\n static let sureEnough: Float = 0.5\n" + r[r.index('    /// Whole words only: "Vegetable'):r.index('#if canImport(FoundationModels)\n/// Apple')]
-o += "enum Money {\n" + block(rd('Models.swift'), 'static func number(_ raw') + "\n}\n"
-o += block(rd('CostField.swift'), 'enum Currency {') + "\n" + block(rd('PlaceExtras.swift'), 'struct OpeningHours {') + "\n"
+o += block(rd('CostField.swift'), 'extension String {') + "\n"
+o += "enum Money {\n" + block(rd('Models.swift'), 'static func parse(_ s: String') + "\n" + block(rd('Models.swift'), 'static func number(_ raw') + "\n}\n"
+o += block(rd('CostField.swift'), 'enum Currency {') + "\n" + "enum Cost {\n" + block(rd('CostField.swift'), 'static func clean(_ s: String') + "\n" + block(rd('CostField.swift'), 'static func entered(') + "\n}\n" + block(rd('PlaceExtras.swift'), 'struct OpeningHours {') + "\n"
 o += block(rd('PhoneVerify.swift'), 'enum PhoneNumbers {').split('    static func hash(')[0] + "}\n"
 h = rd('ImportHistory.swift')
 o += "enum HistoryImport {\n" + h[h.index('    private static let noise'):h.index('    /// Turns pasted text')] + block(h, 'static func clean(_ line').replace('nameFromMapsURL(s) ?? nameFromAppleMapsURL(s)', 'Optional<String>.none') + "\n}\n"
@@ -61,6 +62,17 @@ for (p, c, w) in [("", "IN", "₹"), ("Rs.", "IN", "₹"), ("Rs", "PK", "Rs"), (
 }
 bill("Not money", ["Table 12", "Covers 4", "Tel 04 388 1234", "GSTIN 27AAACT2727Q1ZV", "Latte  22.00", "Croissant  18.00"], total: nil, items: [22, 18])
 
+// Thousands the way other countries print them.
+bill("Bali", ["Nasi Goreng  Rp 45.000", "Bebek  Rp 145.000", "Subtotal Rp 190.000", "PB1 10%  Rp 19.000", "Total Rp 209.000"], total: 209000, sub: 190000, items: [45000, 145000], charges: [19000], currency: "Rp")
+bill("Hanoi", ["Pho  85.000đ", "Beer  25.000đ", "Total 110.000đ"], total: 110000, items: [85000, 25000], currency: "₫")
+bill("Kuwait stays unread", ["Karak 0.500", "Machboos 4.250", "Total KD 4.750"], total: nil, items: [])
+bill("Zurich", ["Rösti 1'240.00", "Summe 1'240.00", "MwSt 8.1% 92.92"], total: 1240, items: [1240])
+bill("Warsaw", ["Żurek 24,00", "Kaczka 1 189,00", "Rabat 13,00", "SUMA PLN 1 200,00", "PTU B 8% 8,37", "Gotówka 1 200,00", "Reszta 0,00"], total: 1200, items: [24, 1189], charges: [-13], currency: "PLN")
+bill("Warsaw, one of each", ["Pierogi 1 24,00", "Kawa 2 18,00", "Razem 42,00"], total: 42, items: [24, 18])
+bill("Barcelona", ["Mesa 5 20.15", "Pulpo 18,00", "Caña 3,50", "IVA 10% 1,95", "TOTAL 21,50", "Efectivo 50,00", "Cambio 28,50"], total: 21.5, items: [18, 3.5])
+bill("Tax on top stays", ["Burger 20.00", "Sales Tax 1.60", "Total 21.60"], total: 21.6, items: [20], charges: [1.6])
+for (t, d, w) in [("45.000", 0, "45000"), ("1,650", 0, "1650"), ("Rp 45.000", 0, "45000"), ("45.5", 0, "45"), ("45.", 0, "45"), ("12,5", 2, "12.5"), ("1225.00", 2, "1225.00")] { check("typed " + t, Cost.clean(t, decimals: d), w) }
+
 func open(_ raw: String) -> [String] { OpeningHours(raw)?.week.map { $0.map { "\($0.lowerBound / 60)-\($0.upperBound / 60)" }.joined(separator: ",") } ?? ["none"] }
 let week = Array(repeating: "9-17", count: 5)
 check("a comma before a day", open("Mo-Fr 09:00-17:00, Sa 10:00-14:00"), week + ["10-14", ""])
@@ -82,6 +94,11 @@ reads("9123 4567", "65", "+6591234567"); reads("6591234567", "65", "+6591234567"
 // A list pasted from Notes. Nothing means it's left out.
 for (line, want) in [("- 3 Fils", "3 Fils"), ("11 Madison Park", "11 Madison Park"), ("2. 99 Sushi Bar", "99 Sushi Bar"), ("3. Burnt Ends", "Burnt Ends"), ("• Trèsind Studio 🔥", "Trèsind Studio"), ("21 Club - drinks", "21 Club drinks"),
                      ("1) Bademiya", "Bademiya"), ("50/50 Bar", "50/50 Bar")] { check("list " + line, HistoryImport.clean(line), want) }
+reads("\u{202A}+44 7700 900123\u{202C}", "971", "+447700900123"); reads("٠٥٠ ١٢٣ ٤٥٦٧", "971", "+971501234567"); reads("\u{200E}+971 50 123 4567", "65", "+971501234567")
+for (o, t, d, w) in [("12", "120.", 2, "120."), ("", "12", 2, "12"), ("120.", "120.50", 2, "120.50"), ("120.5", "120.505", 2, "120.50"), ("", "1,412.00", 2, "1412.00"), ("", "1.412,50", 2, "1412.50"), ("", "S$ 1,225", 2, "1225.00"), ("12", "12,5", 2, "12.5"), ("", "45.000", 0, "45000"), ("60.25", "40.25", 2, "40.25"), ("", "", 2, "")] { check("entered " + o + " to " + t, Cost.entered(t, after: o, decimals: d), w) }
+for (t, d, w) in [("1234567.89", 2, "1234567.89"), ("1500000000", 0, "1500000000"), ("100000.505", 2, "100000.50")] { check("typed big " + t, Cost.clean(t, decimals: d), w) }
+for (t, d, w) in [("٤٥٫٥", 2, "45.5"), ("४५", 2, "45"), ("١٢٢٥", 0, "1225")] { check("typed " + t, Cost.clean(t, decimals: d), w) }
+check("Arabic figures", Money.number("١٬٢٢٥٫٥٠"), 1225.5); check("Kept as it is", "Café 45".figures, "Café 45")
 for line in ["4.5", "4.5 (1,234)", "1,234 reviews", "12 places", "10 min", "2.3 km", "9:41", "85%", "7 Dempsey Road", "88 Market St", "24 hours", "20", "2026-12-30", "50 saved", "Open now", "15 mins walk"] { check("not a place: " + line, HistoryImport.clean(line), nil) }
 print(failed == 0 ? "all \(n) passed" : "\(failed) of \(n) failed"); exit(failed == 0 ? 0 : 1)
 SW

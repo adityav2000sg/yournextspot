@@ -307,7 +307,7 @@ struct WalkPastSettings: View {
                 Button("Allow location “Always” in Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
-                .foregroundStyle(Theme.primaryText)
+                .foregroundStyle(Ember.link)
             }
         } header: { Text("Nudges") } footer: {
             Text("How was it? after you've settled into a restaurant, café or bar. A heads-up when you're steps from a spot on your hit list or an old favourite in another city, and a hello when you land somewhere new. Your phone does the watching; where you are never leaves it.")

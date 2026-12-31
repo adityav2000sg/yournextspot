@@ -566,7 +566,7 @@ struct MenuPicker: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(Money.precise(Currency.symbol(code), sum)) on the menu").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                        Text("Before any tax or service").font(.system(.footnote)).foregroundStyle(Ember.ink2)
+                        Text("Before any tax or service").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)

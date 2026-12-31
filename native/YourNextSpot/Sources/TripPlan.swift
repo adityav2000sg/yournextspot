@@ -248,7 +248,7 @@ struct TripPlanView: View {
     }
     private func more(_ t: String, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(Weight.fade) { tap() } } label: {
-            Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.kicker).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+            Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.link).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

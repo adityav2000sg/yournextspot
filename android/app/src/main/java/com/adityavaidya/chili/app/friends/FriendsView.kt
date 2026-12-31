@@ -44,6 +44,11 @@ object FriendsSetup {
         Destinations.show<ActivityPage> { ActivityView() }
         Destinations.show<FriendFeedPage> { FriendFeedView() }
         Destinations.show<BothBeenPage> { BothBeenList(it.friend, it.rows) }
+        Destinations.show<Route.TheirVisit> { com.adityavaidya.chili.app.outings.FriendVisitView(it.visit) }
+        Destinations.show<Route.Tab> { com.adityavaidya.chili.app.money.TabPage() }
+        Destinations.show<com.adityavaidya.chili.app.money.TabPersonPage> { com.adityavaidya.chili.app.money.TabPersonView(it.key) }
+        FriendsParts.all.add(FriendsPart({ TabStore.people.isNotEmpty() }, { TabStore.load() }) { com.adityavaidya.chili.app.money.TabRow() })
+        OutingStore.reveal = com.adityavaidya.chili.app.outings.Reveal::offer
         Links.followsDrop = Follows::drop
         Links.followsLoadRequests = { Follows.loadRequests() }
         Links.friendGone = { Leaderboards.drop(it); Chats.drop(it); Social.drop(it) }
@@ -54,7 +59,7 @@ object FriendsSetup {
         Links.inviteWaitingClear = { InviteWaiting.clear(it) }
         Links.seedDemo = { Sample.load() }
         // Sign-out: nothing about the last person's friends stays for the next one.
-        Account.onWipe { Follows.reset(); FriendProfiles.reset(); ActivityStore.reset(); Leaderboards.reset(); Reactions.reset(); Social.reset(); Crews.reset(); OutingStore.reset(); TabStore.reset() }
+        Account.onWipe { Follows.reset(); FriendProfiles.reset(); ActivityStore.reset(); Leaderboards.reset(); Reactions.reset(); Social.reset(); Crews.reset(); OutingStore.reset(); TabStore.reset(); DwellLog.reset(); WaitingAnswers.reset() }
     }
 }
 

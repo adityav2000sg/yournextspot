@@ -129,7 +129,7 @@ private fun WaitingRow(item: WaitingItem, opensSpots: Boolean, present: (() -> U
     val large = LocalDensity.current.fontScale >= 1.6f
     val open: (() -> Unit)? = when (k) {
         is Kind.Invite -> ({ present { AppRouter.openOuting = k.outing.id } })
-        is Kind.Rate -> if (opensSpots) ({ pages.push(Route.SpotPage(k.place)) }) else null
+        is Kind.Rate -> if (opensSpots) ({ pages.push(Route.Place(k.place)) }) else null
         is Kind.Imports -> ({ present(onRate) })
         is Kind.Trip -> ({ present { Social.showTrip = true } })
         is Kind.Unnamed -> ({ present { WaitingInbox.openUnnamed(k.log) } })

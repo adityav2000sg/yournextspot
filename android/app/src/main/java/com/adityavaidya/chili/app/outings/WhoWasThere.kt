@@ -73,7 +73,7 @@ private fun ColumnScope.WhoWasThere(selected: List<String>, ids: List<String>, o
     suspend fun load() { contacts = PhoneContacts.load(c, hashes = false).map { Contact(it.name, it.first) }.distinctBy { it.full } }
     LaunchedEffect(Unit) { if (allowed) load() }
 
-    val friends = Store.friends; val fit = { n: String -> val q = query.trim(); q.isEmpty() || n.folded.contains(q.folded) }
+    val friends = Store.friends; val fit = { n: String -> val q = query.trim(); q.isEmpty() || n.contains(q, ignoreCase = true) }
     fun others(names: List<String>) = names.filter { n -> friends.none { it.name == n } }
     // Names from your own visits, most frequent first. A typed "Anousha" is your friend Anousha: she's up in Friends, not again down here.
     val everyone = remember(Store.visits, friends) {
@@ -129,7 +129,7 @@ private fun ColumnScope.WhoWasThere(selected: List<String>, ids: List<String>, o
     }
 
     val tick: @Composable (Boolean) -> Unit = { on -> Crossfade(on, animationSpec = Weight.fade(), label = "tick") { Icon(sf(if (it) "checkmark.circle.fill" else "circle"), null, Modifier.size(24.dp), tint = if (it) Ember.ember else Ember.ink3) } }
-    val head: @Composable (String) -> Unit = { Text(it, Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp), style = Typo.kicker, color = Ember.ink2) }
+    val head: @Composable (String) -> Unit = { Text(it, Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp), style = Typo.subheadline, color = Ember.ink2) }
     @Composable fun row(first: Boolean, last: Boolean, on: Boolean, tap: () -> Unit, content: @Composable RowScope.() -> Unit) {
         val shape = androidx.compose.foundation.shape.RoundedCornerShape(if (first) Corner.small.dp else 0.dp, if (first) Corner.small.dp else 0.dp, if (last) Corner.small.dp else 0.dp, if (last) Corner.small.dp else 0.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(Theme.card).semantics { this.selected = on }) {

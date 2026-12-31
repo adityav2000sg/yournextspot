@@ -120,15 +120,18 @@ enum class Detent { Large, Medium, Snug }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(show: Boolean, onDismiss: () -> Unit, detent: Detent = Detent.Large, ground: Color? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(show: Boolean, onDismiss: () -> Unit, detent: Detent = Detent.Large, ground: Color? = null, hold: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    // `hold`: a swipe down doesn't close it (interactiveDismissDisabled); its own buttons still do.
+    val holding = rememberUpdatedState(hold); val leaving = remember { booleanArrayOf(false) }
+    val may = remember { { v: androidx.compose.material3.SheetValue -> v != androidx.compose.material3.SheetValue.Hidden || !holding.value || leaving[0] } }
     // Stays up until it has slid away, also when `show` goes false from outside.
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = detent != Detent.Medium)
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = detent != Detent.Medium, confirmValueChange = may)
     var up by remember { mutableStateOf(show) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(show) { if (show) up = true else if (up) { state.hide(); up = false } }
+    LaunchedEffect(show) { if (show) { leaving[0] = false; up = true } else if (up) { leaving[0] = true; state.hide(); up = false } }
     if (!up) return
     SomethingOpen.Note()
-    val close: () -> Unit = { scope.launch { state.hide(); up = false; onDismiss() } }
+    val close: () -> Unit = { leaving[0] = true; scope.launch { state.hide(); up = false; onDismiss() } }
     ModalBottomSheet(
         onDismissRequest = { up = false; onDismiss() }, sheetState = state, sheetMaxWidth = 700.dp,
         shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp), containerColor = ground ?: Theme.ground, contentColor = Ember.ink,

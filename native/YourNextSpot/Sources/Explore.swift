@@ -204,7 +204,10 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         if let a = Launch.value("-exploreArea"), !a.hasPrefix("-"), await preselect(area: a) { return }
         #endif
         framing += 1
+        // Something may have been chosen already, while this waited for your location.
+        let before = chose
         reload()
+        chose = before
     }
 
     /// Without a location: the city in `-city` (demo screenshots), else the city Home shows.
@@ -397,6 +400,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     // MARK: Loading
 
     func reload() {
+        chose = true
         task?.cancel()
         generation += 1
         let gen = generation
@@ -714,6 +718,42 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         assemble()
     }
 
+    // MARK: Pick for me
+
+    /// A kind, an area, a distance, a search or who's coming was picked here, not only what the page opens with.
+    private var chose = false
+    var narrowed: Bool { chose || openNow || hitListOnly || friendsOnly || maxPrice != nil }
+
+    /// Pick for me, out of what this page shows: any of its best five you haven't been to, with a vote or on your hit list.
+    func pick(skipping: Set<String>, from shown: () -> [ExploreSpot]) async -> TotalSurprise.Outcome {
+        let by = Date.now + 6
+        while loading || ranking, Date.now < by, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+        let all = shown()
+        let voted = Set(candidates(all).map(\.id))
+        var open = all.filter { s in
+            let saved = s.vouches.contains { $0.kind == .hitList } && !skipped.contains(s.id) && !ClosedPlaces.shared.isClosed(s.place)
+            return (saved || voted.contains(s.id)) && !s.vouches.isEmpty && !skipping.contains(s.id) && !store.visited(s.place)
+        }
+        if withFriends.isEmpty { open.sort { ($0.rank ?? 99) < ($1.rank ?? 99) } } else { open.sort { $0.group + $0.strength > $1.group + $1.strength } }
+        guard let s = open.prefix(5).randomElement(), let v = s.vouches.max(by: { $0.strength < $1.strength }) else {
+            return .nothing(nearest.flatMap { skipping.contains($0.pick.place.id) ? nil : $0 })
+        }
+        let kind: String
+        switch v.kind {
+        case .friend: kind = "friend"
+        case .mine, .hitList: kind = "favourite"
+        case .guide: kind = "guide"
+        case .press: kind = "press"
+        default: kind = "chili"
+        }
+        let r = s.ranked
+        var pick = Surprise.Pick(place: s.place, reason: v.line, rating: r?.rating, ratingCount: r?.ratingCount, tags: r?.tags, signature: r?.signature,
+                                 buzz: r?.buzz, mapsUri: r?.google?.mapsUri, priceLevel: r?.google?.priceLevel,
+                                 vouch: SmartPicks.Vouch(kind: kind, line: v.line, source: v.source, url: v.url))
+        pick.familiar = !s.friends.isEmpty || store.wantToGo.contains(s.place)
+        return .found(pick, [])
+    }
+
     // MARK: The top pick
 
     /// The pick: the ranking's favourite that has a vote behind it, else the strongest vote. Never one without a vote.
@@ -920,7 +960,8 @@ struct ExploreView: View {
         .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .picks) }
         #endif
         .fullScreenCover(isPresented: $surprising) {
-            SurpriseReveal(onOpen: { p in open(p) }, onSearch: { typing = true })
+            SurpriseReveal(onOpen: { p in open(p) }, onSearch: { typing = true },
+                           among: m.narrowed ? { out in await m.pick(skipping: out) { shownSpots } } : nil)
         }
         .fullScreenCover(item: $opened) { p in
             ExploreFade(close: { plain { opened = nil } }) { done in

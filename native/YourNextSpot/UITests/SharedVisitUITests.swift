@@ -1566,7 +1566,13 @@ final class SharedVisitUITests: XCTestCase {
                 }
                 return e
             }
-            if i < 14 { app.swipeUp(velocity: .slow) } else { app.swipeDown(velocity: .slow) }
+            // On the page but out of sight: a drag of just that far. A swipe on a fast Mac went past it, both ways.
+            let away = there || !e.exists || e.frame.height < 1 ? 0 : app.frame.height * 0.5 - e.frame.midY
+            if abs(away) > 40, i % 7 != 6 {
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: away < 0 ? 0.72 : 0.3))
+                let far = max(-app.frame.height * 0.45, min(app.frame.height * 0.45, away))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: far)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            } else if i < 14 { app.swipeUp(velocity: .slow) } else { app.swipeDown(velocity: .slow) }
         }
         XCTAssertTrue(e.exists, "\(e.debugDescription.split(separator: "\n").last ?? "") isn't on the page", file: file, line: line)
         return e

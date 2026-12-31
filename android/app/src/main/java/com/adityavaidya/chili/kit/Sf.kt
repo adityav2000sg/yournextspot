@@ -1,6 +1,7 @@
 package com.adityavaidya.chili.kit
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Tram
 import androidx.compose.material.icons.filled.WineBar
 import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -224,6 +225,7 @@ object Sf {
         "bolt.fill" to Icons.Filled.Bolt,
         "book.closed.fill" to Icons.Filled.Book,
         "bell" to Icons.Outlined.Notifications,
+        "tram.fill" to Icons.Filled.Tram,
         "bell.slash" to Icons.Outlined.NotificationsOff,
         "bookmark.slash" to Icons.Outlined.BookmarkRemove,
         "wineglass.fill" to Icons.Filled.WineBar,

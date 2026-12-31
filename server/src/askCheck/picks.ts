@@ -1,5 +1,5 @@
 import type { AskFilters } from "../lib/askChili.js";
-import type { Choosable, Chosen } from "../lib/askPick.js";
+import { isQuick, type Choosable, type Chosen } from "../lib/askPick.js";
 
 /** The conversation somebody really had on 31 December, put to the model over a list like the one Chili's code makes. */
 const p = (name: string, what: string, price: string | undefined, known: string): Choosable => ({ name, kind: "restaurant", what, price, known });
@@ -30,9 +30,11 @@ export const PICK_CASES: PickCase[] = [
   { said: ["quick cheap lunch"], filters: { price: "cheap" }, never: [...dear, "Orfali Bros"] },
   { said: ["cena de Nochevieja con mi mujer"], filters: { ...eve, party: 2 }, never: quick },
 ];
+/** As the live route does: for an occasion, counters are out before the model sees the list. */
+export const listFor = (c: PickCase) => (c.filters.occasion ? PICK_LIST.filter((x) => !isQuick(x.name)) : PICK_LIST);
 export function gradePick(c: PickCase, got: Chosen | null): string[] {
   if (!got) return ["no answer"];
-  const names = got.picks.map((i) => PICK_LIST[i].name), bad = names.filter((n) => c.never.includes(n)).map((n) => `picked ${n}`);
+  const names = got.picks.map((i) => listFor(c)[i].name), bad = names.filter((n) => c.never.includes(n)).map((n) => `picked ${n}`);
   if (!got.say) bad.push("said nothing");
   return bad;
 }

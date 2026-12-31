@@ -153,6 +153,8 @@ object ProNudge {
 @Composable
 fun ProOverTabs(tab: String) {
     com.adityavaidya.chili.app.passport.GuideSheets()
+    com.adityavaidya.chili.app.past.PastHost()
+    com.adityavaidya.chili.app.year.SpotShareCover()
     val a = LocalContext.current as? android.app.Activity ?: return
     val now by rememberUpdatedState(tab); val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {

@@ -15,5 +15,6 @@ object YearRows {
         LookBackRow({ L("My year on the map") }, { L("A 15-second video of every city, for Reels, TikTok and Stories") }, { YearVideo.available() && Store.visits.size >= 5 }) { video.value = true },
         LookBackRow({ L("This year and last year") }, { L("What changed in how you eat and drink") }, { HabitCompare.years(Store.visits).size > 1 }, { !Pro.works }) { it.push(Route.YearHabits) },
         LookBackRow({ L("More Hot Takes") }, { L("Any year, and every city you know well") }, { HotTakesShelf.available }, { !FreeRules.open }) { it.push(Route.HotTakes) },
+        LookBackRow({ L("Your past") }, { L("Places you went to before Chili") }, { true }) { it.push(Route.YourPast) },
     )
 }

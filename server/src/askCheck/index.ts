@@ -5,7 +5,7 @@ import { prisma } from "../prisma.js";
 import { ASK_SYSTEM, FILTERS_JSON_SCHEMA, askModel, filtersSchema, reserve, settle, worstCost, type AskFilters } from "../lib/askChili.js";
 import { PICK_SYSTEM, pickModel, pickUserText } from "../lib/askPick.js";
 import { grade, mustPass } from "./grade.js";
-import { PICK_CASES, PICK_LIST, gradePick } from "./picks.js";
+import { PICK_CASES, PICK_LIST, gradePick, listFor } from "./picks.js";
 import { CASES, TODAY } from "./questions.js";
 
 /**
@@ -61,13 +61,14 @@ export async function runAskCheck(client = env.askAiKey ? new Anthropic({ apiKey
   for (const c of PICK_CASES) {
     if (stopped) break;
     if (!(await reserve(held, env.askMonthlyUsd * 1_000_000))) { stopped = true; break; }
+    const list = listFor(c);
     let bad: string[], told = "";
     try {
-      const a = await pickModel(client, pickUserText(c.said, "2026-12-31", "Dubai", filtersSchema.parse({ ...EMPTY, intent: "places", ...c.filters }), c.not ?? [], PICK_LIST), PICK_LIST);
+      const a = await pickModel(client, pickUserText(c.said, "2026-12-31", "Dubai", filtersSchema.parse({ ...EMPTY, intent: "places", ...c.filters }), c.not ?? [], list), list);
       micro += a.microUsd;
       await settle(held, a.microUsd);
       bad = gradePick(c, a.out);
-      told = a.out ? `${a.out.say} [${a.out.picks.map((i) => PICK_LIST[i].name).join(", ")}]` : "no answer";
+      told = a.out ? `${a.out.say} [${a.out.picks.map((i) => list[i].name).join(", ")}]` : "no answer";
     } catch (e) {
       if (e instanceof Anthropic.APIError && e.status) await settle(held, 0).catch(() => {});
       now.errors++;

@@ -153,7 +153,8 @@ object WaitingAnswers {
     fun openRating(i: WaitingItem) { clearSaved(); rating = rating + i.id }
     fun closeRating(i: WaitingItem) { rating = rating - i.id }
     fun keep(id: String) { kept = kept + id }
-    fun confirm(i: WaitingItem) { if (i.id in confirmed) return; confirmed = (confirmed + i.id).takeLast(200); prefs.edit().putString(key, confirmed.joinToString("\n")).apply() }
+    fun confirm(i: WaitingItem) = confirm(listOf(i.id))
+    fun confirm(ids: List<String>) { val new = ids - confirmed.toSet(); if (new.isEmpty()) return; confirmed = (confirmed + new).takeLast(200); prefs.edit().putString(key, confirmed.joinToString("\n")).apply() }
     fun hold(s: Saved) { savedTimer?.cancel(); saved = s; savedTimer = Store.scope.launch { delay(6000); saved = null } }
     fun clearSaved() { savedTimer?.cancel(); saved = null }
     /** Crossed out: the row stays with Undo on it, then `final` runs. */

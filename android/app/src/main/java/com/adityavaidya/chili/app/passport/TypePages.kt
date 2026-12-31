@@ -359,6 +359,8 @@ fun TypeCardTile(key: String, modifier: Modifier = Modifier, mine: Boolean = fal
     Box(modifier.fillMaxWidth().aspectRatio(MetalCardSize.RATIO).clip(corner(Corner.small)).clearAndSetSemantics { contentDescription = if (mine) "$title, ${L("You")}" else title }) {
         CardArt(key, f, false)
         if (named) Text(title, Modifier.align(Alignment.BottomStart).padding(12.dp), style = TypoStep.Group.style, color = f.ink)
+        // The near-black ones have no edge of their own on a dark page.
+        Box(Modifier.matchParentSize().border(1.dp, Ember.ink.copy(alpha = 0.14f), corner(Corner.small)))
         if (mine) Text(L("You"), Modifier.align(Alignment.TopEnd).padding(8.dp).background(Ember.paper, Capsule).padding(horizontal = 12.dp, vertical = 4.dp), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Theme.inkOnLight)
     }
 }

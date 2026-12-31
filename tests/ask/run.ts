@@ -10,7 +10,7 @@ import { env } from "../../server/src/env.ts";
 import { grade, mustPass } from "../../server/src/askCheck/grade.ts";
 import { CASES, TODAY } from "../../server/src/askCheck/questions.ts";
 
-const EMPTY: AskFilters = { intent: "vague", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0, vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none" };
+const EMPTY: AskFilters = { intent: "vague", kind: "any", dishes: [], alsoCalled: [], cuisines: [], place: "", people: [], where: "", nearMe: false, from: "", to: "", month: 0, vibes: [], diets: [], party: 0, price: "any", verdict: "any", isNew: false, measure: "none", time: "", booking: "none", occasion: "", say: "" };
 const { OTHER_URL, OTHER_KEY, OTHER_MODEL, OTHER_PRICE = "0,0" } = process.env;
 const claude = new Anthropic({ apiKey: env.askAiKey || "none", timeout: 30_000 });
 

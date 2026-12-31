@@ -1,6 +1,7 @@
 /**
- * 260 questions people might ask Chili, with what each one means. Today is Tuesday 2026-12-29 in all of them.
+ * Questions people might ask Chili, with what each one means. Today is Tuesday 2026-12-29 in all of them.
  * Each line: question, intent, the fields that must match (anything left out isn't checked), and the question before.
+ * The last ones are a conversation somebody really had on 31 December, word for word.
  * Lists match when every item is there, and [] means it must be empty. A "|" means either is fine.
  */
 import type { AskFilters } from "../lib/askChili.js";
@@ -61,7 +62,7 @@ export const CASES: Case[] = [
   ["Dinner for four, one's vegetarian", "places", { party: 4, diets: ["vegetarian"] }],
   ["somewhere quiet for a date", "places", { vibes: ["quiet", "date"] }],
   ["cheap eats in Bangkok", "places", { price: "cheap", where: "Bangkok" }],
-  ["somewhere special for our anniversary", "places", { price: "special", vibes: ["anniversary"] }],
+  ["somewhere special for our anniversary", "places", { price: "special", occasion: "anniversary" }],
   ["a bar with a view", "places", { kind: "bar", vibes: ["view"] }],
   ["coffee near me", "places", { nearMe: true, kind: "cafe" }],
   ["cafe to work from", "places", { kind: "cafe", vibes: ["work"] }],
@@ -77,7 +78,7 @@ export const CASES: Case[] = [
   ["Where to eat in Vientiane", "places", { where: "Vientiane" }],
   ["outdoor seating in Dubai Marina", "places", { vibes: ["outdoor"], where: "Dubai Marina" }],
   ["dog friendly cafe", "places", { kind: "cafe", vibes: ["dog"] }],
-  ["place for my dad's 60th, 12 people", "places", { party: 12, vibes: ["birthday"] }],
+  ["place for my dad's 60th, 12 people", "places", { party: 12, occasion: "birthday|60th" }],
   ["late night food in Seoul", "places", { where: "Seoul" }],
   ["good croissants in Lisbon", "places", { dishes: ["croissant"], where: "Lisbon" }],
   ["something like Burnt Ends but cheaper", "places", { place: "Burnt Ends", price: "cheap" }],
@@ -292,4 +293,21 @@ export const CASES: Case[] = [
   ["where can I get a table without a reservation", "places|vague", { booking: "none" }],
   ["fui a la mesa del chef en Quintonil", "memory", { booking: "none" }],
   ["how many tables did I book this year", "count|book", {}],
+  // A conversation
+  ["Hi", "chat"],
+  ["hola", "chat"],
+  ["thanks", "chat"],
+  ["how are you", "chat"],
+  ["what can you do", "chat|vague"],
+  ["thank you, that's perfect", "chat", {}, { intent: "places", occasion: "New Year's Eve dinner" }],
+  ["I need a place to go for New Years dinner", "places", { occasion: "new year", vibes: [], price: "any" }],
+  ["I need to place to go for New Ears dinner tonight with my wife", "places", { occasion: "new year", party: 2, vibes: [] }],
+  ["with my wife", "places", { occasion: "new year", party: 2 }, { intent: "places", occasion: "New Year's Eve dinner" }],
+  ["Cheaper", "places", { occasion: "new year", price: "cheap" }, { intent: "places", occasion: "New Year's Eve dinner", party: 2 }],
+  ["Somewhere new", "places", { occasion: "new year", isNew: true }, { intent: "places", occasion: "New Year's Eve dinner", party: 2 }],
+  ["not those, something else", "places", { occasion: "new year" }, { intent: "places", occasion: "New Year's Eve dinner", party: 2 }],
+  ["How many cafes this year?", "count", { kind: "cafe", ...THIS_YEAR }],
+  ["where else did I go?", "memory|count", { kind: "cafe" }, { intent: "count", kind: "cafe", measure: "places", from: "2026-01-01", to: "2026-12-29" }],
+  ["birthday dinner for my mum in Dubai", "places", { occasion: "birthday", where: "Dubai" }],
+  ["cena de Nochevieja con mi mujer", "places", { occasion: "new year", party: 2 }],
 ];

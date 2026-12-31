@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -98,6 +99,8 @@ fun TripReady(maker: TripMaker, map: AppleMapControl) {
             if (!maker.fromCalendar && nights.size in 2..3 && nights.any { it.nights > 1 } && !big) TripNightsBar(nights) { a, b -> maker.move(a, b) }
             for (l in legs(t)) TripCityCard(l.first, TripWords.span(l.second, l.third), told.filter { e -> e.at?.let { near(it, l.first, 25.0) } ?: false }, small = nights.size > 1 && !big)
         }
+        // Right under what it's about: at the end of the page it sat behind "Build my trip". Half the page's gap on either side.
+        Box(Modifier.fillMaxWidth().layout { m, c -> val p = m.measure(c); val g = 12.dp.roundToPx(); layout(p.width, p.height - 2 * g) { p.place(0, -g) } }.heightIn(min = 44.dp), Alignment.Center) { TextLink(L("Change it"), chevron = false) { maker.change() } }
         if (told.isNotEmpty()) Column {
             for (e in told) { EventRow(e, zone, t.cities.firstOrNull()) { placing = e }; if (e.id != told.last().id) Hairline(Modifier.padding(start = 40.dp)) }
         }
@@ -112,7 +115,6 @@ fun TripReady(maker: TripMaker, map: AppleMapControl) {
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), Alignment.Center) { TextLink(L("Change it"), chevron = false) { maker.change() } }
     }
     SheetFor(placing, { placing = null }) { e -> TripWhereSheet(e, t.nights[TripDay.of(e.start, zone)] ?: t.cities.firstOrNull(), map) { maker.put(e.id, it) } }
 }

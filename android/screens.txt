@@ -122,3 +122,13 @@ dark small verdicts 8 --es page verdicts
 light big verdicts 8 --es page verdicts
 light big years 8 --es page years
 dark small years 8 --es page years
+light big ask 25 --es tab ask
+dark small ask 25 --es tab ask
+dark big ask-consent 20 --es tab ask --es ask 'Where should I eat tonight?' --ez askConsent true
+dark small ask-consent 20 --es tab ask --es ask 'Where should I eat tonight?' --ez askConsent true
+dark big ask-photo 30 --es tab ask --es ask 'ramen' --ez askPhoto true
+dark small ask-find 30 --es tab ask --es ask 'ramen'
+dark big ask-help 25 --es tab ask --es ask 'Is it safe for a nut allergy?'
+light small ask-table 25 --es tab ask --es ask 'Book Zuma for 4 tomorrow at 7'
+light big trips-table 10 --es tab trips --ez table true
+dark small trips-table 10 --es tab trips --ez table true

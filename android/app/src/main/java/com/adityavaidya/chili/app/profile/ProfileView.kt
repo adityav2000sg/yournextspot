@@ -57,8 +57,6 @@ object ProfileParts {
     var signIns: (@Composable () -> Unit)? = null
     /** Find me by my number (PhoneFindRow). */
     var phoneFind: (@Composable () -> Unit)? = null
-    /** Ask Chili's permission to send your question (AskConsentRow): a section. */
-    var askConsent: (@Composable () -> Unit)? = null
     /** See what's new again (NewsOpening), and the eight cards of How Chili works. */
     var news: (@Composable (close: () -> Unit) -> Unit)? = null
     var how: (@Composable (close: () -> Unit) -> Unit)? = null

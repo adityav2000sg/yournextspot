@@ -171,6 +171,7 @@ private fun TripsView() {
         TidyStack(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 16.dp, bottom = underTabs), 32.dp) {
             TidyStack(spacing = 20.dp) {
                 Text(L("Trips"), Modifier.semantics { heading() }, style = TypoStep.Large.style, color = Ember.ink)
+                com.adityavaidya.chili.app.tables.ComingTables()
                 val offer = TripDiary.offers.firstOrNull()
                 if (next == null && offer != null) TripOfferCard(offer)
                 if (next != null) {
@@ -184,7 +185,7 @@ private fun TripsView() {
                     }
                 } else {
                     if (offer == null) WorldMap(beenCities(), Modifier.fillMaxWidth().height(if (low) 184.dp else 300.dp))
-                    TripHead(if (offer == null) L("Going somewhere?") else L("Going somewhere else?"), L("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place."))
+                    TripHead(if (offer == null) L("Going somewhere?") else L("Going somewhere else?"), if (offer == null) L("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.") else null)
                     say(L("I'm going to Italy next week. Make me a food trip."), L("Plan my trip"))
                 }
             }

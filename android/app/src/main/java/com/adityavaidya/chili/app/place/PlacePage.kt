@@ -185,6 +185,7 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
     val history = Store.visits(at = place)
     val control = remember { AppleMapControl() }
     var item by remember { mutableStateOf<ApplePlace?>(null) }
+    val table = com.adityavaidya.chili.app.tables.rememberPlaceTable(place, item)
     var lookupFailed by remember { mutableStateOf(false) }
     var chooseMaps by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Visit?>(null) }
@@ -234,8 +235,7 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q")))
                     }
                     if (place.experience != Experience.Coffee) RoundAction("calendar", L("Book"), Modifier.weight(1f)) {
-                        val q = Uri.encode("${place.name} ${item?.city ?: place.area} book a table")
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q")))
+                        table.open()
                     }
                     val phone = item?.phone?.filter { it in "+0123456789" }.orEmpty()
                     Box(Modifier.weight(1f)) {
@@ -244,6 +244,7 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                         }
                     }
                 }
+                com.adityavaidya.chili.app.tables.YourTableRow(place, table, Modifier.padding(top = 20.dp))
                 if (take != null) FriendLead(take, Modifier.padding(top = 32.dp))
                 Standing(history, Modifier.padding(top = 32.dp))
                 val friends = latestFriends(place)

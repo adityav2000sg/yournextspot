@@ -241,7 +241,7 @@ final class Chats: ObservableObject {
         agreed.filter { !ChatDay.over($0.card) }.sorted { ($0.card.day ?? "", $0.card.time ?? "", $0.id) < ($1.card.day ?? "", $1.card.time ?? "", $1.id) }
     }
     /// That chat's plans, as its room has them now.
-    private func note(plansIn chat: String) {
+    private func keepPlans(in chat: String) {
         let cards = rooms[chat]?.cards ?? [:]
         let was = agreed.filter { $0.chat == chat }
         // A long chat is read a part at a time: a plan further back stays, one that was here and has gone doesn't.
@@ -461,7 +461,7 @@ final class Chats: ObservableObject {
             // They called it off: nothing here asks how it was.
             for c in rooms[friendId]?.cards.values.filter({ !ChatDay.over($0) }) ?? [] where room.cards[c.id]?.day == nil { ChatPlans.forget(c) }
             rooms[friendId] = room
-            note(plansIn: friendId)
+            keepPlans(in: friendId)
             #if !APPCLIP
             for t in room.trips.values { if t.mine, let id = t.tripId { ChatTrips.wasSent(id) } }
             #endif
@@ -727,13 +727,13 @@ final class Chats: ObservableObject {
     }
 
     private func change(_ old: ChatCard, to new: ChatCard, friend: Friend, note: ChatMessage.Kind?, _ work: @escaping @MainActor () async throws -> Void) async {
-        withAnimation(Weight.fade) { rooms[friend.id]?.cards[old.id] = new; note(plansIn: friend.id) }
+        withAnimation(Weight.fade) { rooms[friend.id]?.cards[old.id] = new; keepPlans(in: friend.id) }
         if AppConfig.demo {
             if let note { rooms[friend.id]?.messages.append(ChatMessage(id: UUID().uuidString, mine: true, kind: note.rawValue, text: nil, cardId: old.id, createdAt: .now)) }
             return
         }
         let kept = await Store.shared.saving { try await work() }
-        if !kept { withAnimation(Weight.fade) { rooms[friend.id]?.cards[old.id] = old; note(plansIn: friend.id) } }
+        if !kept { withAnimation(Weight.fade) { rooms[friend.id]?.cards[old.id] = old; keepPlans(in: friend.id) } }
         await refresh(friend.id)
     }
 
@@ -875,7 +875,7 @@ final class Chats: ObservableObject {
         var said = [m("d1", false, .place, nil, 50), m("d2", false, .text, "We're going. I'm not asking.", 49)]
         if planned { said += [m("d3", true, .want, nil, 40), m("d4", true, .text, "Only if you're buying the first round", 39), m("d5", false, .day, nil, 30)] }
         rooms = ["f-priya": Room(rev: 1, canChat: true, messages: said, cards: [card.id: card], more: false)]
-        note(plansIn: "f-priya")
+        keepPlans(in: "f-priya")
         // Nobody has written to these two yet: an empty chat, as the server would answer.
         for id in ["f-arjun", "f-mei"] { rooms[id] = Room(rev: 1, canChat: !(old && id == "f-mei"), messages: [], cards: [:], more: false) }
         let last = said.last!

@@ -120,6 +120,18 @@ object SpotsSetup {
         com.adityavaidya.chili.app.map.MapPages.register()
         com.adityavaidya.chili.app.spots.SpotsPages.register()
         com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }
+        com.adityavaidya.chili.app.map.MapHere.coordinate = { ask -> com.adityavaidya.chili.core.Here.coordinate(ask) }
+        // Where you are for Log it: the places Chili already knows around you. Apple's own list of what's around needs
+        // Apple's map on the screen (its terms), so the rest are found through Search, which shows it.
+        com.adityavaidya.chili.app.log.PlacesHere.look = look@{
+            val fix = com.adityavaidya.chili.core.Here.fix() ?: return@look null
+            fun m(p: com.adityavaidya.chili.core.Place) = com.adityavaidya.chili.core.metres(p.lat, p.lng, fix.latitude, fix.longitude)
+            val near = (com.adityavaidya.chili.core.Store.places + com.adityavaidya.chili.core.Store.wantToGo).distinctBy { it.id }.filter { m(it) <= 150 }
+            var guess = com.adityavaidya.chili.app.log.WhereYouAre.guess(near.map { com.adityavaidya.chili.app.log.WhereYouAre.Near(it.id, m(it), known = true) }, fix.accuracy.toDouble())
+            // Only the ones we know of: the only one we know isn't the only one there is.
+            (guess as? com.adityavaidya.chili.app.log.WhereYouAre.Guess.Sure)?.let { guess = com.adityavaidya.chili.app.log.WhereYouAre.Guess.Which(listOf(it.id) + it.others) }
+            com.adityavaidya.chili.app.log.PlacesHere.Found(guess, near.associateBy { it.id }, hasFix = true)
+        }
     }
 }
 

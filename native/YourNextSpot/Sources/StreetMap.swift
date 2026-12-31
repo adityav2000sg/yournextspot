@@ -58,7 +58,7 @@ struct StreetMap: View {
                 StandingPin(face: .been(place.experience), size: pin).position(x: at.x, y: at.y - StandingPin.height(pin) / 2)
             }
             .frame(width: size.width, height: size.height)
-            .stretches(height: stretching ? size.height : nil)
+            .stretches(height: stretching ? size.height : nil, from: .bottomLeading)   // where Apple's name is: it stays on screen
             .preference(key: StreetUp.self, value: true)
             .task(id: "\(want)|\(Int(size.width))x\(Int(size.height))") {
                 guard size.width > 40, size.height > 40 else { return }

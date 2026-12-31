@@ -14,7 +14,7 @@ def block(t, start):
         if d == 0: return t[i:k + 1]
         k += 1
 r = rd('Receipt.swift')
-o = "import Foundation\n" + block(r, 'struct ReceiptItem') + "\n" + block(r, 'struct ReceiptRead: ') + "\nstruct ReceiptLine { let text: String; let confidence: Float }\n" + block(r, 'struct ReceiptPiece') + "\n"
+o = "import Foundation\n" + "" + block(r, 'struct ReceiptItem') + "\n" + block(r, 'struct ReceiptRead: ') + "\nstruct ReceiptLine { let text: String; let confidence: Float }\n" + block(r, 'struct ReceiptPiece') + "\n"
 o += "enum ReceiptReader {\n static let sureEnough: Float = 0.5\n" + r[r.index('    /// Receipts put the name and price far'):r.index('#if canImport(FoundationModels)\n/// Apple')]
 o += block(rd('CostField.swift'), 'extension String {') + "\n"
 o += "enum Money {\n" + block(rd('Models.swift'), 'static func parse(_ s: String') + "\n" + block(rd('Models.swift'), 'static func number(_ raw') + "\n}\n"
@@ -73,12 +73,27 @@ bill("Dubai, taxed twice on paper", ["Mezze  100.00", "VAT 5%  5.00", "Total  10
 bill("London, VAT on", ["Pie  12.00", "Total  £12.00", "VAT 20% on 10.00  2.00"], total: 12, items: [12], currency: "£")
 bill("Dubai, tourism and tip", ["Mezze  200.00", "Tourism Fee  10.00", "Tip  20.00", "Total  230.00"], total: 230, items: [200], charges: [10, 20])
 bill("A charge that can't be", ["Mezze  50.00", "Tea  10.00", "Service  900.00", "Total  95.00"], total: 95, items: [50, 10])
+/// How many of each.
+func many(_ what: String, _ lines: [String], _ want: [String]) {
+    check(what, ReceiptReader.parse(lines).items.map { "\($0.qty) \($0.name) \($0.price)" }, want)
+}
+let four = ["2 flat iron steak 430.0"]
+many("Two steaks in front", ["1 water still l  27.00", "1 flatbread  28.00", "2 flat iron steak  430.00", "1 fries  46.00", "Total  531.00"], ["1 water still l 27.0", "1 flatbread 28.0"] + four + ["1 fries 46.0"])
+many("Two steaks, nothing else numbered", ["water still l  27.00", "2 flat iron steak  430.00", "Total  457.00"], ["1 water still l 27.0"] + four)
+many("Two steaks with the price of one", ["flat iron steak  2  215.00  430.00", "fries  1  46.00  46.00", "Total  476.00"], four + ["1 fries 46.0"])
+many("Two steaks, one price only", ["flat iron steak  215.00  430.00", "Total  430.00"], four)
+many("Two steaks, in front with the price of one", ["2  flat iron steak  215.00  430.00", "Total  430.00"], four)
+many("Two steaks, x", ["2x flat iron steak  430.00", "Total  430.00"], four)
+many("Two steaks, under", ["flat iron steak  430.00", "2 x 215.00", "Total  430.00"], four)
+many("Two steaks, under with both", ["flat iron steak", "2 x 215.00  430.00", "fries  46.00", "Total  476.00"], four + ["1 fries 46.0"])
+many("Three naans behind", ["Butter Chicken  1  650.00", "Garlic Naan  3  270.00", "Total  920.00"], ["1 Butter Chicken 650.0", "3 Garlic Naan 270.0"])
+many("Names with numbers", ["7 Up  12.00", "4 Seasons Pizza  60.00", "3 Cheese Toast  30.00", "Cuvée 12  90.00", "Total  192.00"], ["1 7 Up 12.0", "1 4 Seasons Pizza 60.0", "1 3 Cheese Toast 30.0", "1 Cuvée 12 90.0"])
 /// The same bill photographed crooked or bent: names at the left, prices at the right, as the phone hands them over.
-func held(_ slope: Double, bend: Double = 0, seen: Bool) -> ReceiptRead {
-    let said = [("Table 12", ""), ("water still l", "28.00"), ("flatbread", "27.00"), ("flat iron steak", "430.00"), ("fries", "46.00"), ("", ""), ("Total", "531.00"), ("A: VAT on 474.11: AED 23.71", "=497.82"), ("B: DM Fees on 474.10: AED 33.19", "=507.29")]
+func held(_ slope: Double, bend: Double = 0, seen: Bool, gap: Double = 0.03) -> ReceiptRead {
+    let said = [("Table 12", ""), ("water still l", "27.00"), ("flatbread", "28.00"), ("2 flat iron steak", "430.00"), ("fries", "46.00"), ("", ""), ("Total", "531.00"), ("A: VAT on 474.11: AED 23.71", "=497.82"), ("B: DM Fees on 474.10: AED 33.19", "=507.29")]
     var all: [ReceiptPiece] = []
     for (i, l) in said.enumerated() {
-        let y = 0.8 - Double(i) * 0.03
+        let y = 0.8 - Double(i) * gap
         for (t, x) in [(l.0, 0.25), (l.1, 0.85)] where !t.isEmpty {
             let k = slope + bend * (y - 0.5)
             all.append(ReceiptPiece(x: x, y: y + k * (x - 0.5), h: 0.018, w: x < 0.5 ? 0.3 : 0.1, slope: seen ? k : 0, s: t, c: 1))
@@ -86,10 +101,10 @@ func held(_ slope: Double, bend: Double = 0, seen: Bool) -> ReceiptRead {
     }
     return ReceiptReader.parse(ReceiptReader.lined([all]))
 }
-for seen in [true, false] { for k in [0, 0.02, -0.02, 0.04, -0.04, 0.05, -0.05, 0.06, -0.06] { for b in [0, 0.05, -0.05] {
-    let r = held(k, bend: b, seen: seen)
-    check("Held at \(k), bent \(b), \(seen ? "slope seen" : "not seen")", r.items.map { "\($0.name) \($0.price)" }, ["water still l 28.0", "flatbread 27.0", "flat iron steak 430.0", "fries 46.0"])
-} } }
+for gap in [0.03, 0.022] { for seen in [true, false] { for k in [0, 0.02, -0.02, 0.04, -0.04, 0.05, -0.05, 0.06, -0.06] { for b in [0, 0.05, -0.05] {
+    let r = held(k, bend: b, seen: seen, gap: gap)
+    check("Lines \(gap) apart, held at \(k), bent \(b), \(seen ? "slope seen" : "not seen")", r.items.map { "\($0.qty) \($0.name) \($0.price)" }, ["1 water still l 27.0", "1 flatbread 28.0", "2 flat iron steak 430.0", "1 fries 46.0"])
+} } } }
 bill("Clock", ["Opened 7.45 PM", "Latte  22.00", "Total  22.00"], total: 22, items: [22])
 for c in ["USD", "SGD", "HKD", "AUD", "CAD", "NZD", "TWD", "MXN", "BRL", "JPY", "CNY", "INR", "PKR", "LKR", "AED", "GBP", "EUR", "IDR"] { for land in ["SG", "US", "HK", "AU", "CA", "NZ", "TW", "MX", "BR", "JP", "CN", "IN", "PK", "LK", "AE", "GB", "ES", "ID", ""] {
     check("\(c) paid in \(land) comes back", Currency.code(forSymbol: Currency.written(c, in: land), country: land) ?? "", c)

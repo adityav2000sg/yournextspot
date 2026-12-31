@@ -183,9 +183,9 @@ fun FriendVisitView(visit: FriendVisit, inSheet: Boolean = false) {
                 VisitConversation(visit.id, social, Modifier.onGloballyPositioned { talk = it.positionInRoot().y.toInt() })
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Their take sold you: one tap puts the place on your Hit list.
-                    if (!Store.visited(visit.place)) { val on = visit.place in Store.wantToGo; CreamButton(if (on) L("On your Hit list") else L("I want to go"), icon = if (on) "checkmark" else "plus") { Haptics.play(c, Feel.Selection); Store.wantFrom(visit) } }
+                    if (!Store.visited(visit.place)) { val on = visit.place in Store.wantToGo; CreamButton(if (on) L("On your Hit list") else L("Add to Hit list"), icon = if (on) "checkmark" else "plus") { Haptics.play(c, Feel.Selection); Store.wantFrom(visit) } }
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp).emberSurface(corner(Corner.tile)).rowPress { pages.push(Route.Person(visit.friend)) }.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                        Avatar(visit.friend, 32.dp); Text(L("See %@'s Passport", name), Modifier.weight(1f), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink); EmberChevron()
+                        Avatar(visit.friend, 32.dp); Text(L("See %@'s profile", name), Modifier.weight(1f), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink); EmberChevron()
                     }
                 }
             }

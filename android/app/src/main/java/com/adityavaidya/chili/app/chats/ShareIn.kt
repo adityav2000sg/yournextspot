@@ -162,7 +162,7 @@ fun ShareInSheet() = SheetFor(ShareIn.current, { ShareIn.finished() }, Detent.Me
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { FullName(sure.name, step = TypoStep.Large); Text(sure.kindLine, style = Typo.body, color = Ember.ink2); said() }
                 Spacer(Modifier.height(0.dp))
                 ShareIn.to?.let { f -> EmberButton(L("Send it to %@", FirstName.of(f.name)), icon = "paperplane.fill") { Chats.send(sure, ShareIn.link, f); ShareIn.talk(f); close() } }
-                val keep: @Composable (Modifier) -> Unit = { m -> EmberButton(if (saved) L("On your Hit list") else L("I want to go"), m, icon = if (saved) "checkmark" else null, enabled = !saved) {
+                val keep: @Composable (Modifier) -> Unit = { m -> EmberButton(if (saved) L("On your Hit list") else L("Add to Hit list"), m, icon = if (saved) "checkmark" else null, enabled = !saved) {
                     // The row says where it came from, like a friend's: "From TikTok".
                     Links.wantReason(sure.id, ShareIn.source.removePrefix("From ")); Store.undoable(L("Added %@ to your Hit list", sure.name)) { Store.setHitList(sure, true) }; LinkPlaces.say(ShareIn.link, sure); ShareIn.settled(); close()
                 } }

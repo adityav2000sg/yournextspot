@@ -85,7 +85,9 @@ private class ChatDesk(val key: String) {
     val settled get() = Instant.now().epochSecond - opened.epochSecond >= 2
 
     fun put(t: String) { box = TextFieldValue(t, TextRange(t.length)) }
-    fun toEnd(glide: Boolean = true) { below = 0; going = false; following = true; gliding = glide; ends++ }
+    /** Nothing written yet has no newest: that page is read from its top. */
+    var started = false
+    fun toEnd(glide: Boolean = true) { if (!started) return; below = 0; going = false; following = true; gliding = glide; ends++ }
     /** Words the server wouldn't take: back in the box with the reason, unless something new is there already. */
     fun takeBack(r: Chats.Refused?) { if (r == null || r.friendId != key || editing != null) return; if (box.text.isEmpty()) put(r.text); turnedDown = box.text; why = r.why; Chats.refused = null }
     fun answer(m: ChatMessage) { stopEditing(); answering = m; runCatching { focus.requestFocus() } }
@@ -102,6 +104,7 @@ fun ChatView(friend: Friend) {
     val person = if (isCrew) Friend(friend.id, crew?.name ?: friend.name) else Store.friends.firstOrNull { it.id == friend.id } ?: friend
     val first = if (isCrew) person.name else FirstName.of(friend.name); val room = Chats.rooms[friend.id]; val waiting = Chats.outbox.filter { it.friendId == friend.id }
     val started = !room?.messages.isNullOrEmpty() || waiting.isNotEmpty(); val outside = isCrew && crew?.joined == false; val failed = friend.id in Chats.failed
+    desk.started = started
     // The box is there as soon as we know they can read it, or once loading failed: with no signal the words wait and go later.
     val canWrite = if (isCrew) crew?.joined == true else room != null || started || Chats.canChat != null || failed
     // Their Chili can show this. Unknown counts as yes: the server has the last word.
@@ -196,7 +199,7 @@ fun ChatView(friend: Friend) {
                 if (isCrew && crew?.joined == true) add(MenuItem(L("Leave the chat"), "rectangle.portrait.and.arrow.right", destructive = true) { desk.leaving = true })
             }, L("More for %@", person.name)) { IconCircleLabel("ellipsis", 44.dp) }
         }
-        if (started && !isCrew) ChatTabLine(person)
+        if (!isCrew) ChatTabLine(person)
         Box(Modifier.weight(1f).onSizeChanged { tall = it.height }) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).heightIn(min = with(d) { tall.toDp() }).padding(horizontal = Theme.margin.dp, vertical = 16.dp), Arrangement.spacedBy(12.dp)) {
                 if (outside) CrewChatDoor(person)
@@ -243,7 +246,7 @@ fun ChatView(friend: Friend) {
                 if (desk.below > 0) Box(Modifier.align(Alignment.TopEnd).size(12.dp).background(Ember.ember, CircleShape))
             } }
         }
-        if (canWrite && canChat) Composer(desk, isCrew, ::name) { id -> quoted(id)?.second ?: "" }
+        if (canWrite && canChat) Composer(desk, person, isCrew, ::name) { id -> quoted(id)?.second ?: "" }
     }
 
     ChatSearch(desk.searching, { desk.searching = false }, person) { m -> go(m.id) }
@@ -369,7 +372,7 @@ private fun Outgoing(o: ChatOutgoing, friendId: String, quoting: Pair<String, Pa
 // MARK: - The box
 
 @Composable
-private fun Composer(desk: ChatDesk, isCrew: Boolean, name: (String?) -> String, words: (String) -> String) {
+private fun Composer(desk: ChatDesk, friend: Friend, isCrew: Boolean, name: (String?) -> String, words: (String) -> String) {
     val scope = rememberCoroutineScope(); var typing by remember { mutableStateOf(false) }; val text = desk.box.text; val empty = text.isBlank(); val editing = desk.editing; val answering = desk.answering
     fun changed(v: TextFieldValue) {
         val new = v.text.take(1000); val same = new == desk.box.text; desk.box = if (new.length == v.text.length) v else TextFieldValue(new, TextRange(new.length)); if (same) return
@@ -393,6 +396,7 @@ private fun Composer(desk: ChatDesk, isCrew: Boolean, name: (String?) -> String,
             desk.why?.let { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Icon(sf("exclamationmark.circle"), null, Modifier.size(17.dp), tint = Ember.mark); Text(it, style = Typo.footnote.copy(fontWeight = FontWeight.Medium), color = Ember.mark) } }
             if (editing != null) ChatStrip(L("Editing"), editing.text ?: "") { desk.stopEditing() }
             else if (answering != null) ChatStrip(if (answering.mine) L("Answering yourself") else L("Answering %@", name(answering.by)), words(answering.id)) { desk.answering = null }
+            else Chats.ready[friend.id]?.let { p -> ReadyPlace(p, FirstName.of(friend.name), { Chats.ready -= friend.id; Chats.send(p, null, friend) }) { Chats.ready -= friend.id } }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
                 if (isCrew) TapMenu(listOf(MenuItem(L("Send a place"), "mappin.and.ellipse") { desk.picking = true }, MenuItem(L("Ask where to go"), "chart.bar") { desk.asking = true }), L("Send a place or ask where to go")) { IconCircleLabel("mappin.and.ellipse", 44.dp) }
                 else IconCircle("mappin.and.ellipse", L("Send a place"), size = 44.dp) { desk.picking = true }

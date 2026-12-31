@@ -128,8 +128,9 @@ private fun said(a: ActivityItem, who: String): String {
 /** One friend visit as a single line: thumbnail, place, verdict and when. */
 @Composable
 fun CompactVisitRow(v: FriendVisit) {
-    val s = (System.currentTimeMillis() - v.createdAt.toEpochMilli()) / 1000
-    val short = when { v.month != null -> v.`when`; s < 60 -> L("Now"); s < 3600 -> L("%lldm", (s / 60).toInt()); s < 86400 -> L("%lldh", (s / 3600).toInt()); else -> v.`when` }
+    // The day they went, as the feed says it, never when they got round to logging it.
+    val d = DayText.day(v.visitDate); val days = java.time.temporal.ChronoUnit.DAYS.between(d, java.time.LocalDate.now())
+    val short = when { v.month != null -> v.`when`; days < 2 -> com.adityavaidya.chili.app.spots.SpotsText.dayTitle(d); days < 7 -> d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.forLanguageTag(L10n.language)); else -> com.adityavaidya.chili.app.spots.SpotsText.shortDay(v.visitDate) }
     val line = if (v.withYou == true) L("%@, with you", v.rating.word) else listOf(v.rating.word, v.place.city.ifEmpty { v.place.area }).filter { it.isNotEmpty() }.joinToString(", ")
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         PlaceThumb(v.place, Modifier.size(56.dp), side = 56.dp, cornerRadius = 16f)
@@ -205,7 +206,7 @@ fun FriendFeedView() {
             Lined(above = i > 0) { SwipeRow("feed-${v.id}", if (been) emptyList() else listOf(iWantToGo(v))) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HoldMenu(buildList {
-                        if (!been) add(MenuItem(if (on) L("Take off your Hit list") else L("I want to go"), if (on) "minus.circle" else "plus.circle") { Store.wantFrom(v) })
+                        if (!been) add(MenuItem(if (on) L("Take off your Hit list") else L("Add to Hit list"), if (on) "minus.circle" else "plus.circle") { Store.wantFrom(v) })
                         add(MenuItem(L("Report post"), "flag") { reporting = v })
                     }, Modifier.weight(1f)) { Box(Modifier.rowPress { pages.push(Route.TheirVisit(v)) }) { FeedVisitRow(v) } }
                     ChiliToggle(v.id, v.social, whose = L("%@'s", name))

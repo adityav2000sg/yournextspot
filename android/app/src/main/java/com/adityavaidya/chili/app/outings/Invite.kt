@@ -124,7 +124,11 @@ fun OutingInviteSheet(outingId: String?, onDismiss: () -> Unit) = SheetFor(outin
         PlaceHero(o.place.place, o.place.name, listOfNotNull(DayText.full(o.visitDate), moment).joinToString(", "), Modifier.clip(corner(Corner.hero)), if (large) 180.dp else 260.dp) { if (o.faces.isNotEmpty()) PeopleFaces(o.faces, 36.dp) }
         AnimatedContent(if (!o.invited && picked == null) 0 else if (saidYes || o.accepted) 2 else 1, transitionSpec = { fadeIn(Weight.settle()) togetherWith fadeOut(Weight.settle()) using SizeTransform(clip = false) { _, _ -> Weight.settle() } }, label = "ask") { step ->
             when (step) {
-                0 -> Text(L("It's in your Passport already."), style = Typo.body, color = Ember.ink2)
+                0 -> Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp)) {
+                    Text(L("It's in your Passport already."), style = Typo.body, color = Ember.ink2)
+                    // Its page opens over the app, so this has to be gone first.
+                    Store.visits.firstOrNull { it.outingId == o.id }?.let { v -> QuietButton(L("Open the visit"), Modifier.fillMaxWidth()) { close(); Store.scope.launch { delay(700); com.adityavaidya.chili.app.log.VisitDoors.open(v) } } }
+                }
                 1 -> Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(L("Were you there?"), style = TypoStep.Title.style, color = Ember.ink)

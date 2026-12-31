@@ -251,7 +251,9 @@ struct AskView: View {
         let there = (from + to) / 2 - origin - size.height / 2 - middle * k
         let seen = room > 84, known = width > 1 && (!resting || top != nil && bottom != nil)
         return ZStack(alignment: .topLeading) {
-            AskShapeView(pose: pose, photo: picture, isSmall: store.visits.isEmpty, typed: typed, isShowing: isBare && seen && known, spoken: spoken)
+            AskShapeView(pose: pose, photo: picture, isSmall: store.visits.isEmpty, typed: typed, isShowing: isBare && seen && known && !(landed && picture != nil), spoken: spoken)
+                // The real picture is up: nothing of the metal under it shows past its edges.
+                .opacity(landed && picture != nil ? 0 : 1)
                 // A tap beside the words puts the keyboard away.
                 .simultaneousGesture(TapGesture().onEnded { writing = false })
             // Made smaller, the light on the floor would stop in a straight line short of the screen's edge: it fades out sooner.

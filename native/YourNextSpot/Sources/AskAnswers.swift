@@ -26,6 +26,18 @@ struct AskFilters: Codable, Equatable {
     var time: String?, booking: String?
     /// What the outing is for ("New Year's Eve dinner"), and what to say back when they're only talking. Nil from an older server.
     var occasion: String?, say: String?
+
+    /// Whether a kind of place ("restaurant", "coffee", "bar") can be what they asked for: a dinner is never a café, whoever
+    /// loves it and whatever the server sends. The server holds to the same rule (askPick.ts, suitsOccasion).
+    func suits(_ spot: String) -> Bool {
+        if kind == "restaurant" || kind == "bar" { return spot == kind }
+        guard kind == "any", dishes.isEmpty, cuisines.isEmpty, let o = occasion?.lowercased(), !o.isEmpty else { return true }
+        func says(_ words: [String]) -> Bool { words.contains { o.contains($0) } }
+        if says(["dinner", "lunch"]) { return spot == "restaurant" }
+        if says(["coffee", "breakfast", "brunch", "afternoon tea", "cake", "study", "work"]) { return spot != "bar" }
+        if says(["drink", "cocktail", "party", "night out", "toast"]) { return spot != "coffee" }
+        return spot == "restaurant"
+    }
 }
 
 /// A visit as Ask sees it: words only.

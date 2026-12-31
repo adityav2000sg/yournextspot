@@ -65,6 +65,10 @@ check("nothing logged", AskDiary(visits: []).answer(AskFilters()) == .nothingLog
 check("where have I been: every place, not three", { if case .several(let l, let total) = ask({ $0.where = "Singapore" }) { return l.count == total && total == 7 }; return false }())
 check("hello is hello, and a question with hi in it isn't", AskGuess.intent("Hi") == .chat && AskGuess.intent("Thanks!") == .chat && AskGuess.intent("hi where should I eat") == .places)
 
+func outing(_ o: String, _ kind: String = "any", _ dishes: [String] = []) -> [String] { var f = AskFilters(); f.occasion = o; f.kind = kind; f.dishes = dishes; return ["restaurant", "coffee", "bar"].filter(f.suits) }
+check("a dinner is never a café", outing("New Year's Eve dinner") == ["restaurant"] && outing("birthday") == ["restaurant"] && outing("", "restaurant") == ["restaurant"])
+check("but a coffee is, and a dish can be anywhere", outing("coffee with a client") == ["restaurant", "coffee"] && outing("birthday drinks") == ["restaurant", "bar"] && outing("birthday", "any", ["cake"]).count == 3 && outing("").count == 3)
+
 // Counting
 func count(_ edit: (inout AskFilters) -> Void) -> AskCount { if case .count(let c) = ask({ $0.intent = .count; edit(&$0) }) { return c }; return AskCount() }
 var c = count { $0.dishes = ["coffee"]; $0.measure = .visits; $0.from = "2026-01-01"; $0.to = "2026-12-29" }

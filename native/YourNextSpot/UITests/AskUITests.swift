@@ -64,6 +64,8 @@ final class AskUITests: XCTestCase {
             if q == "Cheaper" || q == "Something else" { let b = app.buttons[q].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 5)); XCTAssertGreaterThanOrEqual(b.frame.height, 39.5); if !b.isHittable { app.scrollViews.containing(.button, identifier: q).firstMatch.swipeLeft() }; b.tap() } else { ask(q) }
             found(for: 50); XCTAssertEqual(id("ask.question").label, q); shot("v3 \(q)")
             let now = picked(); XCTAssertTrue(seen.isDisjoint(with: now), "Suggested again after \(q): \(seen.intersection(now))"); seen.formUnion(now)
+            for i in 0..<3 where id("ask.pick.\(i)").exists { XCTAssertFalse(id("ask.pick.\(i)").label.contains("Coffee"), "A café for New Year's dinner, after \(q)") }
+            XCTAssertFalse(has("No friend has a favourite"), "Two answers after a friend's favourite")
         }
         // Everything said is still there.
         app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast); XCTAssertTrue(app.staticTexts["Hi"].firstMatch.exists); shot("v4 scrolled back")

@@ -52,8 +52,9 @@ object FriendsSetup {
         Links.rememberServerIds = Reactions::rememberServerIds
         Links.feedArrived = Reactions::feedArrived
         Links.inviteWaitingClear = { InviteWaiting.clear(it) }
+        Links.seedDemo = { Sample.load() }
         // Sign-out: nothing about the last person's friends stays for the next one.
-        Account.onWipe { Follows.reset(); FriendProfiles.reset(); ActivityStore.reset(); Leaderboards.reset(); Reactions.reset(); Social.reset(); Crews.reset() }
+        Account.onWipe { Follows.reset(); FriendProfiles.reset(); ActivityStore.reset(); Leaderboards.reset(); Reactions.reset(); Social.reset(); Crews.reset(); OutingStore.reset(); TabStore.reset() }
     }
 }
 

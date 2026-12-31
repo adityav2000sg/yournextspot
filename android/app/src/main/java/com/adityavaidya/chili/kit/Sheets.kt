@@ -93,6 +93,28 @@ import kotlinx.coroutines.launch
 /** Closes the sheet or cover you're in, with its own way out (`@Environment(\.dismiss)`). */
 val LocalDismiss = staticCompositionLocalOf<() -> Unit> { {} }
 
+/** How many sheets, covers and questions are up now. What Chili opens by itself waits for none (ByItself in Reveal.swift). */
+object SomethingOpen {
+    var count by androidx.compose.runtime.mutableIntStateOf(0); private set
+    val now: Boolean get() = count > 0
+    @Composable fun Note() = androidx.compose.runtime.DisposableEffect(Unit) { count++; onDispose { count-- } }
+
+    private var opening = false
+    /** Something Chili opens by itself. A tap made just before goes first: then this doesn't open now. */
+    suspend fun byItself(free: () -> Boolean = { true }, go: () -> Unit): Boolean {
+        if (opening || now || !free()) return false
+        opening = true
+        try {
+            // Long enough for a tap that just landed to have opened its sheet.
+            kotlinx.coroutines.delay(350)
+            if (now || !free()) return false
+            go()
+            kotlinx.coroutines.delay(500)
+            return true
+        } finally { opening = false }
+    }
+}
+
 /** `.presentationDetents`: Large nearly fills the screen, Medium opens half way and can be pulled up, Snug is as tall as what's in it. */
 enum class Detent { Large, Medium, Snug }
 
@@ -105,6 +127,7 @@ fun Sheet(show: Boolean, onDismiss: () -> Unit, detent: Detent = Detent.Large, g
     val scope = rememberCoroutineScope()
     LaunchedEffect(show) { if (show) up = true else if (up) { state.hide(); up = false } }
     if (!up) return
+    SomethingOpen.Note()
     val close: () -> Unit = { scope.launch { state.hide(); up = false; onDismiss() } }
     ModalBottomSheet(
         onDismissRequest = { up = false; onDismiss() }, sheetState = state, sheetMaxWidth = 700.dp,
@@ -154,6 +177,7 @@ fun FullCover(show: Boolean, onDismiss: () -> Unit, content: @Composable BoxScop
     val state = remember { MutableTransitionState(false) }
     state.targetState = show
     if (!state.currentState && !state.targetState && state.isIdle) return
+    SomethingOpen.Note()
     Dialog({ onDismiss() }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BareWindow(LocalDark.current)
         AnimatedVisibility(state, enter = slideInVertically(Weight.swiftSpring(0.5f, 1f)) { it }, exit = slideOutVertically(Weight.swiftSpring(0.4f, 1f)) { it }) {
@@ -220,6 +244,7 @@ private fun DialogCard(show: Boolean, onDismiss: () -> Unit, content: @Composabl
     val state = remember { MutableTransitionState(false) }
     state.targetState = show
     if (!state.currentState && !state.targetState && state.isIdle) return
+    SomethingOpen.Note()
     Dialog({ onDismiss() }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BareWindow(LocalDark.current)
         AnimatedVisibility(state, enter = fadeIn(Weight.fade()), exit = fadeOut(Weight.fade())) {

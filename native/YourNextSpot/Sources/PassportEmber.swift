@@ -414,51 +414,22 @@ struct VerdictBar: View {
     var body: some View { RoundedRectangle(cornerRadius: empty ? 2 : 10, style: .continuous).fill(empty ? Ember.line : rating.color) }
 }
 
-/// Your busiest day: its name, seven orbs sized by visits, then how many. The day named is always the biggest orb, and the
-/// number is its visits. When no day stands out, the orbs stand alone and none is picked out.
+/// Your busiest day: its name, how many visits, and a bar for each day of the week. The day named is always the tallest bar, and
+/// the number is its visits. When no day stands out, none is picked out.
 struct EmberHunger: View {
     let d: PassportData
-    @State private var lit = false
     private var order: [Int] { let s = (Calendar.current.firstWeekday + 5) % 7; return (0..<7).map { (s + $0) % 7 } }
-    private func on(_ i: Int) -> Bool { d.peak?.weekdays.contains(i) == true }
-    private func label(_ i: Int) -> String { Calendar.current.veryShortStandaloneWeekdaySymbols[(i + 1) % 7] }
     var body: some View {
-        let maxD = max(1, d.days.max() ?? 1)
-        let total = d.days.reduce(0, +)
-        VStack(alignment: .leading, spacing: 16) {
-            if let p = d.peak { Poster(line: p.label.prefix(1).uppercased() + p.label.dropFirst() + ".") }
-            else { EmberTitle(title: String(localized: "When you go")) }
-            HStack(alignment: .center, spacing: 0) {
-                ForEach(Array(order.enumerated()), id: \.element) { n, i in
-                    let share = Double(d.days[i]) / Double(maxD)
-                    VStack(spacing: 12) {
-                        orb(share: share, peak: on(i), empty: d.days[i] == 0)
-                            .frame(width: 8 + 34 * (lit ? share : 0), height: 8 + 34 * (lit ? share : 0))
-                            .frame(height: 46)
-                            .animation(Weight.settle.delay(Double(n) * 0.05), value: lit)
-                        Text(label(i)).scaledFont(13, on(i) ? .semibold : .regular, cap: 1.3)
-                            .foregroundStyle(on(i) ? Ember.mark : Ember.ink2)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Visits by day")
-            .accessibilityValue(order.map { "\(Calendar.current.standaloneWeekdaySymbols[($0 + 1) % 7]), \(d.days[$0])" }.joined(separator: "; "))
+        let order = order, cal = Calendar.current, total = d.days.reduce(0, +)
+        VStack(alignment: .leading, spacing: 24) {
             if let p = d.peak {
-                Text(p.weekdays.count == 1 ? "Your busiest day, with \(p.visits) of your \(total) visits." : "Your busiest days, with \(p.visits) of your \(total) visits.")
-                    .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .onAppear { lit = true }
-    }
-    @ViewBuilder private func orb(share: Double, peak: Bool, empty: Bool) -> some View {
-        if empty {
-            Circle().strokeBorder(Ember.ink.opacity(0.2), lineWidth: 1.2)
-        } else if peak {
-            Circle().fill(Ember.yes)
-        } else {
-            Circle().fill(Ember.yes.opacity(0.25 + 0.35 * share))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("You go out most on \(p.often)").typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    Text("\(p.visits) of your \(total) visits").font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                }
+            } else { EmberTitle(title: String(localized: "Visits by day")) }
+            CountBars(counts: order.map { d.days[$0] }, names: order.map { cal.shortStandaloneWeekdaySymbols[($0 + 1) % 7] }, label: String(localized: "Visits by day"),
+                      full: order.map { cal.standaloneWeekdaySymbols[($0 + 1) % 7] }, on: { d.peak?.weekdays.contains(order[$0]) == true })
         }
     }
 }

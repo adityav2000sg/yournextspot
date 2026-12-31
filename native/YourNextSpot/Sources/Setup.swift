@@ -47,55 +47,111 @@ struct PhoneFindCard: View {
     }
 }
 
-/// The sheets Profile's "Get set up" rows open. They're presented from the List, not the Section:
-/// a .sheet on a Section is copied onto every row inside it, and those copies fight over the one
-/// flag, so the sheet popped up and vanished straight away.
+/// What Get set up opens.
 enum SetupSheet: String, Identifiable {
-    case lists, phone, calendar
+    case notes, screenshots, file, phone, calendar
     var id: String { rawValue }
 }
 
-/// Profile: the same setup steps, always here, so dismissing them from Home never loses them.
-struct SetupSection: View {
+/// Profile: the same setup steps, always here, so dismissing them from Home never loses them. The calendar leads, with what's
+/// left to check in it; then each kind of list on its own row.
+struct SetupPage: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @ObservedObject private var watch = CalendarWatch.shared
     @AppStorage("setup.skipped") private var skippedRaw = ""
-    @Binding var sheet: SetupSheet?
+    @State private var sheet: SetupSheet?
     @State private var calendarStatus = EKEventStore.authorizationStatus(for: .event)
 
     var body: some View {
-        Section {
-            row("calendar.badge.clock", String(localized: "Calendar bookings"), calendarNote) {
-                switch calendarStatus {
-                case .notDetermined:
-                    Task { await watch.connect(store: store); calendarStatus = EKEventStore.authorizationStatus(for: .event) }
-                case .fullAccess: sheet = .calendar
-                default: if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 24) {
+                    Text("Get set up").typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    calendar
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    EmberTitle(title: String(localized: "Add places from your lists"))
+                    VStack(spacing: 0) {
+                        row("note.text", "Apple Notes", String(localized: "Copy a note and paste it")) { sheet = .notes }
+                        Hairline()
+                        row("map", "Google Maps", String(localized: "Choose screenshots of a list")) { sheet = .screenshots }
+                        Hairline()
+                        row("location", "Apple Maps", String(localized: "Choose screenshots of a guide")) { sheet = .screenshots }
+                        Hairline()
+                        row("doc", String(localized: "A file"), String(localized: "CSV, Excel or a Google Maps export")) { sheet = .file }
+                    }
+                }
+                if PhoneCheck.available {
+                    VStack(alignment: .leading, spacing: 4) {
+                        EmberTitle(title: String(localized: "Friends"))
+                        row("phone", String(localized: "Let friends find you by phone"), phoneNote) { sheet = .phone }
+                            .disabled(!session.signedIn || session.user?.phoneVerified == true)
+                    }
+                }
+                if !skippedRaw.isEmpty {
+                    Button("Show these on Home again") { withAnimation { skippedRaw = "" } }.buttonStyle(QuietButtonStyle(height: 44))
                 }
             }
-            row("square.and.arrow.down.on.square", String(localized: "Bring your lists"), String(localized: "Notes, Google or Apple Maps lists, screenshots, or a CSV")) { sheet = .lists }
-            if PhoneCheck.available {
-                row("phone.fill", String(localized: "Let friends find you by phone"), phoneNote) {
-                    if session.signedIn && session.user?.phoneVerified != true { sheet = .phone }
-                }
-                .disabled(!session.signedIn || session.user?.phoneVerified == true)
-            }
-            if !skippedRaw.isEmpty {
-                Button("Show these on Home again") { withAnimation { skippedRaw = "" } }
-                    .foregroundStyle(Ember.link)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 32)
+            .readableColumn()
+        }
+        .background(Theme.ground)
+        .navigationBarTitleDisplayMode(.inline).groundBar()
+        .onAppear { calendarStatus = EKEventStore.authorizationStatus(for: .event) }
+        .sheet(item: $sheet) { which in
+            switch which {
+            case .notes: ImportHistoryView(from: .notes)
+            case .screenshots: ImportHistoryView(from: .screenshots)
+            case .file: ImportHistoryView(from: .file)
+            case .phone: PhoneVerifyView()
+            case .calendar: WalkBackView()
             }
         }
-        .onAppear { calendarStatus = EKEventStore.authorizationStatus(for: .event) }
     }
 
-    private var calendarNote: String {
+    @ViewBuilder private var calendar: some View {
+        let left = watch.unlogged.count
         switch calendarStatus {
-        case .fullAccess: watch.unlogged.isEmpty ? String(localized: "Connected") : String(localized: "Connected, \(watch.unlogged.count) to log")
-        case .notDetermined: String(localized: "Spot your bookings and get reminded to log them")
-        default: String(localized: "Turned off. Tap to allow it in Settings")
+        case .fullAccess where left == 0:
+            row("calendar", String(localized: "Calendar connected"), String(localized: "No visits to check")) { sheet = .calendar }
+        case .fullAccess: lead(String(localized: "\(left) visits to check"), String(localized: "Calendar connected")) { sheet = .calendar }
+        case .notDetermined:
+            lead(String(localized: "Connect your calendar"), String(localized: "Chili finds your bookings and reminds you to log them.")) {
+                Task { await watch.connect(store: store); calendarStatus = EKEventStore.authorizationStatus(for: .event) }
+            }
+        default:
+            lead(String(localized: "Allow calendar access"), String(localized: "It's turned off in Settings.")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
         }
     }
+
+    private func lead(_ title: String, _ line: String, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            VStack(alignment: .leading, spacing: 24) {
+                HStack(spacing: 12) {
+                    mark("calendar")
+                    Text(line).font(.system(.body, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                HStack(alignment: .bottom, spacing: 16) {
+                    Text(title).typo(.title).frame(maxWidth: .infinity, alignment: .leading)
+                    mark("chevron.right")
+                }
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(Ember.paper).padding(16)
+            .background { KindLight(kind: .restaurant) }
+            .clipShape(Corner.shape(Corner.hero))
+        }
+        .buttonStyle(.pressable).accessibilityIdentifier("setup.calendar")
+    }
+    private func mark(_ icon: String) -> some View {
+        Image(systemName: icon).scaledFont(17, .bold, cap: 1.2).foregroundStyle(Theme.inkOnLight)
+            .frame(width: 44, height: 44).background(Ember.paper, in: Circle()).accessibilityHidden(true)
+    }
+
     private var phoneNote: String {
         if !session.signedIn { return String(localized: "Sign in first") }
         if session.user?.phoneVerified == true { return PhoneCheck.last4.map { String(localized: "On, number ending \($0)") } ?? String(localized: "On") }
@@ -103,18 +159,6 @@ struct SetupSection: View {
     }
 
     private func row(_ icon: String, _ title: String, _ sub: String, _ tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
-            // The label every settings row wears: its icon, its words in line and its room above and below.
-            HStack(spacing: 16) {
-                Label {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(title)
-                        Text(sub).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                    }
-                } icon: { Image(systemName: icon) }
-                Spacer(minLength: 0)
-            }
-            .contentShape(Rectangle())
-        }
+        Button(action: tap) { EmberRowLabel(icon: icon, title: title, subtitle: sub) }.buttonStyle(.row)
     }
 }

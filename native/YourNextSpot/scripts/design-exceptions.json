@@ -21,10 +21,6 @@
   "computed": 1,
   "design-ok": 5
  },
- "EatingType.swift": {
-  "design-ok": 1,
-  "shrink": 1
- },
  "Ember.swift": {
   "design-ok": 1
  },

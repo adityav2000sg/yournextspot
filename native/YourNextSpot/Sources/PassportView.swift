@@ -203,22 +203,12 @@ struct PassportView: View {
                 #else
                 let cities = GuideStore.cities()
                 #endif
-                Group {
-                    if cities.isEmpty {
-                        Button { sharePassport(shareImage) } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
-                    } else {
-                        Menu {
-                            MenuItems {
-                                Button("Your Passport card", systemImage: "person.text.rectangle") { sharePassport(shareImage) }
-                                #if !APPCLIP
-                                ForEach(cities.prefix(5), id: \.self) { c in
-                                    Button("Your guide to \(c)", systemImage: "map") { AppRouter.shared.makeGuide = GuideRef(id: c) }
-                                }
-                                #endif
-                            }
-                        } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
-                    }
+                Button { if cities.isEmpty { sharePassport(shareImage) } else { choosing = true } } label: { IconCircleLabel(icon: "square.and.arrow.up", size: 40) }
+                #if !APPCLIP
+                .sheet(isPresented: $choosing, onDismiss: { if let c = guideNext { guideNext = nil; AppRouter.shared.makeGuide = GuideRef(id: c) } }) {
+                    PassportShareSheet(cities: Array(cities.prefix(6)), share: { sharePassport(shareImage) }) { guideNext = $0; choosing = false }
                 }
+                #endif
                 .buttonStyle(.circle)
                 .accessibilityLabel("Share your Passport")
             }
@@ -229,6 +219,8 @@ struct PassportView: View {
 
     static let section = Theme.section
     @State private var shareImage: UIImage?
+    @State private var choosing = Launch.once("-passportShare")
+    @State private var guideNext: String?
     @EnvironmentObject var session: Session
 
     /// The metal card as a picture, for the share button.

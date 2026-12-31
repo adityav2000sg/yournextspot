@@ -315,17 +315,32 @@ struct MoneyView: View {
                 }
             }
         } else {
-            let spots = Dictionary(grouping: here, by: { Outlet.key($0.visit.place) }).values
-                .map { s in (place: s[0].visit.place, n: s.count, sum: s.map(\.value).reduce(0, +)) }
-                .sorted { $0.sum != $1.sum ? $0.sum > $1.sum : ($0.place.name, $0.place.id) < ($1.place.name, $1.place.id) }.prefix(5)
+            let spots = Array(Self.perSpot(here).sorted { $0.sum != $1.sum ? $0.sum > $1.sum : $0.name < $1.name }.prefix(5))
             section(part.map { PeriodWords.full($0, in: p) } ?? String(localized: "Where it went")) {
                 VStack(spacing: 0) {
-                    ForEach(Array(spots.enumerated()), id: \.element.place.id) { i, s in
+                    ForEach(Array(spots.enumerated()), id: \.element.id) { i, s in
                         row(s.place, String(localized: "\(s.n) visits"), Money.format(pot.symbol, s.sum)).lineBelow(i < spots.count - 1)
                     }
                 }
             }
         }
+    }
+
+    /// One spot's visits added up. A brand's outlets are one spot, as everywhere in Chili.
+    private struct Spot: Identifiable {
+        let place: Place, n: Int, sum: Double
+        var id: String { place.id }
+        var each: Double { sum / Double(n) }
+        /// For ties: always the same order.
+        var name: String { place.name + place.id }
+    }
+    private static func perSpot(_ spends: [MoneyData.Spend]) -> [Spot] {
+        var by: [String: Spot] = [:]
+        for s in spends {
+            let key = Outlet.key(s.visit.place), was = by[key]
+            by[key] = Spot(place: was?.place ?? s.visit.place, n: (was?.n ?? 0) + 1, sum: (was?.sum ?? 0) + s.value)
+        }
+        return Array(by.values)
     }
 
     private func row(_ place: Place, _ line: String?, _ much: String) -> some View {
@@ -369,12 +384,12 @@ struct MoneyView: View {
             for pot in d.pots where !pot.code.isEmpty {
                 for s in pot.spends where p.holds(s.visit.ownDay) { by[s.visit.place.country.uppercased(), default: [:]][pot.code, default: 0] += s.value }
             }
-            return by.map { country, perCode in
+            let all: [(country: String, local: String, home: Double, needsHome: Bool)] = by.map { country, perCode in
                 let home = perCode.reduce(0.0) { $0 + (fx.convert($1.value, from: $1.key, to: d.home) ?? 0) }
                 let local = perCode.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.map { Money.format(Currency.symbol($0.key), $0.value) }.joined(separator: " + ")
-                return (country, local, home, perCode.keys.contains { $0 != d.home })
+                return (country: country, local: local, home: home, needsHome: perCode.keys.contains { $0 != d.home })
             }
-            .sorted { $0.home != $1.home ? $0.home > $1.home : $0.country < $1.country }
+            return all.sorted { $0.home != $1.home ? $0.home > $1.home : $0.country < $1.country }
         }()
         if rows.count > 1 {
             let shown = allCountries ? rows : Array(rows.prefix(5))
@@ -408,17 +423,15 @@ struct MoneyView: View {
 
     /// Averaged, so three cheap coffees don't count against one big dinner.
     @ViewBuilder private func value(_ pot: MoneyData.Pot, _ mine: [MoneyData.Spend]) -> some View {
-        let best = Dictionary(grouping: mine, by: { Outlet.key($0.visit.place) }).values
-            .filter { store.verdictOrNever($0[0].visit.place) == .obsessed }
-            .map { s in (place: s[0].visit.place, avg: s.map(\.value).reduce(0, +) / Double(s.count)) }
-            .sorted { $0.avg != $1.avg ? $0.avg < $1.avg : ($0.place.name, $0.place.id) < ($1.place.name, $1.place.id) }.prefix(3)
+        let loved = Self.perSpot(mine).filter { store.verdictOrNever($0.place) == .obsessed }
+        let best = Array(loved.sorted { $0.each != $1.each ? $0.each < $1.each : $0.name < $1.name }.prefix(3))
         // One spot isn't a comparison.
         if best.count > 1 {
             section(String(localized: "Best value")) {
                 Text("Obsessed, and the least it cost you.").font(.system(.subheadline)).foregroundStyle(Ember.ink2).padding(.top, 4).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 0) {
-                    ForEach(Array(best.enumerated()), id: \.element.place.id) { i, r in
-                        row(r.place, nil, Money.format(pot.symbol, r.avg)).lineBelow(i < best.count - 1)
+                    ForEach(Array(best.enumerated()), id: \.element.id) { i, r in
+                        row(r.place, nil, Money.format(pot.symbol, r.each)).lineBelow(i < best.count - 1)
                     }
                 }
             }
@@ -437,11 +450,17 @@ struct MoneyView: View {
 
     /// Trips Chili made for you that have something with a price in them, latest first.
     private func trips(_ d: MoneyData) -> [(name: String, dates: Period)] {
-        let days = d.pots.flatMap(\.spends).map(\.visit.ownDay)
-        return BuiltTrips.shared.all.filter { $0.cancelled == nil && $0.first <= Facts.today }
-            .sorted { $0.first > $1.first }
-            .map { (name: $0.title, dates: Period.dates($0.first, min($0.last, Facts.today))) }
-            .filter { t in days.contains { t.dates.holds($0) } }.prefix(3).map { $0 }
+        #if APPCLIP
+        return []
+        #else
+        let today = Facts.today, days = d.pots.flatMap(\.spends).map(\.visit.ownDay)
+        var out: [(name: String, dates: Period)] = []
+        for t in BuiltTrips.shared.all.sorted(by: { $0.first > $1.first }) where t.cancelled == nil && t.first <= today {
+            let dates = Period.dates(t.first, min(t.last, today))
+            if days.contains(where: { dates.holds($0) }) { out.append((name: t.title, dates: dates)) }
+        }
+        return Array(out.prefix(3))
+        #endif
     }
 }
 

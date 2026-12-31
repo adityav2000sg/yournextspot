@@ -12,10 +12,11 @@ type Say = Record<Exclude<Lang, "en">, string>;
 
 export const REFUSALS: Record<string, Say> = {
   // What people are saying, and receipts.
-  "That's today's lot. More tomorrow.": { es: "Eso es todo por hoy. Mañana más.", "pt-BR": "Por hoje é só. Amanhã tem mais.", "pt-PT": "Por hoje é tudo. Amanhã há mais.", pl: "Na dziś to wszystko. Jutro będzie więcej." },
+  "You've reached today's limit. Please try again tomorrow.": { es: "Has llegado al límite de hoy. Prueba otra vez mañana.", "pt-BR": "Você chegou ao limite de hoje. Tente de novo amanhã.", "pt-PT": "Chegaste ao limite de hoje. Tenta de novo amanhã.", pl: "To już dzisiejszy limit. Spróbuj ponownie jutro." },
+  "You've tried too many times. Please wait a few minutes.": { es: "Demasiados intentos. Espera unos minutos.", "pt-BR": "Muitas tentativas. Espere alguns minutos.", "pt-PT": "Demasiadas tentativas. Espera uns minutos.", pl: "Za dużo prób. Odczekaj kilka minut." },
   "Busy today. Try again tomorrow.": { es: "Hoy hay mucha demanda. Prueba otra vez mañana.", "pt-BR": "Hoje está muito cheio. Tente de novo amanhã.", "pt-PT": "Hoje há muita procura. Tenta de novo amanhã.", pl: "Dziś jest duży ruch. Spróbuj ponownie jutro." },
   "That photo didn't come through.": { es: "Esa foto no llegó bien.", "pt-BR": "Essa foto não chegou direito.", "pt-PT": "Essa fotografia não chegou bem.", pl: "To zdjęcie nie dotarło." },
-  "The backup reader is resting for today.": { es: "El lector de reserva descansa por hoy.", "pt-BR": "O leitor reserva está descansando por hoje.", "pt-PT": "O leitor de reserva está a descansar por hoje.", pl: "Zapasowy czytnik ma na dziś wolne." },
+  "We can't read any more receipts today. Type it in, or try again tomorrow.": { es: "Hoy ya no podemos leer más recibos. Escríbelo a mano o prueba mañana.", "pt-BR": "Hoje não dá para ler mais recibos. Digite você mesmo ou tente amanhã.", "pt-PT": "Hoje já não conseguimos ler mais recibos. Escreve à mão ou tenta amanhã.", pl: "Dziś nie odczytamy już więcej paragonów. Wpisz dane ręcznie albo spróbuj jutro." },
   // Profile photo.
   "That photo is too big. Try another.": { es: "Esa foto es demasiado grande. Prueba con otra.", "pt-BR": "Essa foto é grande demais. Tente outra.", "pt-PT": "Essa fotografia é demasiado grande. Tenta outra.", pl: "To zdjęcie jest za duże. Spróbuj z innym." },
   "That photo didn't come through. Try another.": { es: "Esa foto no llegó bien. Prueba con otra.", "pt-BR": "Essa foto não chegou direito. Tente outra.", "pt-PT": "Essa fotografia não chegou bem. Tenta outra.", pl: "To zdjęcie nie dotarło. Spróbuj z innym." },
@@ -58,7 +59,7 @@ export const REFUSALS: Record<string, Say> = {
   // Shared visits and their invites.
   "Save the visit first.": { es: "Primero guarda la visita.", "pt-BR": "Salve a visita primeiro.", "pt-PT": "Guarda a visita primeiro.", pl: "Najpierw zapisz wizytę." },
   "This visit is just for you. Turn off Just me to tag friends.": { es: "Esta visita es solo para ti. Desactiva Solo yo para etiquetar a tus amigos.", "pt-BR": "Esta visita é só para você. Desative Só eu para marcar amigos.", "pt-PT": "Esta visita é só para ti. Desativa Só eu para identificar amigos.", pl: "Ta wizyta jest tylko dla ciebie. Wyłącz Tylko ja, żeby oznaczyć znajomych." },
-  "That's a full table already.": { es: "La mesa ya está completa.", "pt-BR": "A mesa já está cheia.", "pt-PT": "A mesa já está cheia.", pl: "Przy tym stole nie ma już miejsc." },
+  "This visit already has the most people it can have.": { es: "Esta visita ya tiene el máximo de personas.", "pt-BR": "Esta visita já tem o máximo de pessoas.", "pt-PT": "Esta visita já tem o máximo de pessoas.", pl: "Ta wizyta ma już maksymalną liczbę osób." },
   "That's a lot of invites for one day. Try again tomorrow.": { es: "Son muchas invitaciones para un día. Prueba otra vez mañana.", "pt-BR": "São muitos convites para um dia. Tente de novo amanhã.", "pt-PT": "São muitos convites para um dia. Tenta de novo amanhã.", pl: "To dużo zaproszeń jak na jeden dzień. Spróbuj ponownie jutro." },
   "Someone's already used this invite. Ask for a new link.": { es: "Alguien ya usó esta invitación. Pide un enlace nuevo.", "pt-BR": "Alguém já usou este convite. Peça um link novo.", "pt-PT": "Alguém já usou este convite. Pede um link novo.", pl: "Ktoś już skorzystał z tego zaproszenia. Poproś o nowy link." },
   // Crews.

@@ -35,7 +35,7 @@ object NudgeSetup {
         }
         CalendarWatch.tell = { b -> calendarFinds(b) }
         NextUp.walkPastOn = { WalkPast.enabled }
-        NextUp.turnOnWalkPast = { WalkPast.setEnabled(true) }
+        NextUp.turnOnWalkPast = { WalkPast.turn(true) }
         NextUp.walkPastRefused = { defaults.getBoolean("walkPast.asked", false) && !Here.allowed }
         ProfileParts.notifications = { NotificationsPageBody() }
         WalkPast.wake()
@@ -93,7 +93,7 @@ fun NotificationsPageBody() {
         // Smart nudges.
         SettingsSection(L("Nudges"), L("How was it? after you've settled into a restaurant, café or bar. A heads-up when you're steps from a spot on your hit list or an old favourite in another city, and a hello when you land somewhere new. Your phone does the watching; where you are never leaves it."),
             rows = listOfNotNull<@Composable () -> Unit>(
-                { ToggleRow(L("Smart nudges"), WalkPast.enabled) { on -> if (on) defaults.edit().putBoolean("walkPast.asked", true).apply(); WalkPast.setEnabled(on); looks++ } },
+                { ToggleRow(L("Smart nudges"), WalkPast.enabled) { on -> if (on) defaults.edit().putBoolean("walkPast.asked", true).apply(); WalkPast.turn(on); looks++ } },
                 if (needsSettings) ({ TextLink(L("Allow location “Always” in Settings"), chevron = false) { openAppSettings(c) } }) else null,
             ))
         var on by remember { mutableStateOf(NotifyKind.entries.associateWith { Notify.enabled(it) }) }

@@ -47,7 +47,7 @@ object WalkPast {
     /** At launch, and after the phone restarts. */
     fun wake() { if (enabled && always) start() }
 
-    fun setEnabled(on: Boolean) {
+    fun turn(on: Boolean) {
         enabled = on
         defaults.edit().putBoolean("walkPast", on).apply()
         if (on) Store.scope.launch {

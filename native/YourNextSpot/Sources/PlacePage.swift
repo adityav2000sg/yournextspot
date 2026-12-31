@@ -127,6 +127,7 @@ struct PlacePage: View {
             }
             .padding(.bottom, 24)
             .readableColumn()
+            .staysPut()
         }
         .ignoresSafeArea(edges: .top)
         // No frosted band behind the bar over the photo: the buttons sit straight on it in their own glass.
@@ -287,8 +288,7 @@ struct PlacePage: View {
     private var hero: some View {
         SpotHero(place: enriched, item: item, detail: enriched.kindLine, topInset: 100, own: ownPhoto, credited: true, photos: ownPhotos, hasPhoto: $heroPhoto)
         .frame(height: Self.heroHeight)
-        .environment(\.stretchingHero, Self.heroHeight)
-        .clipShape(OpenTop())
+        .clipped()
         .accessibilityAddTraits(.isHeader)
     }
 

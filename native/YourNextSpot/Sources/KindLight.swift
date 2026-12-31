@@ -154,7 +154,6 @@ struct KindLightArt: View {
 
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.noStreet) private var noStreet
-    @Environment(\.stretchingHero) private var stretch
 
     @ViewBuilder private var creditLine: some View {
         if let credit {
@@ -200,7 +199,7 @@ struct KindLightArt: View {
                 Group {
                     if street {
                         VStack(alignment: .leading, spacing: 0) {
-                            StreetMap(place: place, topInset: topInset, stretching: stretch != nil)
+                            StreetMap(place: place, topInset: topInset)
                             words.padding(.horizontal, side).padding(.top, small ? 12 : 16).padding(.bottom, foot)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -237,7 +236,6 @@ private struct NameOnLight<Words: View>: View {
     let side: CGFloat
     let foot: CGFloat
     @ViewBuilder var words: Words
-    @Environment(\.stretchingHero) private var stretch
     var body: some View {
         words
             .anchorPreference(key: WordsAt.self, value: .bounds) { $0 }
@@ -255,7 +253,6 @@ private struct NameOnLight<Words: View>: View {
                             KindLight(kind: kind, words: r)
                         }
                     }
-                    .stretches(height: stretch)
                 }
             }
     }

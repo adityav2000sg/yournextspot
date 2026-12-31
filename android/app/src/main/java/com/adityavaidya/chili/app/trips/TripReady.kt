@@ -152,7 +152,7 @@ fun TripNightsBar(legs: List<TripCalendar.Leg>, move: (Int, Int) -> Unit) = BoxW
             val w by animateDpAsState((least + one * (l.nights - 1)).dp, Weight.settle(), label = "nights")
             Column(Modifier.width(w).fillMaxHeight().quiet(corner(Corner.small)).padding(horizontal = 12.dp).semantics(mergeDescendants = true) { }, Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
                 Text(l.city.shown, style = Typo.headline, color = Ember.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(L("%lld nights", l.nights), style = Typo.secondary, color = Ember.ink2, maxLines = 1)
+                Text(L("%lld nights", l.nights), style = Typo.secondary, color = Ember.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             if (i < legs.size - 1) Box(Modifier.width(gap.dp).fillMaxHeight()
                 .pointerInput(i, one) {

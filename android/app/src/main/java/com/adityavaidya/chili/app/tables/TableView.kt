@@ -102,7 +102,7 @@ private fun Picks(talk: TableTalk, r: TableTalk.Row) {
     LazyRow(Modifier.padding(bottom = 12.dp).edgeToEdge(), at, contentPadding = PaddingValues(horizontal = Theme.margin.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(picks) { _, (title, on, tap) ->
             Box(Modifier.pressable(feel = Feel.Selection) { tap(); talk.editing = null }.clip(Capsule).background(if (on) Ember.ink else Ember.wash).defaultMinSize(52.dp, 44.dp).padding(horizontal = 16.dp).semantics { selected = on }, Alignment.Center) {
-                Text(title, style = scaled(15f, FontWeight.Medium, 1.6f).copy(fontFeatureSettings = "tnum"), color = if (on) Theme.ground else Ember.ink, maxLines = 1)
+                Text(title, style = scaled(15f, FontWeight.Medium, 1.6f).copy(fontFeatureSettings = "tnum"), color = if (on) Theme.ground else Ember.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }

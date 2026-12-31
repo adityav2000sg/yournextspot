@@ -134,6 +134,6 @@ fun YearFinalView() {
 @Composable
 private fun FinalRow(p: Place, line: List<String>, modifier: Modifier = Modifier, end: @Composable () -> Unit) = Row(modifier.fillMaxWidth().padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
     PlaceThumb(p, Modifier.size(64.dp), side = 64.dp, cornerRadius = 16f)
-    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(p.name, style = TypoStep.Group.style, color = Ember.ink, maxLines = 4); Text(line.filter { it.isNotEmpty() }.joinToString(", "), style = Typo.subheadline, color = Ember.ink2, maxLines = 1) }
+    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(p.name, style = TypoStep.Group.style, color = Ember.ink, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); Text(line.filter { it.isNotEmpty() }.joinToString(", "), style = Typo.subheadline, color = Ember.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
     end()
 }

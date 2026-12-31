@@ -121,7 +121,7 @@ fun YearHabitsView() {
             f.drop(1).take(4).forEach { x -> Column(Modifier.rowPress { pages.push(Route.Place(x.place)) }) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                     PlaceThumb(x.place, Modifier.size(52.dp), side = 52.dp, cornerRadius = 14f)
-                    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(x.place.name, style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink, maxLines = 4); Text(said(x), style = Typo.subheadline, color = Ember.ink2) }
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(x.place.name, style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); Text(said(x), style = Typo.subheadline, color = Ember.ink2) }
                     EmberChevron()
                 }
                 Hairline()

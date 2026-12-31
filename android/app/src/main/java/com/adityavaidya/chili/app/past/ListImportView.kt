@@ -418,8 +418,8 @@ private fun ReviewRow(r: ImportRow, already: Boolean) {
         // What the place becomes: a Beli score's verdict, with the score beside it. The chip is a choice: a score that landed on the wrong side of a line can be moved.
         val v = r.candidate.verdict
         if (!r.asking && r.kind == ListKind.Been && v != null) {
-            TapMenu(Rating.entries.reversed().map { x -> MenuItem(x.word, x.symbol, checked = x == v) { feel(Feel.Selection); r.candidate = r.candidate.copy(verdict = x) } }, L("Verdict: %@", v.word)) { Text(v.short, Modifier.clip(Capsule).background(Ember.wash).padding(horizontal = 8.dp, vertical = 4.dp), style = Typo.footnote.copy(fontWeight = FontWeight.SemiBold), color = Ember.link, maxLines = 1) }
-            r.candidate.score?.let { Text(String.format(Locale.getDefault(), "%.1f", it), style = Typo.footnote.copy(fontWeight = FontWeight.Medium), color = Ember.ink2, maxLines = 1) }
+            TapMenu(Rating.entries.reversed().map { x -> MenuItem(x.word, x.symbol, checked = x == v) { feel(Feel.Selection); r.candidate = r.candidate.copy(verdict = x) } }, L("Verdict: %@", v.word)) { Text(v.short, Modifier.clip(Capsule).background(Ember.wash).padding(horizontal = 8.dp, vertical = 4.dp), style = Typo.footnote.copy(fontWeight = FontWeight.SemiBold), color = Ember.link, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            r.candidate.score?.let { Text(String.format(Locale.getDefault(), "%.1f", it), style = Typo.footnote.copy(fontWeight = FontWeight.Medium), color = Ember.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         }
     }
 }
@@ -428,7 +428,7 @@ private fun ReviewRow(r: ImportRow, already: Boolean) {
 private fun Found(r: ImportRow, p: Place, already: Boolean) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
     PlaceThumb(p, Modifier.size(44.dp).clip(corner(10f)), side = 44.dp, cornerRadius = 10f); val c = r.candidate; val strong = Typo.caption.copy(fontWeight = FontWeight.SemiBold)
     Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-        Text(p.name, style = Typo.headline, color = Ember.ink, maxLines = 4); val at = listOf(p.area, p.city).filter { it.isNotEmpty() }.joinToString(", "); if (at.isNotEmpty()) Text(at, style = Typo.secondary, color = Ember.ink2, maxLines = 1)
+        Text(p.name, style = Typo.headline, color = Ember.ink, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); val at = listOf(p.area, p.city).filter { it.isNotEmpty() }.joinToString(", "); if (at.isNotEmpty()) Text(at, style = Typo.secondary, color = Ember.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (already) Text(L("Already on your map"), style = Typo.caption, color = Ember.ink2)
         else if (c.stamps.isNotEmpty()) Text(c.stamps.summary(p.experience), style = strong, color = Ember.kicker)
         else if (c.query.isNotEmpty() && !NameMatch.same(c.query, p.name, listOf(p.city, p.area))) Text(L("Check this one: you had “%@”", c.query), style = strong, color = Ember.saffronText)
@@ -457,7 +457,7 @@ private fun Done(m: ListImport, rate: () -> Unit, ranking: () -> Unit, close: ()
             m.landed.take(5).forEachIndexed { i, (p, note) -> if (i > 0) Line()
                 Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     PlaceThumb(p, Modifier.size(44.dp).clip(corner(10f)), side = 44.dp, cornerRadius = 10f)
-                    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(p.name, style = Typo.headline, color = Ember.ink, maxLines = 4); val at = listOf(p.area, p.city).filter { it.isNotEmpty() }.joinToString(", "); if (at.isNotEmpty()) Text(at, style = Typo.secondary, color = Ember.ink2, maxLines = 1) }
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(p.name, style = Typo.headline, color = Ember.ink, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); val at = listOf(p.area, p.city).filter { it.isNotEmpty() }.joinToString(", "); if (at.isNotEmpty()) Text(at, style = Typo.secondary, color = Ember.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                     Text(note, style = Typo.caption.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink2) } }
             if (m.landed.size > 5) { Line(); Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), Alignment.CenterStart) { Text(L("and %lld more", m.landed.size - 5), style = Typo.secondary, color = Ember.ink2) } }
         }

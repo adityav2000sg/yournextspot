@@ -166,9 +166,9 @@ private fun LinkRow(s: PastSuggestion, link: () -> Unit, skip: () -> Unit) {
     val words: @Composable (Modifier) -> Unit = { m -> Row(m, Arrangement.spacedBy(12.dp)) {
         if (place != null) PlaceThumb(place, Modifier.size(44.dp), side = 44.dp, cornerRadius = 10f) else Box(Modifier.size(44.dp).background(Ember.ink.copy(alpha = 0.07f), corner(10f)), Alignment.Center) { Icon(sf("fork.knife"), null, Modifier.size(20.dp), tint = Ember.ink2) }
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-            Text(s.place.ifEmpty { place?.name ?: L("A past visit") }, style = Typo.headline, color = Ember.ink, maxLines = 2)
+            Text(s.place.ifEmpty { place?.name ?: L("A past visit") }, style = Typo.headline, color = Ember.ink, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(listOfNotNull(Days.say(day, if (day.year == Facts.thisYear) "EEEdMMM" else "dMMMyyyy"), why).joinToString(", "), style = Typo.secondary, color = Ember.ink2)
-            Flow(Modifier.padding(top = 4.dp), 12.dp) { s.friends.forEach { p -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Avatar(p.friend, 24.dp); Text(p.first, style = Typo.subheadline.copy(fontWeight = FontWeight.Medium), color = Ember.ink, maxLines = 1) } } }
+            Flow(Modifier.padding(top = 4.dp), 12.dp) { s.friends.forEach { p -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Avatar(p.friend, 24.dp); Text(p.first, style = Typo.subheadline.copy(fontWeight = FontWeight.Medium), color = Ember.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } } }
         }
     } }
     val answers: @Composable () -> Unit = { Column(horizontalAlignment = Alignment.CenterHorizontally) {

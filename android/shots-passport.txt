@@ -1,6 +1,30 @@
-light big banner 6 --es page banner --ez proDemo true --ei friendsOffer 2
-light small offer 8 --es page offer --ez proDemo true
 dark big offer 8 --es page offer --ez proDemo true
+light big goal-story 9 --es page goal-story --ei goal 27
+dark big goal-story-11 9 --es page goal-story --ei goal 11
+dark big story 9 --es page story
+light small import-beli 10 --es import beli
+dark small ask-find 30 --es tab ask --es ask 'ramen'
+light small best-list 8 --es page best-list
+dark big best-list 8 --es page best-list
+dark small verdicts 8 --es page verdicts
+light big verdicts 8 --es page verdicts
+light big years 8 --es page years
+dark small years 8 --es page years
+dark big how-2 12 --es page how --ei how 2
+dark small how-3 9 --es page how --ei how 3
+dark big how-4 9 --es page how --ei how 4
+dark big how-5 9 --es page how --ei how 5
+dark big how-6 9 --es page how --ei how 6
+dark big how-7 9 --es page how --ei how 7
+dark small how-8 9 --es page how --ei how 8
+light big hot-takes 8 --es page hot-takes
+dark big type 9 --es page type
+dark big year 8 --es page year
+light big walk 11 --es page past --ez pastFinds true --ez walk true
+light small composer 9 --es page composer
+dark big composer 9 --es page composer
+dark big how-1 9 --es page how --ei how 1
+light small offer 8 --es page offer --ez proDemo true
 dark big make-gap 8 --es tab trips --es tripAccess yes --es tripCalendar gap --es make Italy
 light big make-lost 9 --es tab trips --es make somewhere
 light small make 8 --es tab trips --es make Milan
@@ -10,7 +34,6 @@ dark small ask 25 --es tab ask
 dark big ask-consent 20 --es tab ask --es ask 'Where should I eat tonight?' --ez askConsent true
 dark small ask-consent 20 --es tab ask --es ask 'Where should I eat tonight?' --ez askConsent true
 dark big ask-photo 30 --es tab ask --es ask 'ramen' --ez askPhoto true
-dark small ask-find 30 --es tab ask --es ask 'ramen'
 dark big ask-help 25 --es tab ask --es ask 'Is it safe for a nut allergy?'
 light small ask-table 25 --es tab ask --es ask 'Book Zuma for 4 tomorrow at 7'
 light big trips-table 10 --es tab trips --ez table true
@@ -20,16 +43,9 @@ dark small import 9 --es import source
 light big import-review 10 --es import review
 dark small import-review 10 --es import review
 dark big import-timeline 10 --es import timeline
-light small import-beli 10 --es import beli
 light big import-done 10 --es import done
 light big import-rate 9 --ez rateQueue true
 dark small import-rate 9 --ez rateQueue true
-dark big play-film 6 --es page film --ez proDemo true
-dark big play-bought-1 6 --es page bought --ez proDemo true
-dark big play-bought-2 9 --es page bought --ez proDemo true
-dark big play-bought-3 13 --es page bought --ez proDemo true
-dark big play-bought-4 30 --es page bought --ez proDemo true
-light big play-gift 9 --es page gift --ez proDemo true
 dark big passport 12 --es tab passport --ei down 0
 light big passport 12 --es tab passport --ei down 0
 dark small passport 12 --es tab passport --ei down 0
@@ -40,7 +56,6 @@ light big passport-3 12 --es tab passport --ei down 2300
 dark big passport-4 12 --es tab passport --ei down 3200
 light big passport-5 12 --es tab passport --ei down 4200
 dark big passport-bars 12 --es tab passport --ei down 0 --es only bar
-dark big type 9 --es page type
 light small type 9 --es page type
 light big types 8 --es page types
 dark big habits 9 --es page habits
@@ -48,7 +63,6 @@ light small habits 9 --es page habits
 dark big coverage 9 --es page coverage
 light big guide 10 --es page guide
 dark small guide 10 --es page guide
-light big hot-takes 8 --es page hot-takes
 dark big recap-0 9 --es page recap --ei slide 0
 dark big recap-1 9 --es page recap --ei slide 1
 dark big recap-2 9 --es page recap --ei slide 2
@@ -63,19 +77,12 @@ dark small goal 8 --es page goal --ei goal 27
 light small goal-start 8 --es page goal --ei goal 0
 light big dishes 8 --es page dishes
 dark small dishes 8 --es page dishes
-dark big year 8 --es page year
 light small year 8 --es page year
 light big final 8 --es page final --ez final true
-dark big story 9 --es page story
-light big goal-story 9 --es page goal-story --ei goal 27
-dark big goal-story-11 9 --es page goal-story --ei goal 11
-dark big composer 9 --es page composer
-light small composer 9 --es page composer
 dark big video 14 --es page video
 light big past 10 --es page past --ez pastFinds true
 dark small past 10 --es page past --ez pastFinds true
 light big past-reading 10 --es page past --ez scanDemo true
-light big walk 11 --es page past --ez pastFinds true --ez walk true
 dark small walk 11 --es page past --ez pastFinds true --ez walk true
 light big finds 9 --es page finds --ez pastFinds true
 dark big finds-all 9 --es page finds-all --ez pastFinds true
@@ -85,17 +92,9 @@ light big critics 9 --es page critics
 dark small critics-visit 9 --es page critics-visit
 light big past-photos 9 --es page past-photos --ez pastPhotos true
 dark small past-photos 9 --es page past-photos
-dark big how-1 9 --es page how --ei how 1
-dark big how-2 12 --es page how --ei how 2
-dark small how-3 9 --es page how --ei how 3
-dark big how-4 9 --es page how --ei how 4
-dark big how-5 9 --es page how --ei how 5
-dark big how-6 9 --es page how --ei how 6
-dark big how-7 9 --es page how --ei how 7
-dark small how-8 9 --es page how --ei how 8
-light small best-list 8 --es page best-list
-dark big best-list 8 --es page best-list
-dark small verdicts 8 --es page verdicts
-light big verdicts 8 --es page verdicts
-light big years 8 --es page years
-dark small years 8 --es page years
+dark big play-film 6 --es page film --ez proDemo true
+dark big play-bought-1 6 --es page bought --ez proDemo true
+dark big play-bought-2 9 --es page bought --ez proDemo true
+dark big play-bought-3 13 --es page bought --ez proDemo true
+dark big play-bought-4 30 --es page bought --ez proDemo true
+light big play-gift 9 --es page gift --ez proDemo true

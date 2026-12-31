@@ -231,7 +231,7 @@ private fun CityCover(r: Coverage.CityRow) = Column(Modifier.fillMaxWidth().padd
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
                     Text(e.title, style = Typo.footnote.copy(fontWeight = FontWeight.Medium), color = Ember.ink2)
                     Text(if (n > 0) Coverage.percent(n, i.count(e)) ?: "–" else "–", style = Typo.headline.copy(fontFeatureSettings = "tnum"), color = if (n > 0) e.textColor else Ember.ink2)
-                    Text(L("%lld of %@", n, whole(i.count(e))), style = Typo.caption2, color = Ember.ink2, maxLines = 1)
+                    Text(L("%lld of %@", n, whole(i.count(e))), style = Typo.caption2, color = Ember.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }

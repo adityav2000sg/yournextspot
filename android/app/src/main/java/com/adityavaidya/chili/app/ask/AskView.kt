@@ -489,7 +489,7 @@ private fun Field(text: String, writing: Boolean, focus: FocusRequester, onWriti
 /** Something to say next, ready to tap: plainly a button, and never mistaken for a sentence. */
 @Composable
 private fun Suggestion(text: String, go: () -> Unit) = Box(Modifier.pressable(action = go).heightIn(min = 40.dp).background(Ember.ink.copy(alpha = 0.1f), Capsule).border(1.dp, Ember.ink.copy(alpha = 0.22f), Capsule).padding(horizontal = 16.dp), Alignment.Center) {
-    Text(text, style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink, maxLines = 1)
+    Text(text, style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 }
 
 /** Words arrive the way everything heavy does: a little late, a little from below, then still. */

@@ -97,10 +97,10 @@ fun TypeBackdrop(key: String, card: Archetype.Card?, height: Dp, modifier: Modif
         if (narrow) {
             val r = Rect(Offset.Zero, size); drawContext.canvas.saveLayer(r, Paint())
             drawRect(Brush.horizontalGradient(0f to shade.copy(alpha = 0.72f), 0.45f to shade.copy(alpha = 0.6f), 0.72f to shade.copy(alpha = 0f)))
-            drawRect(Brush.verticalGradient(0.12f to Color.Transparent, 0.34f to Color.Black), blendMode = BlendMode.DstIn); drawContext.canvas.restore()
+            drawRect(Brush.verticalGradient(0.12f to Color.Transparent, 0.34f to Color.Black), size = androidx.compose.ui.geometry.Size(size.width + 1f, size.height + 1f), blendMode = BlendMode.DstIn); drawContext.canvas.restore()
         }
         // Fade the art itself away: the page shows through, no band drawn over it.
-        drawRect(Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        drawRect(Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent), size = androidx.compose.ui.geometry.Size(size.width + 1f, size.height + 1f), blendMode = BlendMode.DstIn)
     }) { TypeArt(key, art, Modifier.fillMaxSize()) }
 }
 

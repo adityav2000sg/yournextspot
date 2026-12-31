@@ -112267,64 +112267,6 @@
         }
       }
     },
-    "%@. Been once.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@. Una visita."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@. Uma visita."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@. Uma visita."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@. Jedna wizyta."
-          }
-        }
-      }
-    },
-    "%@. Been %lld times.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@. %2$lld visitas."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@. %2$lld visitas."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@. %2$lld visitas."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@. Liczba wizyt: %2$lld."
-          }
-        }
-      }
-    },
     "Your best from each country, head to head": {
       "extractionState": "manual",
       "localizations": {
@@ -148241,6 +148183,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abertos agora: %lld"
+          }
+        }
+      }
+    },
+    "Been once": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una visita"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma visita"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma visita"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedna wizyta"
           }
         }
       }

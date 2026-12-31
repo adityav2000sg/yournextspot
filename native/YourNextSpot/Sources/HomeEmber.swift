@@ -265,13 +265,19 @@ private struct ListCover: View {
     }
 }
 
+extension EnvironmentValues {
+    /// A page that leads with one line of its own (a spot's verdict) sets its other headings a step or two under it.
+    @Entry var titleStep = TypoStep.section
+}
+
 /// A section title in Ember: Bricolage, with an optional count beside it.
 struct EmberTitle: View {
     let title: String
     var count: String? = nil
+    @Environment(\.titleStep) private var step
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+            Text(title).typo(step).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             if let count { Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
         }
         .accessibilityElement(children: .combine)

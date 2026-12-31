@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.adityavaidya.chili.app.search.SearchAddCover
 import com.adityavaidya.chili.core.Experience
 import com.adityavaidya.chili.core.ListProgress
 import com.adityavaidya.chili.core.Place
@@ -143,6 +145,9 @@ fun HomeView() {
     val scroll = rememberScrollState()
     val heroPx = with(LocalDensity.current) { (HomeHero.height().dp - top - 60.dp).toPx() }
     val scrolled by remember { derivedStateOf { scroll.value > heroPx } }
+    var searching by remember { mutableStateOf(false) }
+    var searchFilter by remember { mutableStateOf<Experience?>(null) }
+    SideEffect { HomeDoors.search = { f -> searchFilter = f; searching = true } }
     Box(Modifier.fillMaxSize().background(Theme.ground)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 32.dp + 90.dp)) {
             if (empty) {
@@ -179,6 +184,7 @@ fun HomeView() {
         val back by animateFloatAsState(if (scrolled || empty) 1f else 0f, label = "clock")
         Box(Modifier.fillMaxWidth().height(top).background(Theme.ground.copy(alpha = back)))
     }
+    SearchAddCover(searching, { searching = false; searchFilter = null }, startFilter = searchFilter)
 }
 
 @Composable

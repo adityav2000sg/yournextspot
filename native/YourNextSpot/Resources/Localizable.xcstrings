@@ -149806,6 +149806,35 @@
           }
         }
       }
+    },
+    "None of your visits have this dish any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este plato ya no está en ninguna de tus visitas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este prato não está mais em nenhuma das suas visitas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este prato já não está em nenhuma das tuas visitas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tego dania nie ma już w żadnej z twoich wizyt."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -40,12 +40,7 @@ final class LinksUITests: XCTestCase {
     func testADishOnThePlaceOpensTheDish() {
         open("-place", "cicheti")
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 20))
-        let head = app.staticTexts["What you've had here"].firstMatch
-        for _ in 0..<8 where !(head.exists && head.isHittable) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(head.exists); app.swipeUp(velocity: .slow); sleep(1)
-        let y = head.frame.maxY
-        let dish = app.buttons.allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY >= y && $0.frame.width > 200 }
-        XCTAssertNotNil(dish); dish?.tap()
+        find(app.buttons["place.dish"].firstMatch, "A dish you've had").tap(); sleep(1); shot("links dish tapped")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Had '")).firstMatch.waitForExistence(timeout: 8), "The dish didn't open"); shot("links dish")
     }
 }

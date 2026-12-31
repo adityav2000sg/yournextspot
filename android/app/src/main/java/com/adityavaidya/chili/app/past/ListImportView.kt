@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.adityavaidya.chili.app.profile.BackupRestoreView
 import com.adityavaidya.chili.core.*
 import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.art.*
@@ -52,6 +53,22 @@ object ImportDoor {
     enum class From { Screenshots, File }
     class Open(val from: From? = null, val file: Uri? = null)
     var now by mutableStateOf<Open?>(null)
+    /** A .chili backup opened in Chili: what's in it, and one button. */
+    var restore by mutableStateOf<Uri?>(null)
+    private val lists = setOf("application/json", "application/geo+json", "text/csv", "text/comma-separated-values", "application/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    @Suppress("DEPRECATION") private fun stream(i: android.content.Intent): Uri? = if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(android.content.Intent.EXTRA_STREAM, Uri::class.java) else i.getParcelableExtra(android.content.Intent.EXTRA_STREAM)
+    /** A file shared to Chili or opened in it (Timeline, Swarm's check-ins, a CSV list): the import, ready to match. True when it was one. */
+    fun open(c: Context, i: android.content.Intent): Boolean {
+        val u = when (i.action) {
+            android.content.Intent.ACTION_VIEW -> i.data?.takeIf { it.scheme == "content" }
+            android.content.Intent.ACTION_SEND -> if (i.type?.lowercase() in lists) stream(i) else null
+            else -> null
+        } ?: return false
+        val name = runCatching { c.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull().orEmpty()
+        if (name.lowercase().endsWith(".chili")) restore = u else now = Open(file = u)
+        i.action = android.content.Intent.ACTION_MAIN // turning the phone doesn't ask again
+        return true
+    }
     /** Pictures only: "review" reads a made-up list straight into the review. */
     var test: String? = null
 }
@@ -61,6 +78,7 @@ object ImportDoor {
 fun ImportHost() {
     val o = ImportDoor.now; var kept by remember { mutableStateOf(o) }; if (o != null) kept = o
     Sheet(o != null, { ImportDoor.now = null }) { ListImportView(kept) }
+    SheetFor(ImportDoor.restore, { ImportDoor.restore = null }) { BackupRestoreView(it) }
     FullCover(RateQueue.rating, { RateQueue.rating = false }) { PageStackView(remember { PageStack() }) { QuickRateView { RateQueue.rating = false } } }
 }
 

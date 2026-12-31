@@ -146,6 +146,9 @@ object MineSetup {
         Slots.critics = { CriticsCard() }
         Tables.start(); tripBooking = { p, d, m -> Tables.left(p, TableWant(d, m)); Tables.wanted = p.id }
         TripDesk.mayAskOnline = { AskConsent.isYes }; Account.onWipe { AskTalk.shared.clear() }
+        Links.hitSince = com.adityavaidya.chili.core.HitSince::set; Account.onWipe { com.adityavaidya.chili.core.HitSince.reset() }
+        // Every shared bill of a trip's days, in that country.
+        com.adityavaidya.chili.app.trips.TripParts.tabRow = { t -> com.adityavaidya.chili.app.money.TripTabRow(t.title, Store.visits.filter { v -> val on = com.adityavaidya.chili.app.trips.TripDay.of(v.visitDate, java.time.ZoneId.systemDefault()); v.place.country == t.country && on >= t.first && on <= t.last }.mapNotNull { it.outingId }.distinct()) }
         // Bringing lists in, and the spots still to rate.
         WaitingInbox.imports = { RateQueue.places }; WaitingInbox.openImports = { RateQueue.rating = true }; com.adityavaidya.chili.app.home.NextUp.rateQueueEmpty = { RateQueue.places.isEmpty() }
         ProfileParts.importLists = { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) { ListImportView() } }; com.adityavaidya.chili.app.home.HomeDoors.import = { ImportDoor.now = ImportDoor.Open() }

@@ -4,6 +4,17 @@ import SwiftUI
 // Stored as answers["dishes"] (JSON [{name, qty, star?}]; "star" only when true), with answers["order"] kept as a readable line for older builds
 // and the export: "Iced latte ×1, Chorizo, eggs and avo ×1".
 
+extension [OrderItem] {
+    /// The dishes with a bill's added: what's there stays, a dish that's there already isn't doubled, and an earlier
+    /// photo's own dishes make way for the new one, unless they were changed or starred since. Says which came from this bill.
+    func adding(bill names: [String], instead earlier: [OrderItem]) -> (all: [OrderItem], new: [OrderItem]) {
+        let kept = filter { !earlier.contains($0) }
+        let had = Set(kept.map { HistorySearch.fold($0.name.trimmingCharacters(in: .whitespaces)) })
+        let new = names.filter { !had.contains(HistorySearch.fold($0.trimmingCharacters(in: .whitespaces))) }.map { OrderItem(name: $0) }
+        return (kept + new, new)
+    }
+}
+
 struct OrderItem: Codable, Hashable, Identifiable {
     var id = UUID()
     var name: String

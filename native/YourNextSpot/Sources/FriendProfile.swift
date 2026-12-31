@@ -203,7 +203,7 @@ final class FriendProfiles: ObservableObject {
     func summary(_ f: Friend, store: Store) -> FriendSummary { loaded[f.id] ?? FriendSummary(local: f, store: store) }
 
     /// Sign-out: these were the last person's friends.
-    func reset() { loaded = [:]; fetchedAt = [:]; pages = [:] }
+    func reset() { loaded = [:]; fetchedAt = [:]; pages = [:]; gone = [] }
 
     /// Anyone's page: who they are to you and their numbers, beside the summary above.
     @Published private(set) var pages: [String: PersonPage] = [:]
@@ -232,6 +232,10 @@ final class FriendProfiles: ObservableObject {
             return true
         } catch { return false }
     }
+
+    /// Something about your friends changed on the server: whatever is on screen is asked for again, the rest when it's opened.
+    @Published private(set) var news = 0
+    func changed() { fetchedAt = [:]; news += 1 }
 
     func load(_ f: Friend, force: Bool = false) async {
         guard API.token != nil, !AppConfig.demo else { return }
@@ -357,7 +361,7 @@ struct FriendProfileView: View {
                 }
             }
         }
-        .task { await load() }
+        .task(id: profiles.news) { await load() }
         .pullToRefresh { await load(force: true) }
         #if DEBUG
         .sheet(item: $sharePreview) { c in

@@ -12,6 +12,9 @@ struct LogVisitView: View {
     var date: Date? = nil
     /// A friend logged this with you: your own rating of their shared visit (the place, day and who came are theirs).
     var joining: Outing? = nil
+    /// Opened to split the bill: the whole table's is picked, and in view.
+    var splitting = false
+    @State private var splitShown = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject var store: Store
@@ -246,6 +249,8 @@ struct LogVisitView: View {
         case .even: break
         case .amount:
             // By amount, the shares ARE the bill: the total follows whatever you type, and a blank share is nothing.
+            // Emptied by hand, there's no bill until it's typed again, or a share is.
+            if totalLeads, total == nil { return nil }
             values = typed.map { $0 ?? 0 }
             let sum = values.compactMap { $0 }.reduce(0, +)
             if sum > 0 {
@@ -311,7 +316,7 @@ struct LogVisitView: View {
     private func setSplitMode(_ m: OutingBill.Mode) {
         splitMode = m
         splitValues = [:]
-        splitTyped = []; gaveWay = []
+        splitTyped = []; gaveWay = []; totalLeads = false
         splitWhole = m == .amount ? tableTotal?.value : nil
         settleSplit()
     }
@@ -361,6 +366,8 @@ struct LogVisitView: View {
         if let t, Self.sameMoney(t, splitValues.values.compactMap(OutingBill.share).reduce(0, +)) { return }   // it followed the shares
         totalLeads = true
         splitWhole = t
+        // Emptied: the shares nobody typed go with it. They stayed at a third of the last figure, and saved as the bill.
+        if t == nil { splitValues = splitValues.filter { splitTyped.contains($0.key) } }
         settleSplit()
     }
 
@@ -644,6 +651,7 @@ struct LogVisitView: View {
                             }
                         }
                     }
+                    .id("bill").task { await showSplit(proxy) }
                     ForEach(Array(spot.experience.questions.enumerated()).filter { $0.element.key != "cost" && $0.offset < answers.count }, id: \.offset) { i, q in
                         field(q.label) {
                             if q.key == "cost" {
@@ -1729,6 +1737,14 @@ struct LogVisitView: View {
             TagChip(text: loc(v), color: tint, selected: vibes.contains(v))
         }
         .buttonStyle(.pressable)
+    }
+
+    /// "Split the bill" on the card after logging comes straight here.
+    private func showSplit(_ proxy: ScrollViewProxy) async {
+        guard splitting, !splitShown else { return }
+        splitShown = true
+        try? await Task.sleep(for: .milliseconds(350))   // the visit is on the form by then
+        withAnimation(Weight.settle) { wholeTable(); proxy.scrollTo("bill", anchor: .top) }
     }
 
     private func field<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {

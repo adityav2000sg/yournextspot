@@ -34380,31 +34380,31 @@
         }
       }
     },
-    "Comes to %@. The total follows your shares.": {
+    "Comes to %@.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suma %@. El total sigue a las partes."
+            "value": "Suma %@."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dá %@. O total acompanha suas partes."
+            "value": "Dá %@."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dá %@. O total acompanha as vossas partes."
+            "value": "Dá %@."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wychodzi %@. Suma idzie za waszymi częściami."
+            "value": "Wychodzi %@."
           }
         }
       }

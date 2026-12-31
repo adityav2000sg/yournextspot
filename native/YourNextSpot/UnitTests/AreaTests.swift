@@ -62,6 +62,9 @@ final class AreaTests: XCTestCase {
         XCTAssertEqual(Precinct.plain("Soho, London", country: "GB"), "Soho, London")
         XCTAssertEqual(Precinct.plain("Nicholls Ward", country: "AU"), "", "Melbourne's council wards")
         XCTAssertEqual(Precinct.plain("Surry Hills", country: "AU"), "Surry Hills")
+        XCTAssertTrue(Precinct.isSuburb("Fitzroy", country: "AU"))
+        XCTAssertFalse(Precinct.isSuburb("Melbourne", country: "AU"))
+        XCTAssertFalse(Precinct.isSuburb("Shoreditch", country: "GB"))
     }
 
     func testNewYork() {

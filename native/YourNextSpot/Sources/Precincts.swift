@@ -57,6 +57,13 @@ enum Precinct {
     }
     private static func inLondon(_ c: CLLocationCoordinate2D) -> Bool { (51.40...51.60).contains(c.latitude) && (-0.33...0.03).contains(c.longitude) }
 
+    /// In an Australian city Apple's "city" is the suburb people say ("Surry Hills"), and its district is a council ward or a
+    /// block of shops ("Crown & Baptist Streets").
+    static func isSuburb(_ locality: String?, country: String) -> Bool {
+        guard country.uppercased() == "AU", let l = locality, !l.isEmpty else { return false }
+        return !["Sydney", "Melbourne", "Brisbane", "Perth", "Adelaide", "Hobart", "Canberra", "Darwin"].contains(l)
+    }
+
     /// India's districts come as a trail, smallest first: "Trade World, Kamla Mills Compound, Lower Parel" is Lower Parel.
     /// Melbourne's council wards ("Nicholls Ward", which is Fitzroy) are nobody's neighbourhood: empty.
     static func plain(_ district: String, country: String) -> String {

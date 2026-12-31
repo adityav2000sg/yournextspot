@@ -14,8 +14,8 @@ def block(t, start):
         if d == 0: return t[i:k + 1]
         k += 1
 r = rd('Receipt.swift')
-o = "import Foundation\n" + block(r, 'struct ReceiptItem') + "\n" + block(r, 'struct ReceiptRead: ') + "\nstruct ReceiptLine { let text: String; let confidence: Float }\n"
-o += "enum ReceiptReader {\n static let sureEnough: Float = 0.5\n" + r[r.index('    /// Whole words only: "Vegetable'):r.index('#if canImport(FoundationModels)\n/// Apple')]
+o = "import Foundation\n" + block(r, 'struct ReceiptItem') + "\n" + block(r, 'struct ReceiptRead: ') + "\nstruct ReceiptLine { let text: String; let confidence: Float }\n" + block(r, 'struct ReceiptPiece') + "\n"
+o += "enum ReceiptReader {\n static let sureEnough: Float = 0.5\n" + r[r.index('    /// Receipts put the name and price far'):r.index('#if canImport(FoundationModels)\n/// Apple')]
 o += block(rd('CostField.swift'), 'extension String {') + "\n"
 o += "enum Money {\n" + block(rd('Models.swift'), 'static func parse(_ s: String') + "\n" + block(rd('Models.swift'), 'static func number(_ raw') + "\n}\n"
 o += block(rd('CostField.swift'), 'enum Currency {') + "\n" + "enum Cost {\n" + block(rd('CostField.swift'), 'static func clean(_ s: String') + "\n" + block(rd('CostField.swift'), 'static func entered(') + "\n}\n" + block(rd('PlaceExtras.swift'), 'struct OpeningHours {') + "\n"
@@ -60,6 +60,36 @@ bill("Tax letters", ["Burger  12.50 A", "Water  2.00 *", "Total  14.50"], total:
 bill("Money off", ["Steak  1,200.00", "Discount  -200.00", "Voucher  (50.00)", "Loyalty  20.00-", "Service - 93.00", "Total  1,023.00"], total: 1023, items: [1200], charges: [-200, -50, -20, 93])
 bill("Total with tax in it", ["Laksa  18.00", "Total incl. GST  18.00", "Total GST  1.49"], total: 18, items: [18])
 bill("Total, then its tax", ["Laksa  18.00", "Total  18.00", "Total includes GST  1.49"], total: 18, items: [18])
+bill("Dubai, tax inside", ["water still l  28.00", "flatbread  27.00", "flat iron steak  430.00", "fries  46.00", "Total  531.00", "A: VAT on 474.11: AED 23.71  =497.82", "B: DM Fees on 474.10: AED 33.19  =507.29"], total: 531, items: [28, 27, 430, 46], currency: "")
+for (sign, what) in [("-", "minus"), ("", "nothing"), ("= ", "equals"), ("- ", "a dash")] {
+    bill("Dubai, a line missed, \(what)", ["water still l  27.00", "flatbread  430.00", "flat iron steak  46.00", "Total  531.00", "A: VAT on 474.11: AED 23.71  \(sign)497.82", "B: DM Fees on 474.10: AED 33.19  \(sign)507.29"], total: 531, sub: 531, items: [27, 430, 46], currency: "")
+}
+bill("Dubai, tax on top", ["Steak  430.00", "Fries  44.11", "A: VAT on 474.11: AED 23.71  497.82", "B: DM Fees on 474.10: AED 33.19  507.29", "Total  531.01"], total: 531.01, items: [430, 44.11], charges: [23.71, 33.19])
+bill("Dubai, tax table", ["Mezze  105.00", "Total  105.00", "Rate  Net  VAT  Gross", "A 5%  100.00  5.00  105.00"], total: 105, items: [105])
+bill("Dubai, net above", ["Mezze  105.00", "Subtotal  100.00", "VAT 5%  5.00", "Total  105.00"], total: 105, items: [105])
+bill("Dubai, service, fee and VAT", ["Mezze  100.00", "Subtotal  100.00", "Service charge 10%  10.00", "Municipality Fee 7%  7.00", "VAT 5%  5.85", "Total  122.85"], total: 122.85, sub: 100, items: [100], charges: [10, 7, 5.85])
+bill("Dubai, net under the total", ["Mezze  105.00", "Grand Total  105.00", "Total excl. VAT  100.00", "VAT 5.00%  5.00"], total: 105, items: [105])
+bill("Dubai, taxed twice on paper", ["Mezze  100.00", "VAT 5%  5.00", "Total  105.00", "VAT 5.00% on 100.00  5.00"], total: 105, items: [100], charges: [5])
+bill("London, VAT on", ["Pie  12.00", "Total  £12.00", "VAT 20% on 10.00  2.00"], total: 12, items: [12], currency: "£")
+bill("Dubai, tourism and tip", ["Mezze  200.00", "Tourism Fee  10.00", "Tip  20.00", "Total  230.00"], total: 230, items: [200], charges: [10, 20])
+bill("A charge that can't be", ["Mezze  50.00", "Tea  10.00", "Service  900.00", "Total  95.00"], total: 95, items: [50, 10])
+/// The same bill photographed crooked or bent: names at the left, prices at the right, as the phone hands them over.
+func held(_ slope: Double, bend: Double = 0, seen: Bool) -> ReceiptRead {
+    let said = [("Table 12", ""), ("water still l", "28.00"), ("flatbread", "27.00"), ("flat iron steak", "430.00"), ("fries", "46.00"), ("", ""), ("Total", "531.00"), ("A: VAT on 474.11: AED 23.71", "=497.82"), ("B: DM Fees on 474.10: AED 33.19", "=507.29")]
+    var all: [ReceiptPiece] = []
+    for (i, l) in said.enumerated() {
+        let y = 0.8 - Double(i) * 0.03
+        for (t, x) in [(l.0, 0.25), (l.1, 0.85)] where !t.isEmpty {
+            let k = slope + bend * (y - 0.5)
+            all.append(ReceiptPiece(x: x, y: y + k * (x - 0.5), h: 0.018, w: x < 0.5 ? 0.3 : 0.1, slope: seen ? k : 0, s: t, c: 1))
+        }
+    }
+    return ReceiptReader.parse(ReceiptReader.lined([all]))
+}
+for seen in [true, false] { for k in [0, 0.02, -0.02, 0.04, -0.04, 0.05, -0.05, 0.06, -0.06] { for b in [0, 0.05, -0.05] {
+    let r = held(k, bend: b, seen: seen)
+    check("Held at \(k), bent \(b), \(seen ? "slope seen" : "not seen")", r.items.map { "\($0.name) \($0.price)" }, ["water still l 28.0", "flatbread 27.0", "flat iron steak 430.0", "fries 46.0"])
+} } }
 bill("Clock", ["Opened 7.45 PM", "Latte  22.00", "Total  22.00"], total: 22, items: [22])
 for c in ["USD", "SGD", "HKD", "AUD", "CAD", "NZD", "TWD", "MXN", "BRL", "JPY", "CNY", "INR", "PKR", "LKR", "AED", "GBP", "EUR", "IDR"] { for land in ["SG", "US", "HK", "AU", "CA", "NZ", "TW", "MX", "BR", "JP", "CN", "IN", "PK", "LK", "AE", "GB", "ES", "ID", ""] {
     check("\(c) paid in \(land) comes back", Currency.code(forSymbol: Currency.written(c, in: land), country: land) ?? "", c)

@@ -56,7 +56,7 @@ struct MySpotsView: View {
     init(mode: Mode = .spots, order: Order = .recent, kind: Experience? = nil, scope: SpotsScope? = nil, cuisine: String? = nil) {
         _mode = State(initialValue: mode); _order = State(initialValue: order); _kind = State(initialValue: kind)
         var f = SpotFilter()
-        f.city = scope?.city; f.area = scope?.area; f.areaCity = scope?.areaCity
+        f.city = scope?.city; f.area = scope?.area; f.areaCity = scope?.areaCity; f.with = scope?.with ?? []
         if let cuisine { f.cuisines = [cuisine] }
         _filter = State(initialValue: f)
         openedWith = f.kinds
@@ -611,7 +611,7 @@ struct MySpotsView: View {
                             .lineBelow(i < day.visits.count - 1)
                             .transition(.opacity)
                     } else {
-                    ZoomLink(value: Route.place(v.place)) { visitRow(v, dated: day.title.isEmpty) }.buttonStyle(.row)
+                    ZoomLink(value: Route.visit(v.id)) { visitRow(v, dated: day.title.isEmpty) }.buttonStyle(.row)
                         .lineBelow(i < day.visits.count - 1)
                         .swipeRow("visit-\(v.id)", [
                             .share { sharing = ShareCardContent.make(place: v.place, visit: v, store: store) },
@@ -1035,4 +1035,5 @@ struct SpotsScope: Hashable {
     var city: String? = nil
     var area: String? = nil
     var areaCity: String? = nil
+    var with: Set<String> = []
 }

@@ -84,6 +84,12 @@ private struct Appearance: ViewModifier {
 /// Where a navigation push can go.
 enum Route: Hashable {
     case place(Place)
+    /// One of your own visits, by its id.
+    case visit(String)
+    /// A dish you've had, by its key (BestDish.key): every place you had it.
+    case dish(String)
+    /// Every visit with this person on it, or only the ones to one kind of place.
+    case visitsWith(String, Experience?)
     case map
     /// The full map, framed on a crowd of pins from Home.
     case mapAt(lat: Double, lng: Double, span: Double)
@@ -502,7 +508,7 @@ struct RootView: View {
         #endif
         .sheet(item: $router.openWeb) { w in SafariView(url: w.url).ignoresSafeArea() }
         .sheet(item: $trips.showPlace) { p in
-            NavigationStack { PlacePage(place: p).appDestinations() }.environmentObject(store).environmentObject(session).chosenAppearance()
+            PlaceOverApp(place: p).environmentObject(store).environmentObject(session).chosenAppearance()
         }
         .task {
             #if DEBUG
@@ -943,6 +949,22 @@ struct TopBar: View {
     }
 }
 
+/// A place opened over the app: from a link, a search or an alert. One about your own visit there opens on the visit, with the
+/// place's page behind it.
+private struct PlaceOverApp: View {
+    let place: Place
+    @State private var path: [Route]
+    init(place: Place) {
+        self.place = place
+        let key = AppRouter.shared.ownVisitToOpen
+        _path = State(initialValue: key.flatMap { k in Store.shared.visits.contains { $0.id == k && $0.place.id == place.id } ? [.visit(k)] : nil } ?? [])
+    }
+    var body: some View {
+        NavigationStack(path: $path) { PlacePage(place: place).appDestinations() }
+            .onAppear { AppRouter.shared.ownVisitToOpen = nil }
+    }
+}
+
 extension View {
     /// Destinations every tab can push to.
     func appDestinations() -> some View {
@@ -950,6 +972,9 @@ extension View {
             ZoomDestination(route: route) {
                 switch route {
                 case .place(let p): PlacePage(place: p)
+                case .visit(let id): VisitPage(id: id)
+                case .dish(let key): DishPage(key: key)
+                case .visitsWith(let name, let e): MySpotsView(mode: .visits, kind: e, scope: SpotsScope(with: [name]))
                 case .map: FullMapView()
                 case .mapAt(let lat, let lng, let span):
                     FullMapView(opening: MKCoordinateRegion(center: .init(latitude: lat, longitude: lng), span: .init(latitudeDelta: span, longitudeDelta: span)))

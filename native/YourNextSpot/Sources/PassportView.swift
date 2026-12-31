@@ -94,7 +94,7 @@ struct PassportView: View {
                             if d.areas > 0 { EmberAreas(filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if d.bests.count > 1 { EmberBests(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             // "Just you" says nothing until there's something to compare it with.
-                            if d.crewFriend != nil || !d.crewTied.isEmpty || d.visits >= 5 { EmberCrew(d: d).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            if d.crewFriend != nil || !d.crewTied.isEmpty || d.visits >= 5 { EmberCrew(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             if d.spots < 5 || (d.days.max() ?? 0) < 3 { ComingPages(d: d, filter: filter, accent: accent).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                         }
                         .id(filter?.rawValue ?? "all")
@@ -281,7 +281,7 @@ struct PassportData {
     var cities: [(id: String, spots: Int, index: Int)]
     /// Cities, without the spots saved with no city ("Elsewhere" has a row, but it isn't one).
     var cityCount: Int
-    var bests: [(String, String, String)]
+    var bests: [Best]
     var crewTitle: String
     var crewName: String
     var crewFriend: Friend?      // nil = you, solo
@@ -289,6 +289,11 @@ struct PassportData {
     var crewFoot: String
     /// Everyone sharing the top spot, when it's a tie (shown as a stack of faces).
     var crewTied: [Friend] = []
+    /// A personal best: what it is, its answer, and the line under it. One about a place opens the place.
+    struct Best {
+        let title: String, answer: String, detail: String, place: Place?
+        init(_ title: String, _ answer: String, _ detail: String, _ place: Place? = nil) { self.title = title; self.answer = answer; self.detail = detail; self.place = place }
+    }
 
     /// The rating you give most; a tie goes to the higher one.
     var topRating: Rating { Facts.usual(critic) }
@@ -354,18 +359,18 @@ struct PassportData {
         let cities = been.indices.sorted { a, b in been[a].spots != been[b].spots ? been[a].spots > been[b].spots : a < b }.map { been[$0] }
 
         // Personal bests
-        var bests: [(String, String, String)] = []
+        var bests: [Best] = []
         if let m = Facts.busiestMonth(vs), m.visits > 1 {
-            bests.append((String(localized: "Busiest month"), m.month.date.formatted(.dateTime.month(.wide).year()), e == .coffee ? String(localized: "\(m.visits) café visits")
+            bests.append(Best(String(localized: "Busiest month"), m.month.date.formatted(.dateTime.month(.wide).year()), e == .coffee ? String(localized: "\(m.visits) café visits")
                           : e == .bar ? String(localized: "\(m.visits) bar visits") : String(localized: "\(m.visits) visits")))
         }
-        if let r = Facts.regular(vs) { bests.append((String(localized: "Your regular"), r.place.name, String(localized: "\(r.visits) visits"))) }
+        if let r = Facts.regular(vs) { bests.append(Best(String(localized: "Your regular"), r.place.name, String(localized: "\(r.visits) visits"), r.place)) }
         if let o = Facts.obsession(vs, after: store.rankedOverall) {
-            bests.append((String(localized: "Most obsessed with"), o.place.name, o.running > 1 ? String(localized: "Obsessed \(o.running) times running")
-                          : o.visits == 1 ? String(localized: "Straight to Obsessed") : String(localized: "\(o.visits) visits")))
+            bests.append(Best(String(localized: "Most obsessed with"), o.place.name, o.running > 1 ? String(localized: "Obsessed \(o.running) times running")
+                          : o.visits == 1 ? String(localized: "Straight to Obsessed") : String(localized: "\(o.visits) visits"), o.place))
         }
         if let m = Facts.newestMonth(vs), m.spots > 1 {
-            bests.append((String(localized: "Most new spots"), m.month.date.formatted(.dateTime.month(.wide).year()), String(localized: "\(m.spots) places you'd never been")))
+            bests.append(Best(String(localized: "Most new spots"), m.month.date.formatted(.dateTime.month(.wide).year()), String(localized: "\(m.spots) places you'd never been")))
         }
 
         // Crew

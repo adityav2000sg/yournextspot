@@ -146,8 +146,8 @@ struct ZoomDestination<Content: View>: View {
     @Environment(\.zoomSpace) private var space
     @Environment(\.zoomSources) private var sources
 
-    /// The full map has its own buttons and no bar.
-    private var hasBar: Bool { switch route { case .map, .mapAt: false; default: true } }
+    /// The full map and a visit have their own buttons and no bar.
+    private var hasBar: Bool { switch route { case .map, .mapAt, .visit: false; default: true } }
 
     var body: some View {
         if let space, let id = sources?.last[route] {

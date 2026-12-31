@@ -74,6 +74,22 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(owed.label.contains("Arjun paid the bill") && owed.label.contains("45"), owed.label)
     }
 
+    /// Passport's numbers open what they count: every visit, and the visits on your busiest day.
+    func testPassportsNumbersOpen() {
+        let app = open("-tab", "passport")
+        let visits = app.descendants(matching: .any)["passport.visits"].firstMatch
+        XCTAssertTrue(visits.waitForExistence(timeout: 30)); sleep(2)
+        for _ in 0..<4 where !(visits.isHittable && visits.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: .slow) }
+        look(app, "numbers"); visits.tap()
+        XCTAssertTrue(visits.waitForNonExistence(timeout: 8), "Visits didn't open"); sleep(2); look(app, "every visit")
+        app.navigationBars.buttons.firstMatch.tap()
+        let day = app.descendants(matching: .any)["passport.busiest"].firstMatch
+        for _ in 0..<8 where !(day.exists && day.isHittable && day.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: .slow) }
+        guard day.exists else { return XCTFail("The demo has no busiest day") }
+        look(app, "busiest day"); day.tap()
+        XCTAssertTrue(day.waitForNonExistence(timeout: 8), "The day didn't open"); sleep(2); look(app, "that day's visits")
+    }
+
     /// A table booked in Chili is at the top of Trips, and opens its place.
     func testATableIsOnTrips() {
         let app = open("-tab", "trips", "-outBooked", "-outTable", "7200")

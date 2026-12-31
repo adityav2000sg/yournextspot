@@ -145,6 +145,10 @@ object MineSetup {
         Slots.critics = { CriticsCard() }
         Tables.start(); tripBooking = { p, d, m -> Tables.left(p, TableWant(d, m)); Tables.wanted = p.id }
         TripDesk.mayAskOnline = { AskConsent.isYes }; Account.onWipe { AskTalk.shared.clear() }
+        // Bringing lists in, and the spots still to rate.
+        WaitingInbox.imports = { RateQueue.places }; WaitingInbox.openImports = { RateQueue.rating = true }; com.adityavaidya.chili.app.home.NextUp.rateQueueEmpty = { RateQueue.places.isEmpty() }
+        ProfileParts.importLists = { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) { ListImportView() } }; com.adityavaidya.chili.app.home.HomeDoors.import = { ImportDoor.now = ImportDoor.Open() }
+        Account.onWipe { RateQueue.wipe(it) }; Account.onBack { RateQueue.back(it) }
         CalendarWatch.start(); Links.calendarSweep = { CalendarWatch.sweep() }
         // Waiting on you asks about the last week only; what's older waits in Your past.
         WaitingInbox.bookings = { val now = Instant.now(); CalendarWatch.unlogged.filter { it.at < now && it.at > now.minusSeconds(7 * 86_400) }.map { WaitingInbox.Booking(it.id, it.place, it.at, it.title.orEmpty(), it.source) } }
@@ -182,6 +186,8 @@ object MineSetup {
         i.getStringExtra("goingPro")?.let { GoingPro.test(it) }
         FriendsOffer.test = i.getIntExtra("friendsOffer", -1); ProPromo.test = i.getIntExtra("proPromo", -1)
         i.getStringExtra("ask")?.let { AskTest.question = it }; AskTest.consent = i.getBooleanExtra("askConsent", false); AskTest.photo = i.getBooleanExtra("askPhoto", false); AskConsent.testYes = i.getBooleanExtra("askYes", false)
+        i.getStringExtra("import")?.let { ImportDoor.test = it; ImportDoor.now = ImportDoor.Open() }
+        if (i.getBooleanExtra("rateQueue", false)) { Store.wantToGo.take(3).forEachIndexed { n, p -> RateQueue.add(p, if (n == 0) listOf(ImportStamp(java.time.LocalDate.now().minusDays(12), 20), ImportStamp(java.time.LocalDate.now().minusDays(90), 13)) else emptyList()) }; RateQueue.rating = true }
         if (i.getBooleanExtra("table", false)) Store.visits.firstOrNull { it.place.experience == com.adityavaidya.chili.core.Experience.Restaurant }?.place?.let { p -> Tables.pretend(com.adityavaidya.chili.app.tables.BookedTable("test", p, TableWant(com.adityavaidya.chili.app.trips.TripDay.today.adding(3), 20 * 60, 4), java.time.ZoneId.systemDefault().id)) }
         i.getStringExtra("make")?.let { TripDesk.order = TripOrder(it, null, goes = false) }
         i.getIntExtra("down", -1).let { if (it >= 0) test = PassportTest(it, com.adityavaidya.chili.core.Experience.entries.firstOrNull { e -> e.name.equals(i.getStringExtra("only"), true) }) }

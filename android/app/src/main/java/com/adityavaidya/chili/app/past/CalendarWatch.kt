@@ -61,6 +61,7 @@ fun PastHost() {
     }
     WalkBackCover()
     PastVisitsHost()
+    ImportHost()
 }
 
 object CalendarWatch {

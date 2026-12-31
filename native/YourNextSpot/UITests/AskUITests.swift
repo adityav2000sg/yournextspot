@@ -335,12 +335,14 @@ final class AskUITests: XCTestCase {
 
     // MARK: Free, and Pro
 
-    /// The third is the last free one. After that the answer waits, but a place's name always finds it, and asking the
+    /// A whole conversation is one. The third is the last free one. After that the answer waits, but a place's name always finds it, and asking the
     /// same thing twice is one.
     func testOutOfFreeAsks() {
         diary(); open(["-picks", "2"]); sleep(3)
         ask("That tiramisu I had"); found(); XCTAssertTrue(id("ask.action").waitForExistence(timeout: 5))
-        ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12)); sleep(3); shot("a35 held")
+        // The rest of the same conversation is part of it.
+        ask("What should I order at Cicheti?"); found(); XCTAssertFalse(id("ask.held").exists, "Held halfway through a conversation"); XCTAssertTrue(has("Tiramisu"))
+        again(); ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12)); sleep(3); shot("a35 held")
         XCTAssertFalse(has("Atlas"), "A held answer says the name")
         id("ask.pro").tap(); sleep(3); shot("a36 the offer"); XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 8)); app.buttons["Close"].firstMatch.tap(); sleep(1)
         ask("Odette"); found(); XCTAssertTrue(has("Odette")); XCTAssertFalse(id("ask.held").exists)
@@ -361,12 +363,12 @@ final class AskUITests: XCTestCase {
     func testNextMonthAskingWorksAgain() {
         diary(); open(["-picks", "2"]); sleep(3)
         ask("That tiramisu I had"); found(); XCTAssertTrue(id("ask.action").waitForExistence(timeout: 5))
-        ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12)); XCTAssertTrue(has("You've had your three free ones this month."))
+        again(); ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12)); XCTAssertTrue(has("You've had your three free ones this month."))
         app.terminate(); open(["-monthsOn", "-1"]); sleep(3); ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12), "An earlier month gave more")
         app.terminate(); open(["-monthsOn", "1"]); sleep(3); ask("The bar with Sam"); found(); XCTAssertFalse(id("ask.held").exists, "A new month gave nothing"); XCTAssertTrue(id("ask.choice.0").exists)
-        ask("How many coffees this year?"); found(); XCTAssertFalse(id("ask.held").exists)
-        ask("What should I order at Cicheti?"); found(); XCTAssertFalse(id("ask.held").exists)
-        ask("That tiramisu I had"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12), "The new month never ran out")
+        again(); ask("How many coffees this year?"); found(); XCTAssertFalse(id("ask.held").exists)
+        again(); ask("What should I order at Cicheti?"); found(); XCTAssertFalse(id("ask.held").exists)
+        again(); ask("That tiramisu I had"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12), "The new month never ran out")
     }
     /// Pro comes up by itself once a place has been opened from an answer and they're back: once, never over an answer they're
     /// reading, and once a day whatever else is let through.
@@ -380,7 +382,7 @@ final class AskUITests: XCTestCase {
     /// Not in the visit where they were told the free ones are gone.
     func testNoOfferAfterTheLimit() {
         diary(); open(["-picks", "2", "-ask.offered", "0"]); sleep(3)
-        ask("That tiramisu I had"); found(); ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12))
+        ask("That tiramisu I had"); found(); again(); ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12))
         ask("That tiramisu I had"); found(); visitAndBack(); sleep(2); XCTAssertFalse(id("pro.buy").waitForExistence(timeout: 3), "The limit and an offer in one visit")
     }
     /// The visit from the answer, closed, and back to the answer. Long enough there for the prices to come in.
@@ -431,6 +433,8 @@ final class AskUITests: XCTestCase {
     }
     private func open(_ more: [String] = []) { launch(more); XCTAssertTrue(id("ask.field").waitForExistence(timeout: 40), "Ask never opened"); sleep(3) }
     private func ask(_ q: String) { let f = id("ask.field"); f.tap(); if !app.keyboards.firstMatch.waitForExistence(timeout: 5) { shot("no keyboard for \(q)") }; f.typeText(q + "\n") }
+    /// A new conversation.
+    private func again() { id("ask.new").tap(); XCTAssertTrue(id("ask.title").waitForExistence(timeout: 5)); sleep(1) }
     /// An answer landed: the looking line has gone.
     private func found(for s: TimeInterval = 14) {
         _ = id("ask.looking").waitForExistence(timeout: 3)

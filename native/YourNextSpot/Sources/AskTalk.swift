@@ -90,6 +90,8 @@ final class AskTalk: ObservableObject {
         var isOpen = false
     }
     @Published private(set) var turns: [Turn] = []
+    /// One of the free three has gone on this conversation: the rest of it is part of that one, until a new one starts.
+    var isPaid = false
     private func keep() {
         guard case .answered(let r) = stage else { return }
         if turns.isEmpty { turns.append(Turn(id: run, question: question, isTyped: false)) }
@@ -150,7 +152,7 @@ final class AskTalk: ObservableObject {
     private var chosen: [Friend] = []
 
     /// "New": forget the question before.
-    func clear() { run += 1; last = nil; asked = nil; halfTrip = nil; halfTable = nil; before = nil; question = ""; turns = []; stage = .resting }
+    func clear() { run += 1; isPaid = false; last = nil; asked = nil; halfTrip = nil; halfTable = nil; before = nil; question = ""; turns = []; stage = .resting }
 
     func ask(_ raw: String, _ friends: [Friend] = []) async {
         let q = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))

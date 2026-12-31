@@ -1450,7 +1450,7 @@ struct LogVisitView: View {
         if joining == nil, Session.shared.user?.shareVisits == true || justMe == true {
             field(String(localized: "Who can see this?")) {
                 HStack(spacing: 12) {
-                    option(String(localized: "Friends"), "person.2.fill", on: justMe != true) { setJustMe(false) }
+                    option(audience, "person.2.fill", on: justMe != true) { setJustMe(false) }
                     option(String(localized: "Just me"), "lock.fill", on: justMe == true) { setJustMe(true) }
                 }
                 if justMe == true {
@@ -1704,6 +1704,15 @@ struct LogVisitView: View {
     }
 
     /// Two big choices side by side; the chosen one solid.
+    /// Who sees a visit that isn't Just me. "Friends" on a public account wasn't true: anyone can.
+    private var audience: String {
+        switch Session.shared.user?.account {
+        case "public": String(localized: "Everyone")
+        case "private": String(localized: "Followers")
+        default: String(localized: "Friends")
+        }
+    }
+
     private func option(_ title: String, _ icon: String, on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button { withAnimation(Weight.settle) { tap() } } label: {
             HStack(spacing: 8) {

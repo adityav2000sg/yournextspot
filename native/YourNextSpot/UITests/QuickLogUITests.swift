@@ -169,7 +169,8 @@ final class QuickLogUITests: XCTestCase {
         for _ in 0..<3 where app.keyboards.firstMatch.exists { app.swipeDown(velocity: .fast); sleep(1) }
         app.buttons["Done"].firstMatch.tap()
         shared("card")
-        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Add one' OR label CONTAINS 'Add photos'")).firstMatch.exists, "The card to share still asks for something")
+        let asks = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Add one' OR label CONTAINS 'Add photos'")).firstMatch
+        XCTAssertFalse(asks.exists, "The card to share still asks for something: \(asks.exists ? "\(asks.label) \(asks.frame) \(asks.isHittable)" : "")")
         app.buttons["Done"].firstMatch.tap(); sleep(2)
 
         logIt()
@@ -364,7 +365,8 @@ final class QuickLogUITests: XCTestCase {
     private func shared(_ name: String?) {
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No card to share at the end")
         sleep(4); if let name { shot(name) }
-        XCTAssertTrue(app.buttons["Done"].firstMatch.isHittable)
+        let all = app.buttons.matching(identifier: "Done").allElementsBoundByIndex
+        XCTAssertTrue(app.buttons["Done"].firstMatch.isHittable, "Done can't be tapped: " + all.map { "\($0.frame) \($0.isHittable)" }.joined(separator: "; ") + " " + app.buttons.allElementsBoundByIndex.map { "\($0.label) \($0.frame.minY)" }.joined(separator: " | "))
     }
 
     private func undo() {

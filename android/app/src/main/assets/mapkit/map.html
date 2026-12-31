@@ -6,10 +6,8 @@
 <style>
   html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
   body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-  .pin { width: 30px; height: 30px; border-radius: 15px; box-sizing: border-box; border: 2.5px solid #fff;
-         box-shadow: 0 2px 6px rgba(0,0,0,.28); display: flex; align-items: center; justify-content: center;
-         font: 600 13px -apple-system, Roboto, sans-serif; color: #fff; transition: transform .35s cubic-bezier(.34,1.4,.64,1); }
-  .pin.on { transform: scale(1.25); }
+  .pin { display: block; transform-origin: 50% calc(100% - 8px); transition: transform .35s cubic-bezier(.34,1.4,.64,1); }
+  .pin.on { transform: scale(1.93); }
 </style>
 <script>
 // Apple's map for Chili on Android. Kotlin drives it with chili.* calls and hears back through ChiliBridge.
@@ -59,9 +57,9 @@ window.chili = {
       if (old && old.data.sig === p.sig) return;
       if (old) map.removeAnnotation(old);
       const a = new mapkit.Annotation(new mapkit.Coordinate(p.lat, p.lng), () => {
-        const d = document.createElement("div"); d.className = "pin" + (p.on ? " on" : "");
-        d.style.background = p.colour; d.textContent = p.label || ""; return d;
-      }, { data: { id: p.id, sig: p.sig }, anchorOffset: new DOMPoint(0, 0), calloutEnabled: false,
+        const d = document.createElement("img"); d.className = "pin" + (p.on ? " on" : "");
+        d.src = p.art; d.width = p.w; d.height = p.h; d.alt = ""; return d;
+      }, { data: { id: p.id, sig: p.sig }, anchorOffset: new DOMPoint(0, p.below), calloutEnabled: false,
            title: p.title || "", clusteringIdentifier: p.cluster ? "spots" : null, displayPriority: p.on ? 1000 : 750 });
       pins.set(p.id, a); map.addAnnotation(a);
     });

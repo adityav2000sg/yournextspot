@@ -60,16 +60,15 @@ object MapKitToken {
     }
 }
 
-/** A pin as Kotlin draws it: the page only places it. [sig] changes when anything about its look changes. */
-@Serializable
+/** A pin as the app draws it (PinArt): the page only places it, foot on the spot. [size] is the head, in points. */
 data class MapPin(
-    val id: String, val lat: Double, val lng: Double, val colour: String, val label: String = "",
+    val id: String, val lat: Double, val lng: Double, val face: com.adityavaidya.chili.kit.art.PinFace, val size: Float = 30f,
     val title: String = "", val on: Boolean = false, val cluster: Boolean = true,
-) { val sig: String get() = "$colour|$label|$on|$lat|$lng" }
+)
 
 @Serializable private data class PinOut(
-    val id: String, val lat: Double, val lng: Double, val colour: String, val label: String, val title: String,
-    val on: Boolean, val cluster: Boolean, val sig: String,
+    val id: String, val lat: Double, val lng: Double, val art: String, val w: Float, val h: Float, val below: Float,
+    val title: String, val on: Boolean, val cluster: Boolean, val sig: String,
 )
 
 data class MapRegion(val lat: Double, val lng: Double, val dLat: Double, val dLng: Double)
@@ -193,8 +192,13 @@ fun AppleMap(
         control.run("chili.look($dark,${topInset.value},${bottomInset.value})")
     }
     LaunchedEffect(start) { start?.let { control.show(it, animated = false) } }
-    LaunchedEffect(pins) {
-        val out = pins.map { PinOut(it.id, it.lat, it.lng, it.colour, it.label, it.title, it.on, it.cluster, it.sig) }
+    LaunchedEffect(pins, dark) {
+        val out = pins.map {
+            val art = com.adityavaidya.chili.kit.art.PinArt.dataUrl(it.face, it.size, dark)
+            val a = com.adityavaidya.chili.kit.art.PinArt
+            PinOut(it.id, it.lat, it.lng, art, it.size * 2, a.height(it.size) + a.ABOVE + a.BELOW, a.BELOW, it.title, it.on, it.cluster,
+                "${it.face}|${it.size}|$dark|${it.on}|${it.lat}|${it.lng}")
+        }
         control.run("chili.pins(${AppleMapControl.json.encodeToString(ListSerializer(PinOut.serializer()), out)})")
     }
 }

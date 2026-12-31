@@ -100,6 +100,7 @@ import androidx.compose.material.icons.rounded.Contactless
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
@@ -260,6 +261,7 @@ object Sf {
         "cloud.bolt.rain.fill" to Icons.Filled.Thunderstorm,
         "cloud.sun.fill" to Icons.Filled.WbCloudy,
         "creditcard" to Icons.Rounded.CreditCard,
+        "text.quote" to Icons.Rounded.FormatQuote,
         "cup.and.saucer.fill" to Icons.Filled.LocalCafe,
         "dice" to Icons.Rounded.Casino,
         "dice.fill" to Icons.Filled.Casino,

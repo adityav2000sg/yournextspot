@@ -103,7 +103,7 @@ import java.util.Locale
 /** What the spot page opens that other parts build: the log form, a visit, save to a list, send to a friend, share. */
 object PlaceDoors {
     var log: (Place) -> Unit = { com.adityavaidya.chili.app.log.LogDoors.open(com.adityavaidya.chili.app.log.QuickLogStart(it)) }
-    var visit: (Visit) -> Unit = {}
+    var visit: (Visit) -> Unit = { com.adityavaidya.chili.app.log.VisitDoors.open(it) }
     var edit: (Visit) -> Unit = { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it)) }
     var lists: (Place) -> Unit = { com.adityavaidya.chili.app.spots.SpotsParts.saving = it }
     var send: (Place) -> Unit = {}

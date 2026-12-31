@@ -275,6 +275,7 @@ struct TypePageView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, 48)
+                .staysPut()
             }
         }
         .frame(maxWidth: .infinity)

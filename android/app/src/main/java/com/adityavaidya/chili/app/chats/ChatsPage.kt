@@ -53,7 +53,7 @@ private fun TalkRow(face: @Composable () -> Unit, name: String, line: String, ne
 @Composable
 fun ChatsRow(modifier: Modifier = Modifier) {
     val pages = LocalPages.current; val latest = Chats.talks.firstOrNull(); val new = Chats.unreadCount
-    val line = latest?.let { f -> Chats.line(f.id, null, always = true)?.words?.let { "${f.short}: $it" } } ?: L("Message a friend or a crew")
+    val line = latest?.let { f -> Chats.line(f.id, null, always = true)?.words?.let { if (f.crewId != null || Chats.rows[f.id]?.last?.mine == true) it else "${f.short}: $it" } } ?: L("Message a friend or a crew")
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.rowPress { pages.push(ChatsPage) }.semantics(mergeDescendants = true) { if (new > 0) stateDescription = L("%lld new", new) }) {
             TalkRow({ if (latest != null) ChatFace(latest, 48.dp) else Box(Modifier.width(48.dp), Alignment.Center) { IconTile("bubble.left") } }, L("Chats"), line, new > 0, between = 16.dp) {

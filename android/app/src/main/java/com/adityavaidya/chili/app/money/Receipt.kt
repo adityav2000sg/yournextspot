@@ -3,6 +3,8 @@ package com.adityavaidya.chili.app.money
 import android.content.Context
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
@@ -179,6 +181,10 @@ private fun ColumnScope.ReceiptSheet(d: ReceiptDraft, people: Int, shared: Boole
     }
     @Composable fun button(icon: String, t: String, bold: Boolean, go: () -> Unit) = Row(Modifier.fillMaxWidth().rowPress(action = go).heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(sf(icon), null, Modifier.size(22.dp), tint = tint); Text(t, style = if (bold) Typo.headline else Typo.secondary, color = tint) }
 
+    // The keyboard is up: Save steps aside then, or it covers the very number being typed, and the total stays in sight.
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0; var onTotal by remember { mutableStateOf(false) }; val sight = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(onTotal, typing) { if (onTotal) { delay(350); sight.bringIntoView() } }
+    LaunchedEffect(leftover > 0.01) { if (onTotal) { delay(100); sight.bringIntoView() } }
     Column(Modifier.weight(1f).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
         if (d.step == 0) {
             val note: @Composable (String, String, Color) -> Unit = { icon, t, k -> Row(card.padding(16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(sf(icon), null, Modifier.size(20.dp), tint = k); Text(t, style = Typo.secondary, color = k) } }
@@ -210,7 +216,7 @@ private fun ColumnScope.ReceiptSheet(d: ReceiptDraft, people: Int, shared: Boole
                 line(L("Food and drinks"), food)
                 if (d.charges.isNotEmpty()) line(L("Service, tax and the rest"), rest)
                 if (leftover > 0.01 && d.items.isNotEmpty()) line(if (d.charges.isEmpty()) L("Tax and service (not listed)") else L("Not listed"), leftover)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Row(Modifier.bringIntoViewRequester(sight).onFocusChanged { onTotal = it.hasFocus }.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     Text(L("Total"), Modifier.weight(1f), style = Typo.headline, color = Ember.ink); Text(cur, style = Typo.body, color = Ember.ink2)
                     NumberField(d.totalText, { d.totalText = it }, "0.00", Modifier.width(IntrinsicSize.Min).widthIn(min = 72.dp), Typo.headline, TextAlign.End, label = L("Total"))
                 }
@@ -233,7 +239,7 @@ private fun ColumnScope.ReceiptSheet(d: ReceiptDraft, people: Int, shared: Boole
             Column(Modifier.padding(top = 24.dp).then(card).padding(horizontal = 16.dp, vertical = 20.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) { Text(L("Your share"), style = Typo.subheadline, color = Ember.ink2); FitText(Money.exact(cur, share), TypoStep.Hero.style, color = Ember.ember, minScale = 0.5f) }
         }
     }
-    Box(Modifier.bottomGround().padding(horizontal = Theme.margin.dp, vertical = 12.dp).navigationBarsPadding()) {
+    if (!typing) Box(Modifier.bottomGround().padding(horizontal = Theme.margin.dp, vertical = 12.dp).navigationBarsPadding()) {
         val next = shared && d.step == 0
         EmberButton(if (next) L("Next: your share") else L("Save"), enabled = !((d.items.isEmpty() && total == null) || (d.step == 1 && d.pickMine && d.mine.isEmpty()))) {
             if (next) d.step = 1 else onSave(ReceiptResult((if (shared && d.pickMine) d.items.filter { it.id in d.mine } else d.items).map { it.name }, if (shared) share else bill, if (shared) bill else null, cur))

@@ -164,7 +164,7 @@ fun AllFriendsView() {
             val f = r.friend
             Lined(below = i < rows.size - 1) {
                 HoldMenu(listOf(
-                    MenuItem(L("See their Passport"), "person.crop.circle") { pages.push(Route.Person(f)) }, muteItem(f),
+                    MenuItem(L("See their profile"), "person.crop.circle") { pages.push(Route.Person(f)) }, muteItem(f),
                     MenuItem(L("Report"), "flag") { ask.reporting = f }, MenuItem(L("Remove friend"), "person.badge.minus", destructive = true) { ask.removing = f },
                     MenuItem(L("Block"), "hand.raised", destructive = true) { ask.blocking = f })) {
                     Box(Modifier.rowPress { pages.push(Route.Person(f)) }) { FriendListRow(r) }

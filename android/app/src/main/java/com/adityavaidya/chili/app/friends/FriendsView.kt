@@ -127,7 +127,7 @@ fun FriendsView() {
                         FriendsRanking(ask, margin.padding(top = 12.dp)) { f ->
                             val first = FirstName.of(f.name)
                             buildList {
-                                add(MenuItem(L("See %@'s Passport", first), "person.crop.circle") { stack.push(Route.Person(f)) })
+                                add(MenuItem(L("See %@'s profile", first), "person.crop.circle") { stack.push(Route.Person(f)) })
                                 if (Chats.isOn) add(MenuItem(L("Message %@", first), "bubble.left") { stack.push(Route.Chat(f)) })
                                 Store.friendVisits.filter { it.friend.id == f.id }.maxByOrNull { it.createdAt }?.let { v -> add(MenuItem(L("%@'s take on %@", first, v.place.name), "text.bubble") { stack.push(Route.TheirVisit(v)) }) }
                                 add(muteItem(f))

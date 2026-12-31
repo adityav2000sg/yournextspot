@@ -51,7 +51,7 @@ if [ -n "$LIST" ] && [ -f "$LIST" ]; then
     alive && return 0
     echo "$(date +%T) the emulator died at $1" >> shots/progress.txt
     pkill -9 -f qemu-system || true; sleep 3
-    ("$ANDROID_HOME/emulator/emulator" -port 5554 -avd test -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none > /dev/null 2>&1 3<&- &)
+    ("$ANDROID_HOME/emulator/emulator" -port 5554 -avd test -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none >> shots/emulator.txt 2>&1 3<&- &)
     for i in $(seq 1 60); do [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
     sleep 5
     timeout 90 adb install -r app/build/outputs/apk/release/app-release.apk || true
@@ -66,12 +66,16 @@ if [ -n "$LIST" ] && [ -f "$LIST" ]; then
     if [ "$size" = small ]; then A shell wm size 1080x1920; A shell wm density 480; else A shell wm size reset; A shell wm density reset; fi
     A shell am force-stop $APP
     A shell am start -n $APP/com.adityavaidya.chili.MainActivity --ez demo true --es tab "$tab" --es look "$look" --es open "$open" --ez maps $([ "${name%-map}" != "$name" ] && echo true || echo false)
-    sleep 9; clear_dialogs
+    # What the phone says and how its memory goes while the page comes up: kept only when the emulator dies on it.
+    timeout 60 adb logcat -v time -T 1 > "shots/log-$name.txt" 2>/dev/null & LOG=$!
+    for t in 1 2 3 4 5 6; do timeout 6 adb shell "echo; date +%T; grep -E 'MemFree|MemAvail|SwapFree' /proc/meminfo; top -b -n 1 -m 4 -q -o PID,%CPU,RES,ARGS" >> "shots/mem-$name.txt" 2>&1; sleep 0.7; done
+    clear_dialogs
     snap "$name"
     read W H < <(timeout 20 adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /')
     if [ -n "$H" ]; then for i in $(seq 1 ${swipes:-0}); do A shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 600; sleep 2; snap "$name-$i"; done; fi
+    kill $LOG 2>/dev/null; if alive; then rm -f "shots/log-$name.txt" "shots/mem-$name.txt"; fi
     revive "$name"
-    (cd shots && zip -q -u ../screens.zip *.png progress.txt) || true
+    (cd shots && zip -q -u ../screens.zip *.png *.txt) || true
   done 3< "$LIST"
   A logcat -d '*:E' | tail -400 > shots/errors-log.txt || true
   exit 0

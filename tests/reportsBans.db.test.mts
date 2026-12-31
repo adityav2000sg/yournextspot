@@ -247,8 +247,9 @@ test("a reported crew is taken down whole, and everyone who was in it hears why"
     await editor.call("POST", `/admin/reports/${r.id}/keep`);
     const kept = (await editor.call("GET", "/admin/kept")).kept.find((k: Json) => k.kind === "crew" && k.words === t.tag);
     assert.match(JSON.stringify((await t.prisma.keptThing.findUniqueOrThrow({ where: { id: kept.id } })).data), /Something nasty/);
-    await editor.call("POST", `/admin/kept/${kept.id}/release`);
+    // Everybody in it still sees the crew, so its report stays, to delete it next. The copy outlives that.
     assert.equal((await editor.call("POST", `/admin/reports/${r.id}/hide`, {})).reports, 1);
+    await editor.call("POST", `/admin/kept/${kept.id}/release`);
     assert.equal(await t.prisma.crew.count({ where: { id: crew.id } }), 0);
     assert.equal(await t.prisma.chatMessage.count({ where: { id: `m-${t.tag}` } }), 0);
     for (const p of [bad, pal]) assert.match((await p.call("GET", "/me")).user.notices[0].text, new RegExp(`We removed the crew "${t.tag}"`));

@@ -3,7 +3,7 @@ import MapKit
 import EventKit
 import EventKitUI
 
-// MARK: - The chat: you and one friend, about places
+// MARK: - The chat: you and one friend, or you and a crew, about places
 
 struct ChatView: View {
     let friend: Friend
@@ -26,6 +26,10 @@ struct ChatView: View {
     @State private var reporting = false
     @State private var blocking = false
     @State private var searching = false
+    /// A crew's chat only.
+    @State private var asking = false
+    @State private var showingPeople = false
+    @State private var leaving = false
     /// What your next words answer, or the message of yours you're changing. Never both.
     @State private var answering: ChatMessage?
     @State private var editing: ChatMessage?
@@ -50,14 +54,23 @@ struct ChatView: View {
     private static let bottom = "chat.bottom"
     @FocusState private var typing: Bool
 
-    private var first: String { FirstName.of(friend.name) }
+    private var isCrew: Bool { friend.crewId != nil }
+    private var crew: CrewChat? { chats.crews[friend.id] }
+    /// A crew whose chat you haven't come into: nothing of it shows, and there's no box.
+    private var outside: Bool { isCrew && crew?.joined == false }
+    private var first: String { isCrew ? person.name : FirstName.of(friend.name) }
     /// The friends list knows their newest name and photo; what opened this page may be older.
-    private var person: Friend { store.friends.first { $0.id == friend.id } ?? friend }
+    private var person: Friend { isCrew ? Friend(id: friend.id, name: crew?.name ?? friend.name) : store.friends.first { $0.id == friend.id } ?? friend }
+    /// Whoever wrote it, by first name.
+    private func name(_ id: String?) -> String {
+        guard isCrew else { return first }
+        return id.flatMap { chats.face($0, in: person) }.map { FirstName.of($0.name) } ?? String(localized: "Someone")
+    }
     private var room: Chats.Room? { chats.rooms[friend.id] }
     private var waiting: [ChatOutgoing] { chats.outbox.filter { $0.friendId == friend.id } }
     private var started: Bool { !(room?.messages.isEmpty ?? true) || !waiting.isEmpty }
     /// The box is there as soon as we know they can read it, or once loading failed: with no signal the words wait and go later.
-    private var canWrite: Bool { room != nil || started || chats.canChat != nil || chats.failed.contains(friend.id) }
+    private var canWrite: Bool { isCrew ? crew?.joined == true : room != nil || started || chats.canChat != nil || chats.failed.contains(friend.id) }
     /// Their Chili can show this. Unknown counts as yes: the server has the last word.
     private var canChat: Bool { room?.canChat ?? chats.canChat?.contains(friend.id) ?? true }
 
@@ -88,11 +101,12 @@ struct ChatView: View {
             .sheet(isPresented: $picking) {
                 PlaceChooser(title: String(localized: "Send a place"), first: first) { p in chats.send(p, link: nil, to: person) }.environmentObject(store)
             }
+            .modifier(CrewChatSheets(chat: person, asking: $asking, people: $showingPeople, leaving: $leaving))
             .sheet(item: $dating) { c in
                 DayChooser(card: c) { at, timed in Task { await chats.pick(c, at: at, timed: timed, with: person) } }
             }
             .sheet(item: $booking) { c in TableChooser(place: c.place) { url in web = WebPage(url: url) } }
-            .sheet(item: $adding) { c in CalendarEntry(card: c, friend: person.name).ignoresSafeArea() }
+            .sheet(item: $adding) { c in CalendarEntry(card: c, friend: isCrew ? Outing.list(ChatPlans.company(c, person).map { FirstName.of($0.name) }) : FirstName.of(person.name)).ignoresSafeArea() }
             .sheet(item: $web) { w in SafariView(url: w.url).ignoresSafeArea() }
     }
 
@@ -167,16 +181,21 @@ struct ChatView: View {
     private var scroll: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if started {
+                if outside {
+                    CrewChatDoor(chat: person)
+                } else if started {
                     if room?.more == true {
                         Button("Earlier") { Task { await chats.older(friend.id) } }.buttonStyle(.textLink).frame(maxWidth: .infinity, minHeight: 44)
                     }
                     ForEach(entries) { e in entry(e).id(e.id) }
                     howFar
                     ForEach(waiting) { o in outgoing(o) }
-                    if chats.seen[friend.id]?.typing == true { TypingBubble(first: first).transition(.opacity) }
+                    if let who = writing { TypingBubble(first: who).transition(.opacity) }
                     ForEach(asks) { c in
-                        HowWasIt(card: c, friend: person) { Task { await chats.pick(c, at: nil, timed: false, with: person) } }
+                        HowWasIt(card: c, friend: person) { Task {
+                            // In a crew the others may well have gone: only you're out of it.
+                            if isCrew { await chats.want(c, false, with: person) } else { await chats.pick(c, at: nil, timed: false, with: person) }
+                        } }
                             .padding(.top, 8).transition(.opacity)
                     }
                 } else if room == nil, chats.failed.contains(friend.id) {
@@ -201,7 +220,7 @@ struct ChatView: View {
         .overlay(alignment: .bottomTrailing) { if started, !atEnd { downButton } }
         .background(Theme.ground)
         #if !APPCLIP
-        .safeAreaInset(edge: .top, spacing: 0) { if started { ChatTabLine(friend: person) } }
+        .safeAreaInset(edge: .top, spacing: 0) { if started, !isCrew { ChatTabLine(friend: person) } }
         #endif
         .safeAreaInset(edge: .bottom, spacing: 0) { if canWrite, canChat {
             composer.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY.rounded() } action: { boxMoved($0) }
@@ -214,33 +233,42 @@ struct ChatView: View {
 
     @ToolbarContentBuilder private var header: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            NavigationLink(value: Route.friend(person)) {
+            NavigationLink(value: friend.crewId.map(Route.crew) ?? Route.friend(person)) {
                 HStack(spacing: 8) {
-                    Avatar(friend: person, size: 32)
+                    ChatFace(chat: person, size: 32)
                     Text(person.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(1)
                 }
                 .frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens \(first)'s Passport")
+            .accessibilityHint(isCrew ? Text("Opens the crew") : Text("Opens \(first)'s Passport"))
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 MenuItems {
                     if started { Button("Search", systemImage: "magnifyingglass") { searching = true } }
-                    MuteButton(friend: person)
+                    if !isCrew {
+                        MuteButton(friend: person)
+                    } else if crew?.joined == true {
+                        Button("Who's in the chat", systemImage: "person.2") { showingPeople = true }
+                        Button(crew?.muted == true ? "Unmute" : "Mute", systemImage: crew?.muted == true ? "bell" : "bell.slash") { Task { await chats.mute(person, crew?.muted != true) } }
+                    }
                     Toggle(isOn: Binding(get: { chats.receipts }, set: { on in Task { await chats.setReceipts(on) } })) {
                         Label("Read receipts", systemImage: "eye")
                         Text("For all your chats. Off, you don't see theirs either.")
                     }
-                    Button("Report", systemImage: "flag") { reporting = true }
-                    Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }.tint(.red)
+                    Button(isCrew ? "Report crew" : "Report", systemImage: "flag") { reporting = true }
+                    if !isCrew {
+                        Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = true }.tint(.red)
+                    } else if crew?.joined == true {
+                        Button("Leave the chat", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { leaving = true }.tint(.red)
+                    }
                 }
             } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
             .accessibilityLabel("More for \(person.name)")
-            .confirmationDialog("What's wrong with \(person.name)'s account?", isPresented: $reporting, titleVisibility: .visible) {
+            .confirmationDialog(isCrew ? Text("What's wrong with this crew?") : Text("What's wrong with \(person.name)'s account?"), isPresented: $reporting, titleVisibility: .visible) {
                 ForEach(ReportReason.all, id: \.1) { label, reason in
-                    Button(label) { Task { await store.report(visit: nil, user: person, reason: reason) } }
+                    Button(label) { Task { if let id = friend.crewId { await chats.report(crew: id, reason: reason) } else { await store.report(visit: nil, user: person, reason: reason) } } }
                 }
             }
             .confirmationDialog("Block \(person.name)? You'll stop being friends and won't see each other's visits.", isPresented: $blocking, titleVisibility: .visible) {
@@ -269,7 +297,7 @@ struct ChatView: View {
         while !Task.isCancelled, !AppConfig.demo {
             try? await Task.sleep(for: .seconds(quiet < 20 ? 2.5 : quiet < 60 ? 5 : 12))
             if Task.isCancelled { return }
-            quiet = await chats.refresh(friend.id) || chats.seen[friend.id]?.typing == true ? 0 : quiet + 1
+            quiet = await chats.refresh(friend.id) || writing != nil ? 0 : quiet + 1
             looks += 1
             #if !APPCLIP
             // A share ticked off on the other phone turns up here too.
@@ -278,68 +306,108 @@ struct ChatView: View {
         }
     }
 
+    /// Who's writing now, by first name.
+    private var writing: String? {
+        guard let s = chats.seen[friend.id] else { return nil }
+        if isCrew { return s.typers.isEmpty ? nil : Outing.list(s.typers.map { name($0) }) }
+        return s.typing ? first : nil
+    }
+
     // MARK: What's said, in order
 
     private struct Entry: Identifiable {
-        enum What { case day(Date), card(ChatCard), note(String), bubble(ChatMessage)
+        enum What { case day(Date), card(ChatCard), note(String), bubble(ChatMessage), vote(ChatVote, ChatMessage), trip(ChatTrip, ChatMessage)
             #if !APPCLIP
-            case bill(TabPerson.Bill)
+            case bill(TabPerson.Bill), crewBill(Outing)
             #endif
         }
         let id: String
         let what: What
+        /// In a crew: whose face and name go above it, when it isn't the same person going on.
+        var from: Friend?
     }
 
     /// Each place shows once, whole, at the last thing that moved it on; before that it's a line saying what happened.
     private var entries: [Entry] {
         guard let room else { return [] }
-        var latest: [String: String] = [:]
+        var latest: [String: String] = [:], tripAt: [String: String] = [:]
         for m in room.messages where m.what == .place || m.what == .day { if let c = m.cardId, room.cards[c] != nil { latest[c] = m.id } }
-        var out: [Entry] = [], last: Date?
+        for m in room.messages where m.what == .trip || m.what == .tripnew { if let t = m.tripId, room.trips[t] != nil { tripAt[t] = m.id } }
+        // Whose words or card came last, so a name isn't said twice in a row.
+        var before: String?
+        func from(_ m: ChatMessage) -> Friend? {
+            defer { before = m.mine ? Chats.myId : m.by }
+            guard isCrew, !m.mine, let by = m.by, by != before else { return nil }
+            return chats.face(by, in: person) ?? Friend(id: by, name: String(localized: "Someone"))
+        }
+        var out: [Entry] = [], last: Date?, stops: [ChatMessage] = []
         #if !APPCLIP
-        var bills = ChatBills.loose(friend.id, cards: Array(room.cards.values), since: room.messages.first?.createdAt)[...]
+        var bills = (isCrew ? [] : ChatBills.loose(friend.id, cards: Array(room.cards.values), since: room.messages.first?.createdAt))[...]
+        var shared = (isCrew ? ChatBills.crew(crew, cards: Array(room.cards.values), since: room.messages.first?.createdAt) : [])[...]
         #endif
         for m in room.messages {
             #if !APPCLIP
             while let b = bills.first, b.visitDate < m.createdAt { out.append(Entry(id: "bill-" + b.id, what: .bill(b))); bills.removeFirst() }
+            while let o = shared.first, o.visitDate < m.createdAt { out.append(Entry(id: "bill-" + o.id, what: .crewBill(o))); shared.removeFirst(); before = nil }
             #endif
             // When it was: at the start of a day, and after an hour's quiet.
             if last.map({ !Calendar.current.isDate($0, inSameDayAs: m.createdAt) || m.createdAt.timeIntervalSince($0) > 3600 }) ?? true {
                 out.append(Entry(id: "day-\(m.id)", what: .day(m.createdAt)))
+                before = nil
             }
             last = m.createdAt
             let card = m.cardId.flatMap { room.cards[$0] }
             switch m.what {
-            case .text: out.append(Entry(id: m.id, what: .bubble(m)))
+            case .text: out.append(Entry(id: m.id, what: .bubble(m), from: from(m)))
             case .place, .day:
                 guard let card else { continue }
-                if m.what == .day || latest[card.id] != m.id { out.append(Entry(id: "note-" + m.id, what: .note(note(m, card)))) }
-                if latest[card.id] == m.id { out.append(Entry(id: "card-" + card.id, what: .card(card))) }
+                if m.what == .day || latest[card.id] != m.id { out.append(Entry(id: "note-" + m.id, what: .note(note(m, card.place.name)))); before = nil }
+                if latest[card.id] == m.id { out.append(Entry(id: "card-" + card.id, what: .card(card), from: m.what == .place ? from(m) : nil)) }
             case .want:
-                if let card { out.append(Entry(id: m.id, what: .note(note(m, card)))) }
+                if let card { out.append(Entry(id: m.id, what: .note(note(m, card.place.name)))); before = nil }
+            case .vote:
+                if let v = m.voteId.flatMap({ room.votes[$0] }) { out.append(Entry(id: m.id, what: .vote(v, m), from: from(m))) }
+            case .trip, .tripnew:
+                guard let t = m.tripId.flatMap({ room.trips[$0] }) else { continue }
+                if m.what == .tripnew || tripAt[t.id] != m.id { out.append(Entry(id: "note-" + m.id, what: .note(note(m, t.trip.title)))); before = nil }
+                if tripAt[t.id] == m.id { out.append(Entry(id: "trip-" + t.id, what: .trip(t, m), from: m.what == .trip ? from(m) : nil)) }
+            case .stop:
+                before = nil
+                // "Dan added Pavilhão and Red Frog": several in a row are one line.
+                if let last = out.last, last.id.hasPrefix("stops-"), let lead = stops.last, lead.by == m.by, lead.mine == m.mine, lead.tripId == m.tripId {
+                    stops.append(m)
+                    out[out.count - 1] = Entry(id: last.id, what: .note(note(m, Outing.list(stops.compactMap(\.text)))))
+                } else {
+                    stops = [m]
+                    out.append(Entry(id: "stops-" + m.id, what: .note(note(m, m.text ?? String(localized: "a place")))))
+                }
+            case .list, .in: out.append(Entry(id: m.id, what: .note(note(m, m.text ?? String(localized: "a place"))))); before = nil
             case nil: continue
             }
         }
         #if !APPCLIP
         out += bills.map { Entry(id: "bill-" + $0.id, what: .bill($0)) }
+        out += shared.map { Entry(id: "bill-" + $0.id, what: .crewBill($0)) }
         #endif
         return out
     }
 
-    private func note(_ m: ChatMessage, _ c: ChatCard) -> String {
-        switch m.what {
-        case .place: m.mine ? String(localized: "You sent \(c.place.name)") : String(localized: "\(first) sent \(c.place.name)")
-        case .want: m.mine ? String(localized: "You want to go to \(c.place.name) too") : String(localized: "\(first) wants to go to \(c.place.name) too")
-        default: m.mine ? String(localized: "You picked a day for \(c.place.name)") : String(localized: "\(first) picked a day for \(c.place.name)")
-        }
-    }
+    private func note(_ m: ChatMessage, _ at: String) -> String { m.what.map { Chats.happened($0, mine: m.mine, who: name(m.by), at: at) } ?? "" }
 
     /// Nights that have been and gone, still waiting for your verdict.
     private var asks: [ChatCard] {
-        (room?.cards.values.filter { ChatDay.over($0) && ChatPlans.visit($0) == nil } ?? []).sorted { ($0.day ?? "") < ($1.day ?? "") }
+        (room?.cards.values.filter { ChatDay.over($0) && ChatPlans.visit($0) == nil && (!isCrew || $0.wants.contains(Chats.myId)) } ?? []).sorted { ($0.day ?? "") < ($1.day ?? "") }
     }
 
     @ViewBuilder private func entry(_ e: Entry) -> some View {
+        if let f = e.from {
+            VStack(alignment: .leading, spacing: 8) { ChatNameLine(friend: f); shown(e) }.padding(.top, 4)
+        } else {
+            shown(e)
+        }
+    }
+
+    @ViewBuilder private func shown(_ e: Entry) -> some View {
         switch e.what {
         case .day(let d):
             Text("\(FriendListRow.agoAlone(Calendar.current.startOfDay(for: d))), \(d.formatted(date: .omitted, time: .shortened))").font(.system(.footnote)).foregroundStyle(Ember.ink2)
@@ -352,19 +420,27 @@ struct ChatView: View {
                 .swipeToAnswer { if let m = room?.messages.last(where: { $0.cardId == c.id && $0.what == .place }) { answer(m) } }
         case .bubble(let m):
             said(m)
+        case .vote(let v, let m):
+            ChatVoteCard(vote: v, chat: person, onUnsend: m.mine && v.winner == nil ? { takeBack(m) } : nil)
+        case .trip(let t, let m):
+            ChatTripCard(trip: t, chat: person, onUnsend: t.mine ? { takeBack(room?.messages.last { $0.tripId == t.id && $0.what == .trip } ?? m) } : nil)
         #if !APPCLIP
         case .bill(let b):
             ChatBillCard(bill: b, friend: person)
+        case .crewBill(let o):
+            CrewBillCard(outing: o)
         #endif
         }
     }
+
+    private func takeBack(_ m: ChatMessage) { Task { await chats.unsend(m, friendId: friend.id) } }
 
     // MARK: One message
 
     @ViewBuilder private func said(_ m: ChatMessage) -> some View {
         let marks = (m.reactions ?? []).filter { ChatFeeling(rawValue: $0.kind) != nil }
         VStack(alignment: m.mine ? .trailing : .leading, spacing: 4) {
-            bubble(m.text ?? "", mine: m.mine, quoting: m.replyTo, edited: m.edited == true, lit: lit == m.id)
+            bubble(m.text ?? "", mine: m.mine, by: name(m.by), quoting: m.replyTo, edited: m.edited == true, lit: lit == m.id)
                 .contextMenu {
                     MenuItems {
                         // One row of marks, then what else you can do.
@@ -389,7 +465,7 @@ struct ChatView: View {
                     }
                 }
             if !marks.isEmpty {
-                ReactionMarks(all: marks, first: first) { f in Task { await chats.react(m, f, friendId: friend.id) } }
+                ReactionMarks(all: marks, name: { name($0) }) { f in Task { await chats.react(m, f, friendId: friend.id) } }
                     .padding(.horizontal, 12).padding(.top, -12).transition(.opacity)
             }
             if let url = ChatWords.links(m.text ?? "").first?.url { ChatLinkRow(url: url, mine: m.mine) { open(url) } }
@@ -428,18 +504,27 @@ struct ChatView: View {
     /// Whose words, and what they were, for the line above an answer.
     private func quoted(_ id: String) -> (who: String, words: String)? {
         guard let m = room?.messages.first(where: { $0.id == id }) else { return nil }
-        return (m.mine ? String(localized: "You") : first, m.text ?? m.cardId.flatMap { room?.cards[$0]?.place.name } ?? "")
+        return (m.mine ? String(localized: "You") : name(m.by), m.text ?? m.cardId.flatMap { room?.cards[$0]?.place.name } ?? "")
     }
 
     /// Under the last thing you said: how far it's got.
     @ViewBuilder private var howFar: some View {
         if waiting.isEmpty, let m = room?.messages.last(where: { $0.what == .text || $0.what == .place }), m.mine {
-            let s = chats.seen[friend.id]
-            Text(s?.read.map { $0 >= m.createdAt } == true ? "Seen" : s?.got.map { $0 >= m.createdAt } == true ? "Delivered" : "Sent")
+            Text(reach(m))
                 .font(.system(.footnote)).foregroundStyle(Ember.ink2)
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.top, -4)
                 .accessibilityIdentifier("chat.howfar")
         }
+    }
+
+    private func reach(_ m: ChatMessage) -> String {
+        let s = chats.seen[friend.id]
+        let sent = s?.got.map { $0 >= m.createdAt } == true ? String(localized: "Delivered") : String(localized: "Sent")
+        guard let crew else { return s?.read.map { $0 >= m.createdAt } == true ? String(localized: "Seen") : sent }
+        let saw = crew.inIt.filter { p in s?.reads[p.id].map { $0 >= m.createdAt } == true }
+        if saw.isEmpty { return sent }
+        if saw.count == crew.inIt.count, saw.count > 1 { return String(localized: "Seen by everyone") }
+        return String(localized: "Seen by \(Outing.list(saw.map(\.first)))")
     }
 
     private var downButton: some View {
@@ -457,7 +542,7 @@ struct ChatView: View {
         return { Task { await chats.unsend(m, friendId: friend.id) } }
     }
 
-    private func bubble(_ text: String, mine: Bool, quoting: String? = nil, edited: Bool = false, lit: Bool = false) -> some View {
+    private func bubble(_ text: String, mine: Bool, by who: String? = nil, quoting: String? = nil, edited: Bool = false, lit: Bool = false) -> some View {
         let old: (id: String, words: (who: String, words: String)?)? = quoting.map { ($0, quoted($0)) }
         var about: [String] = []
         if let old {
@@ -496,14 +581,14 @@ struct ChatView: View {
             if !mine { Spacer(minLength: 48) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(mine ? String(localized: "You: \(text)") : "\(first): \(text)")
+        .accessibilityLabel(mine ? String(localized: "You: \(text)") : "\(who ?? first): \(text)")
         .accessibilityValue(about.joined(separator: ", "))
     }
 
     /// On its way, or not through yet.
     @ViewBuilder private func outgoing(_ o: ChatOutgoing) -> some View {
         VStack(alignment: .trailing, spacing: 4) {
-            bubble(o.text ?? o.place?.name ?? "", mine: true, quoting: o.replyTo).opacity(o.failed ? 0.6 : 1)
+            bubble(o.words, mine: true, quoting: o.replyTo).opacity(o.failed ? 0.6 : 1)
             if o.failed {
                 Button { chats.retry(friend.id) } label: {
                     Label("Not sent. Tap to try again.", systemImage: "exclamationmark.circle").font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.link)
@@ -522,7 +607,7 @@ struct ChatView: View {
         VStack(alignment: .leading, spacing: 16) {
             if canChat {
                 Text("Start with a place").typo(.title).foregroundStyle(Ember.ink)
-                Text("Send \(first) somewhere you want to go, or just write below. It stays here, between you two.")
+                Text(isCrew ? "Send the crew somewhere you want to go, ask them where to eat, or just write below. Only people who've joined the chat see it." : "Send \(first) somewhere you want to go, or just write below. It stays here, between you two.")
                     .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 EmberButton(title: String(localized: "Choose a place")) { picking = true }.padding(.top, 4)
             } else {
@@ -545,11 +630,21 @@ struct ChatView: View {
             if let m = editing {
                 ChatStrip(title: String(localized: "Editing"), words: m.text ?? "") { stopEditing() }.transition(.opacity)
             } else if let m = answering {
-                ChatStrip(title: m.mine ? String(localized: "Answering yourself") : String(localized: "Answering \(first)"), words: quoted(m.id)?.words ?? "") { withAnimation(Weight.fade) { answering = nil } }
+                ChatStrip(title: m.mine ? String(localized: "Answering yourself") : String(localized: "Answering \(name(m.by))"), words: quoted(m.id)?.words ?? "") { withAnimation(Weight.fade) { answering = nil } }
                     .transition(.opacity)
             }
             HStack(alignment: .bottom, spacing: 12) {
-                IconCircle(icon: "mappin.and.ellipse", label: String(localized: "Send a place"), size: 44) { picking = true }
+                if isCrew {
+                    Menu {
+                        MenuItems {
+                            Button("Send a place", systemImage: "mappin.and.ellipse") { picking = true }
+                            Button("Ask where to go", systemImage: "chart.bar") { asking = true }
+                        }
+                    } label: { Image(systemName: "mappin.and.ellipse").scaledFont(17, .semibold, cap: 1.3).foregroundStyle(Ember.ink).frame(width: 44, height: 44).background(Ember.wash, in: Circle()).contentShape(Circle()) }
+                    .accessibilityLabel("Send a place or ask where to go").accessibilityIdentifier("chat.more")
+                } else {
+                    IconCircle(icon: "mappin.and.ellipse", label: String(localized: "Send a place"), size: 44) { picking = true }
+                }
                 HStack(alignment: .bottom, spacing: 0) {
                     TextField("", text: $draft, axis: .vertical)
                         .hint("Message", empty: draft.isEmpty)
@@ -629,7 +724,10 @@ struct ChatPlaceCard: View {
 
     private var me: String { session.user?.id ?? "me" }
     private var iWant: Bool { card.wants.contains(me) }
-    private var theyWant: Bool { card.wants.contains(friend.id) }
+    private var isCrew: Bool { friend.crewId != nil }
+    /// Everyone else who wants to go.
+    private var others: [Friend] { ChatPlans.company(card, friend).filter { card.wants.contains($0.id) } }
+    private var theyWant: Bool { !others.isEmpty }
     private var mine: Rating? { ChatPlans.visit(card)?.rating }
     private var over: Bool { ChatDay.over(card) }
 
@@ -693,6 +791,8 @@ struct ChatPlaceCard: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(ChatDay.words(day, card.time, kind: card.place.experience)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                if isCrew { faces(going) }
+                if isCrew, !iWant { EmberButton(title: String(localized: "I'll come")) { Task { await Chats.shared.want(card, true, with: friend) } } }
                 pair {
                     if card.place.experience != .coffee { Button("Book a table", action: onBook).buttonStyle(.cream) }
                     Button("Add to calendar", action: onCalendar).buttonStyle(.quiet)
@@ -700,17 +800,29 @@ struct ChatPlaceCard: View {
             }
         } else if iWant, theyWant {
             VStack(alignment: .leading, spacing: 16) {
-                faces("You both want to go")
+                faces(isCrew ? "\(everyone) want to go" : "You both want to go")
                 CreamButton(title: String(localized: "Pick a day"), action: onDay)
             }
         } else if iWant {
-            faces("Waiting for \(FirstName.of(friend.name))")
+            faces(isCrew ? "You want to go. Waiting for the others." : "Waiting for \(FirstName.of(friend.name))")
         } else {
             VStack(alignment: .leading, spacing: 16) {
-                faces(theyWant ? "\(FirstName.of(friend.name)) wants to go" : "\(FirstName.of(friend.name)) says go")
+                faces(wanted)
                 EmberButton(title: String(localized: "I want to go")) { Task { await Chats.shared.want(card, true, with: friend) } }
             }
         }
+    }
+
+    private var everyone: String { Outing.list(others.map { FirstName.of($0.name) } + [String(localized: "you")]) }
+    private var wanted: LocalizedStringKey {
+        let names = Outing.list(others.map { FirstName.of($0.name) })
+        if others.count > 1 { return "\(names) want to go" }
+        if others.count == 1 { return "\(names) wants to go" }
+        return isCrew ? "Who's in?" : "\(FirstName.of(friend.name)) says go"
+    }
+    private var going: LocalizedStringKey {
+        let names = others.map { FirstName.of($0.name) } + (iWant ? [String(localized: "you")] : [])
+        return names.isEmpty ? "Nobody has said they're coming yet" : names.count == 1 && !iWant ? "\(names[0]) is going" : "Going: \(Outing.list(names))"
     }
 
     private func pair(@ViewBuilder _ buttons: () -> some View) -> some View {
@@ -721,7 +833,7 @@ struct ChatPlaceCard: View {
     private func faces(_ words: LocalizedStringKey) -> some View {
         HStack(spacing: 12) {
             HStack(spacing: -8) {
-                if theyWant || !iWant { Avatar(friend: friend, size: 30) }
+                if isCrew { ForEach(others.prefix(4)) { Avatar(friend: $0, size: 30) } } else if theyWant || !iWant { Avatar(friend: friend, size: 30) }
                 if iWant { MyFace(size: 30) }
             }
             Text(words).font(.system(.body, weight: .medium)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
@@ -734,13 +846,14 @@ struct ChatPlaceCard: View {
         if let mine {
             VStack(spacing: 12) {
                 verdict(String(localized: "You"), mine) { MyFace(size: 30) }
-                verdict(FirstName.of(friend.name), ChatPlans.theirs(card, friend)) { Avatar(friend: friend, size: 30) }
+                ForEach(ChatPlans.company(card, friend)) { f in verdict(FirstName.of(f.name), ChatPlans.theirs(card, f)) { Avatar(friend: f, size: 30) } }
                 #if !APPCLIP
-                ChatPlaceBill(card: card, friend: friend)
+                if isCrew { CrewPlaceBill(card: card) } else { ChatPlaceBill(card: card, friend: friend) }
                 #endif
             }
         } else if let day = card.day {
             Text(ChatDay.words(day, card.time, kind: card.place.experience)).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            if isCrew, theyWant { faces("Went: \(Outing.list(others.map { FirstName.of($0.name) }))") }
         }
     }
 
@@ -769,11 +882,11 @@ struct HowWasIt: View {
     @State private var picked: Rating?
 
     var body: some View {
-        let first = FirstName.of(friend.name)
+        let first = FirstName.of(friend.name), with = ChatPlans.company(card, friend), isCrew = friend.crewId != nil, answered = ChatPlans.invite(card, with) != nil
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("How was \(card.place.name)?").typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
-                Text(ChatPlans.invite(card, friend) != nil ? "\(first) has answered. You'll both see once you have too." : "\(first) only sees yours after giving theirs.")
+                Text(isCrew ? (answered ? "Someone has answered. You'll see theirs once you have too." : "The others only see yours after giving theirs.") : answered ? "\(first) has answered. You'll both see once you have too." : "\(first) only sees yours after giving theirs.")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             }
             VerdictButtons(picked: picked) { r in
@@ -781,10 +894,10 @@ struct HowWasIt: View {
                 Haptics.verdictSaved()
                 Task {
                     try? await Task.sleep(for: .seconds(0.45))
-                    withAnimation(Weight.settle) { ChatPlans.rate(card, r, with: friend) }
+                    withAnimation(Weight.settle) { ChatPlans.rate(card, r, with: with) }
                 }
             }
-            Button("We didn't go", action: didntGo).buttonStyle(.textLink).frame(maxWidth: .infinity, minHeight: 44)
+            Button(isCrew ? "I didn't go" : "We didn't go", action: didntGo).buttonStyle(.textLink).frame(maxWidth: .infinity, minHeight: 44)
         }
         .padding(16)
         .plate(Corner.shape(Corner.card))
@@ -880,7 +993,7 @@ struct CalendarEntry: UIViewControllerRepresentable {
     func makeCoordinator() -> Done { Done { dismiss() } }
     func makeUIViewController(context: Context) -> EKEventEditViewController {
         let store = EKEventStore(), e = EKEvent(eventStore: store), p = card.place
-        e.title = String(localized: "\(p.name) with \(FirstName.of(friend))")
+        e.title = friend.isEmpty ? p.name : String(localized: "\(p.name) with \(friend)")
         let start = card.day.flatMap { ChatDay.date($0, card.time, kind: p.experience) } ?? .now
         e.startDate = start
         e.endDate = start.addingTimeInterval(2 * 3600)
@@ -905,6 +1018,8 @@ struct CalendarEntry: UIViewControllerRepresentable {
 struct PlaceChooser: View {
     let title: String
     let first: String
+    /// Said by VoiceOver before the place's name, when a tap does something other than sending it.
+    var action: String?
     var pick: (Place) -> Void
     @EnvironmentObject var store: Store
     @StateObject private var search = PlaceSearch()
@@ -953,7 +1068,7 @@ struct PlaceChooser: View {
         }
         .buttonStyle(.plain)
         .listRowBackground(emberRow)
-        .accessibilityLabel("Send \(p.name) to \(first)")
+        .accessibilityLabel(action.map { "\($0): \(p.name)" } ?? String(localized: "Send \(p.name) to \(first)"))
     }
 }
 
@@ -1017,5 +1132,35 @@ private struct GoesWithTheAccount: ViewModifier {
             try? await Task.sleep(for: .milliseconds(500))
             if !Task.isCancelled { dismiss() }
         }
+    }
+}
+
+/// In a crew: whose words come next.
+private struct ChatNameLine: View {
+    let friend: Friend
+    var body: some View {
+        HStack(spacing: 8) {
+            Avatar(friend: friend, size: 24)
+            Text(FirstName.of(friend.name)).font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.ink2)
+        }
+        .accessibilityHidden(true)   // each message says who wrote it
+    }
+}
+
+/// What only a crew's chat opens. Its own piece: the chat's page is as long as the compiler takes.
+private struct CrewChatSheets: ViewModifier {
+    let chat: Friend
+    @Binding var asking: Bool
+    @Binding var people: Bool
+    @Binding var leaving: Bool
+    @EnvironmentObject var store: Store
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $asking) { VoteMaker(chat: chat) { places, day in Chats.shared.ask(places, day: day, in: chat) }.environmentObject(store) }
+            .sheet(isPresented: $people) { CrewChatPeople(chat: chat) }
+            .confirmationDialog("Leave the chat?", isPresented: $leaving, titleVisibility: .visible) {
+                Button("Leave the chat", role: .destructive) { Task { _ = await Chats.shared.leaveChat(chat) } }
+            } message: { Text("You're still in the crew, and you can join the chat again. You won't see what's said while you're out.") }
     }
 }

@@ -121,6 +121,8 @@ struct RatingSlider: View {
     /// The first screen's one-at-a-time verdicts: a finger down, then the let-go that settles it.
     var onTouch: (() -> Void)? = nil
     var onSettle: (() -> Void)? = nil
+    /// Inside another card its corners are that card's, less the room between them.
+    var corner = Corner.hero
     @State private var drag: CGFloat? = nil
     @State private var pulse = 0
     @Environment(\.accessibilityReduceMotion) private var still
@@ -193,7 +195,7 @@ struct RatingSlider: View {
         .foregroundStyle(Ember.ink)
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .quiet(Corner.shape(Corner.hero))
+        .quiet(Corner.shape(corner))
     }
 
     private func face(_ rating: Rating, x: CGFloat, step: CGFloat, thumb: CGFloat) -> some View {
@@ -258,7 +260,7 @@ struct RatingSlider: View {
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
-            RoundedRectangle(cornerRadius: Corner.hero, style: .continuous)
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
                 .fill(rating.color)
         )
     }
@@ -286,7 +288,9 @@ private struct SlidePan: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ g: UIPanGestureRecognizer, context: Context) {
         switch g.state {
         case .began, .changed: onMove(context.converter.localLocation.x)
-        case .ended, .cancelled: onEnd()
+        // Where the finger let go counts too: a quick slide's last stretch only comes with the lift.
+        case .ended: onMove(context.converter.localLocation.x); onEnd()
+        case .cancelled: onEnd()
         default: break
         }
     }

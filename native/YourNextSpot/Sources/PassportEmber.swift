@@ -571,7 +571,10 @@ struct WorldMap: View {
     /// Busiest first.
     let cities: [(City, Int)]
     /// A pin's head stands above its city, its name below.
-    private static let above: CGFloat = 52, below: CGFloat = 36, side: CGFloat = 48
+    private static let above: CGFloat = 46, below: CGFloat = 28, side: CGFloat = 44
+    /// How wide Apple draws the whole world at its smallest. A small card can't hold London and Singapore at that, so the map
+    /// is laid out larger and shown smaller, as far as Apple's mark stays readable.
+    private static let world: CGFloat = 1024, most: CGFloat = 1.6
 
     /// Everywhere you've logged, with your spots there.
     @MainActor static func been(_ store: Store) -> [(City, Int)] {
@@ -579,15 +582,31 @@ struct WorldMap: View {
         return store.cities.compactMap { c in spots[c.id].flatMap { $0 > 0 && !c.id.isEmpty && c.id != Facts.nowhere ? (c, $0) : nil } }
     }
 
+    private struct Pin: Identifiable { let city: City, spots: Int, named: Bool; var id: String { city.id } }
+    private struct Frame { let rect: MKMapRect, k: CGFloat, pins: [Pin] }
+
     var body: some View {
         GeometryReader { g in
-            Map(initialPosition: .rect(frame(g.size)), interactionModes: []) {
-                ForEach(cities.prefix(30), id: \.0.id) { c, n in
-                    Annotation(locCity(c.name), coordinate: c.center, anchor: .bottom) { StandingPin(face: .count(n)) }
+            let f = frame(g.size)
+            Map(initialPosition: .rect(f.rect), interactionModes: []) {
+                // The busiest last, so it lies on top.
+                ForEach(f.pins.reversed()) { p in
+                    // The name is part of what stands on the map, not hung over it: Apple's own words then make way for it.
+                    let tall = StandingPin.height(30 * f.k), foot = p.named ? 18 * f.k : 0
+                    Annotation(locCity(p.city.name), coordinate: p.city.center, anchor: UnitPoint(x: 0.5, y: tall / (tall + foot))) {
+                        VStack(spacing: 0) {
+                            StandingPin(face: .count(p.spots), size: 30 * f.k)
+                            if p.named { name(p.city, f.k).frame(height: foot) }
+                        }
+                    }
+                    .annotationTitles(.hidden)
                 }
             }
             .mapStyle(.standard(pointsOfInterest: .excludingAll))
             .mapControlVisibility(.hidden)
+            .frame(width: g.size.width * f.k, height: g.size.height * f.k)
+            .scaleEffect(1 / f.k)
+            .frame(width: g.size.width, height: g.size.height)
             // Framed once it knows its size, and again when a city is added.
             .id("\(Int(g.size.width)) \(Int(g.size.height)) \(cities.map(\.0.id).joined(separator: ","))")
         }
@@ -596,14 +615,34 @@ struct WorldMap: View {
         .accessibilityHidden(true)
     }
 
-    private func frame(_ size: CGSize) -> MKMapRect {
+    private func name(_ c: City, _ k: CGFloat) -> some View {
+        Text(locCity(c.name)).font(.system(size: 13 * k, weight: .semibold)).foregroundStyle(Ember.ink)   // design-ok: part of the map's picture, drawn at the map's own scale
+            .shadow(color: Theme.ground, radius: 1.5 * k).shadow(color: Theme.ground, radius: 1.5 * k)
+            .fixedSize()
+    }
+
+    /// Everything that fits, the busiest first: a city too far round the world for the card is left to the list under it.
+    private func frame(_ size: CGSize) -> Frame {
         let clear = CGRect(x: Self.side, y: Self.above, width: max(60, size.width - Self.side * 2), height: max(40, size.height - Self.above - Self.below))
-        // One city still shows the part of the world it's in.
-        guard cities.count > 1 else {
-            let at = MKMapPoint(cities.first?.0.center ?? CLLocationCoordinate2D(latitude: 25, longitude: 40)), wide = MKMapSize.world.width * (cities.isEmpty ? 0.6 : 0.12)
-            return MKMapRect(x: at.x - wide / 2, y: at.y - wide * size.height / max(1, size.width) / 2, width: wide, height: wide * size.height / max(1, size.width))
+        let unit = MKMapSize.world.width / Self.world
+        func need(_ r: MKMapRect) -> CGFloat { max(r.width / clear.width, r.height / clear.height) / unit }
+        var box = MKMapRect.null, shown: [(city: City, spots: Int, at: MKMapPoint)] = []
+        for (c, n) in cities.prefix(30) {
+            let at = MKMapPoint(c.center), wider = box.union(MKMapRect(origin: at, size: MKMapSize(width: 0, height: 0)))
+            if need(wider) <= Self.most { box = wider; shown.append((c, n, at)) }
         }
-        return PinFrame.rect(cities.prefix(30).map(\.0.center), in: size, clear: clear)
+        let middle = shown.isEmpty ? MKMapPoint(CLLocationCoordinate2D(latitude: 25, longitude: 40)) : MKMapPoint(x: box.midX, y: box.midY)
+        // Near neighbours still show the part of the world they're in.
+        let k = min(Self.most, max(1, need(box.isNull ? MKMapRect(origin: middle, size: MKMapSize(width: 0, height: 0)) : box) * 1.03))
+        let scale = unit * max(shown.isEmpty ? 1 : 0.4, shown.isEmpty ? 1 : need(box) * 1.03)
+        let rect = MKMapRect(x: middle.x - clear.midX * scale, y: middle.y - clear.midY * scale, width: size.width * scale, height: size.height * scale)
+        var named: [MKMapPoint] = []
+        let pins = shown.map { p in
+            let free = !named.contains { abs($0.x - p.at.x) < 76 * scale && abs($0.y - p.at.y) < 40 * scale }
+            if free { named.append(p.at) }
+            return Pin(city: p.city, spots: p.spots, named: free)
+        }
+        return Frame(rect: rect, k: k, pins: pins)
     }
 }
 

@@ -117,7 +117,7 @@ struct TripsView: View {
                         }
                         .padding(.top, 4)
                     } else {
-                        WorldMap(cities: WorldMap.been(store)).frame(height: UIScreen.main.bounds.height < 700 ? 200 : 300)
+                        WorldMap(cities: WorldMap.been(store)).frame(height: UIScreen.main.bounds.height < 700 ? 184 : 300)
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Going somewhere?").typo(.title).foregroundStyle(Ember.ink)
                             Text("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.").font(Typo.body).foregroundStyle(Ember.ink2)

@@ -48,13 +48,13 @@ EXEMPT = {
     "RichShare.swift": "share poster", "WalletCard.swift": "Wallet card", "CardFinish.swift": "Wallet card",
     "CardSheen.swift": "Wallet card", "YearVideo.swift": "year video", 
     "NotificationArt.swift": "notification picture", "AppIcons.swift": "app icon art",
-    "GoingProStage.swift": "going Pro moment",
+    "GoingProStage.swift": "going Pro moment", "SurpriseDoor.swift": "Surprise me's door",
     # Where the tokens themselves are written.
     "Ember.swift": "tokens", "Theme.swift": "tokens", "Plate.swift": "tokens", "KindLight.swift": "tokens",
 }
 # Whole pages people read and tap, drawn over a picture or a film. Only their colours and light are let off: until 30 December 2026
 # everything was, and that is how "One dinner." went out with its own type sizes, gaps and button.
-ON_SCREEN = {"Wrapped.swift", "GoingPro.swift", "ProFilm.swift", "ProPromo.swift"}
+ON_SCREEN = {"Wrapped.swift", "GoingPro.swift", "ProFilm.swift", "ProPromo.swift", "FirstOpenFilm.swift"}
 # The Chili card's parts inside everyday files: fixed art too.
 EXEMPT_PARTS = {
     "PassportEmber.swift": ["struct MetalCard: View", "struct CardPrint: View", "struct CardLogo: View"],

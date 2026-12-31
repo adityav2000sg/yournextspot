@@ -24,13 +24,8 @@ struct SendRow: View {
     @ObservedObject private var chats = Chats.shared
     @State private var taps = 0
 
-    /// Whoever you talk to most lately first, then by name. A friend whose Chili is older isn't here: they'd see nothing.
-    private var friends: [Friend] {
-        store.friends.filter { chats.canChat?.contains($0.id) == true }.sorted { a, b in
-            let x = chats.rows[a.id]?.last.createdAt ?? .distantPast, y = chats.rows[b.id]?.last.createdAt ?? .distantPast
-            return x != y ? x > y : a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
-        }
-    }
+    /// Whoever you talk to most lately first, crews among them. A friend whose Chili is older isn't here: they'd see nothing.
+    private var friends: [Friend] { chats.partners }
 
     var body: some View {
         let friends = friends
@@ -43,7 +38,7 @@ struct SendRow: View {
                     ScrollView(.horizontal) {
                         HStack(alignment: .top, spacing: 12) {
                             ForEach(friends) { f in
-                                Button { taps += 1; chats.send(place, link: link, to: f); sent(f) } label: { tile(FirstName.of(f.name)) { Avatar(friend: f, size: 60) } }
+                                Button { taps += 1; chats.send(place, link: link, to: f); sent(f) } label: { tile(f.short) { ChatFace(chat: f, size: 60) } }
                                     .buttonStyle(.pressable)
                                     .accessibilityLabel("Send it to \(f.name)")
                             }
@@ -93,7 +88,7 @@ struct SendPlaceSheet: View {
                     FullName(place.name, step: .title).foregroundStyle(Ember.ink)
                     Text(place.kindLine).font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
-                SendRow(place: place) { f in store.banner = String(localized: "Sent to \(FirstName.of(f.name))"); dismiss() }
+                SendRow(place: place) { f in store.banner = String(localized: "Sent to \(f.short)"); dismiss() }
             }
             .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)

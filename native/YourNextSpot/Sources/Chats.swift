@@ -2,15 +2,22 @@ import StoreKit
 import SwiftUI
 import UserNotifications
 
-// MARK: - Chats about places: you and one friend, always starting from a place (server/src/routes/chats.ts)
+// MARK: - Chats: you and a friend, or you and a crew (ChatCrews.swift, ChatVotes.swift, ChatTrips.swift; server/src/routes/chats.ts)
 
 struct ChatMessage: Decodable, Identifiable, Equatable {
-    enum Kind: String { case text, place, want, day }
+    enum Kind: String { case text, place, want, day, vote, trip
+        /// The trip changed; a place was added to it; one went on the crew's list; somebody came into the crew's chat.
+        case tripnew, stop, list, `in` }
     let id: String
     let mine: Bool
+    /// Who said it, by id. An older server leaves it out: with two of you, `mine` says enough.
+    var by: String?
     let kind: String
+    /// Your words, or the place's name on a `stop` or `list` line.
     var text: String?
     let cardId: String?
+    var voteId: String?
+    var tripId: String?
     let createdAt: Date
     /// The message this answers, by id. It may have been taken back since.
     var replyTo: String?
@@ -21,6 +28,7 @@ struct ChatMessage: Decodable, Identifiable, Equatable {
 }
 
 struct ChatReaction: Decodable, Equatable {
+    var by: String?
     let mine: Bool
     /// ChatFeeling's raw value. One this version doesn't know is left out.
     let kind: String
@@ -32,6 +40,9 @@ struct ChatSeen: Equatable {
     var got: Date?
     /// nil when either of you keeps it to yourself.
     var read: Date?
+    /// A crew: who's writing, and how far each of them has read, of those who share it.
+    var typers: [String] = []
+    var reads: [String: Date] = [:]
 }
 
 /// A place in a chat, and how far the two of you have got with it.
@@ -109,9 +120,14 @@ struct ChatOutgoing: Codable, Identifiable, Equatable {
     var link: String?
     var want = true
     var replyTo: String?
+    var vote: VoteAsk?
+    var trip: ChatTrip.Plan?, tripId: String?
     let at: Date
     /// Tried and didn't get through. Tap to try again; it also goes by itself once there's a connection.
     var failed = false
+    struct VoteAsk: Codable { let places: [PlaceDTO]; let day: String? }
+    /// What it is, in a word or two, while it's on its way.
+    var words: String { text ?? place?.name ?? trip?.title ?? vote?.places.map(\.name).joined(separator: ", ") ?? "" }
     static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.failed == b.failed }
 }
 
@@ -120,6 +136,15 @@ struct ChatOutgoing: Codable, Identifiable, Equatable {
 enum ChatCountry {
     /// The App Stores with no chats. Jersey, Guernsey and the Isle of Man use the UK's.
     static let closed: Set<String> = ["GBR"]
+    /// And somebody only visiting: the phone keeps the UK's time.
+    static let closedClocks: Set<String> = ["Europe/London", "Europe/Jersey", "Europe/Guernsey", "Europe/Isle_of_Man", "Europe/Belfast", "GB", "GB-Eire"]
+    static var clock: String {
+        #if DEBUG
+        if let v = Launch.value("-clock") { return v }
+        #endif
+        return TimeZone.current.identifier
+    }
+    static var isClosed: Bool { closedClocks.contains(clock) || known.map(closed.contains) ?? true }
     private static let key = "store.country"
     /// Nil until Apple has said. Kept, so it's there with no signal.
     static var known: String? {
@@ -140,18 +165,22 @@ enum ChatCountry {
         if let s = await Storefront.current { await keep(s.countryCode) }
         for await s in Storefront.updates { await keep(s.countryCode) }
     }
+    /// And the clock, when it changes with Chili open. Closed, it's looked at when it next opens.
+    static func followClock() async {
+        for await _ in NotificationCenter.default.notifications(named: .NSSystemTimeZoneDidChange) { await Chats.shared.countryChanged() }
+    }
 }
 
 @MainActor
 final class Chats: ObservableObject {
     /// The one switch for chats: false, and nobody finds a way into one, nothing is asked of the server, and friends' phones
     /// send them a link instead, as in 1.3.5. Off in the UK (Boss, 30 Dec 2026), and until Apple has said which country's
-    /// App Store this phone uses.
-    nonisolated static var isOn: Bool { !Launch.has("-noChats") && ChatCountry.known.map { !ChatCountry.closed.contains($0) } ?? false }
+    /// App Store this phone uses. The server keeps the same rule for every chat address (lib/chatDoor.ts); this only decides what's shown.
+    nonisolated static var isOn: Bool { !Launch.has("-noChats") && !ChatCountry.isClosed }
     static let shared = Chats()
 
     struct Row: Decodable {
-        struct Last: Decodable { let mine: Bool; let kind: String; let text: String?; let createdAt: Date; let placeName: String? }
+        struct Last: Decodable { let mine: Bool; var by: String? = nil; let kind: String; let text: String?; let createdAt: Date; let placeName: String? }
         let friend: Friend
         var unread: Int
         var last: Last
@@ -161,8 +190,12 @@ final class Chats: ObservableObject {
         var canChat: Bool
         var messages: [ChatMessage]
         var cards: [String: ChatCard]
+        var votes: [String: ChatVote] = [:]
+        var trips: [String: ChatTrip] = [:]
         var more: Bool
     }
+    /// Every crew you're in, by "crew:<id>": who's in its chat, and whether you are. Its newest thing is in `rows`, like a friend's.
+    @Published private(set) var crews: [String: CrewChat] = [:]
 
     /// The newest thing in each chat, by friend.
     @Published private(set) var rows: [String: Row] = [:]
@@ -211,7 +244,7 @@ final class Chats: ObservableObject {
             if !mine.isEmpty { Parked.putBit(mine, "chat.outbox", for: id) }
             if !drafts.isEmpty { Parked.putBit(drafts, "chat.drafts", for: id) }
         }
-        rows = [:]; canChat = nil; rooms = [:]; failed = []; outbox = []; refused = nil; onScreen = nil; loadedAt = nil; sending = []
+        rows = [:]; canChat = nil; rooms = [:]; crews = [:]; failed = []; outbox = []; refused = nil; onScreen = nil; loadedAt = nil; sending = []
         seen = [:]; receipts = true; readUpTo = [:]; typedAt = [:]
         drafts = [:]
         UserDefaults.standard.removeObject(forKey: Self.boxKey)
@@ -233,7 +266,7 @@ final class Chats: ObservableObject {
 
     /// Blocked or removed: gone from here straight away. The server hides it from both sides too.
     func drop(_ id: String) {
-        rows[id] = nil; rooms[id] = nil; seen[id] = nil; canChat?.remove(id)
+        rows[id] = nil; rooms[id] = nil; seen[id] = nil; crews[id] = nil; canChat?.remove(id)
         keepDraft("", for: id)
         keep(outbox.filter { $0.friendId != id })
         count()
@@ -248,9 +281,12 @@ final class Chats: ObservableObject {
 
     private func count() {
         // Who's muted is on the friends list, not in the chat.
-        let quiet = Set(Store.shared.friends.filter { $0.muted == true }.map(\.id))
+        let quiet = Set(Store.shared.friends.filter { $0.muted == true }.map(\.id)).union(crews.filter(\.value.muted).map(\.key))
         Store.shared.chatsWaiting = rows.values.filter { $0.unread > 0 && !quiet.contains($0.friend.id) }.count
     }
+
+    /// Something new in it, and its alerts aren't off.
+    func unread(_ id: String) -> Bool { (rows[id]?.unread ?? 0) > 0 && crews[id]?.muted != true }
 
     // MARK: Where there are no chats
 
@@ -263,9 +299,12 @@ final class Chats: ObservableObject {
     /// Nothing of a chat is left on this phone, and the server hears once that this person can't get one, so friends send a link.
     /// Their chats stay on the server, and come back if they do.
     private func stayOut() async {
-        if ChatCountry.known != nil, !rows.isEmpty || !rooms.isEmpty || !outbox.isEmpty || !drafts.isEmpty { reset() }
+        if ChatCountry.known != nil || ChatCountry.closedClocks.contains(ChatCountry.clock), !rows.isEmpty || !rooms.isEmpty || !crews.isEmpty || !outbox.isEmpty || !drafts.isEmpty {
+            // What you'd written and not sent waits: a week in London isn't a reason to lose it.
+            reset(parkFor: Session.shared.user?.id)
+        }
         if canChat != [] { canChat = [] }
-        guard !AppConfig.demo, ChatCountry.known != nil, API.token != nil, let id = Session.shared.user?.id,
+        guard !AppConfig.demo, ChatCountry.known != nil || ChatCountry.closedClocks.contains(ChatCountry.clock), API.token != nil, let id = Session.shared.user?.id,
               UserDefaults.standard.string(forKey: Self.outKey) != id else { return }
         #if !APPCLIP
         ShareCard.refresh()
@@ -279,15 +318,32 @@ final class Chats: ObservableObject {
     /// Friends is on screen, or Chili has just come forward.
     func load(force: Bool = false) async {
         guard Self.isOn else { await stayOut(); return }
-        UserDefaults.standard.removeObject(forKey: Self.outKey)
+        if UserDefaults.standard.object(forKey: Self.outKey) != nil {
+            UserDefaults.standard.removeObject(forKey: Self.outKey)
+            if let id = Session.shared.user?.id { back(for: id) }
+        }
         if AppConfig.demo { seedDemo(); return }
         guard API.token != nil, force || loadedAt.map({ Date.now.timeIntervalSince($0) > 10 }) ?? true else { return }
-        struct R: Decodable { let chats: Lossy<Row>; let canChat: [String]?; let receipts: Bool? }
+        struct Crew: Decodable {
+            struct Named: Decodable { let id: String; let name: String }
+            let crew: Named; let people: [ChatPerson]; let joined: Bool; let muted: Bool; let unread: Int; let last: Row.Last?
+        }
+        struct R: Decodable { let chats: Lossy<Row>; let crews: Lossy<Crew>?; let canChat: [String]?; let receipts: Bool? }
         let who = Store.shared.owner
         guard let r: R = try? await API.call("GET", "/chats"), Store.shared.owner == who, API.token != nil else { return }
         loadedAt = .now
         let hidden = Store.shared.hiddenPeople
         rows = Dictionary(r.chats.items.filter { !hidden.contains($0.friend.id) }.map { ($0.friend.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var known: [String: CrewChat] = [:]
+        for c in r.crews?.items ?? [] {
+            let f = Friend.crew(c.crew.id, c.crew.name)
+            known[f.id] = CrewChat(id: c.crew.id, name: c.crew.name, people: c.people, joined: c.joined, muted: c.muted)
+            if let last = c.last, c.joined { rows[f.id] = Row(friend: f, unread: c.unread, last: last) }
+        }
+        crews = known
+        FirstName.meet(known.values.flatMap(\.people).map(\.friend))
+        // Out of a crew, on another phone or by whoever runs it: nothing of its chat stays here.
+        for id in rooms.keys where Self.crewId(id) != nil && known[id]?.joined != true { rooms[id] = nil; seen[id] = nil }
         // The one being read isn't waiting on you.
         if let on = onScreen { rows[on]?.unread = 0 }
         canChat = Set(r.canChat ?? [])
@@ -297,12 +353,25 @@ final class Chats: ObservableObject {
         ShareCard.refresh()
         #endif
         await flush()
+        #if !APPCLIP
+        await ChatTrips.flush()
+        #endif
     }
 
     private struct Page: Decodable {
         let same: Bool?; let rev: Int; let canChat: Bool?
         let messages: Lossy<ChatMessage>?; let places: Lossy<ChatCard>?; let more: Bool?
+        let votes: Lossy<ChatVote>?; let trips: Lossy<ChatTrip>?
         let typing: Bool?; let got: Date?; let read: Date?
+        struct Named: Decodable { let id: String; let name: String }
+        struct Read: Decodable { let by: String; let at: Date }
+        /// A crew's chat only.
+        let crew: Named?; let people: [ChatPerson]?; let joined: Bool?; let muted: Bool?; let typers: [String]?; let reads: [Read]?
+        func add(to room: inout Room, new: Bool) {
+            for c in places?.items ?? [] where new || room.cards[c.id] == nil { room.cards[c.id] = c }
+            for v in votes?.items ?? [] where new || room.votes[v.id] == nil { room.votes[v.id] = v }
+            for t in trips?.items ?? [] where new || room.trips[t.id] == nil { room.trips[t.id] = t }
+        }
     }
 
     /// One chat, brought up to date. Asks with the last number it saw, so nothing new costs next to nothing.
@@ -317,7 +386,17 @@ final class Chats: ObservableObject {
             let p: Page = try await API.call("GET", "/chats/with/\(friendId)", query: rooms[friendId].map { ["rev": String($0.rev)] } ?? [:])
             guard Store.shared.owner == who, API.token != nil else { return false }
             failed.remove(friendId)
-            let now = ChatSeen(typing: p.typing ?? false, got: p.got, read: p.read)
+            if let c = p.crew, let joined = p.joined {
+                // People who've left are only sent with a whole page; a short answer keeps them.
+                var people = p.people ?? []
+                people += (crews[friendId]?.people ?? []).filter { was in was.left == true && !people.contains { $0.id == was.id } }
+                let now = CrewChat(id: c.id, name: c.name, people: people, joined: joined, muted: p.muted ?? false)
+                if crews[friendId] != now { withAnimation(Weight.fade) { crews[friendId] = now } }
+                FirstName.meet(people.map(\.friend))
+                if !joined { rooms[friendId] = nil; rows[friendId] = nil; seen[friendId] = nil; count(); return true }
+            }
+            let now = ChatSeen(typing: p.typing ?? false, got: p.got, read: p.read, typers: p.typers ?? [],
+                               reads: Dictionary((p.reads ?? []).map { ($0.by, $0.at) }, uniquingKeysWith: { a, _ in a }))
             if seen[friendId] != now { withAnimation(Weight.fade) { seen[friendId] = now } }
             guard p.same != true else { return false }
             let new = (p.messages?.items ?? []).filter { $0.what != nil }
@@ -328,13 +407,21 @@ final class Chats: ObservableObject {
             room.rev = p.rev
             room.canChat = p.canChat ?? true
             room.messages = older + new
-            for c in p.places?.items ?? [] { room.cards[c.id] = c }
+            p.add(to: &room, new: true)
             rooms[friendId] = room
-            for c in room.cards.values { ChatPlans.remind(c) }
+            #if !APPCLIP
+            for t in room.trips.values { if t.mine, let id = t.tripId { ChatTrips.wasSent(id) } }
+            #endif
+            // A crew's plan is only yours when you're going.
+            for c in room.cards.values where Self.crewId(friendId) == nil || c.wants.contains(me) { ChatPlans.remind(c) }
             if onScreen == friendId { await read(friendId) }
             return true
         } catch {
-            if Store.shared.owner == who, !Task.isCancelled { failed.insert(friendId) }
+            if Store.shared.owner == who, !Task.isCancelled {
+                failed.insert(friendId)
+                // Not in the crew any more: what was said in it goes from this phone too.
+                if Self.crewId(friendId) != nil, let e = error as? APIError, !e.retryable { rooms[friendId] = nil; crews[friendId] = nil; rows[friendId] = nil; count() }
+            }
             return false
         }
     }
@@ -348,7 +435,7 @@ final class Chats: ObservableObject {
               Store.shared.owner == who, var now = rooms[friendId] else { return false }
         let have = Set(now.messages.map(\.id))
         now.messages = (p.messages?.items ?? []).filter { $0.what != nil && !have.contains($0.id) } + now.messages
-        for c in p.places?.items ?? [] where now.cards[c.id] == nil { now.cards[c.id] = c }
+        p.add(to: &now, new: false)
         now.more = p.more ?? false
         rooms[friendId] = now
         return true
@@ -448,6 +535,17 @@ final class Chats: ObservableObject {
         put(ChatOutgoing(id: id, friendId: friendId, owner: me, place: PlaceDTO(place), link: link, want: !Store.shared.visited(place), at: .now))
     }
 
+    /// "Where on Thursday?", to a crew.
+    func ask(_ places: [Place], day: Date?, in chat: Friend) {
+        put(ChatOutgoing(id: UUID().uuidString.lowercased(), friendId: chat.id, owner: me, vote: .init(places: places.map(PlaceDTO.init), day: day.map(ChatDay.key)), at: .now))
+    }
+    func send(_ trip: ChatTrip.Plan, tripId: String, to chat: Friend) {
+        put(ChatOutgoing(id: UUID().uuidString.lowercased(), friendId: chat.id, owner: me, trip: trip, tripId: tripId, at: .now))
+    }
+    func set(_ v: ChatVote, in chat: String) { withAnimation(Weight.fade) { rooms[chat]?.votes[v.id] = v } }
+    func set(_ t: ChatTrip, in chat: String) { withAnimation(Weight.fade) { rooms[chat]?.trips[t.id] = t } }
+    func setMuted(_ chat: String, _ on: Bool) { crews[chat]?.muted = on; count() }
+
     func retry(_ friendId: String) {
         keep(outbox.map { var o = $0; if o.friendId == friendId { o.failed = false }; return o })
         Task { await pump(friendId) }
@@ -508,11 +606,17 @@ final class Chats: ObservableObject {
     private func really(_ o: ChatOutgoing) async -> Answer {
         struct Say: Encodable { let id: String; let text: String; let replyTo: String? }
         struct Send: Encodable { let id: String; let placeKey: String; let place: PlaceDTO; let link: String?; let want: Bool }
-        struct R: Decodable { let message: ChatMessage?; let place: ChatCard?; let error: String? }
+        struct Ask: Encodable { struct Option: Encodable { let placeKey: String; let place: PlaceDTO }; let id: String; let options: [Option]; let day: String? }
+        struct Go: Encodable { let id: String; let tripId: String; let trip: ChatTrip.Plan }
+        struct R: Decodable { let message: ChatMessage?; let place: ChatCard?; let vote: ChatVote?; let trip: ChatTrip?; let error: String? }
         do {
             let answer: (Int, Data)
             if let p = o.place {
                 answer = try await API.sendReading("POST", "/chats/with/\(o.friendId)/places", body: Send(id: o.id, placeKey: p.key, place: p, link: o.link, want: o.want))
+            } else if let v = o.vote {
+                answer = try await API.sendReading("POST", "/chats/with/\(o.friendId)/votes", body: Ask(id: o.id, options: v.places.map { .init(placeKey: $0.key, place: $0) }, day: v.day))
+            } else if let t = o.trip, let id = o.tripId {
+                answer = try await API.sendReading("POST", "/chats/with/\(o.friendId)/trips", body: Go(id: o.id, tripId: id, trip: t))
             } else {
                 answer = try await API.sendReading("POST", "/chats/with/\(o.friendId)/messages", body: Say(id: o.id, text: o.text ?? "", replyTo: o.replyTo))
             }
@@ -526,6 +630,8 @@ final class Chats: ObservableObject {
                 var room = rooms[o.friendId] ?? Room(rev: -1, canChat: true, messages: [], cards: [:], more: false)
                 if !room.messages.contains(where: { $0.id == m.id }) { room.messages.append(m) }
                 if let c = r?.place { room.cards[c.id] = c }
+                if let v = r?.vote { room.votes[v.id] = v }
+                if let t = r?.trip { room.trips[t.id] = t }
                 rooms[o.friendId] = room
             }
             return .sent
@@ -537,7 +643,7 @@ final class Chats: ObservableObject {
     func want(_ card: ChatCard, _ on: Bool, with friend: Friend) async {
         let store = Store.shared
         if on, !store.wantToGo.contains(card.place) {
-            WantReasons.shared.set(card.place.id, friend: FirstName.of(friend.name))
+            if let who = friend.crewId == nil ? friend : others(friend).first(where: { card.wants.contains($0.id) }) { WantReasons.shared.set(card.place.id, friend: FirstName.of(who.name)) }
             store.setHitList(card.place, on: true)
         }
         var new = card
@@ -645,25 +751,54 @@ final class Chats: ObservableObject {
     // MARK: On Friends
 
     /// What their row says when the chat is the newest thing about them; nil when it isn't. `since` is their last visit.
-    func line(_ friendId: String, since: Date?) -> (words: String, new: Bool)? {
+    func line(_ friendId: String, since: Date?, always: Bool = false) -> (words: String, new: Bool)? {
         guard let r = rows[friendId] else { return nil }
         let new = r.unread > 0
         // Read already: it stays for a week, unless they've been somewhere since.
-        guard new || (Date.now.timeIntervalSince(r.last.createdAt) < 7 * 86_400 && since.map { r.last.createdAt > $0 } ?? true) else { return nil }
-        let at = r.last.placeName ?? String(localized: "a place")
-        let words: String
-        switch (ChatMessage.Kind(rawValue: r.last.kind), r.last.mine) {
-        case (.text, true): words = String(localized: "You: \(r.last.text ?? "")")
-        case (.text, false): words = "\u{201C}\(r.last.text ?? "")\u{201D}"
-        case (.place, true): words = String(localized: "You sent \(at)")
-        case (.place, false): words = String(localized: "Sent you \(at)")
-        case (.want, true): words = String(localized: "You want to go to \(at) too")
-        case (.want, false): words = String(localized: "Wants to go to \(at) too")
-        case (.day, true): words = String(localized: "You picked a day for \(at)")
-        case (.day, false): words = String(localized: "Picked a day for \(at)")
-        case (nil, _): return nil
+        guard new || always || (Date.now.timeIntervalSince(r.last.createdAt) < 7 * 86_400 && since.map { r.last.createdAt > $0 } ?? true) else { return nil }
+        let words = Self.crewId(friendId) == nil ? pairWords(r.last) : crewWords(r.last, friendId)
+        return words.map { ($0, new) }
+    }
+    private func pairWords(_ l: Row.Last) -> String? {
+        let at = l.placeName ?? String(localized: "a place")
+        return switch (ChatMessage.Kind(rawValue: l.kind), l.mine) {
+        case (.text, true): String(localized: "You: \(l.text ?? "")")
+        case (.text, false): "\u{201C}\(l.text ?? "")\u{201D}"
+        case (.place, true): String(localized: "You sent \(at)")
+        case (.place, false): String(localized: "Sent you \(at)")
+        case (.want, true): String(localized: "You want to go to \(at) too")
+        case (.want, false): String(localized: "Wants to go to \(at) too")
+        case (.day, true): String(localized: "You picked a day for \(at)")
+        case (.day, false): String(localized: "Picked a day for \(at)")
+        case (.trip, true): String(localized: "You sent the trip to \(at)")
+        case (.trip, false): String(localized: "Sent you a trip to \(at)")
+        case (.tripnew, true): String(localized: "You changed the trip to \(at)")
+        case (.tripnew, false): String(localized: "Changed the trip to \(at)")
+        case (.stop, true): String(localized: "You added \(at)")
+        case (.stop, false): String(localized: "Added \(at)")
+        case (.vote, _), (.list, _), (.in, _), (nil, _): nil
         }
-        return (words, new)
+    }
+    private func crewWords(_ l: Row.Last, _ key: String) -> String? {
+        let who = l.by.flatMap { id in crews[key]?.people.first { $0.id == id }?.first } ?? String(localized: "Someone"), at = l.placeName ?? String(localized: "a place")
+        guard let kind = ChatMessage.Kind(rawValue: l.kind) else { return nil }
+        if kind == .text { return l.mine ? String(localized: "You: \(l.text ?? "")") : "\(who): \(l.text ?? "")" }
+        return Self.happened(kind, mine: l.mine, who: who, at: at)
+    }
+    /// One line saying what somebody did, in a chat or on a row.
+    static func happened(_ kind: ChatMessage.Kind, mine: Bool, who: String, at: String) -> String {
+        switch kind {
+        case .text: ""
+        case .place: mine ? String(localized: "You sent \(at)") : String(localized: "\(who) sent \(at)")
+        case .want: mine ? String(localized: "You want to go to \(at) too") : String(localized: "\(who) wants to go to \(at) too")
+        case .day: mine ? String(localized: "You picked a day for \(at)") : String(localized: "\(who) picked a day for \(at)")
+        case .vote: mine ? String(localized: "You asked where to go") : String(localized: "\(who) asked where to go")
+        case .trip: mine ? String(localized: "You sent the trip to \(at)") : String(localized: "\(who) sent a trip to \(at)")
+        case .tripnew: mine ? String(localized: "You changed the trip to \(at)") : String(localized: "\(who) changed the trip to \(at)")
+        case .stop: mine ? String(localized: "You added \(at)") : String(localized: "\(who) added \(at)")
+        case .list: mine ? String(localized: "You put \(at) on the crew's list") : String(localized: "\(who) put \(at) on the crew's list")
+        case .in: mine ? String(localized: "You joined the chat") : String(localized: "\(who) joined the chat")
+        }
     }
 
     // MARK: Demo (-demo): Priya has sent somewhere, and the two of you are on it. -chatPlan: a day is picked; -chatAfter: it was last night.
@@ -687,22 +822,77 @@ final class Chats: ObservableObject {
         let last = said.last!
         rows = ["f-priya": Row(friend: Friend(id: "f-priya", name: "Priya"), unread: planned ? 0 : 2,
                                last: .init(mine: last.mine, kind: last.kind, text: last.text, createdAt: last.createdAt, placeName: place.name))]
+        seedCrew(place)
         seen["f-priya"] = ChatSeen(typing: Launch.has("-chatTyping"), got: .now, read: planned ? .now : nil)
         count()
     }
 
+    /// -demo's crew: Priya, Arjun and Mei are in its chat, on a vote and a trip. -crewDoor: you haven't joined it; -crewBill: a dinner to split.
+    private func seedCrew(_ place: Place) {
+        let friends = Store.shared.friends
+        guard friends.count > 2 else { return }
+        let key = "crew:demo-crew", three = Array(friends.prefix(3)), a = three[0].id, b = three[1].id, c = three[2].id
+        let joined = !Launch.has("-crewDoor")
+        let people = [ChatPerson(id: me, name: Crews.shared.me.name, in: joined)] + three.map { ChatPerson(id: $0.id, name: $0.name, avatarVersion: $0.avatarVersion, in: true) }
+        crews[key] = CrewChat(id: "demo-crew", name: "Thursday dinner lot", people: people, joined: joined, muted: false)
+        guard joined else { return }
+        func m(_ id: String, _ by: String, _ kind: ChatMessage.Kind, _ text: String? = nil, vote: String? = nil, trip: String? = nil, _ ago: Double) -> ChatMessage {
+            ChatMessage(id: id, mine: by == me, by: by, kind: kind.rawValue, text: text, cardId: nil, voteId: vote, tripId: trip, createdAt: Date.now.addingTimeInterval(-ago * 60))
+        }
+        let spots = ["odette", "burnt-ends", "candlenut"].map { DemoSpots.place($0) }
+        let thursday = Calendar.current.nextDate(after: .now, matching: DateComponents(weekday: 5), matchingPolicy: .nextTime) ?? .now
+        let vote = ChatVote(id: "demo-vote", by: a, mine: false, day: ChatDay.key(thursday), time: nil, winner: nil,
+                            options: [.init(placeKey: spots[0].id, place: spots[0], voices: [a, b]), .init(placeKey: spots[1].id, place: spots[1], voices: [c]), .init(placeKey: spots[2].id, place: spots[2], voices: [])])
+        let from = Calendar.current.date(byAdding: .day, value: 40, to: .now) ?? .now
+        let days = (0..<3).map { n in ChatDay.key(Calendar.current.date(byAdding: .day, value: n, to: from) ?? from) }
+        let stops = ["atlas-bar", "tippling", "odette", "candlenut"].map { DemoSpots.place($0) }.map { ChatTrip.Stop(placeKey: $0.id, name: $0.name, kind: $0.experience.rawValue, city: $0.city, country: $0.country, lat: $0.lat, lng: $0.lng) }
+        let trip = ChatTrip(id: "demo-trip", by: b, mine: false, tripId: nil, off: false,
+                            trip: .init(title: "Singapore", first: days[0], last: days[2], days: [.init(day: days[0], stops: Array(stops.prefix(2))), .init(day: days[1], stops: Array(stops.suffix(2))), .init(day: days[2], stops: [])]),
+                            stops: [.init(placeKey: spots[1].id, place: spots[1], day: days[2], by: c)])
+        let said = [m("c1", a, .text, "Who's free this week?", 90), m("c2", b, .text, "Me. Somewhere loud.", 88), m("c3", a, .vote, vote: vote.id, 80),
+                    m("c4", b, .trip, trip: trip.id, 60), m("c5", c, .stop, spots[1].name, trip: trip.id, 55), m("c6", c, .text, "Added the steak place. Don't argue.", 54)]
+        rooms[key] = Room(rev: 1, canChat: true, messages: said, cards: [:], votes: [vote.id: vote], trips: [trip.id: trip], more: false)
+        rows[key] = Row(friend: Friend(id: key, name: "Thursday dinner lot"), unread: 1, last: .init(mine: false, by: c, kind: "text", text: said.last?.text, createdAt: said.last!.createdAt, placeName: nil))
+        seen[key] = ChatSeen(typing: Launch.has("-chatTyping"), got: .now, typers: Launch.has("-chatTyping") ? [a, b] : [], reads: [a: .now, b: .now])
+    }
+    func demoJoin(_ key: String) {
+        crews[key]?.joined = true
+        if let i = crews[key]?.people.firstIndex(where: { $0.id == me }) { crews[key]?.people[i].in = true }
+        rooms[key] = Room(rev: 1, canChat: true, messages: [ChatMessage(id: "in", mine: true, by: me, kind: "in", cardId: nil, createdAt: .now)], cards: [:], more: false)
+    }
+    func demoLeave(_ key: String) { crews[key]?.joined = false; rooms[key] = nil; rows[key] = nil; count() }
+    func demoStop(_ p: Place, _ trip: String, _ key: String) {
+        rooms[key]?.messages.append(ChatMessage(id: UUID().uuidString, mine: true, by: me, kind: "stop", text: p.name, cardId: nil, tripId: trip, createdAt: .now))
+    }
+    func demoSettle(_ v: ChatVote, _ pick: String?, _ chat: Friend) {
+        guard let o = v.options.first(where: { $0.placeKey == pick }) else { return }
+        var new = v
+        new.winner = o.placeKey
+        set(new, in: chat.id)
+        let card = ChatCard(id: "won", placeKey: o.placeKey, place: o.place, link: nil, day: v.day, time: v.time, wants: o.voices)
+        rooms[chat.id]?.cards[card.id] = card
+        rooms[chat.id]?.messages.append(ChatMessage(id: "won", mine: true, by: me, kind: "place", cardId: card.id, createdAt: .now))
+    }
+
     private func demoPost(_ o: ChatOutgoing) {
         var room = rooms[o.friendId] ?? Room(rev: 1, canChat: true, messages: [], cards: [:], more: false)
-        var card: ChatCard?
+        var card: ChatCard?, kind = ChatMessage.Kind.text
         if let p = o.place {
+            kind = .place
             card = room.cards.values.first { $0.placeKey == p.key }
                 ?? ChatCard(id: "demo-" + o.id, placeKey: p.key, place: p.place, link: o.link.flatMap(URL.init(string:)), wants: o.want ? [me] : [])
             room.cards[card!.id] = card
+        } else if let v = o.vote {
+            kind = .vote
+            room.votes[o.id] = ChatVote(id: o.id, by: me, mine: true, day: v.day, time: nil, winner: nil, options: v.places.map { .init(placeKey: $0.key, place: $0.place, voices: []) })
+        } else if let t = o.trip {
+            kind = .trip
+            room.trips[o.id] = ChatTrip(id: o.id, by: me, mine: true, tripId: o.tripId, off: false, trip: t, stops: [])
         }
-        room.messages.append(ChatMessage(id: o.id, mine: true, kind: o.place == nil ? "text" : "place", text: o.text, cardId: card?.id, createdAt: o.at, replyTo: o.replyTo))
+        room.messages.append(ChatMessage(id: o.id, mine: true, by: me, kind: kind.rawValue, text: o.text, cardId: card?.id, voteId: o.vote == nil ? nil : o.id, tripId: o.trip == nil ? nil : o.id, createdAt: o.at, replyTo: o.replyTo))
         rooms[o.friendId] = room
-        if let f = Store.shared.friends.first(where: { $0.id == o.friendId }) {
-            rows[f.id] = Row(friend: f, unread: 0, last: .init(mine: true, kind: o.place == nil ? "text" : "place", text: o.text, createdAt: o.at, placeName: card?.place.name))
+        if let f = partner(o.friendId) ?? Store.shared.friends.first(where: { $0.id == o.friendId }) {
+            rows[f.id] = Row(friend: f, unread: 0, last: .init(mine: true, by: me, kind: kind.rawValue, text: o.text, createdAt: o.at, placeName: card?.place.name ?? o.trip?.title))
         }
     }
 }
@@ -735,19 +925,26 @@ enum ChatPlans {
         if let o = visit(c)?.outingId.flatMap({ OutingStore.shared.byId[$0] }), let r = o.people.first(where: { $0.id == friend.id })?.rating { return r }
         return Store.shared.friendVisits.first { $0.friend.id == friend.id && $0.place.id == c.place.id && fits($0.visitDate, c) }?.rating
     }
-    /// They logged it with you first: their visit, waiting for your verdict.
-    static func invite(_ c: ChatCard, _ friend: Friend) -> Outing? {
-        OutingStore.shared.invites.first { $0.place.place.id == c.place.id && fits($0.visitDate, c) && ($0.invitedBy?.id == friend.id || $0.people.contains { $0.id == friend.id }) }
+    /// One of them logged it with you first: that visit, waiting for your verdict.
+    static func invite(_ c: ChatCard, _ with: [Friend]) -> Outing? {
+        let ids = Set(with.map(\.id))
+        return OutingStore.shared.invites.first { $0.place.place.id == c.place.id && fits($0.visitDate, c) && ($0.invitedBy.map { ids.contains($0.id) } == true || $0.people.contains { ids.contains($0.id) }) }
+    }
+    /// Who went, of the people in this chat: whoever wanted to. A visit can only be shared with friends.
+    static func company(_ c: ChatCard, _ chat: Friend) -> [Friend] {
+        guard chat.crewId != nil else { return [chat] }
+        return Chats.shared.others(chat).filter { c.wants.contains($0.id) }
     }
 
     /// Your verdict: one shared visit, so theirs and yours turn over together once both are in.
-    static func rate(_ c: ChatCard, _ r: Rating, with friend: Friend) {
-        if let o = invite(c, friend) { OutingStore.shared.rate(o, r); return }
+    static func rate(_ c: ChatCard, _ r: Rating, with: [Friend]) {
+        if let o = invite(c, with) { OutingStore.shared.rate(o, r); return }
         let store = Store.shared
         guard visit(c) == nil, let day = c.day, let at = ChatDay.date(day, c.time, kind: c.place.experience) else { return }
+        let friends = Set(store.friends.map(\.id)), with = with.filter { AppConfig.demo || friends.contains($0.id) }
         let v = Visit(id: UUID().uuidString.lowercased(), place: c.place, visitDate: min(at, .now), moment: c.place.experience.moment(at: at),
-                      rating: r, vibes: [], answers: [:], note: "", with: [friend.name], withIds: [friend.id])
+                      rating: r, vibes: [], answers: [:], note: "", with: with.map(\.name), withIds: with.map(\.id))
         store.undoable(String(localized: "Logged \(c.place.name)")) { _ = store.log(v, rankPosition: nil) }
-        store.shareOuting(v.id)
+        if !with.isEmpty { store.shareOuting(v.id) }
     }
 }

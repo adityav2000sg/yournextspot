@@ -28,9 +28,6 @@
  "Ember.swift": {
   "design-ok": 1
  },
- "FirstOpenFilm.swift": {
-  "design-ok": 3
- },
  "FriendProfile.swift": {
   "design-ok": 2
  },
@@ -129,9 +126,6 @@
  "Social.swift": {
   "computed": 1
  },
- "SurpriseReveal.swift": {
-  "design-ok": 1
- },
  "SwipeRow.swift": {
   "shrink": 1
  },
@@ -164,6 +158,6 @@
   "tracking": 24
  },
  "YearGoal.swift": {
-  "design-ok": 2
+  "design-ok": 1
  }
 }

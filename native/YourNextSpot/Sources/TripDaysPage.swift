@@ -14,6 +14,8 @@ struct TripDaysView: View {
     @ObservedObject private var built = BuiltTrips.shared
     @ObservedObject private var store = Store.shared
     @State private var changing = false
+    @State private var sending = false
+    @ObservedObject private var chats = Chats.shared
     @State private var change: String?
     /// One day alone, on the page and on its map. Nil: all of them.
     @State private var only: TripDay?
@@ -49,6 +51,7 @@ struct TripDaysView: View {
                     day(trip, d, went, next).id(d.id)
                 }
                 .padding(.horizontal, Theme.margin)
+                if !off, only == nil { TripAddedByFriends(trip: trip).padding(.horizontal, Theme.margin) }
             }
             .padding(.bottom, 48)
             .readableColumn()
@@ -73,12 +76,14 @@ struct TripDaysView: View {
                 Menu {
                     MenuItems {
                         if !off, !trip.isOver { Button("Change trip", systemImage: "arrow.triangle.2.circlepath") { changing = true } }
+                        if !off, Chats.isOn, !chats.partners.isEmpty { Button("Send it in a chat", systemImage: "bubble.left") { sending = true } }
                         TripActions(trip: trip) { dismiss() }
                     }
                 } label: { Image(systemName: "ellipsis").foregroundStyle(Ember.ink) }
                     .accessibilityLabel("More").accessibilityIdentifier("trip.more")
             }
         }
+        .sheet(isPresented: $sending) { SendTripSheet(trip: trip) }
         .sheet(isPresented: $changing, onDismiss: { if let s = change { change = nil; TripDesk.shared.change(trip.id, s) } }) {
             TripChangeSheet { change = $0; changing = false }
         }

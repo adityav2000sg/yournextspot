@@ -66,8 +66,10 @@ struct CrewDetail: Decodable {
     var list: [Item]
     var map: [Pin]
     var match: Match?
+    /// You started it, so you may take somebody out.
+    var yours: Bool?
 
-    private enum K: String, CodingKey { case id, name, members, nextPicker, list, map, match }
+    private enum K: String, CodingKey { case id, name, members, nextPicker, list, map, match, yours }
     init(id: String, name: String, members: [Friend], nextPicker: Friend?, list: [Item], map: [Pin], match: Match?) {
         self.id = id; self.name = name; self.members = members; self.nextPicker = nextPicker; self.list = list; self.map = map; self.match = match
     }
@@ -80,6 +82,7 @@ struct CrewDetail: Decodable {
         list = (try? c.decode([Lossy<Item>].self, forKey: .list))?.compactMap(\.value) ?? []
         map = (try? c.decode([Lossy<Pin>].self, forKey: .map))?.compactMap(\.value) ?? []
         match = try? c.decodeIfPresent(Match.self, forKey: .match)
+        yours = try? c.decodeIfPresent(Bool.self, forKey: .yours)
     }
     private struct Lossy<T: Decodable>: Decodable {
         let value: T?
@@ -242,7 +245,18 @@ final class Crews: ObservableObject {
         }
     }
 
+    /// Somebody else out of it, by whoever started it.
+    func takeOut(_ id: String, _ who: String) async {
+        if AppConfig.demo { patch(id) { $0.members.removeAll { $0.id == who } }; return }
+        struct Body: Encodable { let removeIds: [String] }
+        await Store.shared.saving { [weak self] in
+            let _: API.Empty = try await API.call("PUT", "/crews/\(id)", body: Body(removeIds: [who]))
+            await self?.loadDetail(id)
+        }
+    }
+
     private func drop(_ id: String) {
+        Chats.shared.drop("crew:" + id)
         all.removeAll { $0.id == id }
         details[id] = nil
     }
@@ -276,6 +290,7 @@ final class Crews: ObservableObject {
         let d = CrewDetail(id: id, name: "Thursday dinner lot", members: members, nextPicker: members.count > 1 ? members[1] : me,
                            list: list, map: pins, match: .init(agreement: 78, pairs: 6))
         details[id] = d
+        details[id]?.yours = true
         all = [CrewSummary(id: id, name: d.name, members: d.members, places: d.list.count, nextPicker: d.nextPicker)]
     }
 }
@@ -284,6 +299,7 @@ final class Crews: ObservableObject {
 
 struct CrewsSection: View {
     @ObservedObject private var crews = Crews.shared
+    @ObservedObject private var chats = Chats.shared
     @EnvironmentObject var store: Store
     /// The page's own state: this section moves when your first friend turns up, and an open sheet mustn't close with it.
     @Binding var creating: Bool
@@ -321,10 +337,13 @@ struct CrewsSection: View {
                 CrewPair(people: c.members)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(c.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
-                    Text(subtitle(c)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    let said = Chats.isOn ? chats.line("crew:" + c.id, since: nil) : nil
+                    Text(said?.words ?? subtitle(c)).font(.system(.subheadline, weight: said?.new == true ? .semibold : .regular)).foregroundStyle(said?.new == true ? Ember.ink : Ember.ink2)
+                        .lineLimit(said == nil ? nil : 2).fixedSize(horizontal: false, vertical: true)
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading).words()
+                if chats.unread("crew:" + c.id) { Circle().fill(Ember.ember).frame(width: 10, height: 10).accessibilityLabel("New message") }
                 EmberChevron()
             }
             .padding(.vertical, 12)
@@ -344,19 +363,21 @@ struct CrewsSection: View {
 }
 
 /// The first two faces in the space of a row's icon, so a crew's name starts where every other row's words do.
-private struct CrewPair: View {
+struct CrewPair: View {
     let people: [Friend]
+    var size: CGFloat = 38
+    var ring = Theme.card
     var body: some View {
         ZStack {
             if people.count > 1 {
-                Avatar(friend: people[0], size: 26).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                Avatar(friend: people[1], size: 26).padding(2).background(Theme.card, in: Circle()).padding(-2)   // design-ok: a ring round a face
+                Avatar(friend: people[0], size: size * 0.68).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                Avatar(friend: people[1], size: size * 0.68).padding(2).background(ring, in: Circle()).padding(-2)   // design-ok: a ring round a face
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             } else if let p = people.first {
-                Avatar(friend: p, size: 38)
+                Avatar(friend: p, size: size)
             }
         }
-        .frame(width: 38, height: 38)
+        .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(people.map(\.name).joined(separator: ", "))
     }
@@ -497,6 +518,8 @@ struct CrewView: View {
     @State private var adding = false
     @State private var renaming = false
     @State private var addingPeople = false
+    @State private var takingOut = false
+    @State private var reporting = false
     @State private var confirmingLeave = false
     @State private var confirmingLinkOff = false
     @State private var leaving = false
@@ -545,6 +568,10 @@ struct CrewView: View {
         .sheet(isPresented: $adding) { CrewAddPlaceSheet(crewId: crewId).environmentObject(store) }
         .sheet(isPresented: $renaming) { CrewRenameSheet(crewId: crewId, name: crew?.name ?? "") }
         .sheet(isPresented: $addingPeople) { CrewAddPeopleSheet(crewId: crewId).environmentObject(store) }
+        .sheet(isPresented: $takingOut) { CrewTakeOutSheet(crewId: crewId) }
+        .confirmationDialog("What's wrong with this crew?", isPresented: $reporting, titleVisibility: .visible) {
+            ForEach(ReportReason.all, id: \.1) { label, reason in Button(label) { Task { await Chats.shared.report(crew: crewId, reason: reason) } } }
+        }
         .sensoryFeedback(.impact(weight: .medium), trigger: turns)
     }
 
@@ -554,6 +581,7 @@ struct CrewView: View {
                 leaveConfirm(c).padding(.bottom, 20).transition(.opacity).id("leave")
             }
             header(c)
+            if c.members.count > 1 { CrewChatRow(crewId: crewId, name: c.name).padding(.top, 20) }
             // A crew that's still filling up: the link is the next thing to do.
             if c.members.count < 4 { CrewLinkButton(crewId: crewId).padding(.top, 20) }
             whoseTurn(c).padding(.top, 32)
@@ -757,11 +785,13 @@ struct CrewView: View {
     private func menu(_ c: CrewDetail) -> some View {
         Menu {
             MenuItems {
-                Button { Task { await crews.share(crewId) } } label: { Label("Send the link to the group chat", systemImage: "square.and.arrow.up") }
+                Button { Task { await crews.share(crewId) } } label: { Label("Share invite link", systemImage: "square.and.arrow.up") }
                     .disabled(c.members.count >= Crews.maxMembers)
                 Button { renaming = true } label: { Label("Rename", systemImage: "pencil") }
                 Button { addingPeople = true } label: { Label("Add people", systemImage: "person.badge.plus") }
                     .disabled(c.members.count >= Crews.maxMembers)
+                if c.yours == true, c.members.count > 1 { Button { takingOut = true } label: { Label("Take someone out", systemImage: "person.badge.minus") } }
+                Button { reporting = true } label: { Label("Report crew", systemImage: "flag") }
                 Divider()
                 Button(role: .destructive) { confirmingLinkOff = true } label: { Label("Turn off the link", systemImage: "link.badge.minus") }.tint(.red)
                 Button(role: .destructive) { confirmingLeave = true } label: { Label("Leave crew", systemImage: "rectangle.portrait.and.arrow.right") }.tint(.red)

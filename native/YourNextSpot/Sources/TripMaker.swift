@@ -77,16 +77,17 @@ final class BuiltTrips: ObservableObject {
     func add(_ t: BuiltTrip, for old: String? = nil) {
         if let old { drop(old) }
         all.insert(t, at: 0); changed(0)
+        if let old { ChatTrips.changed(old, now: t.id) }
     }
-    func remove(_ id: String) { drop(id); save(); Task { await sync() } }
-    func cancel(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = .now; changed(i) }
-    func restore(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = nil; changed(i) }
+    func remove(_ id: String) { drop(id); save(); ChatTrips.changed(id); Task { await sync() } }
+    func cancel(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = .now; changed(i); ChatTrips.changed(id) }
+    func restore(_ id: String) { guard let i = all.firstIndex(where: { $0.id == id }) else { return }; all[i].cancelled = nil; changed(i); ChatTrips.changed(id) }
     /// One place for another; nothing else moves. Not a new plan, so it isn't one of the two free changes.
     func swap(_ id: String, on day: TripDay, meal: String, for s: TripSpot) {
         guard let i = all.firstIndex(where: { $0.id == id }), let was = all[i].days.first(where: { $0.day == day })?.meals.first(where: { $0.id == meal })?.spot else { return }
         all[i].days = TripDays.swapped(all[i].days, on: day, meal: meal, for: s)
         all[i].others = (all[i].others ?? []).filter { $0.id != s.id } + [was]
-        changed(i)
+        changed(i); ChatTrips.changed(id)
     }
     private func changed(_ i: Int) {
         if keeps { all[i].changed = .now; waiting.insert(all[i].id) }

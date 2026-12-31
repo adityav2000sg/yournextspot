@@ -149,6 +149,8 @@ class PlaceSearch(private val map: AppleMapControl) {
         private set
     var categories: Map<String, String> = emptyMap()
         private set
+    /** The street Apple gave each result, for the row under its name (Place keeps none). */
+    val streets = HashMap<String, String>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var live: Job? = null
@@ -187,7 +189,7 @@ class PlaceSearch(private val map: AppleMapControl) {
         val heard = a != null || b != null || n != null
         val found = (n.orEmpty() + a.orEmpty() + b.orEmpty())
         val cats = HashMap(categories)
-        found.forEach { p -> cats[placeId(p)] = p.category }
+        found.forEach { p -> cats[placeId(p)] = p.category; if (p.street.isNotEmpty()) streets[placeId(p)] = p.street }
         var all = merged(found.map { Place.of(it) })
         fun away(p: Place) = metres(p.lat, p.lng, region.lat, region.lng)
         fun close(p: Place) = away(p) < 50_000

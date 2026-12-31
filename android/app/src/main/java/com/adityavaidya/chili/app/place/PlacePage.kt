@@ -1,0 +1,365 @@
+package com.adityavaidya.chili.app.place
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.adityavaidya.chili.app.home.EmberTitle
+import com.adityavaidya.chili.core.Experience
+import com.adityavaidya.chili.core.Facts
+import com.adityavaidya.chili.core.FirstName
+import com.adityavaidya.chili.core.FriendVisit
+import com.adityavaidya.chili.core.Place
+import com.adityavaidya.chili.core.Rating
+import com.adityavaidya.chili.core.Store
+import com.adityavaidya.chili.core.Usual
+import com.adityavaidya.chili.core.Visit
+import com.adityavaidya.chili.core.loc
+import com.adityavaidya.chili.kit.Choice
+import com.adityavaidya.chili.kit.DialogButton
+import com.adityavaidya.chili.kit.ButtonKind
+import com.adityavaidya.chili.kit.Corner
+import com.adityavaidya.chili.kit.Avatar
+import com.adityavaidya.chili.kit.Ember
+import com.adityavaidya.chili.kit.EmberButton
+import com.adityavaidya.chili.kit.FullName
+import com.adityavaidya.chili.kit.Hairline
+import com.adityavaidya.chili.kit.L
+import com.adityavaidya.chili.kit.L10n
+import com.adityavaidya.chili.kit.LocalDark
+import com.adityavaidya.chili.kit.RoundAction
+import com.adityavaidya.chili.kit.Theme
+import com.adityavaidya.chili.kit.Typo
+import com.adityavaidya.chili.kit.TypoStep
+import com.adityavaidya.chili.kit.art.PinFace
+import com.adityavaidya.chili.kit.art.PlaceThumb
+import com.adityavaidya.chili.kit.art.RatingMark
+import com.adityavaidya.chili.kit.art.hasStreet
+import com.adityavaidya.chili.kit.art.ownPhotoFile
+import com.adityavaidya.chili.kit.bottomGround
+import com.adityavaidya.chili.kit.glass
+import com.adityavaidya.chili.kit.map.AppleMap
+import com.adityavaidya.chili.kit.map.AppleMapControl
+import com.adityavaidya.chili.kit.map.ApplePlace
+import com.adityavaidya.chili.kit.map.MapKitToken
+import com.adityavaidya.chili.kit.map.MapPin
+import com.adityavaidya.chili.kit.map.MapRegion
+import com.adityavaidya.chili.kit.nav.Destinations
+import com.adityavaidya.chili.kit.nav.HideTabBar
+import com.adityavaidya.chili.kit.nav.LocalPages
+import com.adityavaidya.chili.kit.nav.Route
+import com.adityavaidya.chili.kit.pressable
+import com.adityavaidya.chili.kit.rowPress
+import com.adityavaidya.chili.kit.scaled
+import com.adityavaidya.chili.kit.sf
+import com.adityavaidya.chili.core.metres
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** What the spot page opens that other parts build: the log form, a visit, save to a list, send to a friend, share. */
+object PlaceDoors {
+    var log: (Place) -> Unit = {}
+    var visit: (Visit) -> Unit = {}
+    var edit: (Visit) -> Unit = {}
+    var lists: (Place) -> Unit = {}
+    var send: (Place) -> Unit = {}
+    var share: (Place, Visit?) -> Unit = { _, _ -> }
+}
+
+/** Puts thread A's pages where the rest of the app can open them. */
+object SpotsSetup {
+    private var done = false
+    fun start() {
+        if (done) return
+        done = true
+        Destinations.show<Route.Place> { PlacePage(it.place) }
+    }
+}
+
+private fun longDay(i: Instant): String {
+    val d = i.atZone(ZoneId.systemDefault()).toLocalDate()
+    val loc = Locale.forLanguageTag(L10n.language)
+    return if (d.year == java.time.LocalDate.now().year) d.format(DateTimeFormatter.ofPattern("EEEE d MMMM", loc)) else d.format(DateTimeFormatter.ofPattern("d MMMM yyyy", loc))
+}
+
+/** One place: everything about it, and your history with it (PlacePage.swift). */
+@Composable
+fun PlacePage(place: Place, take: FriendVisit? = null) {
+    HideTabBar()
+    val context = LocalContext.current
+    val pages = LocalPages.current
+    val dark = LocalDark.current
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val heroHeight = if (LocalConfiguration.current.screenHeightDp < 700) 348 else 412
+    val history = Store.visits(at = place)
+    val control = remember { AppleMapControl() }
+    var item by remember { mutableStateOf<ApplePlace?>(null) }
+    var lookupFailed by remember { mutableStateOf(false) }
+    var chooseMaps by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<Visit?>(null) }
+    val scroll = rememberScrollState()
+    val pastPx = with(LocalDensity.current) { (heroHeight - 140).dp.toPx() }
+    val pastHero by remember { derivedStateOf { scroll.value > pastPx } }
+    val pictured = ownPhotoFile(place) != null
+    val onStreet = !pictured && place.hasStreet
+
+    suspend fun lookUp() {
+        lookupFailed = false
+        item = place.id.takeIf { !it.contains("-") || it.startsWith("I") }?.let { control.lookup(it) }
+            ?: control.search(place.name, MapRegion(place.lat, place.lng, 0.0135, 0.0135), span = 0.0135)
+                ?.filter { metres(it.lat, it.lng, place.lat, place.lng) < 300 }
+                ?.minByOrNull { metres(it.lat, it.lng, place.lat, place.lng) }
+        if (item == null) lookupFailed = true
+    }
+    LaunchedEffect(place.id) { if (MapKitToken.on != false) lookUp() }
+
+    fun openApple() { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.apple.com/?q=${Uri.encode(place.name)}&ll=${place.lat},${place.lng}"))) }
+    fun openGoogle() {
+        val q = Uri.encode("${place.name} ${item?.city ?: place.area}")
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=$q")))
+    }
+
+    Box(Modifier.fillMaxSize().background(Theme.ground)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 24.dp + 90.dp)) {
+            // The photo edge to edge, the name where it fades.
+            Box(Modifier.fillMaxWidth().height(heroHeight.dp)) {
+                PlaceThumb(place, Modifier.fillMaxSize(), side = 800.dp, cornerRadius = 0f, hero = true, words = 0.5f)
+                Column(Modifier.align(Alignment.BottomStart).padding(horizontal = Theme.margin.dp).padding(bottom = 20.dp).semantics(mergeDescendants = true) { heading() },
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FullName(place.name, step = TypoStep.Large, color = if (onStreet) Ember.ink else Ember.paper)
+                    Text(kindLine(place), style = scaled(15f, cap = 1.5f), color = if (onStreet) Ember.ink2 else Color.White.copy(alpha = 0.8f))
+                }
+            }
+            Column(Modifier.padding(horizontal = Theme.margin.dp)) {
+                if (!pictured) Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Text(L("Add photo"), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.link,
+                        modifier = Modifier.heightIn(min = 44.dp).padding(top = 12.dp).rowPress { history.firstOrNull()?.let(PlaceDoors.edit) ?: PlaceDoors.log(place) })
+                }
+                // Directions, Menu, Book, Call.
+                Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.Top) {
+                    RoundAction("arrow.triangle.turn.up.right.diamond", L("Directions"), Modifier.weight(1f)) { chooseMaps = true }
+                    RoundAction("menucard", L("Menu"), Modifier.weight(1f)) {
+                        val q = Uri.encode(listOf(place.name, place.area, place.city, L("Menu")).filter { it.isNotEmpty() }.joinToString(" "))
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q")))
+                    }
+                    if (place.experience != Experience.Coffee) RoundAction("calendar", L("Book"), Modifier.weight(1f)) {
+                        val q = Uri.encode("${place.name} ${item?.city ?: place.area} book a table")
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q")))
+                    }
+                    val phone = item?.phone?.filter { it in "+0123456789" }.orEmpty()
+                    Box(Modifier.weight(1f)) {
+                        RoundAction("phone", L("Call"), Modifier.fillMaxWidth().then(if (phone.isEmpty()) Modifier.semantics { } else Modifier)) {
+                            if (phone.isNotEmpty()) context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+                        }
+                    }
+                }
+                if (take != null) FriendLead(take, Modifier.padding(top = 32.dp))
+                Standing(history, Modifier.padding(top = 32.dp))
+                val friends = latestFriends(place)
+                val lead = friends.withIndex().maxWithOrNull(compareBy<IndexedValue<FriendVisit>>({ it.value.rating.raw }, { if (it.value.note.isEmpty()) 0 else 1 }, { -it.index }))?.value
+                if (history.isEmpty()) {
+                    if (take == null && lead != null) FriendLead(lead, Modifier.padding(top = 32.dp))
+                    OtherFriends(friends, take?.friend?.id ?: lead?.friend?.id, titled = (take?.friend?.id ?: lead?.friend?.id) == null, modifier = Modifier.padding(top = 12.dp))
+                } else {
+                    YourVisits(history, Modifier.padding(top = 32.dp), onDelete = { deleting = it })
+                    OtherFriends(friends, take?.friend?.id, titled = true, modifier = Modifier.padding(top = 32.dp))
+                }
+                // Details: the little map (not when the picture is already its street), the address, their site.
+                Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(Theme.inside.dp)) {
+                    EmberTitle(L("Details"))
+                    Box(Modifier.fillMaxWidth().height(if (onStreet || MapKitToken.on == false) 1.dp else 150.dp).clip(RoundedCornerShape(Corner.card.dp))) {
+                        AppleMap(listOf(MapPin(place.id, place.lat, place.lng, PinFace.Been(place.experience), cluster = false)), dark, Modifier.fillMaxSize(),
+                            control = control, start = MapRegion(place.lat, place.lng, 0.006, 0.006), still = true)
+                        Box(Modifier.fillMaxSize().pressable { chooseMaps = true }.semantics { contentDescription = L("Directions") })
+                    }
+                    Column {
+                        val address = item?.let { listOf(it.street, listOf(it.city, it.postcode).filter { s -> s.isNotEmpty() }.joinToString(" ")).filter { s -> s.isNotEmpty() }.joinToString(", ").ifEmpty { it.address } }
+                            ?: if (lookupFailed) L("Couldn't find the address. Tap to try again") else L("Finding the address…")
+                        InfoRow(L("Address"), address, chevron = true) { chooseMaps = true }
+                        item?.url?.takeIf { it.isNotEmpty() }?.let { site ->
+                            val host = Uri.parse(site).host?.lowercase().orEmpty()
+                            val label = when { host.contains("facebook") -> "Facebook"; host.contains("instagram") -> "Instagram"; else -> L("Website") }
+                            Hairline()
+                            InfoRow(label, host.removePrefix("www."), chevron = true) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(site))) }
+                        }
+                    }
+                }
+            }
+        }
+        // The bar: back, share and save, light over the picture; the name once the picture has scrolled away.
+        Row(Modifier.fillMaxWidth().background(if (pastHero) Theme.ground else Color.Transparent).padding(top = top).height(52.dp).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BarButton("chevron.left", L("Back"), pastHero || onStreet) { pages.pop() }
+            Text(place.name, style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink.copy(alpha = if (pastHero) 1f else 0f),
+                textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.weight(1f))
+            BarButton("square.and.arrow.up", L("Share and more"), pastHero || onStreet) { PlaceDoors.share(place, history.firstOrNull()) }
+            BarButton(if (Store.isSaved(place)) "bookmark.fill" else "bookmark", if (Store.isSaved(place)) L("Saved. Change lists") else L("Save to a list"), pastHero || onStreet) { PlaceDoors.lists(place) }
+        }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().bottomGround().navigationBarsPadding().padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = 8.dp)) {
+            EmberButton(if (history.isEmpty()) L("I've been! Log it") else L("Log round %lld", history.size + 1), icon = if (history.isEmpty()) "plus" else null) { PlaceDoors.log(place) }
+        }
+    }
+    Choice(chooseMaps, { chooseMaps = false }, L("Open in"), buttons = listOf(
+        DialogButton(L("Apple Maps")) { chooseMaps = false; openApple() },
+        DialogButton(L("Google Maps")) { chooseMaps = false; openGoogle() },
+        DialogButton(L("Cancel"), ButtonKind.Cancel) { chooseMaps = false },
+    ))
+    Choice(deleting != null, { deleting = null }, L("Delete this visit and its photos?"), buttons = listOf(
+        DialogButton(L("Delete"), ButtonKind.Destructive) { deleting?.let { Store.deleteVisit(it) }; deleting = null },
+        DialogButton(L("Cancel"), ButtonKind.Cancel) { deleting = null },
+    ))
+}
+
+/** "Restaurant, Italian, Dempsey": the line under the name. */
+private fun kindLine(p: Place): String = listOfNotNull(loc(p.experience.single), p.realCuisine?.takeIf { it != p.experience.single }, p.area.ifEmpty { null }, p.city.ifEmpty { null })
+    .distinct().joinToString(", ")
+
+@Composable
+private fun BarButton(icon: String, label: String, plain: Boolean, tap: () -> Unit) {
+    Box(Modifier.size(44.dp).then(if (plain) Modifier else Modifier.glass(CircleShape)).pressable { tap() }.semantics { contentDescription = label },
+        contentAlignment = Alignment.Center) {
+        Icon(sf(icon), null, tint = if (plain) Ember.ink else Ember.paper, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** "Obsessed. Been twice.": where you stand with it, then the last time in a sentence. */
+@Composable
+private fun Standing(history: List<Visit>, modifier: Modifier = Modifier) {
+    val v = history.firstOrNull() ?: return
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            RatingMark(v.rating, 24.dp)
+            Text(if (history.size == 1) L("%@. Been once.", v.rating.word) else L("%@. Been %lld times.", v.rating.word, history.size), style = TypoStep.Section.style, color = Ember.ink)
+        }
+        val day = longDay(v.visitDate)
+        val with = v.with
+        val went = if (with.isEmpty()) L("Last went %@.", day) else L("Last went %@, with %@.", day, Facts.andList(with))
+        val sp = Usual(history).spend
+        Text(if (sp == null) went else went + " " + (if (history.size > 1) L("You spend about %@.", sp) else L("You spent %@.", sp)), style = Typo.body, color = Ember.ink2)
+    }
+}
+
+private fun latestFriends(place: Place): List<FriendVisit> {
+    val seen = HashSet<String>()
+    return Store.friendVisits.filter { it.place.id == place.id }.sortedByDescending { it.visitDate }.filter { seen.add(it.friend.id) }
+}
+
+/** Their verdict as the headline, then what they said. */
+@Composable
+private fun FriendLead(v: FriendVisit, modifier: Modifier = Modifier) {
+    val pages = LocalPages.current
+    val name = FirstName.of(v.friend.name)
+    val line = when (v.rating) {
+        Rating.Obsessed -> L("%@ is obsessed.", name); Rating.GoBack -> L("%@ would go back.", name); Rating.Solid -> L("%@ says it's solid.", name)
+        Rating.Meh -> L("%@ found it meh.", name); Rating.Never -> L("%@ wouldn't go back.", name)
+    }
+    Column(modifier.fillMaxWidth().rowPress { pages.push(Route.TheirVisit(v)) }.padding(vertical = 8.dp).semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Avatar(v.friend, 44.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(line, style = TypoStep.Section.style, color = Ember.ink)
+                Text(L("Went %@", longDay(v.visitDate)), style = Typo.secondary, color = Ember.ink2)
+            }
+            RatingMark(v.rating, 28.dp)
+        }
+        if (v.note.isNotEmpty()) Text("\u201C${v.note}\u201D", style = Typo.body, color = Ember.ink)
+    }
+}
+
+@Composable
+private fun OtherFriends(friends: List<FriendVisit>, led: String?, titled: Boolean, modifier: Modifier = Modifier) {
+    val pages = LocalPages.current
+    val rest = friends.filter { it.friend.id != led }
+    if (rest.isEmpty()) return
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (titled) EmberTitle(L("Friends who've been"))
+        rest.forEachIndexed { i, f ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).rowPress { pages.push(Route.TheirVisit(f)) }.padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Avatar(f.friend, 28.dp)
+                Text(FirstName.of(f.friend.name), style = Typo.body, color = Ember.ink, modifier = Modifier.weight(1f))
+                Text(f.rating.word, style = Typo.secondary, color = Ember.ink2)
+                RatingMark(f.rating, 20.dp)
+            }
+            if (i < rest.size - 1) Hairline()
+        }
+    }
+}
+
+@Composable
+private fun YourVisits(history: List<Visit>, modifier: Modifier = Modifier, onDelete: (Visit) -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Theme.inside.dp)) {
+        EmberTitle(L("Your visits"))
+        Column {
+            history.forEachIndexed { i, v ->
+                Row(Modifier.fillMaxWidth().rowPress { PlaceDoors.visit(v) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RatingMark(v.rating, 22.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(longDay(v.visitDate), style = Typo.body.copy(fontWeight = FontWeight.Medium), color = Ember.ink)
+                        val bits = listOfNotNull(v.rating.word, v.note.ifEmpty { null })
+                        Text(bits.joinToString(". "), style = Typo.secondary, color = Ember.ink2, maxLines = 2)
+                    }
+                    Icon(sf("chevron.right"), null, tint = Ember.ink3, modifier = Modifier.size(13.dp))
+                }
+                if (i < history.size - 1) Hairline()
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String, chevron: Boolean = false, tap: () -> Unit) {
+    Row(Modifier.fillMaxWidth().rowPress { tap() }.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = scaled(13f, cap = 1.8f), color = Ember.ink2)
+            Text(value, style = Typo.body, color = Ember.ink)
+        }
+        if (chevron) Icon(sf("chevron.right"), null, tint = Ember.ink3, modifier = Modifier.size(13.dp))
+    }
+}

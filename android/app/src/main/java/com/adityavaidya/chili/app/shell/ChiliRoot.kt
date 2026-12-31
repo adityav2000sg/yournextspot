@@ -188,6 +188,8 @@ private fun Tabs(startTab: String?, router: Router) {
         AnimatedVisibility(!AppRouter.stack(selected.key).hidesTabBar, Modifier.align(Alignment.BottomCenter), enter = fadeIn(Weight.fade()), exit = fadeOut(Weight.fade())) {
             ChiliTabBar(selected, badge = Store.incoming.size + Store.chatsWaiting, haze = haze, onSelect = { if (it == selected) AppRouter.stack(it.key).popToRoot() else tab = it.key })
         }
+        // What comes up by itself: Chili Pro arriving, and the asks.
+        com.adityavaidya.chili.app.pro.ProOverTabs(selected.key)
     }
 }
 

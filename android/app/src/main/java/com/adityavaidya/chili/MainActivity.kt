@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
             if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
                 com.adityavaidya.chili.core.AppConfig.demo = true
                 com.adityavaidya.chili.core.Links.seedDemo()
+                com.adityavaidya.chili.app.profile.MineSetup.test(intent)
                 intent.getStringExtra("look")?.let { getSharedPreferences("chili.defaults", 0).edit().putInt("appearance", if (it == "light") 1 else 2).commit() }
                 if (savedInstanceState == null) intent.getStringExtra("open")?.let(com.adityavaidya.chili.app.friends.DemoOpen::go)
             }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_night">#160807</color>
+    <color name="icon_ember">#AE272D</color>
+    <color name="icon_honey">#7B490D</color>
+    <color name="icon_volt">#2F5108</color>
+    <color name="icon_emerald">#164E31</color>
+    <color name="icon_titanium">#37312D</color>
+</resources>

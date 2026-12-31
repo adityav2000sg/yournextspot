@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -179,5 +180,7 @@ fun StreetMap(place: Place, modifier: Modifier = Modifier, topInset: Dp = 0.dp) 
             topInset = top, bottomInset = bottom, modifier = Modifier.fillMaxSize(),
         )
         StandingPin(PinFace.Been(place.experience), pin, Modifier.offset(x = maxWidth / 2 - pin / 2, y = foot - pinH))
+        // The web page under it would take every touch: they stop here, and the row or tile that holds the map gets them.
+        Box(Modifier.matchParentSize().pointerInput(Unit) {})
     }
 }

@@ -98,6 +98,7 @@ object MineSetup {
         Destinations.show<GuideSeen> { GuidePreview(it.city) }
         GuideStore.start()
         Destinations.show<AllTypes> { AllTypesView() }
+        Destinations.show<DishesPage> { DishesView(it.filter) }; Destinations.show<DishPage> { DishPlacesView(it.dish) }
         Destinations.show<Route.Verdicts> { VerdictsView(it.kind) }
         Destinations.show<GuideBook> { GuideBookView(it.book) }; Account.onWipe { GuideProgress.reset() }
         GuideParts.editVisit = { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it)) }
@@ -139,7 +140,7 @@ object MineSetup {
         Slots.critics = { CriticsCard() }
         CalendarWatch.start(); Links.calendarSweep = { CalendarWatch.sweep() }
         // Waiting on you asks about the last week only; what's older waits in Your past.
-        WaitingInbox.bookings = { val now = Instant.now(); CalendarWatch.unlogged.filter { it.at < now && it.at > now.minusSeconds(7 * 86_400) }.map { WaitingInbox.Booking(it.id, it.place, it.at, it.title.orEmpty()) } }
+        WaitingInbox.bookings = { val now = Instant.now(); CalendarWatch.unlogged.filter { it.at < now && it.at > now.minusSeconds(7 * 86_400) }.map { WaitingInbox.Booking(it.id, it.place, it.at, it.title.orEmpty(), it.source) } }
         fun real(b: WaitingInbox.Booking) = CalendarWatch.unlogged.firstOrNull { it.id == b.id }
         WaitingInbox.hideBooking = { real(it)?.let(CalendarWatch::hide) }; WaitingInbox.bookingDone = { real(it)?.let(CalendarWatch::finished) }; WaitingInbox.scan = { CalendarWatch.scan() }
         ProfileParts.setupNote = { val n = CalendarWatch.unlogged.count { it.at < Instant.now() }; if (n > 0) L("%lld to log", n) else null }
@@ -174,7 +175,7 @@ object MineSetup {
         FriendsOffer.test = i.getIntExtra("friendsOffer", -1); ProPromo.test = i.getIntExtra("proPromo", -1)
         i.getStringExtra("make")?.let { TripDesk.order = TripOrder(it, null, goes = false) }
         i.getIntExtra("down", -1).let { if (it >= 0) test = PassportTest(it, com.adityavaidya.chili.core.Experience.entries.firstOrNull { e -> e.name.equals(i.getStringExtra("only"), true) }) }
-        WrappedTest.slide = i.getIntExtra("slide", -1); YearGoals.test = i.getIntExtra("goal", 0); YearFinal.test = i.getBooleanExtra("final", false); HotTakesSeason.test = i.getBooleanExtra("hotTakes", false)
+        WrappedTest.slide = i.getIntExtra("slide", -1); YearGoals.test = i.getIntExtra("goal", -1).takeIf { it >= 0 }; YearFinal.test = i.getBooleanExtra("final", false); HotTakesSeason.test = i.getBooleanExtra("hotTakes", false)
         i.getStringExtra("typeKey")?.let { ArchetypeStore.testKey = it }
         when (val p = i.getStringExtra("page")) {
             null -> {}
@@ -188,10 +189,10 @@ object MineSetup {
         "pro" to { ProPage() }, "offer" to { val pages = LocalPages.current; Dark { ChiliProView(ProFrom.settings) { pages.pop() } } }, "film" to { Dark { ProFilm(null) {} } },
         "bought" to { GoingProView(GoingPro.Kind.bought, "Carry on") {} }, "gift" to { GoingProView(GoingPro.Kind.gift, "Open Chili") {} },
         "ask-receipt" to { ProAsking(ProAsk.receipt, {}) }, "banner" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding().padding(20.dp)) { ProBanner(); FriendsOfferRow() } },
-        "type" to { TypePageView() }, "types" to { AllTypesView() }, "verdicts" to { VerdictsView(null) }, "best-list" to { GuideBookView(GuideProgress.book(Cred.ListRef("asia-bars-2026"))) }, "habits" to { EatingTypeView() }, "coverage" to { CoverageView() }, "guide" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "") }, "guide-seen" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "", startSeen = true) }, "diet" to { DietarySettingsView() },
+        "type" to { TypePageView() }, "types" to { AllTypesView() }, "dishes" to { DishesView(null) }, "verdicts" to { VerdictsView(null) }, "best-list" to { GuideBookView(GuideProgress.book(Cred.ListRef("asia-bars-2026"))) }, "habits" to { EatingTypeView() }, "coverage" to { CoverageView() }, "guide" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "") }, "guide-seen" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "", startSeen = true) }, "diet" to { DietarySettingsView() },
         "how" to { com.adityavaidya.chili.app.onboarding.HowChiliWorks(finish = {}, skip = {}, close = {}) }, "past" to { YourPastView() }, "critics" to { CriticsView() }, "critics-visit" to { Store.visits.maxByOrNull { it.visitDate }?.let { CriticsView(it) } }, "past-visits" to { Sheet(true, {}) { PastVisitsSheet() } }, "past-photos" to { Sheet(true, {}) { PastPhotosView() } }, "finds" to { PastFindsList {} }, "finds-all" to { Sheet(true, {}) { CalendarFindsView() } },
-        "hot-takes" to { HotTakesShelfView() }, "recap" to { DarkCover(true, {}) { WrappedView(remember { WrappedData.make(HotTakesSeason.year) }) } }, "goal" to { YearGoalView(Facts.thisYear) }, "year" to { YearHabitsView() }, "final" to { YearFinalView() },
-        "story" to { Sheet(true, {}) { StoryShareSheet("https://mychili.app", "", L("Share")) } }, "goal-story" to { Sheet(true, {}) { StoryShareSheet("https://mychili.app", "", L("Share"), goalYear = Facts.thisYear) } },
+        "hot-takes" to { HotTakesShelfView() }, "recap" to { DarkCover(true, {}) { WrappedView(remember { WrappedData.make(HotTakesSeason.year) }) } }, "goal" to { YearGoalView(YearGoals.showing ?: YearGoals.firstYear) }, "year" to { YearHabitsView() }, "final" to { YearFinalView() },
+        "story" to { Sheet(true, {}) { StoryShareSheet("https://mychili.app", "", L("Share")) } }, "goal-story" to { Sheet(true, {}) { StoryShareSheet("https://mychili.app", "", L("Share"), goalYear = YearGoals.showing ?: YearGoals.firstYear) } },
         "composer" to { val v = Store.visits.maxByOrNull { it.visitDate }; val c by androidx.compose.runtime.produceState<ShareCardContent?>(null) { v?.let { value = ShareCardContent.make(it.place, it) } }; c?.let { ShareComposer(it) } }, "video" to { YearVideoSheet(true, Facts.thisYear) {} }, "finish" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding()) { FinishPicker() } },
     )
     @Composable private fun Dark(content: @Composable () -> Unit) = CompositionLocalProvider(LocalDark provides true, content = content)

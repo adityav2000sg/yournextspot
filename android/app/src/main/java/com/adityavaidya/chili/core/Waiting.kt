@@ -59,7 +59,7 @@ class WaitingItem(val id: String, val kind: Kind, val date: Instant?) {
 
 object WaitingInbox {
     /** A calendar event at a place you know: CalendarWatch.Booking. */
-    data class Booking(val id: String, val place: Place, val date: Instant, val title: String = "")
+    data class Booking(val id: String, val place: Place, val date: Instant, val title: String = "", val source: String? = null)
     /** A verdict given where nothing could be looked up (UnnamedLog). */
     data class Nameless(val id: String, val rating: Rating, val date: Instant)
 
@@ -121,10 +121,10 @@ object WaitingInbox {
         fun at(daysAgo: Long, h: Int, m: Int) = LocalDate.now().minusDays(daysAgo).atTime(h, m).atZone(ZoneId.systemDefault()).toInstant()
         val shared = OutingStore.invites.map { it.place.name.lowercase() }.toSet()
         val spots = Store.wantToGo.filter { it.name.lowercase() !in shared }; val first = spots.firstOrNull() ?: return
-        val made = mutableListOf(Booking("demo-last-night", first, at(1, 20, 0), "Dinner")); var days = 3L
+        val made = mutableListOf(Booking("demo-last-night", first, at(1, 20, 0), "Dinner", L("From your calendar “%@”", "Personal (iCloud)"))); var days = 3L
         val stay = mutableListOf(DwellLog.Stay(first, at(1, 20, 45)))
         spots.drop(1).take((n - 2).coerceAtLeast(0)).forEachIndexed { i, p ->
-            if (i == 0) stay.add(DwellLog.Stay(p, at(2, 13, 45))) else { made.add(Booking("demo-pending-$i", p, at(days, 19, 30), "Dinner")); days += 2 }
+            if (i == 0) stay.add(DwellLog.Stay(p, at(2, 13, 45))) else { made.add(Booking("demo-pending-$i", p, at(days, 19, 30), "Dinner", L("From your calendar “%@”", if (i % 2 == 0) "Personal (iCloud)" else "Work (Google)"))); days += 2 }
         }
         val hidden = mutableStateOf(setOf<String>())
         bookings = { made.filter { it.id !in hidden.value } }; hideBooking = { hidden.value += it.id }; bookingDone = hideBooking

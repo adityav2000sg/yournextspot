@@ -40,7 +40,7 @@ import kotlin.math.sin
 
 /*
  * The Passport (PassportView.swift, PassportEmber.swift): the type's art is the hero, the numbers sit on the page in big type, and every
- * section is its own shape. Every number comes from your own visits. What you order and your best dishes wait for iPhone build 80.
+ * section is its own shape. Every number comes from your own visits.
  */
 
 private val SECTION = Theme.section.dp
@@ -74,7 +74,7 @@ fun PassportView() {
                                 height = 430.dp + top * 0.4f + (if (also == null) 0 else 56).dp, textTop = 115.dp + top * 0.4f, hugs = true) { TextLink(L("What makes you one")) { pages.push(Route.TypePage) } }
                             TopBar(filter, { filter = it }, Modifier.padding(top = top + 8.dp))
                         }
-                        Text(since(), side.gapAbove((-16).dp).heightIn(min = 36.dp).wrapContentHeight(Alignment.CenterVertically), style = scaled(13f, cap = 1.8f), color = Ember.ink.copy(alpha = 0.6f))
+                        Text(since(), side.gapAbove((-16).dp).heightIn(min = 36.dp).wrapContentHeight(Alignment.CenterVertically), style = scaled(13f, cap = 1.8f), color = Ember.ink2)
                     } else TopBar(filter, { filter = it }, Modifier.padding(top = top + 8.dp))
 
                     val me = Session.user; val followers = me?.followerCount; val following = me?.followingCount
@@ -86,12 +86,14 @@ fun PassportView() {
                         if (HotTakesSeason.on && recapReady) HotTakesBand(HotTakesSeason.year, true, Modifier.gapAbove(SECTION)) { recap = true }
                         else if (HotTakesSeason.teaser && visits.size >= 3) HotTakesBand(Facts.thisYear, false, Modifier.gapAbove(SECTION)) {}
                         if (filter == null) PassportExtras.final?.invoke(Modifier.gapAbove(24.dp).then(side))
+                        val dishes = remember(filter, visits) { BestDish.make(visits.filter { filter == null || it.place.experience == filter }) }
                         key(filter) {
                             val part = Modifier.gapAbove(SECTION).then(side); val most = d.days.maxOrNull() ?: 0
                             // Three spots don't make anyone a kind of person yet.
                             if (d.spots >= 5) Critic(d, filter, part)
                             // Bars with nothing to say about them wait at the foot, with what brings them.
                             if (d.peak != null || most > 2) Hunger(d, part)
+                            if (dishes.isNotEmpty()) EmberDishes(dishes, filter, early = d.visits < 3, part)
                             if (d.cities.isNotEmpty()) Cities(d, filter, part)
                             if (d.areas > 0) Areas(filter, part)
                             if (d.bests.size > 1) Bests(d, part)

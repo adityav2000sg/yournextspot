@@ -1,6 +1,13 @@
 package com.adityavaidya.chili.app.trips
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -9,10 +16,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.adityavaidya.chili.ChiliApp
@@ -80,6 +91,8 @@ data class StageMark(
     val art: String = "", val w: Float = 0f, val h: Float = 0f, val below: Float = 0f,
     val there: Boolean = true, val pulse: Boolean = false, val name: String = "", val ground: String = "", val ink: String = "",
     val plane: Boolean = false, val turn: Double = 0.0,
+    /** A mark in the pin's head: "calendar" or "bed". */
+    val glyph: String = "", val head: Float = 0f, val above: Float = 0f,
 )
 @Serializable
 data class StageLine(val id: String, val points: List<List<Double>>, val n: Int, val color: String, val alpha: Double = 1.0, val width: Double = 6.0, val dash: List<Double> = emptyList(), val fill: Boolean = false, val sig: String = id)
@@ -97,10 +110,14 @@ object Stage {
     fun stop(id: String, p: TripPoint, c: StagePaint, name: String = "", there: Boolean = true, pulse: Boolean = false, tap: String = "") =
         StageMark(id, "stop", listOf(p.lat, p.lng), "stop|$name|$there|$pulse|$tap|${c.dark}", tap = tap, label = name, color = c.ember, there = there, pulse = pulse, name = name, ground = c.ground, ink = c.ink)
     /** A pin standing on its spot. `photo`: the picture in its head. */
-    fun pin(id: String, p: TripPoint, face: PinFace, size: Float, c: StagePaint, photo: Bitmap? = null, wait: Long = -1, tap: String = "", label: String = "", on: Boolean = false): StageMark {
+    fun pin(id: String, p: TripPoint, face: PinFace, size: Float, c: StagePaint, photo: Bitmap? = null, wait: Long = -1, tap: String = "", label: String = "", on: Boolean = false, glyph: String = "", name: String = ""): StageMark {
         val art = if (photo == null) PinArt.dataUrl(face, size, c.dark) else photoUrl(id, face, size, c.dark, photo)
-        return StageMark(id, "pin", listOf(p.lat, p.lng), "pin|$face|$size|${c.dark}|$tap|${photo != null}", tap = tap, label = label, wait = wait, on = on, art = art, w = size * 2, h = PinArt.height(size) + PinArt.ABOVE + PinArt.BELOW, below = PinArt.BELOW)
+        return StageMark(id, "pin", listOf(p.lat, p.lng), "pin|$face|$size|${c.dark}|$tap|${photo != null}|$glyph|$name", tap = tap, label = label, wait = wait, on = on, art = art, w = size * 2, h = PinArt.height(size) + PinArt.ABOVE + PinArt.BELOW, below = PinArt.BELOW,
+            glyph = glyph, head = size, above = PinArt.ABOVE, name = name, ground = c.ground, ink = c.ink)
     }
+    /** Something from their calendar: paper, so it never reads as a place Chili picked (TripEventPin). */
+    fun event(e: TripFixed, size: Float, c: StagePaint, tap: String = ""): StageMark =
+        pin("e|${e.id}", e.at!!, PinFace.Paper, size, c, tap = tap, label = e.name, glyph = if (e.stay) "bed" else "calendar")
     /** What travels between two cities: a plane when it's far, a dot when it's a train ride. */
     fun go(p: TripPoint, c: StagePaint, plane: Boolean, turn: Double) = StageMark("go", "go", listOf(p.lat, p.lng), "go|$plane", color = c.ember, w = if (plane) 34f else 14f, plane = plane, turn = turn)
     fun way(id: String, p: List<TripPoint>, c: StagePaint, n: Int = p.size, dotted: Boolean = true) =
@@ -133,21 +150,58 @@ object TripFaces {
     }
 }
 
+/** Who moves the map. Page: two fingers zoom it and a tap picks, while one finger still scrolls the page it's on. */
+enum class Hands { None, Page, Full }
+
 /**
  * Apple's map with a trip on it. The marks and lines are Compose state like anything else; the map's page keeps what's already
- * there. `rect`: what to look at. `moves`: how it gets there. The size it hands to its content is the map's, in points.
+ * there. `rect`: what to look at. `moves`: how it gets there. `version`: goes up to look there again.
  */
 @Composable
 fun TripStage(
     marks: List<StageMark>, lines: List<StageLine>, rect: WorldRect?, modifier: Modifier = Modifier, moves: Boolean = false, control: AppleMapControl = remember { AppleMapControl() },
-    top: Dp = 0.dp, bottom: Dp = 0.dp, move: Boolean = false, zoom: Boolean = false, version: Int = 0,
+    top: Dp = 0.dp, bottom: Dp = 0.dp, hands: Hands = Hands.None, version: Int = 0,
     onTap: (String) -> Unit = {}, onRect: (WorldRect) -> Unit = {},
-) {
-    AppleMap(emptyList(), LocalDark.current, modifier, control, topInset = top, bottomInset = bottom, onTap = onTap, onRegion = { onRect(WorldRect.of(it)) }, still = !move && !zoom)
-    LaunchedEffect(control) { control.run(Stage.script); control.run("chiliTrip.hands($move,$zoom)") }
+) = BoxWithConstraints(modifier) {
+    val w = maxWidth.value; val pick by rememberUpdatedState(onTap); val tell by rememberUpdatedState(onRect); val all by rememberUpdatedState(marks)
+    var seen by remember { mutableStateOf<WorldRect?>(null) }
+    val now by rememberUpdatedState(seen ?: rect)
+    AppleMap(emptyList(), LocalDark.current, Modifier.fillMaxSize(), control, topInset = top, bottomInset = bottom, onTap = { pick(it) }, onRegion = { val r = WorldRect.of(it); seen = r; tell(r) }, still = hands != Hands.Full)
+    LaunchedEffect(control) { control.run(Stage.script); if (hands == Hands.Full) control.run("chiliTrip.hands(true,true)") }
     LaunchedEffect(marks, lines) { control.run("chiliTrip.set(${Json.encodeToString(StagePicture(marks, lines))})") }
-    LaunchedEffect(rect, version) { if (rect != null) control.run("chiliTrip.rect(${rect.x},${rect.y},${rect.w},${rect.h},$moves)") }
+    LaunchedEffect(rect, version) { if (rect != null) control.run(look(rect, moves)) }
+    // The web page under it would take every touch, also the ones that scroll the page around it: they stop here instead.
+    if (hands != Hands.Full) Box(Modifier.fillMaxSize().then(if (hands == Hands.None) Modifier.pointerInput(Unit) { } else Modifier
+        .pointerInput(w) {
+            detectTapGestures { at ->
+                val r = now ?: return@detectTapGestures; val k = r.w / w; val x = at.x / density; val y = at.y / density
+                all.lastOrNull { m ->
+                    if (m.tap.isEmpty() || m.hid) return@lastOrNull false
+                    val p = TripPoint(m.at[0], m.at[1]).world; val dx = abs((p.x - r.x) / k - x); val dy = (p.y - r.y) / k - y
+                    if (m.kind == "pin") dx < 22 && dy > -8 && dy < PinArt.height(m.head) + 4 else dx < 22 && abs(dy) < 22
+                }?.let { pick(it.tap) }
+            }
+        }
+        .pointerInput(w) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                do {
+                    val e = awaitPointerEvent()
+                    if (e.changes.count { it.pressed } > 1) {
+                        val zoom = e.calculateZoom(); val pan = e.calculatePan(); val c = e.calculateCentroid(useCurrent = false); val r = now
+                        if (r != null && c.isSpecified && (zoom != 1f || pan != Offset.Zero)) {
+                            // What's under the fingers stays under them.
+                            val k = r.w / w; val k2 = (k / zoom).coerceIn(1e-9, 1.0 / w); val cx = c.x / density; val cy = c.y / density
+                            val n = WorldRect(r.x + cx * k - (cx + pan.x / density) * k2, r.y + cy * k - (cy + pan.y / density) * k2, r.w * k2 / k, r.h * k2 / k)
+                            seen = n; control.run(look(n, false))
+                        }
+                        e.changes.forEach { it.consume() }
+                    }
+                } while (e.changes.any { it.pressed })
+            }
+        }))
 }
+private fun look(r: WorldRect, moves: Boolean) = "chiliTrip.rect(${r.x},${r.y},${r.w},${r.h},$moves)"
 
 /** The ones with room for their picture, in the order given. No head over another: the rest stay dots. */
 internal fun <T> pictured(all: List<T>, at: (T) -> TripPoint, perPoint: Double, pin: Float, taken: List<WorldPoint> = emptyList(), first: (T) -> Boolean = { false }): Set<T> {

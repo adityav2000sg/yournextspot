@@ -15,11 +15,17 @@
     @keyframes t-pulse { from { transform: scale(1); } to { transform: scale(1.35); } }
     .t-name { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 600 15px/18px Roboto, sans-serif; padding: 4px 12px; border-radius: 99px; }
     .t-pin { display: block; transform-origin: 50% calc(100% - 8px); transition: transform .35s cubic-bezier(.34,1.4,.64,1); }
+    .t-foot { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 600 13px/18px Roboto, sans-serif; }
     .t-go { display: flex; align-items: center; justify-content: center; border-radius: 50%; box-sizing: border-box; border: 2px solid #fff; }`;
   document.head.appendChild(css);
   const marks = new Map(), lines = new Map();
   const el = (c, s) => { const d = document.createElement("div"); d.className = c; Object.assign(d.style, s || {}); return d; };
   const at = (p) => new mapkit.Coordinate(p[0], p[1]);
+
+  const glyphs = {
+    calendar: "M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z",
+    bed: "M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z",
+  };
 
   function make(m) {
     const land = (e) => { if (m.wait >= 0) { e.classList.add("t-land"); e.style.animationDelay = m.wait + "ms"; } return e; };
@@ -42,11 +48,28 @@
     }
     const box = el("t-land-box"); const i = document.createElement("img");
     i.className = "t-pin"; i.src = m.art; i.width = m.w; i.height = m.h; i.alt = ""; if (m.on) i.style.transform = "scale(1.2)";
-    box.appendChild(i); return land(box);
+    box.style.position = "relative"; box.appendChild(i);
+    if (m.glyph) {
+      const g = el("", { position: "absolute", left: m.head / 2 + "px", top: m.above + "px", width: m.head + "px", height: m.head + "px", display: "flex", alignItems: "center", justifyContent: "center" });
+      g.innerHTML = `<svg width="${m.head * .46}" height="${m.head * .46}" viewBox="0 0 24 24" fill="#1E1A16"><path d="${glyphs[m.glyph]}"/></svg>`; box.appendChild(g);
+    }
+    if (m.name) {
+      const n = el("t-foot", { top: m.h - m.below + "px", color: m.ink, textShadow: `0 0 3px ${m.ground}, 0 0 3px ${m.ground}, 0 0 2px ${m.ground}` }); n.textContent = m.name; box.appendChild(n);
+    }
+    return land(box);
   }
+
+  // Lines need a part of MapKit JS that Home's map doesn't load.
+  let last = null, asked = false;
+  const lined = () => {
+    if (mapkit.PolylineOverlay) return true;
+    if (!asked) { asked = true; mapkit.addEventListener("load", () => { if (last && mapkit.PolylineOverlay) window.chiliTrip.set(last); }); mapkit.load(["overlays"]); }
+    return false;
+  };
 
   window.chiliTrip = {
     set: (s) => later(() => {
+      last = s;
       const seen = new Set();
       s.marks.forEach((m) => {
         seen.add(m.id);
@@ -67,6 +90,8 @@
         marks.set(m.id, o); map.addAnnotation(o.a);
       });
       [...marks.keys()].filter((k) => !seen.has(k)).forEach((k) => { map.removeAnnotation(marks.get(k).a); marks.delete(k); });
+      if (!s.lines.length && !lines.size) return;
+      if (!lined()) return;
       const drawn = new Set();
       s.lines.forEach((l) => {
         drawn.add(l.id);

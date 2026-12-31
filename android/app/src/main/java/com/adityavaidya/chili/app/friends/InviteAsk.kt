@@ -38,8 +38,8 @@ fun InviteAskHost() {
     var going by remember { mutableStateOf(false) }
     fun join(a: InviteAsk, mine: Boolean = false) { Store.scope.launch { Crews.join(a, mine)?.let { Crews.show(it) }; going = false } }
     LaunchedEffect(waiting, me?.id) {
-        val a = waiting ?: return@LaunchedEffect; if (me == null || up != null || going || Api.token == null && !AppConfig.demo) return@LaunchedEffect
-        if (a.code.equals(me.inviteCode ?: "", ignoreCase = true)) {
+        val a = waiting ?: return@LaunchedEffect; if (me == null && !AppConfig.demo || up != null || going || Api.token == null && !AppConfig.demo) return@LaunchedEffect
+        if (a.code.equals(me?.inviteCode ?: "", ignoreCase = true)) {
             // Your own crew link just opens the crew.
             if (a.crew == null) { InviteWaiting.clear(); Store.banner = L("That's your own invite. Send it to a friend.") } else { going = true; join(a, mine = true) }
             return@LaunchedEffect

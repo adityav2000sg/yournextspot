@@ -41,7 +41,7 @@ fun standsStill(): Boolean {
 /** A cover that's dark whatever the phone is set to (`sameInBothModes` and `.preferredColorScheme(.dark)`). */
 @Composable
 fun DarkCover(show: Boolean, onDismiss: () -> Unit, content: @Composable BoxScope.() -> Unit) =
-    CompositionLocalProvider(LocalDark provides true) { FullCover(show, onDismiss, content) }
+    CompositionLocalProvider(LocalDark provides true) { FullCover(show, onDismiss, content = content) }
 
 /** Seconds since it came up, one step a frame; a stall is waited out. Stops at `until`, so nothing goes on redrawing. */
 @Composable

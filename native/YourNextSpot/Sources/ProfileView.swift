@@ -380,6 +380,7 @@ struct SettingsPage<Content: View>: View {
             }
             .buttonStyle(SettingsRowStyle())
             .labelStyle(SettingsLabelStyle())
+            .toggleStyle(SettingsToggleStyle())
             .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48)
             .readableColumn()
         }
@@ -395,13 +396,21 @@ struct SettingsPage<Content: View>: View {
     }
 }
 
-/// A settings row you can tap: all of its width, not just the words.
+private extension EnvironmentValues {
+    /// The row has already left room above and below its words.
+    @Entry var rowHasRoom = false
+}
+
+/// A settings row you can tap: all of its width, not just the words. It leaves the room above and below whatever is in it, so
+/// a second line or larger text never touches the hairline or the card's edge.
 private struct SettingsRowStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(.body, weight: .semibold)).foregroundStyle(enabled ? Ember.ink : Ember.ink2)
             .multilineTextAlignment(.leading)
+            .environment(\.rowHasRoom, true)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .contentShape(Rectangle())
             .background(Ember.press.opacity(configuration.isPressed ? 1 : 0).padding(.horizontal, -16))   // design-ok: the press fills the card, whose padding is 16
@@ -411,13 +420,26 @@ private struct SettingsRowStyle: ButtonStyle {
 
 /// The filled icon and the words, lined up as on the You sheet.
 private struct SettingsLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> some View { Row(configuration: configuration) }
+    private struct Row: View {
+        let configuration: LabelStyleConfiguration
+        @Environment(\.rowHasRoom) private var hasRoom
+        var body: some View {
         HStack(spacing: 16) {
             configuration.icon.symbolVariant(.fill).scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink).frame(width: 28)
                 .accessibilityHidden(true)
             configuration.title.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).words()
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, hasRoom ? 0 : 12)
+        }
+    }
+}
+
+/// iOS's own switch, with the same room around its words as every other row.
+private struct SettingsToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(isOn: configuration.$isOn) { configuration.label.fixedSize(horizontal: false, vertical: true).padding(.vertical, 12) }
+            .toggleStyle(.switch)
     }
 }
 
@@ -698,6 +720,7 @@ struct AboutPage: View {
                 Link(destination: AppConfig.apiBase.appendingPathComponent("support")) { Label("Help and support", systemImage: "questionmark.circle") }
                 Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) { Label("Privacy policy", systemImage: "hand.raised") }
                 Link(destination: AppConfig.apiBase.appendingPathComponent("terms")) { Label("Terms", systemImage: "doc.text") }
+                Link(destination: AppConfig.apiBase.appendingPathComponent("parents")) { Label("For parents", systemImage: "figure.and.child.holdinghands") }
             }
             Section {
                 LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
@@ -750,15 +773,22 @@ struct SignInButtons: View {
     #endif
     var body: some View {
         #if !APPCLIP
-        // An account is for 16 and over. Only known where a law has Apple say so; everyone else is told below the buttons.
-        if AgeBand.stopsNewAccount(returning: returning) {
-            Text("Accounts are for people aged 16 and over. What you log stays on this phone.")
-                .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading).id(band)
-        } else { buttons }
+        // An account is for 16 and over. Known when their Apple Account shares it; everyone is told below the buttons.
+        if AgeBand.stopsNewAccount(returning: returning) { tooYoung.id(band) }
+        else {
+            // The server found no account. The buttons stay: theirs may be with the other one, Apple or Google.
+            if session.tooYoung { tooYoung.padding(.bottom, 8) }
+            // Everybody new, once. Not somebody who says they already have an account.
+            buttons.asksAge(!returning && session.user == nil, everyone: true)
+        }
         #else
         buttons
         #endif
+    }
+    private var tooYoung: some View {
+        Text("Accounts are for people aged 16 and over. What you log stays on this phone.")
+            .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
     /// Said before anyone signs in, with the terms one tap away.
     private var agreement: AttributedString {

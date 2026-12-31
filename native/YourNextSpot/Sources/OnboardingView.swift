@@ -90,7 +90,8 @@ struct OnboardingView: View {
         }
         .onChange(of: step, initial: true) { _, s in SetupSteps.reached(s.counted) }
         // Where a law asks for it: after the opening, before there's an account.
-        .asksAge(step != .welcome)
+        // The last step has the sign-in buttons, which ask everyone.
+        .asksAge(step != .welcome && step != .save)
         .onAppear(perform: resume)
         .onChange(of: step) { keep() }
         .onChange(of: places) {

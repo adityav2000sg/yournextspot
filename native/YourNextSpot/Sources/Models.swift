@@ -849,9 +849,6 @@ final class Store: ObservableObject {
         undo()
     }
 
-    /// The log it was for is gone already, so there's nothing to offer when the screen closes.
-    func dropHeldUndo() { heldUndo = nil }
-
     /// Undo for a change that isn't your visits or lists (a place flagged as closed): `revert` takes it back.
     func offerUndo(_ text: String, revert: @escaping () -> Void) {
         holdDeletes([])
@@ -1751,12 +1748,14 @@ final class Store: ObservableObject {
         enqueue(.unblock(f.id))
     }
 
+    /// Reported from this phone since Chili opened. The feed keeps pages of its own, and the server leaves these out of the next one.
+    @Published private(set) var reportedVisits: Set<String> = []
     func report(visit: FriendVisit?, user: Friend?, reason: String) async {
         struct Body: Encodable { let visitId: String?; let userId: String?; let reason: String }
         await saving {
             let _: API.Empty = try await API.call("POST", "/reports", body: Body(visitId: visit?.id, userId: user?.id, reason: reason))
-            if let visit { self.friendVisits.removeAll { $0.id == visit.id } }
-            self.banner = String(localized: "Thanks. We'll look at it within 24 to 48 hours.")
+            if let visit { self.reportedVisits.insert(visit.id); self.friendVisits.removeAll { $0.id == visit.id } }
+            self.banner = ReportReason.thanks(reason)
         }
     }
 
@@ -2367,6 +2366,7 @@ final class Store: ObservableObject {
         ClosedPlaces.shared.reset()
         bases = [:]; hitVersion = nil; hitBase = nil
         rankings = [:]; pending = []; rejected = []; generation = [:]; failures = [:]; cityID = ""; owner = nil
+        UserDefaults.standard.removeObject(forKey: "home.lastName")   // MapName's
         loadBlocked = false
         try? FileManager.default.removeItem(at: Self.file)
     }
@@ -2591,12 +2591,13 @@ final class Store: ObservableObject {
     #if DEBUG
     /// `-wrongArea`: demo visits as they were saved before 30 Dec 2026, with the area Apple Maps led us to.
     func seedWrongArea() {
-        guard demo, visits.count > 3 else { return }
+        guard demo, visits.count > 4 else { return }
         visits[0].place = Place(id: "wrong-1", name: "Lune Lounge", experience: .coffee, cuisine: "Coffee", area: "Bur Dubai", lat: 25.2028826, lng: 55.2505697, city: "Dubai", country: "AE")
         visits[1].place = Place(id: "wrong-2", name: "The Bombay Canteen", experience: .restaurant, cuisine: "Indian", area: "Trade World, Kamla Mills Compound, Lower Parel", lat: 19.003119, lng: 72.828047, city: "Mumbai", country: "IN")
         visits[2].place = Place(id: "wrong-3", name: "Dishoom Shoreditch", experience: .restaurant, cuisine: "Indian", area: "Hackney", lat: 51.5245995, lng: -0.0770893, city: "London", country: "GB")
         // A new id each time: Hong Kong's are looked up once each.
         visits[3].place = Place(id: "wrong-\(UUID().uuidString)", name: "Kam's Roast Goose", experience: .restaurant, cuisine: "Cantonese", area: "Po Wah Commercial Centre", lat: 22.2777, lng: 114.1753, city: "Hong Kong", country: "HK")
+        visits[4].place = Place(id: "wrong-5", name: "Naked for Satan", experience: .bar, cuisine: "Bar", area: "Nicholls Ward", lat: -37.7985, lng: 144.9780, city: "Fitzroy", country: "AU")
     }
 
     /// -seedVisits 5000: synthetic visits for scale testing, on this phone only. Never queued for sync, and only when

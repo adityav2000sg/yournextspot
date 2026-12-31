@@ -110,6 +110,8 @@ struct TripsView: View {
                     Text("Trips").typo(.large).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader).accessibilityIdentifier("trips.title")
                     if let t = next {
                         NextTripCard(trip: t)
+                        TripMonth().padding(.top, 12)
+                        TripConnectCard()
                         VStack(alignment: .leading, spacing: 12) {
                             EmberTitle(title: pro.works ? String(localized: "Going somewhere?") : String(localized: "Change of plan?"))
                             say(pro.works ? String(localized: "I'm going to Italy next week. Make me a food trip.") : String(localized: "Make it five days, or start a day later."),
@@ -126,12 +128,14 @@ struct TripsView: View {
                         say(String(localized: "I'm going to Italy next week. Make me a food trip."), String(localized: "Plan my trip"))
                     }
                 }
+                if next == nil { TripMonth(); TripConnectCard() }
                 list
             }
             .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 48)
             .readableColumn()
         }
         .scrollDismissesKeyboard(.interactively)
+        .readsCalendar()
         // Once the keyboard is up, the button under the field stands clear of it.
         .task(id: typing) {
             guard typing else { return }
@@ -157,7 +161,6 @@ struct TripsView: View {
 
     @ViewBuilder private var list: some View {
         let coming = Array(built.coming.dropFirst()), finished = built.finished, off = built.cancelled
-        if let t = next, let d = t.upNext { TripDayAhead(trip: t, day: d) }
         if !coming.isEmpty {
             section(String(localized: "Coming up"), coming, first: 5, all: $allComing) { t in
                 let n = TripDay(.now, .current).days(to: t.first)
@@ -255,45 +258,6 @@ extension BuiltTrip {
     var upNext: TripDayPlan? {
         let today = TripDay(.now, .current)
         return days.first { $0.day >= today && $0.meals.contains { $0.spot != nil } }
-    }
-}
-
-/// The next trip's first day (or today, once they're there), under the trip itself: where they're eating, a tap away.
-private struct TripDayAhead: View {
-    let trip: BuiltTrip
-    let day: TripDayPlan
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            EmberTitle(title: day.day == TripDay(.now, .current) ? String(localized: "Today") : day.day.heading)
-            ForEach(day.meals.filter { $0.spot != nil }) { m in
-                if let s = m.spot {
-                    NavigationLink(value: Route.place(place(s, m.city))) {
-                        VStack(spacing: 0) {
-                            HStack(spacing: 16) {
-                                TripFace(spot: s)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(TripWords.when(m)).font(Typo.caption).foregroundStyle(Ember.ink2)
-                                    Text(s.name).font(Typo.headline).foregroundStyle(Ember.ink)
-                                }
-                                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: 8)
-                                EmberChevron()
-                            }
-                            .frame(minHeight: 76)
-                            Hairline()
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-        .accessibilityElement(children: .contain).accessibilityIdentifier("trips.ahead")
-    }
-    private func place(_ s: TripSpot, _ c: TripCity) -> Place {
-        let e = Experience(rawValue: s.kind) ?? .restaurant
-        return Place(id: s.id, name: s.name, experience: e, cuisine: e.single, area: "", lat: s.lat, lng: s.lng, city: c.name, country: c.country)
     }
 }
 

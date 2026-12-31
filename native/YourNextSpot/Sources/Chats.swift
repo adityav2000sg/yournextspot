@@ -745,7 +745,7 @@ final class Chats: ObservableObject {
         let ok = AppConfig.demo ? true : await Store.shared.saving(String(localized: "Couldn't send your report.")) {
             let _: API.Empty = try await API.call("POST", "/reports", body: Body(messageId: m.id, reason: reason))
         }
-        if ok { Store.shared.banner = String(localized: "Thanks. We'll look at it within 24 to 48 hours.") }
+        if ok { Store.shared.banner = ReportReason.thanks(reason) }
     }
 
     // MARK: On Friends

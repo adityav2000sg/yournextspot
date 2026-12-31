@@ -30,10 +30,11 @@ final class ActivityStore: ObservableObject {
     /// How many came in since you last opened the page: the number on the heart.
     @Published private(set) var unseen = 0
     @Published private(set) var failed = false
-    private var more = false
+    /// There are older ones: "Show more" at the end.
+    @Published private(set) var more = false
     private var before: String?
     private var loadedAt: Date?
-    private var loading = false
+    @Published private(set) var loading = false
 
     func reset() { items = nil; unseen = 0; failed = false; more = false; before = nil; loadedAt = nil }
 
@@ -148,8 +149,9 @@ struct ActivityView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let items, !items.isEmpty {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
-                        row(a).lineAbove(i > 0).onAppear { if a.id == items.last?.id { Task { await activity.loadMore() } } }
+                        row(a).lineAbove(i > 0)
                     }
+                    if activity.more { ShowMore(loading: activity.loading) { Task { await activity.loadMore() } } }
                 } else if items != nil {
                     Text("Nothing yet. Likes, comments and friend requests show up here.")
                         .font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 24)
@@ -268,6 +270,24 @@ struct ActivityView: View {
     }
 }
 
+/// The end of a list that has more: the next page comes when it's asked for, never by itself. The UK's rule for under-16s
+/// (draft, May 2027) is about lists that keep loading, and nobody has to scroll without an end.
+struct ShowMore: View {
+    let loading: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Text("Show more").opacity(loading ? 0 : 1)
+                if loading { ProgressView() }
+            }
+        }
+        .buttonStyle(.glass(height: 44)).disabled(loading)
+        .frame(maxWidth: .infinity).padding(.top, 24)
+        .accessibilityIdentifier("show-more")
+    }
+}
+
 // MARK: - Everything from friends: the feed, as far back as it goes
 
 struct FriendFeedPage: Hashable {}
@@ -287,12 +307,12 @@ struct FriendFeedView: View {
             // In the server's order: only it knows when somebody who isn't a friend logged theirs.
             let gone = store.hiddenPeople, muted = Set(store.friends.filter { $0.muted == true }.map(\.id))
             var seen = Set<String>()
-            return older.filter { !gone.contains($0.friend.id) && !muted.contains($0.friend.id) && follows.relation($0.friend.id)?.youFollow != Relation.Step.none && seen.insert($0.id).inserted }
+            return older.filter { !store.reportedVisits.contains($0.id) && !gone.contains($0.friend.id) && !muted.contains($0.friend.id) && follows.relation($0.friend.id)?.youFollow != Relation.Step.none && seen.insert($0.id).inserted }
         }
         // Someone removed, blocked or muted while this is open goes from here too.
         let show = Set(store.friends.filter { $0.muted != true }.map(\.id))
         var seen = Set<String>()
-        return (store.friendVisits + older).filter { show.contains($0.friend.id) && seen.insert($0.id).inserted }
+        return (store.friendVisits + older).filter { !store.reportedVisits.contains($0.id) && show.contains($0.friend.id) && seen.insert($0.id).inserted }
             .sorted { $0.createdAt > $1.createdAt }
     }
 
@@ -324,10 +344,11 @@ struct FriendFeedView: View {
                 if failed {
                     LoadFailedRow { await more() }.padding(.top, 12)
                 } else if !done {
-                    // Comes into view at the end of the list, and brings the next page in. A new page makes a new one.
-                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
-                        .id(cursor ?? "first")
-                        .onAppear { Task { await more() } }
+                    if rows.isEmpty {
+                        // A page can hold only people you've muted or stopped following: on to the next one.
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 48).task(id: cursor) { await more() }
+                    }
+                    else { ShowMore(loading: loading) { Task { await more() } } }
                 } else if rows.isEmpty {
                     Text(Follows.on ? "Nothing yet from the people you follow." : "Nothing from friends yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.vertical, 16)
                 }
@@ -344,6 +365,8 @@ struct FriendFeedView: View {
             await store.pullFriends()
             if Follows.on { await more(fresh: true) }
         }
+        // One page past what the phone already has, so the button is only there when it has something to show.
+        .task { if cursor == nil { await more() } }
         .confirmationDialog("What's wrong with this post?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
             ForEach(ReportReason.all, id: \.1) { label, reason in
                 Button(label) { if let r = reporting { Task { await store.report(visit: r, user: nil, reason: reason) } } }
@@ -374,9 +397,9 @@ struct FriendFeedView: View {
             let r: R = try await API.call("GET", "/feed", query: from.map { ["before": $0] } ?? [:])
             let new = r.items.items.map(\.friendVisit)
             older += r.items.items.filter { $0.sealed != true }.map(\.friendVisit)
-            let next = r.nextBefore ?? new.map(\.createdAt).min().map(FeedDate.text)
-            done = new.isEmpty || next == nil || next == from
-            cursor = next
+            // Null is the end. Never a "Show more" with nothing behind it.
+            done = new.isEmpty || r.nextBefore == nil || r.nextBefore == from
+            cursor = r.nextBefore ?? cursor
             failed = false
         } catch is CancellationError {
         } catch {

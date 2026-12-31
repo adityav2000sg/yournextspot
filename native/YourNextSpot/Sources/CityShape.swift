@@ -1,4 +1,3 @@
-#if !APPCLIP
 import Foundation
 
 // MARK: - A city's own outline, for the map a trip is made on
@@ -62,4 +61,3 @@ struct CityShape: Equatable, Sendable {
         return p.lat > s.south - 0.3 && p.lat < s.north + 0.3 && p.lng > s.west - 0.3 && p.lng < s.east + 0.3 ? s : nil
     }
 }
-#endif

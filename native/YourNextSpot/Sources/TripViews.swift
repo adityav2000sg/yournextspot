@@ -11,6 +11,8 @@ extension TripDay {
     var short: String { say(.dateTime.day().month(.abbreviated)) }
     var chip: String { say(.dateTime.weekday(.abbreviated).day()) }
     var weekdayName: String { say(.dateTime.weekday(.wide)) }
+    /// "January 2027", standing alone.
+    var monthName: String { say(.dateTime.month(.wide).year()).lineStart }
     var full: String { say(.dateTime.weekday(.wide).day().month(.wide)) }
     /// "3–8 Mar", with the year when it isn't this one.
     func through(_ last: TripDay) -> String {
@@ -249,7 +251,7 @@ enum TripWords {
         case .some:
             return (food.map { String(localized: "You know your \($0) food.") } ?? String(localized: "You know this food."), spots + (dishes.isEmpty ? "" : " " + String(localized: "You love the \(dishes).")))
         case .taste:
-            return (String(localized: "You've had a taste of \(country(c))."), spots + (dishes.isEmpty ? "" : " " + String(localized: "You loved the \(dishes).")))
+            return (food.map { String(localized: "You've eaten \($0) before.") } ?? String(localized: "You've eaten this before."), spots + (dishes.isEmpty ? "" : " " + String(localized: "You loved the \(dishes).")))
         }
     }
     static func slot(_ s: TripSlot, _ kind: String?) -> String {
@@ -267,11 +269,11 @@ enum TripWords {
         return m.at.map { "\(s), \(time($0, m.city))" } ?? s
     }
     static func span(_ a: TripDay, _ b: TripDay?) -> String { b.map { $0 <= a ? a.full : a.through($0) } ?? String(localized: "From \(a.short)") }
-    /// "4 min walk from Board dinner": why this place and not another.
+    /// "4 min walk from Board dinner": why this place and not another. Too far to walk isn't close, so nothing says it is.
     static func near(_ n: TripNear?, _ fixed: [TripFixed]?) -> String? {
         guard let n, let e = fixed?.first(where: { $0.id == n.event }) else { return nil }
-        if e.stay { return n.walk.map { String(localized: "\($0) min walk from your hotel") } ?? String(localized: "Close to your hotel") }
-        return n.walk.map { String(localized: "\($0) min walk from \(e.name)") } ?? String(localized: "Close to \(e.name)")
+        if e.stay { return n.walk.map { String(localized: "\($0) min walk from your hotel") } }
+        return n.walk.map { String(localized: "\($0) min walk from \(e.name)") }
     }
     /// The best reason for a place, in one line.
     static func why(_ s: TripSpot, _ dishes: [TripDish]) -> String { dish(s, dishes) ?? s.votes.first { $0.kind != "crowd" }?.line ?? "" }
@@ -291,7 +293,7 @@ extension TripWords {
     static func dish(_ s: TripSpot, _ all: [TripDish]) -> String? {
         guard let d = s.dish else { return nil }
         guard let n = all.first(where: { $0.dish == d }), n.times > 1 else { return String(localized: "Great \(d.lowercased())") }
-        if n.loved == n.times { return String(localized: "Great \(d.lowercased()). You've loved it all \(n.times) times you had it.") }
+        if n.loved == n.times { return String(localized: "Great \(d.lowercased()). You've loved it every time.") }
         return String(localized: "Great \(d.lowercased()). You've loved it \(n.loved) of the \(n.times) times you had it.")
     }
 }

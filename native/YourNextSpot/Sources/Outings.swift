@@ -561,8 +561,10 @@ final class OutingStore: ObservableObject {
         let two = ISO8601DateFormatter().string(from: Calendar.current.date(byAdding: .day, value: -2, to: .now)!)
         func place(_ id: String) -> String {
             let p = DemoSpots.place(id)
+            // A name with the tallest and deepest Arabic letters in it, to see that it keeps to its line.
+            let name = Launch.has("-arabicName") ? "محمخة شاي" : p.name
             return """
-            {"key":"\(p.id)","name":"\(p.name)","experience":"\(p.experience.rawValue)","cuisine":"\(p.cuisine)","area":"\(p.area)","city":"\(p.city)","country":"\(p.country)","lat":\(p.lat),"lng":\(p.lng)}
+            {"key":"\(p.id)","name":"\(name)","experience":"\(p.experience.rawValue)","cuisine":"\(p.cuisine)","area":"\(p.area)","city":"\(p.city)","country":"\(p.country)","lat":\(p.lat),"lng":\(p.lng)}
             """
         }
         let invite = """
@@ -972,15 +974,18 @@ struct TogetherSection: View {
             MediaViewer(items: media(outing), start: o.index)
         }
         .confirmationDialog("Report this photo?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
-            Button("Report", role: .destructive) {
-                if let m = reporting, let o = outing, let who = o.people.first(where: { $0.id == m.userId }), let vid = who.visitId {
-                    let fv = FriendVisit(id: vid, friend: who.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
-                                         rating: who.rating ?? .solid, note: "")
-                    Task { await store.report(visit: fv, user: nil, reason: "inappropriate") }
-                }
-            }
+            Button("Shows me without my permission") { report(ReportReason.showsMe) }
+            Button("Report", role: .destructive) { report("inappropriate") }
         }
         .sensoryFeedback(.selection, trigger: opening)
+    }
+
+    private func report(_ reason: String) {
+        if let m = reporting, let o = outing, let who = o.people.first(where: { $0.id == m.userId }), let vid = who.visitId {
+            let fv = FriendVisit(id: vid, friend: who.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
+                                 rating: who.rating ?? .solid, note: "")
+            Task { await store.report(visit: fv, user: nil, reason: reason) }
+        }
     }
 
     private struct Opening: Identifiable { let index: Int; var id: Int { index } }

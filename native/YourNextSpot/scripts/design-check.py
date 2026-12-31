@@ -29,6 +29,7 @@ Checked in Sources/ (the phone app and the App Clip):
   second    the line under a name or a sentence in 13 pt: second lines are 15
   shrink    words allowed to shrink below 13 pt (11 for tab labels and credits)
   computed  a gap worked out from the screen's size: it lands on a different number on every iPhone
+  edge      words that touch the line, the picture or the card's edge above or below them: less than 12
   sum       gaps that are each on the scale but add up to one that isn't (16 from the stack and 12 of its own is 28)
 
 One line can be let off with "// design-ok: why". Whole files are let off only in EXEMPT, with the reason.
@@ -400,6 +401,7 @@ def roles(sw):
             p, q = own_room(sw, a, b), own_room(sw, c, e)
             if sp and p and q and (p[1] or q[0]) and abs(int(sp.group(1)) + p[1] + q[0]) not in GAPS:
                 yield "sum", c, f"{sp.group(1)} + {p[1]} + {q[0]}"
+    yield from edges(sw)
     for x in re.finditer(r"\b(Ember|Glass|Quiet|Cream)Button\w*\(|\.(ember|cream|quiet|glass)\w*\(", m):
         h = re.search(r"\bheight:\s*([^,)]+)", sw.args(x.end() - 1))
         for n in numbers(h.group(1)) if h else []:
@@ -417,6 +419,46 @@ def roles(sw):
     for x in re.finditer(r"\.padding\(|\bspacing:\s*", m):
         a = sw.args(x.end() - 1) if x.group() == ".padding(" else re.match(r"[^,)\n]*", m[x.end():]).group()
         if re.search(r"\d\s*\*\s*[a-z]|\w\s*\*\s*\d", a): yield "computed", x.start(), a.strip()[:40]
+
+
+ROW = re.compile(r"\b(Button|ZoomLink|NavigationLink|ShareLink|Link)\b[^\n{}]*(\{[^{}]*\}\s*(label:)?\s*)?$|label:\s*$")
+ROOM = re.compile(r"\.padding\(\s*(\.vertical|\.top|\.bottom|\d|\))|minHeight|\bheight:|\.listRow")
+
+
+def edges(sw):
+    """Words that touch what's above or below them: Boss found both kinds on 31 December 2026 (Get set up, From your calendar)."""
+    m = sw.mask
+    lists = [(x.end() - 1, sw.match.get(x.end() - 1, 0)) for x in re.finditer(r"\b(List|Form|Section)\s*(\([^{}]*?\)\s*)?\{", m)]
+    braces = sorted((k for k, v in sw.match.items() if v > k and m[k] == "{"), reverse=True)
+    for x in re.finditer(r"\bVStack\s*(\([^{}]*?\)\s*)?\{", m):
+        o = x.end() - 1
+        if o not in sw.match: continue
+        e, kids = sw.match[o], children(sw, o)
+        if not kids: continue
+        # Words at the top or foot of a card's own part, held off its sides but not off its edge.
+        parts, _ = chain(sw, e + 1)
+        inside = []
+        for n, a, b in parts:
+            if n != "padding": break
+            inside.append(m[a + 1:b])
+        # Only against an edge you can see: a surface of its own, or something straight above with no gap (a photo).
+        around = next((k for k in braces if k < o and sw.match[k] > e), None)
+        tight = around is not None and re.search(r"VStack\s*\([^{}()]*spacing:\s*0[^{}()]*\)\s*$", m[max(0, around - 80):around])
+        if not tight and not any(n in ("background", "quiet", "plate", "emberSurface", "glass") for n, _, _ in parts): inside = []
+        across = any(re.fullmatch(r"\s*\.horizontal,\s*(12|16|20|Theme\.margin)\s*", p) for p in inside)
+        for side, (a, b) in ((".top", kids[0]), (".bottom", kids[-1])):
+            room = [int(q.group(2)) for p in inside if (q := re.fullmatch(r"\s*\.(\w+),\s*(\d+)\s*", p)) and q.group(1) in (side[1:], "vertical")]
+            if across and room and sum(room) < 12 and re.match(r"(Text|Label)\(", m[a:a + 6]): yield "edge", x.start(), f"{sum(room)} between words and the {'top' if side == '.top' else 'foot'} of what holds them"
+        # A row of a title and a line under it, with no room of its own. iOS's List, and Section on our settings pages, give it.
+        if sum(m.startswith("Text(", a) for a, _ in kids) < 2 or any(a < o < b for a, b in lists): continue
+        for k in [k for k in braces if k < o and sw.match[k] > e][:6]:
+            if not ROW.search(m[max(0, k - 120):k]): continue
+            _, end = chain(sw, sw.match[k] + 1)
+            # The room may sit on the row the button is part of; and the settings label has its own.
+            row = next((q for q in braces if q < k and sw.match[q] > sw.match[k]), None)
+            if row is not None and re.search(r"HStack\s*(\([^{}]*\))?\s*$", m[max(0, row - 80):row]): _, end = chain(sw, sw.match[row] + 1)
+            if not ROOM.search(m[k:max(end, sw.match[k])]) and not re.search(r"\bLabel\s*\{\s*$", m[max(0, o - 90):x.start()]): yield "edge", x.start(), "a two-line row with no room above and below"
+            break
 
 
 EXCEPTIONS = HERE / "design-exceptions.json"

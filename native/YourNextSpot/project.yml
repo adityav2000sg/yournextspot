@@ -44,7 +44,7 @@ targets:
         # Links are matched by path (/invite/…, /showdown/…), never by host, so nothing else in the app changes.
         com.apple.developer.associated-domains: ["applinks:server-production-86e3bd3e.up.railway.app", "appclips:server-production-86e3bd3e.up.railway.app"]
         com.apple.developer.applesignin: [Default]
-        # Apple gives an age range where a law asks for one (AgeBand.swift).
+        # The age range on their Apple Account, asked of everybody new (AgeBand.swift).
         com.apple.developer.declared-age-range: true
         com.apple.developer.group-session: true
         com.apple.developer.weatherkit: true
@@ -214,7 +214,7 @@ targets:
     platform: iOS
     # WatchBridge.swift is wrapped in #if !APPCLIP: an App Clip doesn't talk to a watch.
     # Without the trip maps and the Pro cards: an App Clip has little room, plans no trips and sells nothing.
-    sources: [Sources, {path: Resources, excludes: [outlines.json, city-outlines.json, ProCards.xcassets, going-pro.m4a]}, Shared, Clip, L10n/App]
+    sources: [Sources, {path: Resources, excludes: [outlines.json, city-outlines.json, map-towns.json, ProCards.xcassets, going-pro.m4a]}, Shared, Clip, L10n/App]
     dependencies:
       - package: Vortex
       - package: Firebase

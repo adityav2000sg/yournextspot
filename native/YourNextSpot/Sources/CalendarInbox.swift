@@ -62,7 +62,7 @@ struct CalendarInboxView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Theme.margin)
                 .padding(.bottom, 32)
             }
             .background(Theme.ground.ignoresSafeArea())
@@ -145,9 +145,9 @@ private struct BookingCard: View {
                     }
                 }
                 .buttonStyle(.pressable)
-                .padding(.top, 8)
+                .padding(.top, 12)
             }
-            .padding(.horizontal, 16).padding(.bottom, 16).padding(.top, 4)
+            .padding(16)
         }
         .background(Ember.ink.opacity(0.045))
         .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))

@@ -44,7 +44,7 @@ final class WhatsNewUITests: XCTestCase {
 
     /// Every row opens the real thing.
     func testRowsOpenTheirTab() {
-        for (name, tab) in [("Ask Chili", "Ask"), ("Trips, ", "Trips"), ("The whole street", "Home")] {
+        for (name, tab) in [("Ask Chili", "Ask"), ("Trips, ", "Trips"), ("The map", "Home")] {
             launch(["-demo", "-whatsNew", "built"])
             XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 8)); app.buttons["Skip"].tap()
             XCTAssertTrue(row(name).waitForExistence(timeout: 4)); sleep(1); keep("skipped"); row(name).tap()
@@ -57,7 +57,7 @@ final class WhatsNewUITests: XCTestCase {
 
     /// Nothing logged yet: the rows work all the same.
     func testRowsWithNothingLogged() {
-        for (name, tab) in [("Trips, ", "Trips"), ("The whole street", "Home")] {
+        for (name, tab) in [("Trips, ", "Trips"), ("The map", "Home")] {
             launch(["-freshStart", "-onboarded", "YES", "-whatsnew.seen", "1.3.5"])
             XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 12)); app.buttons["Skip"].tap()
             XCTAssertTrue(row(name).waitForExistence(timeout: 4)); sleep(1); row(name).tap()
@@ -102,7 +102,7 @@ final class WhatsNewUITests: XCTestCase {
     func testPlaysOncePerVersion() {
         launch(["-freshStart"])
         sleep(3)
-        XCTAssertFalse(app.buttons["Skip"].exists && app.staticTexts["New on the menu"].exists, "A new install saw what's new")
+        XCTAssertFalse(app.buttons["Skip"].exists && app.staticTexts["What's new"].exists, "A new install saw what's new")
         app.terminate()
         launch(["-freshStart", "-onboarded", "YES", "-whatsnew.seen", "1.3.5"])
         XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 8), "An update didn't show what's new")
@@ -143,7 +143,7 @@ final class WhatsNewUITests: XCTestCase {
         launch(["-demo", "-whatsNew"])
         XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 8))
         app.open(URL(string: "yournextspot://hottakes")!)
-        XCTAssertFalse(app.buttons["Skip"].waitForExistence(timeout: 3) && app.staticTexts["New on the menu"].exists)
+        XCTAssertFalse(app.buttons["Skip"].waitForExistence(timeout: 3) && app.staticTexts["What's new"].exists)
         sleep(2)
         keep("link")
     }

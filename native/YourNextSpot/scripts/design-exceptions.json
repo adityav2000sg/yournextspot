@@ -31,8 +31,12 @@
  "FriendProfile.swift": {
   "design-ok": 2
  },
+ "FriendVisitView.swift": {
+  "edge": 2
+ },
  "GrowthAdmin.swift": {
   "design-ok": 4,
+  "edge": 2,
   "second": 1
  },
  "GuideStore.swift": {
@@ -54,9 +58,6 @@
  },
  "LogVisitView.swift": {
   "design-ok": 2,
-  "second": 1
- },
- "MomentExtras.swift": {
   "second": 1
  },
  "MoneyAndTwin.swift": {

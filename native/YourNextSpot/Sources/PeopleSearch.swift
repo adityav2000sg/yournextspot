@@ -148,6 +148,7 @@ private struct UsernameAsk: View {
             }
             .padding(.vertical, 8)
             TextField("Why? (optional)", text: $reason, axis: .vertical).lineLimit(1...4).disabled(sending)
+                .padding(.vertical, 12)
                 .accessibilityIdentifier("whyUsername")
                 // Return closes the keyboard: on a small iPhone it covers the button.
                 .focused($writing).submitLabel(.done)

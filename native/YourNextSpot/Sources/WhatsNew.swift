@@ -4,7 +4,7 @@ import SwiftUI
 // MARK: - What's new, the first time an updated Chili opens
 //
 // It starts on the launch screen, and the logo itself becomes the first new thing. Each one turns into the next, and the
-// last settles into a short list, "New on the menu", where a tap opens the real thing. About thirteen seconds; a tap moves
+// last settles into a short list, "What's new", where a tap opens the real thing. About thirteen seconds; a tap moves
 // it on and Skip goes to the list. Reduce Motion and VoiceOver get the list straight away.
 //
 // The film is made for one release: NewsFilm (when, and the liquid metal), NewsMetal and NewsStreet (drawing). A release with
@@ -25,14 +25,14 @@ enum NewsFeature: String, CaseIterable {
         switch self {
         case .ask: String(localized: "What are you craving?")
         case .trip: String(localized: "Pack light.\nEat heavy.")
-        case .street: String(localized: "Zoom in.\nEveryone's here.")
+        case .street: String(localized: "More places\non the map")
         }
     }
     var line: String {
         switch self {
         case .ask: String(localized: "Tell Chili. It knows a place.")
-        case .trip: String(localized: "Say the city. Chili plans the days.")
-        case .street: String(localized: "Even the seven behind one door.")
+        case .trip: String(localized: "Get places to eat for each day.")
+        case .street: String(localized: "Several can share one address.")
         }
     }
     /// In the list, and under it what a tap does.
@@ -40,14 +40,14 @@ enum NewsFeature: String, CaseIterable {
         switch self {
         case .ask: String(localized: "Ask Chili")
         case .trip: String(localized: "Trips")
-        case .street: String(localized: "The whole street")
+        case .street: String(localized: "The map")
         }
     }
     var action: String {
         switch self {
-        case .ask: String(localized: "Say a craving, get the place")
-        case .trip: String(localized: "Say a city, get your days")
-        case .street: String(localized: "Every spot, upstairs ones too")
+        case .ask: String(localized: "Find somewhere to go")
+        case .trip: String(localized: "Plan where to eat")
+        case .street: String(localized: "Zoom in to see more places")
         }
     }
 
@@ -66,7 +66,7 @@ struct NewsRelease {
     var also: String? = nil
 
     static let all: [NewsRelease] = [
-        NewsRelease(version: "1.3.6", features: [.ask, .trip, .street], also: String(localized: "Also new: city guides to send, and a freshly redrawn logo.") + " " + String(localized: "We've updated our terms and privacy policy for chats.")),
+        NewsRelease(version: "1.3.6", features: [.ask, .trip, .street], also: String(localized: "Also new: city guides to send, and a new logo.") + " " + String(localized: "We've updated our terms and privacy policy for chats.")),
     ]
 
     /// What to show someone who last opened `seen` (nil: a version from before Chili kept track).
@@ -331,7 +331,7 @@ struct NewsOpening: View {
     @ViewBuilder private func title(_ t: Double, _ s: NewsStage) -> some View {
         let gone = Ease.part(t, NewsFilm.lead, 1.34)
         if gone < 1 {
-            Text("New on the menu").newsHeadline().foregroundStyle(Ember.ink).multilineTextAlignment(.center)
+            Text("What's new").newsHeadline().foregroundStyle(Ember.ink).multilineTextAlignment(.center)
                 .textRenderer(RiseText(t: t - 0.3)).minimumScaleFactor(0.6)
                 .padding(.horizontal, 24).frame(maxWidth: .infinity)
                 .frame(height: 100, alignment: .top)
@@ -535,7 +535,7 @@ struct NewsList: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("New on the menu").newsHeadline().foregroundStyle(Ember.ink).textRenderer(RiseText(t: time - 0.42))
+                Text("What's new").newsHeadline().foregroundStyle(Ember.ink).textRenderer(RiseText(t: time - 0.42))
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 24)
                 // Only one thing new: a proper picture of it, not one small row on an empty page.

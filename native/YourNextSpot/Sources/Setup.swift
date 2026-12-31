@@ -104,14 +104,17 @@ struct SetupSection: View {
 
     private func row(_ icon: String, _ title: String, _ sub: String, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
+            // The label every settings row wears: its icon, its words in line and its room above and below.
             HStack(spacing: 16) {
-                IconTile(icon: icon)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).foregroundStyle(Theme.ink)
-                    Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
-                }
+                Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(title)
+                        Text(sub).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    }
+                } icon: { Image(systemName: icon) }
                 Spacer(minLength: 0)
             }
+            .contentShape(Rectangle())
         }
     }
 }

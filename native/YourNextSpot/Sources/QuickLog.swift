@@ -207,7 +207,7 @@ struct QuickLogView: View {
     @State private var picked: Rating?
     /// Already logged here that day, and you want a second one.
     @State private var separate = false
-    /// Saved, with its card on the way: a second tap never makes a second visit.
+    /// Saved, with the rest of the form on the way: a second tap never makes a second visit.
     @State private var logged = false
     /// Home's city before this visit moved it, for Undo.
     @State private var cityBefore: String?
@@ -215,9 +215,9 @@ struct QuickLogView: View {
     @State private var left: Date?
     @Environment(\.scenePhase) private var phase
     @State private var editing: Visit?
+    /// The visit its verdict made: the form carries on from it.
     @State private var saved: Visit?
     @State private var result: LogResult?
-    @State private var change = UUID()
     @State private var loaded = false
     /// Where you are came in while you were searching for it yourself: shown if you close the search.
     @State private var late: PlacesHere.Found?
@@ -244,6 +244,10 @@ struct QuickLogView: View {
                     withAnimation(Weight.fade) { step = before }
                     if let late { self.late = nil; land(late, searched: true) }
                 })
+            } else if let saved {
+                // The same sheet, and the form it always was: the visit is saved, and what else there is to say goes here.
+                LogVisitView(place: saved.place, editing: saved, fresh: .init(result: result, undo: undo))
+                    .id(saved.id).transition(.opacity)
             } else { page }
         }
         .task { await begin() }
@@ -251,14 +255,6 @@ struct QuickLogView: View {
         .onChange(of: phase) { _, p in
             if p == .background { left = .now }
             else if p == .active, let l = left { left = nil; if Date.now.timeIntervalSince(l) > 10 * 60 { lookAgain() } }
-        }
-        .fullScreenCover(item: $saved) { v in
-            MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1),
-                       quick: .init(change: change, undo: undo)) {
-                saved = nil; dismiss()
-                PastVisits.shared.logScreenClosed()
-            }
-            .environmentObject(store)
         }
         .sheet(item: $editing, onDismiss: { dismiss() }) { v in LogVisitView(place: v.place, editing: v).environmentObject(store) }
         .presentationBackground(Theme.ground)
@@ -574,19 +570,19 @@ struct QuickLogView: View {
         if QuickLog.verdictSaves { log(r, card: .milliseconds(520)) }
     }
 
-    /// Saved at the tap, so closing this or leaving Chili right after still counts. Its card waits long enough to see which one you tapped.
+    /// Saved at the tap, so closing this or leaving Chili right after still counts. The form waits long enough to see which one you tapped.
     private func log(_ r: Rating, card wait: Duration = .zero) {
         guard let spot, !logged else { return }
         logged = true
         let v = Visit(id: UUID().uuidString.lowercased(), place: spot, visitDate: min(date, .now), moment: moment, rating: r,
                       vibes: [], answers: [:], note: "", with: [])
         result = store.undoable(String(localized: "Logged \(spot.name)"), held: true) { store.log(v, rankPosition: nil) }
-        change = store.newestChange
+        Haptics.verdictSaved()
         if let u = start.unnamed { UnnamedLogs.shared.remove(u.id) }
         Headed.forget(spot)
         // Logged today in another city: you're there, so Home follows you.
         if Calendar.current.isDateInToday(v.visitDate), store.city.id != spot.cityKey { cityBefore = store.cityID; store.cityID = spot.cityKey }
-        Task { try? await Task.sleep(for: wait); if logged { saved = v } }
+        Task { try? await Task.sleep(for: wait); if logged { withAnimation(Weight.fade) { saved = v } } }
     }
 
     /// Back to the question, as it was before the verdict.

@@ -1299,7 +1299,9 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady()
         app.buttons["I've been! Log it"].tapWhenReady()
         app.say("Would go back")
-        app.buttons["Done"].tapWhenReady()
+        app.buttons["Done"].firstMatch.tapWhenReady()
+        XCTAssertTrue(app.buttons["Show it off"].firstMatch.waitForExistence(timeout: 20)); sleep(4)
+        app.buttons["Done"].firstMatch.tapWhenReady()
         until("the visit") { self.visits(self.ana).count == 1 }
         open(as: ana)
         let hit = find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hit list'")).firstMatch)
@@ -1598,8 +1600,8 @@ final class SharedVisitUITests: XCTestCase {
     private func openFeed(as p: Someone) {
         open(as: p, "-tab", "friends")
         closeInvite()
-        find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything from friends'")).firstMatch).tapWhenReady()
-        XCTAssertTrue(app.navigationBars["From your friends"].waitForExistence(timeout: 10))
+        find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything from friends' OR label BEGINSWITH 'Everyone you follow'")).firstMatch).tapWhenReady()
+        XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier IN {'From your friends', 'People you follow'}")).firstMatch.waitForExistence(timeout: 10))
     }
 
     private func openProfile(_ friend: Someone, as p: Someone) {

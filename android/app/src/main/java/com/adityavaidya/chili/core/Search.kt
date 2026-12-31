@@ -56,6 +56,14 @@ object KindHints {
         }
     }
     private fun chain(name: String): Boolean { val n = name.lowercase(); return teaChains.any { n.contains(it) } }
+    /** Within cafés: tea, dessert and bakery spots are a different thing from a coffee shop. */
+    enum class CafeKind { Coffee, Tea, Sweet }
+    fun cafeKind(name: String): CafeKind {
+        if (chain(name) || has(name, listOf("tea", "teahouse", "boba", "bubble", "matcha", "kopi", "juice", "smoothie"))) return CafeKind.Tea
+        if (has(name, listOf("gelato", "ice cream", "dessert", "desserts", "patisserie", "pâtisserie", "bakery", "boulangerie", "donut", "donuts",
+                "doughnut", "waffle", "waffles", "crêpe", "crepe", "crêpes", "crepes", "chocolate"))) return CafeKind.Sweet
+        return CafeKind.Coffee
+    }
     private val teaWord = Regex("tea(house|room|s)?\\b")
 
     fun looksLikeCafe(name: String): Boolean =

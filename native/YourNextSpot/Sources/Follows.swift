@@ -82,7 +82,21 @@ final class Follows: ObservableObject {
     /// Everyone waiting for your yes to follow you. Friend requests from before are in Store.incoming.
     @Published private(set) var asking: [PersonCard] = []
 
-    func reset() { known = [:]; asking = [] }
+    /// The ones you said yes to while looking. The server no longer lists them, but their row stays, so Follow back
+    /// can't vanish under your thumb. They go when you leave.
+    private var answered: Set<String> = []
+    private var looking: Set<String> = []
+
+    func reset() { known = [:]; asking = []; answered = [] }
+
+    /// Friends' card and the requests page both show these rows. Going from one to the other isn't leaving.
+    func opened(_ page: String) { looking.insert(page) }
+    func left(_ page: String) {
+        looking.remove(page)
+        guard looking.isEmpty, !answered.isEmpty else { return }
+        asking.removeAll { answered.contains($0.id) }
+        answered = []
+    }
 
     /// Friends are known best by the friends list; anyone else as last heard.
     func relation(_ id: String) -> Relation? {
@@ -91,7 +105,7 @@ final class Follows: ObservableObject {
     }
     func learn(_ id: String, _ r: Relation?) { if let r, known[id] != r { known[id] = r } }
     func learn(_ people: [PersonCard]) { for p in people { learn(p.id, p.relation) } }
-    func drop(_ id: String) { known[id] = nil; asking.removeAll { $0.id == id } }
+    func drop(_ id: String) { known[id] = nil; answered.remove(id); asking.removeAll { $0.id == id } }
 
     /// Still waiting for an answer. One just answered stays in `asking`, so its row can offer Follow back.
     var waiting: [PersonCard] { asking.filter { relation($0.id)?.followsYou == .requested } }
@@ -109,8 +123,12 @@ final class Follows: ObservableObject {
         }
         guard let r = got, Store.shared.owner == who else { return }
         let old = Set(Store.shared.incoming.map(\.id)), gone = Store.shared.hiddenPeople
-        learn(r.people.items)
-        asking = r.people.items.filter { !old.contains($0.id) && !gone.contains($0.id) }
+        // An answer that left the server before your yes reached it still calls them waiting: your yes is newer.
+        let fresh = r.people.items.filter { !answered.contains($0.id) }
+        learn(fresh)
+        var now = fresh.filter { !old.contains($0.id) && !gone.contains($0.id) }
+        for (i, p) in asking.enumerated() where answered.contains(p.id) && !gone.contains(p.id) { now.insert(p, at: min(i, now.count)) }
+        asking = now
     }
 
     /// Follow, or ask to. Says where that left the two of you, nil when it didn't go through.
@@ -171,6 +189,7 @@ final class Follows: ObservableObject {
         var now = was
         now.followsYou = yes ? .following : .none
         known[p.id] = now
+        if yes, !looking.isEmpty { answered.insert(p.id) }
         let ok = await Store.shared.saving(String(localized: "That didn't go through.")) {
             if yes {
                 let r: R = try await API.call("POST", "/followers/\(p.id)/accept", body: [String: String]())
@@ -181,7 +200,7 @@ final class Follows: ObservableObject {
             }
             await Session.shared.refresh()
         }
-        if !ok { known[p.id] = was }
+        if !ok { known[p.id] = was; answered.remove(p.id) }
     }
 }
 

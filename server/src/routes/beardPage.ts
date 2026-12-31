@@ -4,7 +4,7 @@ import { APP_STORE_ID, brandPage, storeLink } from "./pages.js";
 
 /**
  * /beard: the founder isn't shaving until 50,000 people use the app (the videos' words; counted as people who logged a place). The page shows the real count, which day it is,
- * the weekly photo, and a way to get the app. It is off until BEARD_PAGE=1 is set in Railway. /beard-preview is the
+ * the weekly photo, and a way to get the app. On since 31 Dec 2026 (Boss said yes); BEARD_PAGE=0 in Railway switches it off. /beard-preview is the
  * same page, always on and never indexed, so it can be looked at first.
  */
 export const beardPageRouter = Router();
@@ -72,7 +72,7 @@ function mount(base: string, on: () => boolean, indexed: boolean) {
 <meta property="og:description" content="${desc}">
 <meta property="og:image" content="${o}${base}/card/${day}-${people}.png"><meta property="og:image:width" content="800"><meta property="og:image:height" content="420">
 <meta property="og:type" content="website"><meta property="og:url" content="${o}${base}"><meta name="twitter:card" content="summary_large_image">
-<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">${indexed ? "" : `<meta name="robots" content="noindex">`}`));
+<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">${indexed ? "" : `<meta name="robots" content="noindex">`}`, { newIcon: true, quietFooter: true }));
   });
 
   beardPageRouter.get(`${base}/count`, async (_req, res) => {
@@ -94,5 +94,5 @@ function mount(base: string, on: () => boolean, indexed: boolean) {
   });
 }
 
-mount("/beard", () => process.env.BEARD_PAGE === "1", true);
+mount("/beard", () => process.env.BEARD_PAGE !== "0", true);
 mount("/beard-preview", () => true, false);

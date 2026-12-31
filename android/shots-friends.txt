@@ -21,3 +21,14 @@ tab-light light friends tab
 tabperson dark friends tabperson
 pending dark home pending 1
 pending-light light home pending 1
+chat dark friends chat
+chat-light light friends chat
+chat-small dark friends chat 0 small
+chatplan dark friends chatplan
+chatafter dark friends chatafter
+chattyping light friends chattyping
+chatempty dark friends chatempty
+crewchat dark friends crewchat
+crewchat-light light friends crewchat
+crewdoor dark friends crewdoor
+send dark friends send

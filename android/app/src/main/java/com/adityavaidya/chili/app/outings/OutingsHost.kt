@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import com.adityavaidya.chili.app.chats.ChatStage
 import com.adityavaidya.chili.core.*
 import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.art.*
@@ -84,6 +85,10 @@ fun OutingsHost(resumed: Boolean) {
     val r = AppRouter
     OutingInviteSheet(r.openOuting) { r.openOuting = null }
     RevealSheet(r.reveal) { r.reveal = null }
+    com.adityavaidya.chili.app.chats.SendPlaceSheet(ChatStage.sending) { ChatStage.sending = null }
+    // Chats: whether they're open where you are, and what's new, while Chili is on screen.
+    LaunchedEffect(Session.user?.id, resumed) { ChatStage.on = resumed; if (!resumed) return@LaunchedEffect
+        while (true) { ChatCountry.look(); Chats.load(); if (AppConfig.demo) return@LaunchedEffect; Chats.flush(); ChatTrips.flush(); delay(30_000) } }
     var all by remember { mutableStateOf(false) }
     Sheet(all, { all = false }) { WaitingAllView(WaitingInbox.openImports) }
     SideEffect { com.adityavaidya.chili.app.home.HomeDoors.onYourPlate = { m -> OnYourPlate(m, WaitingInbox.openImports) { all = true } } }

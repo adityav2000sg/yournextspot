@@ -591,8 +591,13 @@ struct WorldMap: View {
             Map(initialPosition: .rect(f.rect), interactionModes: []) {
                 // The busiest last, so it lies on top.
                 ForEach(f.pins.reversed()) { p in
-                    Annotation(locCity(p.city.name), coordinate: p.city.center, anchor: .bottom) {
-                        StandingPin(face: .count(p.spots), size: 30 * f.k).overlay(alignment: .top) { if p.named { name(p.city, f.k).offset(y: StandingPin.height(30 * f.k) + 1) } }
+                    // The name is part of what stands on the map, not hung over it: Apple's own words then make way for it.
+                    let tall = StandingPin.height(30 * f.k), foot = p.named ? 18 * f.k : 0
+                    Annotation(locCity(p.city.name), coordinate: p.city.center, anchor: UnitPoint(x: 0.5, y: tall / (tall + foot))) {
+                        VStack(spacing: 0) {
+                            StandingPin(face: .count(p.spots), size: 30 * f.k)
+                            if p.named { name(p.city, f.k).frame(height: foot) }
+                        }
                     }
                     .annotationTitles(.hidden)
                 }

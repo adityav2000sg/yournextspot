@@ -86,6 +86,8 @@ object LogFormParts {
 /** What opens the full form from anywhere: a new log for a place, a visit to edit, or a friend's shared visit to rate. */
 data class LogFormStart(
     val place: Place, val editing: Visit? = null, val date: Instant? = null, val joining: Outing? = null, val splitting: Boolean = false,
+    /** Test builds' pictures only: straight to the moment after saving `editing`. */
+    val moment: Boolean = false,
     val id: String = java.util.UUID.randomUUID().toString(),
 )
 
@@ -101,8 +103,12 @@ fun LogFormHost() {
     FullCover(start != null, { start = null }) {
         val s = start
         if (s != null) key(s.id) {
-            val form = remember { LogForm(s.place, s.editing, s.date, s.joining, s.splitting) }
-            LogFormView(form) { start = null }
+            val v = s.editing
+            if (s.moment && v != null) MomentView(v, LogResult(Store.spotCount, false, true, 1, compared = true)) { start = null }
+            else {
+                val form = remember { LogForm(s.place, s.editing, s.date, s.joining, s.splitting) }
+                LogFormView(form) { start = null }
+            }
         }
     }
 }

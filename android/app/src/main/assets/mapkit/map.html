@@ -99,6 +99,19 @@ window.chili = {
       bridge.results(ask, JSON.stringify((data.places || []).map(placeOut)));
     });
   }),
+  // What's around a point, by kind (MKLocalPointsOfInterestRequest on the iPhone). cats: Apple's category names.
+  nearby: (ask, lat, lng, radius, cats) => later(() => {
+    try {
+      const C = mapkit.PointOfInterestCategory;
+      const o = { center: new mapkit.Coordinate(lat, lng), radius: radius, language: bridge.language() };
+      const list = (cats || []).map((c) => C[c]).filter(Boolean);
+      if (list.length) o.pointOfInterestFilter = mapkit.PointOfInterestFilter.including(list);
+      new mapkit.PointsOfInterestSearch(o).search((err, data) => {
+        if (err) return bridge.results(ask, "null");
+        bridge.results(ask, JSON.stringify((data.places || []).map(placeOut)));
+      });
+    } catch (e) { bridge.results(ask, "null"); }
+  }),
   // One place by Apple's own id (MKMapItemRequest on the iPhone).
   lookup: (ask, id) => later(() => {
     try {

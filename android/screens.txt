@@ -47,3 +47,12 @@ light small habits 9 --es page habits
 dark big coverage 9 --es page coverage
 light big guide 10 --es page guide
 dark small guide 10 --es page guide
+dark big home 12 --es tab home
+light small home 12 --es tab home
+dark big logform 10 --es tab home --es open logform
+light big logform 10 --es tab home --es open logform
+dark small lognew 10 --es tab home --es open lognew
+dark big visitpage 10 --es tab home --es open visitpage
+light big visitpage 10 --es tab home --es open visitpage
+dark big moment 12 --es tab home --es open moment
+light small moment 12 --es tab home --es open moment

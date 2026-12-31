@@ -126,6 +126,14 @@ class AppleMapControl {
     suspend fun geocode(text: String): ApplePlace? =
         runCatching { json.decodeFromString<List<ApplePlace>>(ask { n -> "chili.geocode($n,${q(text)})" } ?: "[]").firstOrNull() }.getOrNull()
 
+    /** Everything of some kinds around a point ([cats]: Apple's category names, such as Restaurant or Cafe). Null when Apple didn't answer. */
+    suspend fun nearby(lat: Double, lng: Double, radius: Double, cats: List<String>): List<ApplePlace>? {
+        val list = Json.encodeToString(kotlinx.serialization.builtins.ListSerializer(String.serializer()), cats)
+        val got = ask { n -> "chili.nearby($n,$lat,$lng,$radius,$list)" } ?: return null
+        if (got == "null") return null
+        return runCatching { json.decodeFromString<List<ApplePlace>>(got) }.getOrNull()
+    }
+
     /** One place by Apple's own id. */
     suspend fun lookup(id: String): ApplePlace? {
         val got = ask { n -> "chili.lookup($n,${q(id)})" } ?: return null

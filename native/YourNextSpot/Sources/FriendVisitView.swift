@@ -344,6 +344,8 @@ struct FriendVisitView: View {
     private var togetherTitle: String {
         let n = others
         if n.count > 3 { return String(localized: "You and \(n.count) others") }
+        // "You, Hana and Owen", never "You and Hana and Owen".
+        if n.count > 1 { return Outing.list([String(localized: "You")] + n) }
         return String(localized: "You and \(Outing.list(n))")
     }
 

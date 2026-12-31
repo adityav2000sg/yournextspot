@@ -480,7 +480,10 @@ struct PrivacyPage: View {
                         get: { session.user?.shareVisits ?? true },
                         set: { v in Task { await session.update(shareVisits: v) } }))
                         .tint(Ember.ember)
-                } header: { Text("Your visits") } footer: { Text(me.follows == true ? "When it's off, nobody can see where you've been, friends included." : "When it's off, friends can't see where you've been.") }
+                } header: { Text("Your visits") } footer: {
+                    Text((me.follows == true ? String(localized: "When it's off, nobody can see where you've been, friends included.") : String(localized: "When it's off, friends can't see where you've been."))
+                         + " " + String(localized: "People on a shared visit with you see your rating there."))
+                }
                 if session.user?.shareVisits ?? true {
                     Section {
                         Toggle("Friends see who you went with", isOn: Binding(

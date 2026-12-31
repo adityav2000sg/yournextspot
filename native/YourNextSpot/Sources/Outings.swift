@@ -3,7 +3,8 @@ import SwiftUI
 // MARK: - Shared visits
 //
 // Log a spot with friends and they're tagged: each gets one notification, and it goes into their Passport once they
-// add their own rating. Shared by everyone who was there: the place, the day, who came, the photos and the bill.
+// add their own rating. Shared by everyone who was there: the place, the day, who came, the ratings and the bill. Photos
+// go only to whoever sees that person's photos anywhere else.
 // Each person's own: their rating, rank, vibes, what they had and their note. Deleting yours leaves theirs alone.
 // Server: server/src/routes/outings.ts.
 
@@ -743,7 +744,7 @@ struct OutingInviteSheet: View {
                 .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 48).buttonStyle(.pressable)
         }
         .disabled(picked != nil)
-        Text("Your rating, what you had and your notes stay yours. The day, the photos and the bill are shared with everyone who was there.")
+        Text("Everyone who was there sees the day, the bill and your rating. What you had and your notes stay yours, and your photos follow your Privacy settings.")
             .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
     }
 

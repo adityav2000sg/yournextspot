@@ -87745,31 +87745,60 @@
         }
       }
     },
-    "Your rating, what you had and your notes stay yours. The day, the photos and the bill are shared with everyone who was there.": {
+    "Everyone who was there sees the day, the bill and your rating. What you had and your notes stay yours, and your photos follow your Privacy settings.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu valoración, lo que tomaste y tus notas son solo tuyas. El día, las fotos y la cuenta se comparten con quienes estuvieron."
+            "value": "Quienes estuvieron ven el día, la cuenta y tu valoración. Lo que tomaste y tus notas son solo tuyos, y tus fotos siguen tus ajustes de Privacidad."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sua avaliação, o que você pediu e suas notas continuam suas. O dia, as fotos e a conta são compartilhados com todo mundo que estava lá."
+            "value": "Todo mundo que estava lá vê o dia, a conta e sua avaliação. O que você pediu e suas notas continuam seus, e suas fotos seguem seus ajustes de Privacidade."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "A tua avaliação, o que pediste e as tuas notas são só teus. O dia, as fotos e a conta são partilhados com quem lá esteve."
+            "value": "Quem lá esteve vê o dia, a conta e a tua avaliação. O que pediste e as tuas notas são só teus, e as tuas fotos seguem as tuas definições de Privacidade."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ocena, zamówienie i notatki są tylko twoje. Dzień, zdjęcia i rachunek widzą wszyscy obecni."
+            "value": "Wszyscy obecni widzą dzień, rachunek i twoją ocenę. Zamówienie i notatki są tylko twoje, a zdjęcia zależą od twoich ustawień prywatności."
+          }
+        }
+      }
+    },
+    "People on a shared visit with you see your rating there.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quienes comparten una visita contigo ven ahí tu valoración."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem está em uma visita compartilhada com você vê sua avaliação nela."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem está numa visita partilhada contigo vê aí a tua avaliação."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Osoby ze wspólnej wizyty widzą tam twoją ocenę."
           }
         }
       }

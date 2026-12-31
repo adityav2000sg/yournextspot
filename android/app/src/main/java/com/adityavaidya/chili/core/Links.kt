@@ -83,6 +83,8 @@ object Links {
     /** Push.address: this phone's alert address, sent with a sign-out so alerts stop. */
     var pushAddress: () -> String? = { null }
     /** The age question's answer for a new account (AgeSaid.now). */
+    /** Opens a tab by its key ("home", "friends"...): the shell fills it. */
+    var openTab: (String) -> Unit = {}
     var ageSaid: () -> AgeSaid = { AgeSaid(over16 = true, how = "said") }
 }
 

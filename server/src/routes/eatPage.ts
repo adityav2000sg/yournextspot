@@ -6,8 +6,9 @@ import { slidingWindow } from "../lib/rateLimit.js";
 import { APP_STORE_ID, brandPage, esc, storeLink } from "./pages.js";
 
 /**
- * - /w, /w/f      printed on the coffee and food hoodies, so they must answer for as long as those exist. Change where they go,
- *                 never remove them.
+ * - /c, /f        printed on the coffee and food hoodies as a short address of our own, in capitals (HTTPS://<NAME>/C), so they
+ *                 must answer for as long as those exist. Change where they go, never remove them. One letter keeps the code small.
+ * - /w, /w/f      the same two pages under the longer addresses drawn first. Keep them too.
  * - /eat          Chili's pick for coffee (or food, with k=food) in the city, then Chili. The hoodie says "I've had", which is the
  *                 wearer's own answer, so this page always says the pick is ours
  * - /eat/places   the places for a city, or for a time zone. A zone with several cities answers with a choice instead
@@ -26,8 +27,8 @@ function count(req: Request, from: ReturnType<typeof eatFrom>, step: EatStep) {
   void countEat(from, step === "scan" && person.take(`${from}|${ip}`) ? ["scan", "people"] : [step]).catch(() => undefined);
 }
 
-eatPageRouter.get("/w", (_req, res) => res.set("Cache-Control", "no-store").redirect(302, "/eat?f=h"));
-eatPageRouter.get("/w/f", (_req, res) => res.set("Cache-Control", "no-store").redirect(302, "/eat?f=h&k=food"));
+eatPageRouter.get(["/c", "/w"], (_req, res) => res.set("Cache-Control", "no-store").redirect(302, "/eat?f=h"));
+eatPageRouter.get(["/f", "/w/f"], (_req, res) => res.set("Cache-Control", "no-store").redirect(302, "/eat?f=h&k=food"));
 
 const wanted = (v: unknown): EatKind => (v === "food" ? "food" : "coffee");
 const cityJson = (key: string, want: EatKind) => ({ key, city: cityName(key), ...eatCity(key, want) });

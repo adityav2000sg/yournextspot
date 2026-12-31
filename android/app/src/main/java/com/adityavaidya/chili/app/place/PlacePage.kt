@@ -4,6 +4,7 @@ import kotlinx.coroutines.launch
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -190,6 +193,7 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
     var lookupFailed by remember { mutableStateOf(false) }
     var chooseMaps by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Visit?>(null) }
+    var more by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val pastPx = with(LocalDensity.current) { (heroHeight - 140).dp.toPx() }
     val pastHero by remember { derivedStateOf { scroll.value > pastPx } }
@@ -220,14 +224,18 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal = Theme.margin.dp).padding(bottom = 20.dp).semantics(mergeDescendants = true) { heading() },
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FullName(place.name, step = TypoStep.Large, color = if (onStreet) Ember.ink else Ember.paper)
-                    Text(kindLine(place), style = scaled(15f, cap = 1.5f), color = if (onStreet) Ember.ink2 else Color.White.copy(alpha = 0.8f))
+                    Text(facts(place), style = scaled(15f, cap = 1.5f), color = if (onStreet) Ember.ink2 else Color.White.copy(alpha = 0.8f))
+                }
+                // A photo belongs to a visit: your last one here, or the one you're about to log.
+                if (onStreet) Row(Modifier.align(Alignment.TopEnd).padding(top = heroHeight.dp * 0.5f - 48.dp, end = Theme.margin.dp).heightIn(min = 36.dp)
+                    .background(Theme.card, CircleShape).border(1.dp, Ember.ink.copy(alpha = 0.12f), CircleShape).clip(CircleShape)
+                    .pressable { history.firstOrNull()?.let(PlaceDoors.edit) ?: PlaceDoors.log(place) }.padding(horizontal = 16.dp),
+                    Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    Icon(sf("camera.fill"), null, Modifier.size(15.dp), tint = Ember.ink)
+                    Text(L("Add photo"), style = scaled(15f, FontWeight.SemiBold, 1.35f), color = Ember.ink, maxLines = 1)
                 }
             }
             Column(Modifier.padding(horizontal = Theme.margin.dp)) {
-                if (!pictured) Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    Text(L("Add photo"), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.link,
-                        modifier = Modifier.heightIn(min = 44.dp).padding(top = 12.dp).rowPress { history.firstOrNull()?.let(PlaceDoors.edit) ?: PlaceDoors.log(place) })
-                }
                 // Directions, Menu, Book, Call.
                 Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.Top) {
                     RoundAction("arrow.triangle.turn.up.right.diamond", L("Directions"), Modifier.weight(1f)) { chooseMaps = true }
@@ -285,8 +293,18 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
             BarButton("chevron.left", L("Back"), pastHero || onStreet) { pages.pop() }
             Text(place.name, style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink.copy(alpha = if (pastHero) 1f else 0f),
                 textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.weight(1f))
-            BarButton("square.and.arrow.up", L("Share and more"), pastHero || onStreet) { PlaceDoors.share(place, history.firstOrNull()) }
+            BarButton("square.and.arrow.up", L("Share"), pastHero || onStreet) { PlaceDoors.share(place, history.firstOrNull()) }
             BarButton(if (Store.isSaved(place)) "bookmark.fill" else "bookmark", if (Store.isSaved(place)) L("Saved. Change lists") else L("Save to a list"), pastHero || onStreet) { PlaceDoors.lists(place) }
+            Box {
+                BarButton("ellipsis", L("More"), pastHero || onStreet) { more = true }
+                DropdownMenu(more, { more = false }) {
+                    // Shut for good: say so (it's dimmed and left out of picks), or take it back.
+                    if (com.adityavaidya.chili.core.ClosedPlaces.saidClosed(place)) DropdownMenuItem({ Text(L("It's still open")) }, { more = false; Store.scope.launch { com.adityavaidya.chili.core.ClosedPlaces.unflag(place) } },
+                        leadingIcon = { Icon(sf("arrow.uturn.backward"), null) })
+                    else if (!com.adityavaidya.chili.core.ClosedPlaces.isClosed(place)) DropdownMenuItem({ Text(L("Closed for good?")) }, { more = false; Store.scope.launch { com.adityavaidya.chili.core.ClosedPlaces.flag(place) } },
+                        leadingIcon = { Icon(sf("xmark.circle"), null) })
+                }
+            }
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().bottomGround().navigationBarsPadding().padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = 8.dp)) {
             EmberButton(if (history.isEmpty()) L("I've been! Log it") else L("Log round %lld", history.size + 1), icon = if (history.isEmpty()) "plus" else null) { PlaceDoors.log(place) }
@@ -301,6 +319,14 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
         DialogButton(L("Delete"), ButtonKind.Destructive) { deleting?.let { Store.deleteVisit(it) }; deleting = null },
         DialogButton(L("Cancel"), ButtonKind.Cancel) { deleting = null },
     ))
+}
+
+/** "Café in City Walk · 400 m away": the plain facts, together under the name. */
+private fun facts(p: Place): String {
+    val c = com.adityavaidya.chili.core.Here.last ?: return kindLine(p)
+    val m = metres(p.lat, p.lng, c.first, c.second)
+    val far = if (m < 1000) L("%@ away", "${(m / 10).toInt() * 10} m") else L("%@ away", String.format(Locale.getDefault(), "%.1f km", m / 1000))
+    return kindLine(p) + " · " + far
 }
 
 /** "Restaurant, Italian, Dempsey": the line under the name. */
@@ -320,15 +346,20 @@ private fun BarButton(icon: String, label: String, plain: Boolean, tap: () -> Un
 private fun Standing(history: List<Visit>, modifier: Modifier = Modifier) {
     val v = history.firstOrNull() ?: return
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The one big line under the name; every other heading on the page is smaller.
         Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RatingMark(v.rating, 24.dp)
-            Text(if (history.size == 1) L("%@. Been once.", v.rating.word) else L("%@. Been %lld times.", v.rating.word, history.size), style = TypoStep.Section.style, color = Ember.ink)
+            RatingMark(v.rating, 28.dp)
+            Text(v.rating.word, style = TypoStep.Title.style, color = Ember.ink)
         }
         val day = longDay(v.visitDate)
         val with = v.with
         val went = if (with.isEmpty()) L("Last went %@.", day) else L("Last went %@, with %@.", day, Facts.andList(with))
         val sp = Usual(history).spend
-        Text(if (sp == null) went else went + " " + (if (history.size > 1) L("You spend about %@.", sp) else L("You spent %@.", sp)), style = Typo.body, color = Ember.ink2)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(if (history.size == 1) L("Been once") else L("Been %lld times", history.size), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink)
+            Text(if (sp == null) went else went + " " + (if (history.size > 1) L("You spend about %@.", sp) else L("You spent %@.", sp)), style = Typo.body, color = Ember.ink2)
+        }
+        com.adityavaidya.chili.app.log.WhoCame(v)
     }
 }
 

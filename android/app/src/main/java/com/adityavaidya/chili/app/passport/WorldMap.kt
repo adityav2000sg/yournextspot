@@ -35,13 +35,15 @@ import kotlin.math.min
  * small on Apple's map: a small card can't hold London and Singapore at that, so the map is laid out larger and shown smaller.
  */
 @Composable
-fun WorldMap(cities: List<Pair<City, Int>>, modifier: Modifier = Modifier) = BoxWithConstraints(modifier.clip(corner(Corner.card)), Alignment.Center) {
+fun WorldMap(cities: List<Pair<City, Int>>, modifier: Modifier = Modifier) = if (!mapsOpen) Unit else BoxWithConstraints(modifier.clip(corner(Corner.card)), Alignment.Center) {
     val size = Room(maxWidth.value, maxHeight.value); val c = stagePaint(); val f = remember(cities, size) { frame(cities, size) }
     Box(Modifier.requiredSize((size.w * f.k).dp, (size.h * f.k).dp).graphicsLayer { scaleX = 1 / f.k; scaleY = 1 / f.k }) {
         // The busiest last, so it lies on top. Its name is part of what stands on the map.
         TripStage(f.pins.asReversed().map { Stage.pin(it.city.id, TripPoint(it.city.lat, it.city.lng), PinFace.Count(it.spots), 30f * f.k, c, name = if (it.named) L10n.city(it.city.name) else "") }, emptyList(), f.rect, Modifier.matchParentSize())
     }
 }
+/** Apple's maps can be asked for. While the server has them switched off, a page closes up instead of keeping an empty square. */
+val mapsOpen: Boolean get() = com.adityavaidya.chili.kit.map.MapKitToken.on != false
 /** Everywhere you've logged, with your spots there. */
 fun beenCities(): List<Pair<City, Int>> {
     val spots = Store.visits.groupBy { it.place.cityKey }.mapValues { (_, v) -> v.map { Outlet.key(it.place) }.toSet().size }

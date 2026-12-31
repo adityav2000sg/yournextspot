@@ -154,21 +154,23 @@ fun metres(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
  * name has the whole width.
  */
 @Composable
-fun MapTile(at: List<TripPoint>, title: String, modifier: Modifier = Modifier, line: String? = null, step: TypoStep = TypoStep.Title, map: Dp = 140.dp, pro: Boolean = false, city: Boolean = false, narrow: Boolean = false, end: (@Composable () -> Unit)? = null) =
+fun MapTile(at: List<TripPoint>, title: String, modifier: Modifier = Modifier, line: String? = null, step: TypoStep = TypoStep.Title, map: Dp = 140.dp, pro: Boolean = false, city: Boolean = false, narrow: Boolean = false, end: (@Composable () -> Unit)? = null) {
+    val open = mapsOpen; val aside = narrow && open
     Box(modifier.fillMaxWidth().clip(corner(Corner.card)).semantics(mergeDescendants = true) {}) {
-        KindLight(Experience.Restaurant, Modifier.matchParentSize().padding(top = map))
+        KindLight(Experience.Restaurant, Modifier.matchParentSize().padding(top = if (open) map else 0.dp))
         Column {
-            Box(Modifier.fillMaxWidth().height(map)) { AreaMap(at, Modifier.fillMaxSize(), city); if (narrow && end != null) Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) { end() } }
+            if (open) Box(Modifier.fillMaxWidth().height(map)) { AreaMap(at, Modifier.fillMaxSize(), city); if (narrow && end != null) Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) { end() } }
             Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                     FullName(title, step = step, color = Ember.paper)
                     line?.let { Text(it, style = Typo.subheadline, color = Ember.paper.copy(alpha = 0.88f)) }
                     if (pro) ProPill()
                 }
-                if (!narrow && end != null) CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Ember.paper) { end() }
+                if (!aside && end != null) CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Ember.paper) { end() }
             }
         }
     }
+}
 
 /** Two by two, each pair as tall as the taller one, and one left over takes the whole width. One above the other at the largest text sizes. */
 @Composable

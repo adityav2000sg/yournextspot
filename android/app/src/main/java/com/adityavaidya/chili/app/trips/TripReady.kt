@@ -193,8 +193,8 @@ private fun TripCityCard(city: TripCity, dates: String, events: List<TripFixed>,
             }
         }
     }
-    val map = @Composable { m: Modifier -> city.point?.let { CityCardMap(it, hits.filter { h -> close(h, 12.0) }.take(12), events, small, m) } }
-    if (small) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 96.dp).plate(shape).clip(shape)) { Aside(Modifier.width(112.dp).fillMaxHeight()) { map(Modifier.fillMaxSize()) }; words(Modifier.weight(1f)) }
+    val map = @Composable { m: Modifier -> city.point?.takeIf { com.adityavaidya.chili.app.passport.mapsOpen }?.let { CityCardMap(it, hits.filter { h -> close(h, 12.0) }.take(12), events, small, m) } }
+    if (small && com.adityavaidya.chili.app.passport.mapsOpen) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 96.dp).plate(shape).clip(shape)) { Aside(Modifier.width(112.dp).fillMaxHeight()) { map(Modifier.fillMaxSize()) }; words(Modifier.weight(1f)) }
     else Column(Modifier.fillMaxWidth().plate(shape).clip(shape)) { map(Modifier.fillMaxWidth().height(132.dp)); words(Modifier.fillMaxWidth()) }
 }
 /** Beside words that set the height: it's never asked how tall it would like to be, which a map can't answer (Compose crashes). */

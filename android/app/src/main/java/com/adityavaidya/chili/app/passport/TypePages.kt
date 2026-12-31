@@ -120,7 +120,7 @@ fun TypeHero(key: String, title: String, card: Archetype.Card?, modifier: Modifi
         CompositionLocalProvider(LocalDark provides onDark) {
             Column(Modifier.padding(start = Theme.margin.dp, end = Theme.margin.dp, top = textTop, bottom = 32.dp), Arrangement.spacedBy(12.dp)) {
                 Text(eyebrow, style = scaled(15f, FontWeight.SemiBold, 1.8f), color = Ember.ink.copy(alpha = 0.75f))
-                Column(Modifier.semantics(mergeDescendants = true) { heading() }) { shown.forEach { FullName(it, step = if (oneLine) TypoStep.Large else TypoStep.Poster) } }
+                Column(Modifier.semantics(mergeDescendants = true) { heading() }) { shown.forEach { PosterText(it, if (oneLine) TypoStep.Large else TypoStep.Poster) } }
                 if (!line.isNullOrEmpty()) Text(line, Modifier.widthIn(max = 270.dp), style = scaled(17f, cap = 1.8f).copy(lineHeight = 22.sp), color = Ember.ink)
                 if (!also.isNullOrEmpty()) Text(also, Modifier.widthIn(max = 300.dp), style = Typo.subheadline, color = Ember.ink.copy(alpha = 0.7f))
                 accessory?.let { Box(Modifier.padding(top = 8.dp)) { it() } }

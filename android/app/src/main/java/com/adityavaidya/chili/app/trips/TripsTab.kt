@@ -277,7 +277,7 @@ private fun NextTripCard(trip: BuiltTrip) {
     val n = TripDay.today.days(trip.first); val pages = LocalPages.current; val shape = corner(Corner.hero)
     HoldMenu(tripActions(trip)) {
         Column(Modifier.pressable { pages.push(Route.Built(trip.id)) }.plate(shape).clip(shape).semantics(mergeDescendants = true) { }) {
-            TripCardMap(trip, Modifier.fillMaxWidth().height(if (LocalConfiguration.current.screenHeightDp < 700) 140.dp else 200.dp))
+            if (com.adityavaidya.chili.app.passport.mapsOpen) TripCardMap(trip, Modifier.fillMaxWidth().height(if (LocalConfiguration.current.screenHeightDp < 700) 140.dp else 200.dp))
             Row(Modifier.padding(20.dp), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                     Text(if (n < 0) L("You're there now") else if (n == 0) L("It starts today") else if (n == 1) L("It starts tomorrow") else L("%lld days to go", n).lineStart, style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.mark)

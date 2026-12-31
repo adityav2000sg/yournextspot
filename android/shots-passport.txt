@@ -4,12 +4,17 @@ dark big goal-story-11 9 --es page goal-story --ei goal 11
 dark big story 9 --es page story
 light small import-beli 10 --es import beli
 dark small ask-find 30 --es tab ask --es ask 'ramen'
+dark big passport 12 --es tab passport --ei down 0 --ez maps false
+dark small passport 12 --es tab passport --ei down 0 --ez maps false
+dark big passport-2 12 --es tab passport --ei down 1500 --ez maps false
+dark small guide 10 --es page guide --ez maps false
+dark big recap-3 9 --es page recap --ei slide 3 --ez maps false
 light small best-list 8 --es page best-list
 dark big best-list 8 --es page best-list
 dark small verdicts 8 --es page verdicts
 light big verdicts 8 --es page verdicts
-light big years 8 --es page years
-dark small years 8 --es page years
+light big years 8 --es page years --ez maps false
+dark small years 8 --es page years --ez maps false
 dark big how-2 12 --es page how --ei how 2
 dark small how-3 9 --es page how --ei how 3
 dark big how-4 9 --es page how --ei how 4
@@ -17,9 +22,9 @@ dark big how-5 9 --es page how --ei how 5
 dark big how-6 9 --es page how --ei how 6
 dark big how-7 9 --es page how --ei how 7
 dark small how-8 9 --es page how --ei how 8
-light big hot-takes 8 --es page hot-takes
+light big hot-takes 8 --es page hot-takes --ez maps false
 dark big type 9 --es page type
-dark big year 8 --es page year
+dark big year 8 --es page year --ez maps false
 light big walk 11 --es page past --ez pastFinds true --ez walk true
 light small composer 9 --es page composer
 dark big composer 9 --es page composer
@@ -36,8 +41,8 @@ dark small ask-consent 20 --es tab ask --es ask 'Where should I eat tonight?' --
 dark big ask-photo 30 --es tab ask --es ask 'ramen' --ez askPhoto true
 dark big ask-help 25 --es tab ask --es ask 'Is it safe for a nut allergy?'
 light small ask-table 25 --es tab ask --es ask 'Book Zuma for 4 tomorrow at 7'
-light big trips-table 10 --es tab trips --ez table true
-dark small trips-table 10 --es tab trips --ez table true
+light big trips-table 10 --es tab trips --ez table true --ez maps false
+dark small trips-table 10 --es tab trips --ez table true --ez maps false
 light big import 9 --es import source
 dark small import 9 --es import source
 light big import-review 10 --es import review
@@ -46,27 +51,22 @@ dark big import-timeline 10 --es import timeline
 light big import-done 10 --es import done
 light big import-rate 9 --ez rateQueue true
 dark small import-rate 9 --ez rateQueue true
-dark big passport 12 --es tab passport --ei down 0
-light big passport 12 --es tab passport --ei down 0
-dark small passport 12 --es tab passport --ei down 0
-dark big passport-1 12 --es tab passport --ei down 700
-light small passport-1 12 --es tab passport --ei down 700
-dark big passport-2 12 --es tab passport --ei down 1500
-light big passport-3 12 --es tab passport --ei down 2300
-dark big passport-4 12 --es tab passport --ei down 3200
-light big passport-5 12 --es tab passport --ei down 4200
-dark big passport-bars 12 --es tab passport --ei down 0 --es only bar
+light big passport 12 --es tab passport --ei down 0 --ez maps false
+dark big passport-1 12 --es tab passport --ei down 700 --ez maps false
+light small passport-1 12 --es tab passport --ei down 700 --ez maps false
+light big passport-3 12 --es tab passport --ei down 2300 --ez maps false
+dark big passport-4 12 --es tab passport --ei down 3200 --ez maps false
+light big passport-5 12 --es tab passport --ei down 4200 --ez maps false
+dark big passport-bars 12 --es tab passport --ei down 0 --es only bar --ez maps false
 light small type 9 --es page type
 light big types 8 --es page types
 dark big habits 9 --es page habits
 light small habits 9 --es page habits
 dark big coverage 9 --es page coverage
-light big guide 10 --es page guide
-dark small guide 10 --es page guide
+light big guide 10 --es page guide --ez maps false
 dark big recap-0 9 --es page recap --ei slide 0
 dark big recap-1 9 --es page recap --ei slide 1
 dark big recap-2 9 --es page recap --ei slide 2
-dark big recap-3 9 --es page recap --ei slide 3
 dark small recap-4 9 --es page recap --ei slide 4
 dark big recap-5 9 --es page recap --ei slide 5
 dark small recap-6 9 --es page recap --ei slide 6
@@ -77,7 +77,7 @@ dark small goal 8 --es page goal --ei goal 27
 light small goal-start 8 --es page goal --ei goal 0
 light big dishes 8 --es page dishes
 dark small dishes 8 --es page dishes
-light small year 8 --es page year
+light small year 8 --es page year --ez maps false
 light big final 8 --es page final --ez final true
 dark big video 14 --es page video
 light big past 10 --es page past --ez pastFinds true

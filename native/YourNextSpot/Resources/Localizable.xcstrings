@@ -150222,31 +150222,31 @@
         }
       }
     },
-    "Only for places they've saved too. Everything else on your hit list and lists stays private.": {
+    "Chili looks at your hit list and your own lists. Friends only hear about places they've saved too.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo de sitios que también tengan guardados. El resto de tu lista de antojos y de tus listas sigue siendo privado."
+            "value": "Chili mira tu lista de antojos y tus listas. Tus amigos solo se enteran de los sitios que también tengan guardados."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Só de lugares que eles também salvaram. O resto das suas listas continua privado."
+            "value": "O Chili olha sua lista de desejos e suas listas. Seus amigos só ficam sabendo de lugares que também salvaram."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Só de sítios que eles também guardaram. O resto das tuas listas continua privado."
+            "value": "O Chili vê a tua lista de desejos e as tuas listas. Os amigos só ficam a saber de sítios que também guardaram."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tylko o miejscach, które też mają zapisane. Reszta Twoich list pozostaje prywatna."
+            "value": "Chili sprawdza Twoją listę życzeń i Twoje listy. Znajomi dowiadują się tylko o miejscach, które też mają zapisane."
           }
         }
       }

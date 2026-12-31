@@ -3,7 +3,7 @@ import { BEARD_GOAL, beardDay, beardPeople, beardPhotoPath, beardPhotos, beardPi
 import { APP_STORE_ID, brandPage, storeLink } from "./pages.js";
 
 /**
- * /beard: the founder isn't shaving until 50,000 people use Chili. The page shows the real count, which day it is,
+ * /beard: the founder isn't shaving until 50,000 people have logged a place on Chili. The page shows the real count, which day it is,
  * the weekly photo, and a way to get the app. It is off until BEARD_PAGE=1 is set in Railway. /beard-preview is the
  * same page, always on and never indexed, so it can be looked at first.
  */
@@ -34,12 +34,12 @@ function page(base: string, day: number, people: number, android: boolean, ct: s
     : `<a class="btn ember" href="${storeLink(ct)}">Get Chili, it's free</a>`;
   return `${STYLE}
 <p class="kick" id="day">Day ${day}</p>
-<h1>I'm not shaving until 50,000 people use Chili.</h1>
+<h1>I'm not shaving until 50,000 people have logged a place on Chili.</h1>
 <p>Aditya, co-founder of Chili</p>
 <p class="n" id="n">${say(people)}</p>
-<p class="of">of ${say(BEARD_GOAL)} people</p>
+<p class="of">of ${say(BEARD_GOAL)} people logging</p>
 <div class="bar" role="img" aria-label="${say(people)} of ${say(BEARD_GOAL)} people"><i id="bar" style="width:${(beardShare(people) * 100).toFixed(2)}%"></i></div>
-<p class="small">This is the real number of people on Chili. It updates by itself.</p>
+<p class="small">The real number, updated by itself. It counts everyone who has logged at least one restaurant, café or bar on Chili.</p>
 <p class="what">Chili is an app that keeps your favourite restaurants, cafés and bars in one place, so you can find them again and share them with friends.</p>
 ${get}
 <button class="btn glass" type="button" id="send">Send this to a friend</button>
@@ -50,7 +50,7 @@ ${photos.map((p) => `<figure><img src="${base}/photo/${p.file}" alt="Aditya in w
 function load(){fetch(base+"/count",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){
   if(typeof j.people!=="number")return;n.textContent=j.people.toLocaleString("en-US");bar.style.width=Math.min(100,j.people/goal*100).toFixed(2)+"%";day.textContent="Day "+j.day}).catch(function(){})}
 setInterval(function(){if(!document.hidden)load()},30000);document.addEventListener("visibilitychange",function(){if(!document.hidden)load()});
-document.getElementById("send").addEventListener("click",function(){var url=location.origin+base,text="He isn't shaving until 50,000 people use this app.";
+document.getElementById("send").addEventListener("click",function(){var url=location.origin+base,text="He isn't shaving until 50,000 people have logged a place on this app.";
   if(navigator.share){navigator.share({text:text,url:url}).catch(function(){});return}
   var done=function(){note.textContent="Link copied."};
   if(navigator.clipboard)navigator.clipboard.writeText(text+" "+url).then(done,function(){note.textContent=url});else note.textContent=url});
@@ -66,9 +66,9 @@ function mount(base: string, on: () => boolean, indexed: boolean) {
     const day = beardDay(), people = await beardPeople(), o = origin(req.get("host"));
     const android = /android/i.test(req.get("user-agent") ?? "");
     const desc = `Day ${day}. ${say(people)} of ${say(BEARD_GOAL)} people so far.`;
-    res.set("Cache-Control", "no-store").type("html").send(brandPage("Not shaving until 50,000 people use Chili", page(base, day, people, android, "beard"), `
+    res.set("Cache-Control", "no-store").type("html").send(brandPage("Not shaving until 50,000 people log a place on Chili", page(base, day, people, android, "beard"), `
 <meta name="description" content="${desc}">
-<meta property="og:site_name" content="Chili"><meta property="og:title" content="I'm not shaving until 50,000 people use Chili">
+<meta property="og:site_name" content="Chili"><meta property="og:title" content="I'm not shaving until 50,000 people have logged a place on Chili">
 <meta property="og:description" content="${desc}">
 <meta property="og:image" content="${o}${base}/card/${day}-${people}.png"><meta property="og:image:width" content="800"><meta property="og:image:height" content="420">
 <meta property="og:type" content="website"><meta property="og:url" content="${o}${base}"><meta name="twitter:card" content="summary_large_image">

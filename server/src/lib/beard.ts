@@ -4,12 +4,12 @@ import { fileURLToPath } from "node:url";
 import { Prisma } from "@prisma/client";
 import { Resvg } from "@resvg/resvg-js";
 import { prisma } from "../prisma.js";
-import { notOurs } from "./growth.js";
+import { DEMO_EMAIL } from "./demoFriend.js";
 
 /**
- * "Not shaving until 50,000 people use Chili": the founder's public count (the /beard page).
- * The number is real accounts: without Chili's own editors, the demo friend and accounts that never gave an email
- * we could verify is theirs (".invalid" placeholders, which is also what test accounts are).
+ * "Not shaving until 50,000 people have logged a place on Chili": the founder's public count (the /beard page).
+ * The number is everyone who has logged at least one place, the founders included, without the demo friend.
+ * The videos say the same number, so change the rule here and there together.
  */
 export const BEARD_GOAL = 50_000;
 /** Day 1, in Dubai, where the count started. BEARD_START=YYYY-MM-DD moves it. */
@@ -23,12 +23,13 @@ export function beardDay(now = new Date()): number {
 }
 
 let counted: { at: number; people: number } | null = null;
-/** People on Chili now. Asked of the database once a minute at most; the last answer stands if the database is away. */
+/** People who have logged at least one place. Asked of the database once a minute at most; the last answer stands if the database is away. */
 export async function beardPeople(): Promise<number> {
   if (counted && Date.now() - counted.at < 60_000) return counted.people;
   try {
     const rows = await prisma.$queryRaw<{ n: number }[]>(Prisma.sql`
-      SELECT COUNT(*)::int AS n FROM "User" u WHERE ${notOurs()} AND lower(u.email) NOT LIKE '%.invalid'`);
+      SELECT COUNT(*)::int AS n FROM "User" u
+      WHERE lower(u.email) <> ${DEMO_EMAIL} AND EXISTS (SELECT 1 FROM "VisitEntry" v WHERE v."userId" = u.id)`);
     counted = { at: Date.now(), people: rows[0]?.n ?? 0 };
   } catch (e) {
     console.warn("beard count:", (e as Error).message);
@@ -64,7 +65,7 @@ export function beardPicture(day: number, people: number): Buffer {
 <rect width="${W}" height="${H}" fill="url(#g)"/>
 <text x="56" y="84" font-family="Bricolage Grotesque" font-weight="600" font-size="30" fill="#FF9A6E">Day ${day} of not shaving</text>
 <text x="56" y="196" font-family="Bricolage Grotesque" font-weight="600" font-size="104" fill="#F7EEE6">${say(people)}</text>
-<text x="56" y="250" font-family="Bricolage Grotesque" font-weight="600" font-size="34" fill="#F7EEE6">of ${say(BEARD_GOAL)} people on Chili</text>
+<text x="56" y="250" font-family="Bricolage Grotesque" font-weight="600" font-size="34" fill="#F7EEE6">of ${say(BEARD_GOAL)} people logging on Chili</text>
 <rect x="56" y="292" width="${bar}" height="14" rx="7" fill="#F7EEE6" fill-opacity=".14"/>
 <rect x="56" y="292" width="${done}" height="14" rx="7" fill="url(#e)"/>
 <text x="56" y="366" font-family="Bricolage Grotesque" font-weight="600" font-size="26" fill="#F7EEE6" fill-opacity=".6">I shave when it gets there.</text>

@@ -561,7 +561,8 @@ const KIND: Record<string, string> = { restaurant: "Restaurant", coffee: "Café"
 const VERDICT: Record<number, string> = { 5: "Obsessed", 4: "Would go back" };
 
 /**
- * A person's public best-spots page, only while they've turned it on in the app (publicList). Their top 10 places
+ * A person's public best-spots page, only while they've turned it on in the app (publicList), their account
+ * isn't private and people may see their visits. Otherwise it answers like a page that was never there. Their top 10 places
  * with name, type and area. Never dates, notes, photos or companions, and no friend code: an invite link makes
  * people friends straight away, and this page may be posted where strangers see it.
  */
@@ -571,7 +572,7 @@ pagesRouter.get("/u/:code", async (req, res) => {
   const owner = inviteMisses.allowed(ip)
     ? await prisma.user.findFirst({
         where: { OR: [{ friendCode: code }, { inviteCode: code }] },
-        select: { id: true, displayName: true, publicList: true, bannedAt: true },
+        select: { id: true, displayName: true, publicList: true, shareVisits: true, account: true, bannedAt: true },
       }).catch(() => null)
     : null;
   const unavailable = () => {
@@ -581,7 +582,7 @@ pagesRouter.get("/u/:code", async (req, res) => {
 <p>Its owner may have made it private. Chili keeps every restaurant, café and bar you love, and your own best spots.</p>
 <a class="btn" href="${storeLink("list")}">Get Chili on the App Store</a>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`));
   };
-  if (!owner?.publicList || owner.bannedAt) return unavailable();
+  if (!owner?.publicList || !owner.shareVisits || owner.account === "private" || owner.bannedAt) return unavailable();
 
   const visits = await prisma.visitEntry.findMany({
     where: { userId: owner.id, verdict: { not: null }, justMe: false, ...NOT_REPORTED },

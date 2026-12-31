@@ -957,7 +957,8 @@ export function person(u: { id: string; displayName: string | null; avatarAt?: D
 /**
  * Has anything about your people changed? The app asks this every few seconds while it's open, and fetches friends and
  * shared visits only when `stamp` is a new one, so they turn up by themselves with or without notifications. Covers
- * friendships and requests, shared visits you're in, and friends' own visits. `every`: seconds until the next ask (lib/pulse.ts).
+ * friendships and requests, who follows you or asks to, shared visits you're in, and friends' own visits. `every`: seconds until the next ask
+ * (lib/pulse.ts).
  */
 nativeRouter.get("/pulse", requireAuth, async (req, res) => {
   const id = me(req).userId;
@@ -969,6 +970,7 @@ nativeRouter.get("/pulse", requireAuth, async (req, res) => {
     ), o AS (SELECT "outingId" FROM "OutingMember" WHERE "userId" = ${id} AND status IN ('invited', 'joined'))
     SELECT md5(concat_ws('|',
       (SELECT string_agg(k, ',' ORDER BY k) FROM f),
+      (SELECT concat(count(*), '/', count(*) FILTER (WHERE status = 'pending'), '/', max("createdAt")) FROM "Follow" WHERE "followerId" = ${id} OR "followeeId" = ${id}),
       (SELECT count(*)::text || max(m."updatedAt")::text FROM "OutingMember" m JOIN o USING ("outingId")),
       (SELECT count(*)::text || max(x."updatedAt")::text FROM "Outing" x JOIN o ON o."outingId" = x.id),
       (SELECT count(*)::text || max(v."updatedAt")::text FROM "VisitEntry" v JOIN f ON f.other = v."userId" AND f.status = 'accepted' WHERE v.verdict IS NOT NULL AND NOT v."justMe")

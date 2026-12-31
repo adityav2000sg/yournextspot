@@ -138,7 +138,8 @@ final class SmallFixesUITests: XCTestCase {
         let clear = pins.allElementsBoundByIndex.map(\.frame).filter { $0.midY > chips.frame.maxY && $0.maxY < log.frame.minY && $0.midX > 0 && $0.midX < app.frame.width }
         print("AROUND \(app.staticTexts["home.place"].label): \(clear.count) of \(pins.count) in the clear")
         XCTAssertGreaterThanOrEqual(clear.count, 1, "No spot in the clear part of the map")
-        XCTAssertTrue(app.staticTexts["home.place"].label.contains("Singapore"))
+        // Close enough in to be a neighbourhood: "Orchard, Singapore".
+        XCTAssertTrue(app.staticTexts["home.place"].label.hasSuffix(", Singapore"), "It says \(app.staticTexts["home.place"].label)")
     }
 
     /// Trips with nothing planned: the cities they've eaten in fill the foot, and each opens.

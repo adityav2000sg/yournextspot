@@ -287,8 +287,9 @@ enum PinFrame {
         return CGRect(x: 48, y: start, width: max(80, size.width - 96), height: end - start)
     }
 
-    /// The streets around you, with you in the middle of the clear part: 3 km across it, or up to 8 to have three of your spots in
-    /// sight. When even the nearest is further than that, as far as it takes to see that one.
+    /// The streets around you, with you in the middle of the clear part: 2.5 km from side to side, or up to 4.6 to have three of your
+    /// spots in sight. Under 5 the map is a neighbourhood and says so (MapSense.nearTo). When even the nearest is further than that,
+    /// as far as it takes to see that one.
     static func around(_ me: CLLocationCoordinate2D, _ spots: [CLLocationCoordinate2D], in size: CGSize, clear: CGRect) -> MKMapRect {
         let at = MKMapPoint(me), metre = MKMapPointsPerMeterAtLatitude(me.latitude)
         /// Map points to a point of screen that just bring this one in.
@@ -296,7 +297,7 @@ enum PinFrame {
             let p = MKMapPoint(s)
             return max(abs(p.x - at.x) / Double(clear.width / 2), abs(p.y - at.y) / Double(clear.height / 2))
         }.sorted()
-        let least = 3_000 * metre / Double(clear.width), most = 8_000 * metre / Double(clear.width), farthest = 25_000 * metre / Double(clear.width)
+        let wide = metre / Double(max(1, size.width)), least = 2_500 * wide, most = 4_600 * wide, farthest = 25_000 * wide
         var scale = least
         if let third = needs.prefix(3).last { scale = min(most, max(least, third * 1.08)) }
         if let first = needs.first, first > most { scale = min(farthest, first * 1.08) }

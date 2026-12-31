@@ -76,6 +76,15 @@ test("a private guest, a friend and a stranger at one table", { skip }, async ()
       assert.equal(own.of(nils).length, 1);
     }
 
+    // From before there were public and private accounts, and never chosen: "The friends you were with can see these photos."
+    await prisma.user.update({ where: { id: vera.id }, data: { account: null, publicProfile: false, sharePhotos: false, shareVisits: true } });
+    assert.equal((await sees(nils)).of(vera).length, 1, "friends as before");
+    await prisma.friendship.deleteMany({ where: { requesterId: nils.id, addresseeId: vera.id } });
+    assert.equal((await sees(nils)).of(vera).length, 0, "nobody else");
+    await prisma.friendship.create({ data: { requesterId: nils.id, addresseeId: vera.id, status: "accepted" } });
+    await prisma.user.update({ where: { id: vera.id }, data: { shareVisits: false } });
+    assert.equal((await sees(nils)).of(vera).length, 0, "visits switched off");
+
     // A public account shows its photos to anyone on Chili, so the table sees them too.
     await prisma.user.update({ where: { id: lena.id }, data: { account: "public" } });
     assert.equal((await sees(oscar)).of(lena).length, 1);

@@ -140,6 +140,12 @@ final class SmallFixesUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(clear.count, 1, "No spot in the clear part of the map")
         // Close enough in to be a neighbourhood: "Orchard, Singapore".
         XCTAssertTrue(app.staticTexts["home.place"].label.hasSuffix(", Singapore"), "It says \(app.staticTexts["home.place"].label)")
+        // At home, 12 km from the nearest spot: still the neighbourhood, never the street or the whole island.
+        app.terminate(); open(["-tab", "home", "-hereAt", "1.3450,103.9330"])
+        let home = app.staticTexts["home.place"]
+        XCTAssertTrue(home.waitForExistence(timeout: 30))
+        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Tampines, Singapore"), object: home)], timeout: 15)
+        XCTAssertEqual(home.label, "Tampines, Singapore")
     }
 
     /// Trips with nothing planned: the cities they've eaten in fill the foot, and each opens.

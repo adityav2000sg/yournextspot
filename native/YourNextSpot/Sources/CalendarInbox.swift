@@ -16,7 +16,7 @@ struct CalendarInboxView: View {
 
     private var months: [Month] {
         let cal = Calendar.current
-        let groups = Dictionary(grouping: watch.unlogged) { cal.dateInterval(of: .month, for: $0.date)?.start ?? $0.date }
+        let groups = Dictionary(grouping: watch.unlogged) { cal.dateInterval(of: .month, for: $0.when)?.start ?? $0.when }
         let thisYear = cal.component(.year, from: .now)
         return groups.keys.sorted(by: >).map { start in
             let title = cal.component(.year, from: start) == thisYear
@@ -87,7 +87,7 @@ struct CalendarInboxView: View {
             // Logged from the place page instead of Log it: move those bookings along too.
             .onChange(of: store.visits.count) { _, _ in watch.sweep(store: store) }
             .sheet(item: $logging) { b in
-                QuickLogView(place: b.place, date: b.date).environmentObject(store).onDisappear { watch.finished(b, store: store) }
+                QuickLogView(place: b.place, date: b.when).environmentObject(store).onDisappear { watch.finished(b, store: store) }
             }
             .sheet(isPresented: $showAll) { CalendarFindsView() }
         }
@@ -102,7 +102,7 @@ private struct BookingCard: View {
     var hide: () -> Void
 
     private var when: String {
-        let d = booking.date
+        let d = booking.when
         let sameYear = Calendar.current.isDate(d, equalTo: .now, toGranularity: .year)
         let day = sameYear ? d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
                            : d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
@@ -110,7 +110,8 @@ private struct BookingCard: View {
         let h = c.hour ?? 0
         // Midnight on the dot is an all-day event: no meal to name.
         if h == 0 && (c.minute ?? 0) == 0 { return day }
-        let meal = h < 11 ? String(localized: "Breakfast") : h < 15 ? String(localized: "Lunch") : h < 17 ? String(localized: "Afternoon") : h < 22 ? String(localized: "Dinner") : String(localized: "Late")
+        // Lunch is lunch when the title says so; otherwise the same names as the visit will have.
+        let meal = loc(booking.moment)
         return "\(day), \(meal)"
     }
 

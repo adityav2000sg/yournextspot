@@ -76,7 +76,7 @@ struct YourPastView: View {
         .task { await watch.scan(store: store) }
         .onChange(of: router.openCalendar) { calendar = EKEventStore.authorizationStatus(for: .event) }
         .proAsk($ask, then: further)
-        .sheet(item: $logging) { b in LogVisitView(place: b.place, date: b.date).onDisappear { watch.finished(b, store: store) } }
+        .sheet(item: $logging) { b in LogVisitView(place: b.place, date: b.when).onDisappear { watch.finished(b, store: store) } }
         .sheet(isPresented: $photos) { PastPhotosView().environmentObject(store) }
         .sheet(isPresented: $rating) { QuickRateView() }
         .sheet(isPresented: $importing) { ImportHistoryView() }

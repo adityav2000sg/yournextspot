@@ -104,7 +104,11 @@ final class PastPhotosUITests: XCTestCase {
         let zuma = has("Zuma")
         for _ in 0..<4 where !zuma.exists { app.swipeUp() }
         XCTAssertTrue(zuma.exists, "Missed the booking in the notes")
-        for wrong in ["Wilhelmina", "Grandpa", "Dentist"] {
+        // At 8 in the evening on the clock, but its title says lunch.
+        let lunch = has(", Lunch")
+        for _ in 0..<4 where !lunch.exists { app.swipeUp() }
+        XCTAssertTrue(lunch.exists, "Lunch isn't labelled Lunch")
+        for wrong in ["Wilhelmina", "Grandpa", "Dentist", "Study", "Gym"] {
             // Only what's on this page: the people on Home, behind it, are there too.
             let seen = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", wrong)).allElementsBoundByIndex
             XCTAssertFalse(seen.contains { $0.isHittable }, "\(wrong) isn't a place")

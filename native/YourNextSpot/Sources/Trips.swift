@@ -205,7 +205,8 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     /// Logs a visit with only its verdict, then says so with a way back in to add photos and dishes.
     @MainActor @discardableResult static func quickRate(_ place: Place, _ r: Rating, on date: Date, notify: Bool = true) -> Visit {
         let store = Store.shared
-        let v = Visit(id: UUID().uuidString.lowercased(), place: place, visitDate: date, moment: place.experience.moment(at: date),
+        let v = Visit(id: UUID().uuidString.lowercased(), place: place, visitDate: date,
+                      moment: CalendarWatch.shared.moment(for: place, on: date) ?? place.experience.moment(at: date),
                       rating: r, rank: nil, vibes: [], answers: [:], note: "", with: [])
         _ = store.log(v, rankPosition: nil)
         guard notify else { return v }

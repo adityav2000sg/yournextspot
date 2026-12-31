@@ -121,9 +121,9 @@ enum WaitingInbox {
         struct Meal { let place: Place; var date: Date; var bookings: [CalendarWatch.Booking]; var stayed: Bool }
         var meals: [String: Meal] = [:]
         for b in watch.unlogged where b.date < .now && !CalendarWatch.isLogged(b, in: store) {
-            let k = key(b.place.id, b.date)
+            let k = key(b.place.id, b.when)
             guard !invited.contains(k) else { continue }
-            if meals[k] != nil { meals[k]?.bookings.append(b) } else { meals[k] = Meal(place: b.place, date: b.date, bookings: [b], stayed: false) }
+            if meals[k] != nil { meals[k]?.bookings.append(b) } else { meals[k] = Meal(place: b.place, date: b.when, bookings: [b], stayed: false) }
         }
         for s in DwellLog.shared.due {
             if store.visits.contains(where: { $0.place.id == s.place.id && abs($0.visitDate.timeIntervalSince(s.at)) < 36 * 3600 }) { continue }
@@ -518,7 +518,7 @@ struct WaitingRow: View {
                 case .rate: drop()
                 case .invite(let o):
                     // Your calendar may have the same booking: you've answered it, so it doesn't come up next.
-                    for b in CalendarWatch.shared.unlogged where b.place.id == o.place.place.id && Calendar.current.isDate(b.date, inSameDayAs: o.visitDate) {
+                    for b in CalendarWatch.shared.unlogged where b.place.id == o.place.place.id && Calendar.current.isDate(b.when, inSameDayAs: o.visitDate) {
                         CalendarWatch.shared.hide(b)
                     }
                     Task { await OutingStore.shared.decline(o.id) }

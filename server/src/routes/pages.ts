@@ -544,7 +544,7 @@ pagesRouter.get("/o/:token", async (req, res) => {
   const carry = `${base}/o/${token}${code ? `/invite/${encodeURIComponent(code)}?k=${token}` : ""}`;
   const go = nextStep({
     device, why, ct: "guest", carry, self: `${base}/o/${token}`, appLink,
-    android: `Chili is on iPhone for now, so there's nothing to install on this phone. ${money?.label === "owe" && !money.small ? `Settle up with ${them} however you usually do.` : `Tell ${them} what you thought the old-fashioned way.`}`,
+    android: `Chili is on iPhone for now, so there's nothing to install on this phone. ${money?.label === "owe" && !money.small ? `Settle up with ${them} however you usually do.` : `Send ${them} a message to say what you thought.`}`,
     then: `Make your account. The visit's there, and so is ${them}.`,
     note: "No Paste button? Come back and tap this link again once Chili's on your iPhone.",
   });

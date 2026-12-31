@@ -554,7 +554,7 @@ outingsRouter.post("/outings/by-visit/:clientKey/guest-link", requireAuth, async
   if (!outing) return res.status(404).json({ error: "That shared visit isn't there any more." });
   const name = outing.guests.find((g) => lower(g) === lower(body.data.name)) ?? body.data.name;
   if (!outing.guests.includes(name)) {
-    if (outing.guests.length >= MAX_GUESTS) return res.status(400).json({ error: "That's a full table already." });
+    if (outing.guests.length >= MAX_GUESTS) return res.status(400).json({ error: "This visit already has the most people it can have." });
     await prisma.outing.update({
       where: { id: outingId },
       data: { guests: [...outing.guests, name], editedById: userId, editedAt: new Date(), editedWhat: "who" },

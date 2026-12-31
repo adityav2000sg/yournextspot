@@ -223,11 +223,11 @@ export const pushText = {
     return facts ? { ...line, body: facts } : line;
   },
   chili: (who: string, place: string, l: Lang) => pick({
-    en: { title: `${who} liked your visit to ${place}`, body: "Your take is going down well." },
-    es: { title: `A ${who} le ha gustado tu visita a ${place}`, body: "Tu opinión está gustando." },
-    "pt-BR": { title: `${who} curtiu sua visita a ${place}`, body: "Sua opinião está fazendo sucesso." },
-    "pt-PT": { title: `${who} gostou da tua visita a ${place}`, body: "A tua opinião está a agradar." },
-    pl: { title: `${who} polubił(a) twoją wizytę w ${place}`, body: "Twoja opinia się podoba." },
+    en: { title: `${who} liked your visit to ${place}`, body: "Open Chili to see your visit." },
+    es: { title: `A ${who} le ha gustado tu visita a ${place}`, body: "Abre Chili para ver tu visita." },
+    "pt-BR": { title: `${who} curtiu sua visita a ${place}`, body: "Abra o Chili para ver sua visita." },
+    "pt-PT": { title: `${who} gostou da tua visita a ${place}`, body: "Abre o Chili para veres a tua visita." },
+    pl: { title: `${who} polubił(a) twoją wizytę w ${place}`, body: "Otwórz Chili, żeby zobaczyć swoją wizytę." },
   }, l),
   comment: (who: string, place: string, reply: boolean, quote: string, l: Lang) => ({
     title: reply
@@ -269,11 +269,11 @@ export const pushText = {
   chatTrip: (who: string, l: Lang) => ({ en: `${who} sent a trip`, es: `${who} ha enviado un viaje`, "pt-BR": `${who} mandou uma viagem`, "pt-PT": `${who} enviou uma viagem`, pl: `${who} przesyła podróż` })[l],
   chatStop: (who: string, place: string, l: Lang) => ({ en: `${who} added ${place}`, es: `${who} ha añadido ${place}`, "pt-BR": `${who} adicionou ${place}`, "pt-PT": `${who} adicionou ${place}`, pl: `${who} dodaje: ${place}` })[l],
   crewChat: (who: string, crew: string, l: Lang) => pick({
-    en: { title: `${who} started a chat in "${crew}"`, body: "Come in, or leave them to it." },
-    es: { title: `${who} ha abierto un chat en "${crew}"`, body: "Entra, o deja que hablen." },
-    "pt-BR": { title: `${who} abriu uma conversa em "${crew}"`, body: "Entre, ou deixe o papo rolar sem você." },
-    "pt-PT": { title: `${who} abriu uma conversa em "${crew}"`, body: "Entra, ou deixa-os falar." },
-    pl: { title: `${who} zaczyna rozmowę w „${crew}”`, body: "Dołącz albo daj im pogadać." },
+    en: { title: `${who} started a chat in "${crew}"`, body: "Open the chat to read it." },
+    es: { title: `${who} ha abierto un chat en "${crew}"`, body: "Abre el chat para leerlo." },
+    "pt-BR": { title: `${who} abriu uma conversa em "${crew}"`, body: "Abra a conversa para ler." },
+    "pt-PT": { title: `${who} abriu uma conversa em "${crew}"`, body: "Abre a conversa para a leres." },
+    pl: { title: `${who} zaczyna rozmowę w „${crew}”`, body: "Otwórz rozmowę, żeby ją przeczytać." },
   }, l),
   crew: (who: string, crew: string, l: Lang) => pick({
     en: { title: `${who} put you in "${crew}"`, body: "Your crew's list, map and whose turn it is to pick, all in one place." },

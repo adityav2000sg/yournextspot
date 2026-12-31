@@ -24,6 +24,8 @@ struct AskSpot: Decodable, Equatable {
     let votes: [Vote]
     let been: Bool, priceKnown: Bool
     var vote: Vote { votes.first ?? Vote(kind: "", line: "") }
+    /// A list it's on, when a friend's word comes first: both are worth knowing.
+    var listed: String? { votes.dropFirst().first { $0.kind == "guide" }?.line }
     static func == (a: AskSpot, b: AskSpot) -> Bool { a.name == b.name && a.votes == b.votes }
 }
 

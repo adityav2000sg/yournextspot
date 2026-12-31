@@ -37,28 +37,38 @@ struct AskConsentWords: View {
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.consent")
             Text("To understand you and choose well, Chili sends what you type here and when you plan a trip, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.")
                 .font(Typo.body).foregroundStyle(Ember.ink.opacity(0.85)).padding(.top, 8)
-            Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) {
-                Text("Privacy policy").font(Typo.secondary).foregroundStyle(Ember.link).frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .accessibilityIdentifier("ask.consent.policy")
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 }
 
-/// The yes and the no, at the foot of the page in the text box's place: both in sight whatever the size of the words above.
+/// The yes, the no and the privacy policy, at the foot of the page in the text box's place: all in sight whatever the size of the words above.
 struct AskConsentButtons: View {
     var done: (Bool) -> Void
     var body: some View {
         VStack(spacing: 0) {
             EmberButton(title: String(localized: "Sounds good")) { done(true) }.accessibilityIdentifier("ask.consent.yes")
-            Button { done(false) } label: {
-                Text("Not now").font(Typo.body).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            // Side by side, or one under the other when the words are too large for that.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { no; policy }
+                VStack(spacing: 0) { no; policy }
             }
-            .buttonStyle(.pressable).padding(.top, 8).accessibilityIdentifier("ask.consent.no")
+            .padding(.top, 8)
         }
         .padding(.horizontal, Theme.margin).padding(.vertical, 8)
         .background(AskShapeView.ground)
+    }
+    private var no: some View {
+        Button { done(false) } label: {
+            Text("Not now").font(Typo.body).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable).accessibilityIdentifier("ask.consent.no")
+    }
+    private var policy: some View {
+        Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) {
+            Text("Privacy policy").font(Typo.body).foregroundStyle(Ember.link).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("ask.consent.policy")
     }
 }
 

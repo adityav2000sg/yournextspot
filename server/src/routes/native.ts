@@ -21,7 +21,7 @@ import { listSchema, rankingsSchema, visitSchema } from "../lib/schemas.js";
 import { deleteAccount } from "../lib/account.js";
 import { canClean } from "../lib/cleanMedia.js";
 import { mask, unmask } from "../lib/mask.js";
-import { saveThree, threeBody, threeOf } from "../lib/three.js";
+import { saveThree, threeBody } from "../lib/three.js";
 import { acceptEveryone, asAccount, clearFollows, followerIds, followingIds, monthOf, type Closeness } from "../lib/follows.js";
 import { befriend, blockedIds, friendsOfFriend, mutedIds, seesThroughFriend, oneAtATime } from "../lib/social.js";
 import { notifyContactsJoined, watchContacts } from "../lib/contactsJoined.js";
@@ -1367,9 +1367,7 @@ const reportTries = slidingWindow(30, 24 * 3_600_000, "native.reportTries");  //
  */
 nativeRouter.get("/invite/:code", async (req, res) => {
   const inviter = await findInviter(cleanInviteCode(req.params.code), req.ip || "unknown");
-  // Their three places, when the link carries them (lib/three.ts).
-  const three = inviter && req.query.t ? await threeOf(inviter.id, req.query.t) : null;
-  res.set("Cache-Control", "no-store").json({ name: firstNameOf(inviter?.displayName), ...(three ? { three } : {}) });
+  res.set("Cache-Control", "no-store").json({ name: firstNameOf(inviter?.displayName) });
 });
 
 const threeTries = slidingWindow(60, 24 * 3_600_000, "native.threeTries");

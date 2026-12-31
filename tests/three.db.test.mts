@@ -58,11 +58,8 @@ test("your three", { skip: !process.env.DATABASE_URL }, async (t) => {
         assert.ok(h.includes("Maya wants you on") && !h.includes("Osteria"), p);
       }
     });
-    await t.test("the app can read them, and opening it makes two friends", async () => {
+    await t.test("opening it makes two friends", async () => {
       const q = new URLSearchParams(link.split("?")[1]), code = link.split(/[/?]/)[2];
-      const r = (await (await call("GET", `/invite/${code}?t=${q.get("t")}`, dan)).json()) as { name: string; three: object[] };
-      assert.equal(r.name, "Maya");
-      assert.equal(r.three.length, 3);
       const f = (await (await call("POST", "/friends/invite", dan, { code, key: q.get("k") })).json()) as { status: string };
       assert.equal(f.status, "friends");
     });

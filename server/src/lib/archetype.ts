@@ -29,7 +29,7 @@ export type Archetype = {
   /** Colour accent for the card's glow, as RGB. */
   accent: [number, number, number];
   mix: Record<Kind, number>;        // shares, 0–1
-  peak: string;                     // "Friday dinners"
+  peak: string;                     // "Thursdays"
   goTo: string;                     // most-visited loved place
   usual: string;                    // most-ordered thing
   facts: string[];                  // short lines for the back of the card
@@ -92,15 +92,6 @@ function top<T>(xs: T[]): [T, number] | null {
   return best;
 }
 
-const plural = (moment: string) => {
-  const m = moment.toLowerCase();
-  if (m === "lunch") return "lunches";
-  if (m === "brunch") return "brunches";
-  if (m === "late night") return "late nights";
-  if (m === "early morning") return "early mornings";
-  return m.endsWith("s") ? m : m + "s";
-};
-
 /** `timeZone` (IANA, default UTC) decides which day of the week each visit fell on. */
 export function archetype(visits: ArchVisit[], opts: { timeZone?: string } = {}): Archetype {
   const timeZone = validTimeZone(opts.timeZone) ?? "UTC";
@@ -149,13 +140,13 @@ export function archetype(visits: ArchVisit[], opts: { timeZone?: string } = {})
     : places.size / Math.max(1, n) >= 0.8 ? "explorer" : "loyalist";
   const t = TYPES[pick];
 
-  // The facts: when you usually go, your go-to, your usual order. Visits with no moment can't say when ("Friday s").
-  const peakPair = top(visits.filter((v) => v.moment.trim()).map((v) => `${weekdayIn(v.date, timeZone)}|${v.moment.trim()}`));
-  let peak = "";
-  if (peakPair && peakPair[1] >= 2) {
-    const [d, m] = peakPair[0].split("|");
-    peak = `${DAYS[Number(d)]} ${plural(m)}`;
-  }
+  // The facts: when you usually go, your go-to, your usual order. The day is the one with the most visits, whatever the
+  // meal, as the app's Passport shows it (peak in Facts.swift): three at least, two level days together, none if more are.
+  const perDay = [0, 0, 0, 0, 0, 0, 0];
+  for (const v of visits) perDay[weekdayIn(v.date, timeZone)] += 1;
+  const most = Math.max(...perDay);
+  const busiest = [1, 2, 3, 4, 5, 6, 0].filter((d) => perDay[d] === most);
+  const peak = most > 2 && busiest.length < 3 ? busiest.map((d) => DAYS[d] + "s").join(" and ") : "";
   const loved = visits.filter((v) => v.verdict >= 4);
   const goToPair = top((loved.length ? loved : visits).map((v) => v.name));
   const goTo = goToPair ? goToPair[0] : "";

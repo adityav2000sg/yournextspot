@@ -83,12 +83,24 @@ class Nav {
 class MainActivity : ComponentActivity() {
     private var pendingInvite by mutableStateOf<String?>(null)
     private var startScreen: String? = null
+    /** Android's own question (location, calendar), put up by whatever screen needs it: Here.ask waits for the answer. */
+    private var asking: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
+    private val askFor = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        asking?.complete(r.values.any { it }); asking = null
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000), navigationBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000))
         readInvite(intent)
+        com.adityavaidya.chili.core.Here.ask = { perms ->
+            asking?.cancel()
+            val wait = kotlinx.coroutines.CompletableDeferred<Boolean>()
+            asking = wait
+            runCatching { askFor.launch(perms) }.onFailure { wait.complete(false) }
+            runCatching { wait.await() }.getOrDefault(false)
+        }
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) com.adityavaidya.chili.app.chats.ShareIn.open(intent)
         // Debug builds only: `adb shell am start ... --ez demo true --es screen passport` for screenshots.
         if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {

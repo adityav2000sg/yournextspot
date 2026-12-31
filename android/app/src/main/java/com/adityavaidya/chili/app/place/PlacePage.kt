@@ -103,8 +103,8 @@ import java.util.Locale
 /** What the spot page opens that other parts build: the log form, a visit, save to a list, send to a friend, share. */
 object PlaceDoors {
     var log: (Place) -> Unit = { com.adityavaidya.chili.app.log.LogDoors.open(com.adityavaidya.chili.app.log.QuickLogStart(it)) }
-    var visit: (Visit) -> Unit = {}
-    var edit: (Visit) -> Unit = {}
+    var visit: (Visit) -> Unit = { com.adityavaidya.chili.app.log.VisitDoors.open(it) }
+    var edit: (Visit) -> Unit = { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it)) }
     var lists: (Place) -> Unit = { com.adityavaidya.chili.app.spots.SpotsParts.saving = it }
     var send: (Place) -> Unit = {}
     var share: (Place, Visit?) -> Unit = { _, _ -> }
@@ -119,6 +119,19 @@ object SpotsSetup {
         Destinations.show<Route.Place> { PlacePage(it.place) }
         com.adityavaidya.chili.app.map.MapPages.register()
         com.adityavaidya.chili.app.spots.SpotsPages.register()
+        com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }
+        com.adityavaidya.chili.app.map.MapHere.coordinate = { ask -> com.adityavaidya.chili.core.Here.coordinate(ask) }
+        // Where you are for Log it: the places Chili already knows around you. Apple's own list of what's around needs
+        // Apple's map on the screen (its terms), so the rest are found through Search, which shows it.
+        com.adityavaidya.chili.app.log.PlacesHere.look = look@{
+            val fix = com.adityavaidya.chili.core.Here.fix() ?: return@look null
+            fun m(p: com.adityavaidya.chili.core.Place) = com.adityavaidya.chili.core.metres(p.lat, p.lng, fix.latitude, fix.longitude)
+            val near = (com.adityavaidya.chili.core.Store.places + com.adityavaidya.chili.core.Store.wantToGo).distinctBy { it.id }.filter { m(it) <= 150 }
+            var guess = com.adityavaidya.chili.app.log.WhereYouAre.guess(near.map { com.adityavaidya.chili.app.log.WhereYouAre.Near(it.id, m(it), known = true) }, fix.accuracy.toDouble())
+            // Only the ones we know of: the only one we know isn't the only one there is.
+            (guess as? com.adityavaidya.chili.app.log.WhereYouAre.Guess.Sure)?.let { guess = com.adityavaidya.chili.app.log.WhereYouAre.Guess.Which(listOf(it.id) + it.others) }
+            com.adityavaidya.chili.app.log.PlacesHere.Found(guess, near.associateBy { it.id }, hasFix = true)
+        }
     }
 }
 

@@ -52,6 +52,8 @@ final class LogWalkUITests: XCTestCase {
         let his = outings(ben).first ?? [:]
         XCTAssertEqual((his["bill"] as? [String: Any])?["total"] as? Double, 1225, "Ben's bill")
         XCTAssertEqual(his["yourShare"] as? Double, 612.5, "Ben's half")
+        XCTAssertEqual(his["paidBy"] as? String, "u:" + ana.id, "Who paid, as Ben has it")
+        XCTAssertTrue(text(raw("GET", "/tab", ben).1).contains("612.5"), "What Ben owes Ana isn't on his tab")
         let media = his["media"] as? [[String: Any]] ?? []
         XCTAssertEqual(media.count, 1, "Ben has \(media.count) of Ana's photos")
         XCTAssertGreaterThan(opened(media.first?["url"] as? String), 10_000, "Ben's link opens no photo")

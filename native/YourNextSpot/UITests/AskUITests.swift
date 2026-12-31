@@ -66,6 +66,11 @@ final class AskUITests: XCTestCase {
             let now = picked(); XCTAssertTrue(seen.isDisjoint(with: now), "Suggested again after \(q): \(seen.intersection(now))"); seen.formUnion(now)
             for i in 0..<3 where id("ask.pick.\(i)").exists { XCTAssertFalse(id("ask.pick.\(i)").label.contains("Coffee"), "A café for New Year's dinner, after \(q)") }
             XCTAssertFalse(has("No friend has a favourite"), "Two answers after a friend's favourite")
+            // The good ones run out in a small city: it says so, and there's always a way on.
+            if app.staticTexts["Those were all I'd vouch for."].firstMatch.exists {
+                let b = app.buttons["Show those again"].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 5), "A dead end")
+                b.tap(); found(); XCTAssertTrue(id("ask.pick.0").exists); XCTAssertTrue(picked().isSubset(of: seen)); shot("v3 those again"); break
+            }
         }
         // Everything said is still there.
         app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast); XCTAssertTrue(app.staticTexts["Hi"].firstMatch.exists); shot("v4 scrolled back")

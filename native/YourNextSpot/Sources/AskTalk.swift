@@ -6,7 +6,11 @@ import MapKit
 // MARK: - Ask Chili: from a question to what's on screen
 //
 // The server turns the question into filters. The answer comes from your visits, your friends' and real votes
-// (AskAnswers.swift, /ask/places), and the words below are Chili's own. Nothing here is written by an AI.
+// (AskAnswers.swift, /ask/places). Claude chooses which of Chili's places suit what was said and writes a line to go
+// with them, or a word back to a hello; it can never add a place. Everything else is Chili's own words.
+//
+// It's a conversation: `turns` is everything said. Only what they typed and the names Chili suggested are ever sent back,
+// never an answer about their own visits.
 
 /// A place to go, with whose vote it is (server/src/routes/ask.ts).
 struct AskSpot: Decodable, Equatable {
@@ -28,6 +32,8 @@ struct AskReply {
     enum Do: Equatable { case openVisit(String), addPlace, signIn, plan(String), tryCity(String, String) }
     struct Choice: Identifiable { let id: String; let label: String; let visit: Visit }
     struct Pick: Identifiable { let spot: AskSpot; let place: Place; var id: String { place.id }; var onMaps: Bool { place.lat != 0 || place.lng != 0 } }
+    /// One of the places (or cities) an answer about their own visits is made of.
+    struct Row: Identifiable { let id: String; let title: String; let line: String; var place: Place?; var visitId: String? }
     struct Face: Identifiable { let friend: Friend; let count: Int; var id: String { friend.id } }
 
     var pose: AskPose
@@ -42,6 +48,8 @@ struct AskReply {
     /// Somewhere to go, best first.
     var picks: [Pick] = []
     var faces: [Face] = []
+    /// Where a number comes from, or everywhere that fits: all of them, most first.
+    var rows: [Row] = []
     /// One main thing to do, and its words.
     var action: (Do, String)?
     /// What they might ask next, sent as they are.
@@ -56,6 +64,8 @@ struct AskReply {
     var table: TableTalk?
     /// "Which one?": places to book, or tables they have.
     var options: [Option] = []
+    /// Only talk, or a question back: said in everyday size, not as a headline.
+    var isTalk = false
     struct Option: Identifiable { enum What { case place(Place), table(BookedTable) }; let id: String; let label: String; let line: String; let what: What }
 }
 
@@ -63,8 +73,44 @@ struct AskReply {
 final class AskTalk: ObservableObject {
     /// `consent`: a first question is waiting for a yes or a no to Claude reading it.
     enum Stage { case resting, consent, looking([String]), answered(AskReply) }
-    @Published var stage = Stage.resting
+    @Published var stage = Stage.resting { didSet { keep() } }
     @Published var question = ""
+    /// Everything said so far, oldest first. The last one is on screen as `stage` has it.
+    struct Turn: Identifiable {
+        let id: Int
+        var question: String
+        var reply: AskReply?
+        /// They wrote it themselves, so it may be sent along with what they say next.
+        var isTyped = true
+        /// Shown in full, not held behind Pro.
+        var isOpen = false
+    }
+    @Published private(set) var turns: [Turn] = []
+    private func keep() {
+        guard case .answered(let r) = stage else { return }
+        if turns.isEmpty { turns.append(Turn(id: run, question: question, isTyped: false)) }
+        turns[turns.count - 1].reply = r
+    }
+    /// The answer on screen was let through.
+    func opened() { if !turns.isEmpty { turns[turns.count - 1].isOpen = true } }
+    private func begin(_ q: String) {
+        // Asked again after the yes to Claude, it's still the same message.
+        if let t = turns.last, t.reply == nil { turns.removeLast() }
+        turns.append(Turn(id: run, question: q))
+    }
+
+    /// Their own words in this conversation, and the places suggested in it: what a follow-up is understood by. A place out
+    /// of their own diary is never in it.
+    private func said(besidesLast: Bool) -> [String] {
+        guard AskConsent.shared.isYes else { return [] }
+        let all = turns.filter(\.isTyped).map(\.question)
+        return Array((besidesLast ? all.dropLast() : all[...]).suffix(besidesLast ? 5 : 6))
+    }
+    private static func suggested(_ r: AskReply?) -> [String] { r?.picks.filter { $0.spot.vote.kind != "own" }.map { String($0.spot.name.prefix(120)) } ?? [] }
+    /// The places "the second one" can mean: the last ones, even with a thank you in between.
+    private var lastSuggested: [String] { turns.dropLast().suffix(3).reversed().map { Self.suggested($0.reply) }.first { !$0.isEmpty } ?? [] }
+    private var suggested: [String] { Array(turns.flatMap { Self.suggested($0.reply) }.suffix(60)) }
+
     /// Goes up when an answer lands.
     @Published var turn = 0
     private var last: AskFilters?
@@ -79,11 +125,17 @@ final class AskTalk: ObservableObject {
     var lastTable: TableWant? { last?.intent == .book ? last.map { TableWant(day: TableWant.day($0.from), minutes: $0.time.flatMap(TableWant.minutes), party: $0.party) } : nil }
     /// "Make me a food trip", and it asked where: what they say next is the rest of that sentence.
     private var halfTrip: String?
+    /// "Book a table", with places on screen: one of those, unless this message asks for something else.
+    func meansThose(_ f: AskFilters) -> Bool {
+        guard let was = asked, was.intent == .places, before?.picks.isEmpty == false else { return false }
+        func same(_ a: String, _ b: String) -> Bool { a.isEmpty || AskDiary.fold(a) == AskDiary.fold(b) }
+        return f.dishes == was.dishes && f.cuisines == was.cuisines && f.vibes == was.vibes && same(f.where, was.where) && same(f.occasion ?? "", was.occasion ?? "") && (f.kind == "any" || f.kind == was.kind)
+    }
     /// Friends they picked by hand in this question.
     private var chosen: [Friend] = []
 
     /// "New": forget the question before.
-    func clear() { run += 1; last = nil; asked = nil; halfTrip = nil; halfTable = nil; before = nil; question = ""; stage = .resting }
+    func clear() { run += 1; last = nil; asked = nil; halfTrip = nil; halfTable = nil; before = nil; question = ""; turns = []; stage = .resting }
 
     func ask(_ raw: String, _ friends: [Friend] = []) async {
         let q = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
@@ -91,12 +143,13 @@ final class AskTalk: ObservableObject {
         run += 1
         let me = run, store = Store.shared, started = Date.now
         // Kept through the yes to Claude: asking again right after must not lose it.
-        if case .answered(let r) = stage { before = r } else if case .resting = stage { before = nil }
+        if case .answered(let r) = stage { if !r.isTalk { before = r } } else if case .resting = stage { before = nil }
         question = q; chosen = friends
+        begin(q)
         // Offline there's nothing to send, so nothing to ask about yet.
         if AskConsent.shared.said == nil, Self.canSend { stage = .consent; return }
         stage = .looking([String(localized: "Reading that")])
-        let understood = await Self.understand(q, last)
+        let understood = await Self.understand(q, last, said: said(besidesLast: true), shown: lastSuggested)
         guard me == run else { return }
         var f = understood ?? AskFilters()
         if understood == nil {
@@ -109,6 +162,7 @@ final class AskTalk: ObservableObject {
             if let was = asked, was.intent == .places {
                 if q == String(localized: "Cheaper") { f = was; f.price = "cheap" }
                 else if q == String(localized: "Somewhere new") { f = was; f.isNew = true }
+                else if q == String(localized: "Something else") { f = was }
             }
         }
         // "On my own" is read here: it's about them, so the answer starts from their own places.
@@ -136,7 +190,8 @@ final class AskTalk: ObservableObject {
         let left = 0.9 * Double(steps.count) - Date.now.timeIntervalSince(started)
         if left > 0 { try? await Task.sleep(for: .seconds(left)) }
         guard me == run else { return }
-        last = named ? f : understood ?? (f.intent == .book ? f : nil); asked = f
+        // A hello or a thank you in between changes nothing: "cheaper" after it still means the places before it.
+        if !reply.isTalk { last = named ? f : understood ?? (f.intent == .book ? f : nil); asked = f }
         stage = .answered(reply)
         turn += 1
     }
@@ -157,6 +212,7 @@ final class AskTalk: ObservableObject {
         f.where = city; f.nearMe = false
         // "Where to eat in Hallstatt" becomes "Where to eat in Salzburg".
         if let r = question.range(of: was, options: [.caseInsensitive, .diacriticInsensitive]), !was.isEmpty { question.replaceSubrange(r, with: city) } else { question = String(localized: "\(question), in \(city)") }
+        begin(question)
         stage = .looking(Self.steps(f, store))
         let reply = await places(f, question, store, country: country)
         let left = 0.9 - Date.now.timeIntervalSince(started)
@@ -183,13 +239,13 @@ final class AskTalk: ObservableObject {
     }
 
     static var canSend: Bool { API.token != nil && Session.shared.user != nil && Connectivity.shared.online }
-    private struct Understand: Encodable { let question: String, today: String; let previous: AskFilters?; var booking = Tables.isOn }
+    private struct Understand: Encodable { let question: String, today: String; let previous: AskFilters?; var booking = Tables.isOn; var talk = true; var said: [String]; var shown: [String] }
     /// Nil when the server can't say: offline, slow, or out of allowance. The phone then reads the words itself.
     /// Without their yes to Claude it always is nil: this is the only place a question leaves the phone to be understood.
-    private static func understand(_ q: String, _ previous: AskFilters?) async -> AskFilters? {
+    private static func understand(_ q: String, _ previous: AskFilters?, said: [String], shown: [String]) async -> AskFilters? {
         guard AskConsent.shared.isYes, canSend else { return nil }
         struct Out: Decodable { let filters: AskFilters? }
-        let out: Out? = try? await API.call("POST", "/ask/understand", body: Understand(question: q, today: Visit.dayKey(.now), previous: previous), timeout: 4)
+        let out: Out? = try? await API.call("POST", "/ask/understand", body: Understand(question: q, today: Visit.dayKey(.now), previous: previous, said: said, shown: shown), timeout: 6)
         return out?.filters
     }
 
@@ -202,7 +258,7 @@ final class AskTalk: ObservableObject {
         case .places: return [f.where.isEmpty ? String(localized: "What you love, near you") : String(localized: "Looking for votes in \(f.where)")]
         case .trip: return [String(localized: "Reading your dates")]
         case .book: return f.booking == "show" || f.booking == "cancel" ? [String(localized: "Looking at your tables")] : [String(localized: "Finding how they take bookings")]
-        case .safety, .vague, .offtopic: return [String(localized: "Reading that")]
+        case .safety, .vague, .offtopic, .chat: return [String(localized: "Reading that")]
         }
     }
 
@@ -213,6 +269,13 @@ final class AskTalk: ObservableObject {
         case .safety:
             return AskReply(pose: .declining(.drop), title: String(localized: "Please ask them, not me."),
                             lines: [String(localized: "I can't promise a kitchen is safe for you. Call before you go, and tell them again when you sit down.")])
+        case .chat:
+            return AskReply(pose: .resting, title: f.say?.nonEmpty ?? (AskGuess.isThanks(q) ? String(localized: "Any time. Ask me whenever you're hungry.") : String(localized: "Hello. What do you feel like?")),
+                            more: turns.count > 1 ? [] : Self.starters(s), isTalk: true)
+        case .offtopic where f.say?.nonEmpty != nil:
+            return AskReply(pose: .declining(.drop), title: f.say ?? "", more: Self.starters(s), isTalk: true)
+        case .vague where f.say?.nonEmpty != nil:
+            return AskReply(pose: .declining(.question), title: f.say ?? "", more: Self.starters(s), isTalk: true)
         case .offtopic:
             return AskReply(pose: .declining(.drop), title: String(localized: "I can't help with that."),
                             lines: [String(localized: "I know food, drinks and everywhere you've been. Ask me about those.")], more: Self.starters(s))
@@ -298,8 +361,14 @@ final class AskTalk: ObservableObject {
     private func several(_ l: [Visit], total: Int, sure: Bool) -> AskReply {
         let three = Array(l.prefix(3))
         if three.count == 1, sure { return one(three[0], mayDiffer: false) }
+        // More than a glance can choose from: all of them, each opening its visit.
+        if sure, l.count > 3 {
+            let kinds = Set(l.map(\.place.experience))
+            return AskReply(pose: .holding(kinds.count == 1 ? AskForm(l[0].place.experience) : .pin), title: Self.places(total, kinds.count == 1 ? l[0].place.experience : nil),
+                            rows: l.map { .init(id: $0.id, title: $0.place.name, line: "\($0.date). \($0.rating.word).", place: $0.place, visitId: $0.id) }, counts: true)
+        }
         return AskReply(pose: Self.card, title: sure ? String(localized: "Which one?") : three.count == 1 ? String(localized: "Was it this one?") : String(localized: "Was it one of these?"),
-                        lines: total > three.count ? [String(localized: "\(total) places fit. These come first.")] : [], visit: three.first,
+                        visit: three.first,
                         choices: three.map { .init(id: $0.id, label: "\($0.date), \($0.place.name)", visit: $0) }, counts: sure, isSure: sure)
     }
 
@@ -322,21 +391,55 @@ final class AskTalk: ObservableObject {
             var lines = c.money.count > 1 ? [String(localized: "And \(c.money.dropFirst().prefix(3).map { Money.format($0.symbol, $0.amount) }.formatted(.list(type: .and))).")] : []
             // Never pass a part off as the whole.
             if c.priced < c.visits { lines.append(String(localized: "From the \(c.priced) of \(c.visits) visits where you wrote the price.")) }
-            return AskReply(pose: .holding(.fork), title: Money.format(first.symbol, first.amount), lines: lines, counts: true)
+            return AskReply(pose: .holding(.fork), title: Money.format(first.symbol, first.amount), lines: lines, rows: listed(c, f), counts: true)
         }
         let form: AskForm = f.dishes.first.flatMap(AskWords.form) ?? (f.kind == "cafe" ? .cup : f.kind == "bar" ? .coupe : f.measure == .visits || f.measure == .none ? .fork : .pin)
         if c.number == 0 { return AskReply(pose: .holding(.ring), title: String(localized: "None yet."), lines: unsaid(c)) }
-        var lines: [String] = []
-        if let t = c.top { lines.append(f.measure == .visits || f.measure == .none ? String(localized: "\(t) leads with \(c.topCount).") : String(localized: "Most of them in \(loc(t)).")) }
-        let of = f.dishes.first.map { "\(c.number) × \($0)" } ?? {
+        let kind: Experience? = f.kind == "cafe" ? .coffee : f.kind == "bar" ? .bar : f.kind == "restaurant" ? .restaurant : nil
+        var lines: [String] = [], title: String
+        if let d = f.dishes.first {
+            title = "\(c.number) × \(d)"
+            if c.places > 1 { lines.append(String(localized: "At \(c.places) different places.")) }
+        } else {
             switch f.measure {
-            case .cities: String(localized: "\(c.number) cities")
-            case .countries: String(localized: "\(c.number) countries")
-            case .places: String(localized: "\(c.number) places")
-            default: String(localized: "\(c.number) visits")
+            case .cities: title = String(localized: "\(c.number) cities")
+            case .countries: title = String(localized: "\(c.number) countries")
+            case .places: title = Self.places(c.places, kind)
+            // "How many cafés" is how many cafés. The visits come with it, so neither number is left to wonder about.
+            case .visits where kind != nil && f.place.isEmpty, .none where kind != nil && f.place.isEmpty: title = Self.places(c.places, kind)
+            default:
+                title = String(localized: "\(c.number) visits")
+                if c.places > 1 { lines.append(String(localized: "At \(c.places) different places.")) }
             }
-        }()
-        return AskReply(pose: .count(form, c.number), title: of, lines: lines + unsaid(c), counts: true)
+            if title != String(localized: "\(c.number) visits"), c.visits > c.places || f.measure == .cities || f.measure == .countries { lines.append(String(localized: "\(c.visits) visits in all.")) }
+        }
+        return AskReply(pose: .holding(form), title: title, lines: lines + unsaid(c), rows: listed(c, f), more: AskConsent.shared.isYes && c.list.count > 1 && f.measure != .cities && f.measure != .countries ? [String(localized: "Which did I love most?")] : [], counts: true)
+    }
+    private static func places(_ n: Int, _ kind: Experience?) -> String {
+        switch kind {
+        case .coffee: String(localized: "\(n) cafés")
+        case .bar: String(localized: "\(n) bars")
+        case .restaurant: String(localized: "\(n) restaurants")
+        case nil: String(localized: "\(n) places")
+        }
+    }
+    /// Every place behind the number: how often, and when last. Or the cities and the countries.
+    private func listed(_ c: AskCount, _ f: AskFilters) -> [AskReply.Row] {
+        // One place answers "how often do I go to Nylon", and it's in the question.
+        guard c.list.count > 1 else { return [] }
+        let byId = Dictionary(Store.shared.visits.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return c.list.compactMap { l in
+            guard let v = byId[l.visit.id] else { return nil }
+            let times = String(localized: "\(l.count) visits")
+            switch f.measure {
+            case .cities: return .init(id: v.place.cityKey, title: locCity(v.place.cityKey), line: times)
+            case .countries: return .init(id: v.place.country, title: TripWords.country(v.place.country), line: times)
+            default: break
+            }
+            let line = l.paid.map { String(localized: "\(Money.format($0.symbol, $0.amount)) in all") }
+                ?? (f.dishes.isEmpty ? l.count > 1 ? String(localized: "\(times), last on \(v.date)") : v.date : l.count > 1 ? "\(l.count) ×, \(v.date)" : v.date)
+            return .init(id: v.place.id, title: v.place.name, line: line, place: v.place, visitId: v.id)
+        }
     }
     private func unsaid(_ c: AskCount) -> [String] { c.unsaid > 0 ? [String(localized: "\(c.unsaid) more visits don't say what you had.")] : [] }
 
@@ -394,8 +497,8 @@ final class AskTalk: ObservableObject {
 
     // MARK: Somewhere to go
 
-    private struct PlacesBody: Encodable { let filters: AskFilters, city: String; var country: String?; var lat: Double?, lng: Double? }
-    private struct PlacesOut: Decodable { let spots: [AskSpot]; let total: Int; let unproven: [String]; let nearby: Near? }
+    private struct PlacesBody: Encodable { let filters: AskFilters, city: String; var country: String?; var lat: Double?, lng: Double?; var not: [String] = [], said: [String] = [], today = "" }
+    private struct PlacesOut: Decodable { let spots: [AskSpot]; let total: Int; let unproven: [String]; let nearby: Near?; var say: String? }
     /// The closest city that has an answer, only when this one has none.
     private struct Near: Decodable { let city: String; let country: String }
 
@@ -439,6 +542,8 @@ final class AskTalk: ObservableObject {
             }
             body = PlacesBody(filters: f, city: f.where, country: country ?? m?.isoCountryCode, lat: m?.location?.coordinate.latitude, lng: m?.location?.coordinate.longitude)
         }
+        // None of the places already suggested, and what they said so far, so the three suit it.
+        body.not = suggested; body.said = said(besidesLast: false); body.today = Visit.dayKey(.now)
         guard let out: PlacesOut = try? await API.call("POST", "/ask/places", body: body, timeout: 20) else { return theirs() ?? trouble() }
         let mine = alone ? Self.mine(f, q, body, s) : nil
         var picks = [mine].compactMap { $0 }
@@ -450,21 +555,25 @@ final class AskTalk: ObservableObject {
         }
         let there = f.where.ifEmpty(body.city)
         guard let best = picks.first else {
+            if !body.not.isEmpty, out.spots.isEmpty {
+                return AskReply(pose: .holding(.ring), title: String(localized: "Those were all I'd vouch for."), lines: [String(localized: "Anything else would be a guess. Try another dish, another area or another city.")])
+            }
             return AskReply(pose: .holding(.ring), title: String(localized: "No votes in \(there)."),
                             lines: [f.dishes.first.map { String(localized: "Nobody I'd trust has vouched for \($0) there, so I won't guess.") } ?? String(localized: "Nobody I'd trust has been yet, so I won't guess.")],
                             action: out.nearby.map { (.tryCity($0.city, $0.country), String(localized: "Try \($0.city)")) },
                             more: f.dishes.isEmpty ? [] : [String(localized: "Where should I eat in \(there)?")])
         }
+        let say = out.say?.nonEmpty
         var lines = [best.spot.vote.line]
         // Read without Claude, a town it doesn't know could have been in the words: say where these are.
         if let homes { lines.append(String(localized: "I can't see where you are, so I looked in \(homes), the city on Home.")) }
         if guessed, f.nearMe, !there.isEmpty { lines.append(String(localized: "These are around you, in \(there).")) }
         if mine != nil, picks.count == 1 { lines.append(String(localized: "Nobody else I'd trust has vouched for one near here yet.")) }
-        else if picks.count < 3 { lines.append(picks.count == 1 ? String(localized: "Just the one. The rest had no real votes, so I left them out.") : String(localized: "Just two. The rest had no real votes, so I left them out.")) }
+        else if picks.count < 3, say == nil { lines.append(picks.count == 1 ? String(localized: "Just the one. The rest had no real votes, so I left them out.") : String(localized: "Just two. The rest had no real votes, so I left them out.")) }
         if !out.unproven.isEmpty { lines.append(String(localized: "I can't vouch for \(out.unproven.prefix(3).formatted(.list(type: .and))). Check with them first.")) }
         if f.price != "any", !best.spot.priceKnown { lines.append(String(localized: "I don't know what it costs.")) }
-        return AskReply(pose: .holding(f.dishes.first.flatMap(AskWords.form) ?? AskForm(best.place.experience)), title: best.place.name, lines: lines, before: mine == nil ? Self.whose(out.spots, picks, there, body, s) : Self.rest(picks), picks: picks,
-                        more: [String(localized: "Cheaper"), String(localized: "Somewhere new")] + (s.friends.isEmpty || f.where.isEmpty ? [] : [String(localized: "Who knows \(f.where) best?")]), counts: true, cautious: !out.unproven.isEmpty)
+        return AskReply(pose: .holding(f.dishes.first.flatMap(AskWords.form) ?? AskForm(best.place.experience)), title: best.place.name, lines: lines, before: say ?? (mine == nil ? Self.whose(out.spots, picks, there, body, s) : Self.rest(picks)), picks: picks,
+                        more: [String(localized: "Something else")] + (f.price == "cheap" ? [] : [String(localized: "Cheaper")]) + (f.isNew ? [] : [String(localized: "Somewhere new")]) + (Tables.isOn && picks.contains(where: \.onMaps) ? [String(localized: "Book a table")] : []) + (s.friends.isEmpty || f.where.isEmpty ? [] : [String(localized: "Who knows \(f.where) best?")]), counts: true, cautious: !out.unproven.isEmpty)
     }
 
     /// On their own: a place of theirs leads, one they've gone to alone when there is one.

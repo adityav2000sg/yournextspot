@@ -6,7 +6,9 @@ import SwiftUI
 @MainActor
 final class AskConsent: ObservableObject {
     static let shared = AskConsent()
-    private static func key(_ user: String) -> String { "ask.claude." + user }
+    /// `2`: what is sent grew with conversations (the city, and the places Chili could suggest), so a yes from before is asked for again.
+    private static func key(_ user: String) -> String { "ask.claude.2." + user }
+    private static func first(_ user: String) -> String { "ask.claude." + user }
 
     /// Nil: never asked. Nobody signed in has said nothing either.
     var said: Bool? {
@@ -15,7 +17,8 @@ final class AskConsent: ObservableObject {
         // UI tests about everything else start with a yes.
         if Launch.has("-askYes") { return true }
         #endif
-        return UserDefaults.standard.object(forKey: Self.key(me)) as? Bool
+        // A no from before still stands.
+        return UserDefaults.standard.object(forKey: Self.key(me)) as? Bool ?? (UserDefaults.standard.object(forKey: Self.first(me)) as? Bool == false ? false : nil)
     }
     var isYes: Bool { said == true }
 
@@ -31,9 +34,9 @@ struct AskConsentWords: View {
     var done: (Bool) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Before your first question").typo(.title).foregroundStyle(Ember.ink)
+            Text("Before we start").typo(.title).foregroundStyle(Ember.ink)
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("ask.consent")
-            Text("To understand you, Chili sends the words you type and today's date to Claude, an AI made by Anthropic. Never your visits, your photos, your name or where you are.")
+            Text("To understand you and choose well, Chili sends what you type here, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.")
                 .font(Typo.body).foregroundStyle(Ember.ink.opacity(0.85)).padding(.top, 8)
             Link(destination: AppConfig.apiBase.appendingPathComponent("privacy")) {
                 Text("Privacy policy").font(Typo.secondary).foregroundStyle(Ember.link).frame(minHeight: 44).contentShape(Rectangle())
@@ -57,7 +60,7 @@ struct AskConsentRow: View {
             Toggle("Let Claude read my questions", isOn: Binding(get: { consent.isYes }, set: { consent.say($0) }))
                 .tint(Ember.ember).accessibilityIdentifier("askClaude")
         } header: { Text("Ask") } footer: {
-            if consent.isYes { Text("Chili sends the words you type in Ask and today's date to Claude, an AI made by Anthropic. Never your visits, your photos, your name or where you are.") }
+            if consent.isYes { Text("Chili sends what you type in Ask, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.") }
             else { Text("Off, Ask matches your words on your phone.") }
         }
     }

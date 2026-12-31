@@ -104283,62 +104283,6 @@
         }
       }
     },
-    "%@ leads with %lld.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ va en cabeza con %2$lld."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ lidera com %2$lld."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ lidera com %2$lld."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Na czele %1$@: %2$lld."
-          }
-        }
-      }
-    },
-    "Most of them in %@.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La mayoría, en %@."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A maioria em %@."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A maioria em %@."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najwięcej: %@."
-          }
-        }
-      }
-    },
     "Add a few and I'll tell you who knows what.": {
       "localizations": {
         "es": {
@@ -105912,130 +105856,6 @@
         }
       }
     },
-    "%lld places fit. These come first.": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld place fits."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld places fit. These come first."
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Encaja %lld sitio."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Encajan %lld sitios. Estos van primero."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Encajan %lld sitios. Estos van primero."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld lugar combina."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld lugares combinam. Estes vêm primeiro."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld lugares combinam. Estes vêm primeiro."
-                }
-              }
-            }
-          }
-        },
-        "pt-PT": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sítio corresponde."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sítios correspondem. Estes vêm primeiro."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld sítios correspondem. Estes vêm primeiro."
-                }
-              }
-            }
-          }
-        },
-        "pl": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Pasuje %lld miejsce."
-                }
-              },
-              "few": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Pasują %lld miejsca. Te są pierwsze."
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Pasuje %lld miejsc. Te są pierwsze."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Pasuje %lld miejsc. Te są pierwsze."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "You've logged %lld places. My suggestions get better at around ten.": {
       "extractionState": "manual",
       "localizations": {
@@ -107001,35 +106821,6 @@
         }
       }
     },
-    "Before your first question": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Antes de tu primera pregunta"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Antes da sua primeira pergunta"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Antes da tua primeira pergunta"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zanim zadasz pierwsze pytanie"
-          }
-        }
-      }
-    },
     "Sounds good": {
       "extractionState": "manual",
       "localizations": {
@@ -107171,64 +106962,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Czeka na twoją odpowiedź"
-          }
-        }
-      }
-    },
-    "To understand you, Chili sends the words you type and today's date to Claude, an AI made by Anthropic. Never your visits, your photos, your name or where you are.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para entenderte, Chili envía las palabras que escribes y la fecha de hoy a Claude, una IA creada por Anthropic. Nunca tus visitas, tus fotos, tu nombre ni dónde estás."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para entender você, o Chili envia as palavras que você digita e a data de hoje ao Claude, uma IA feita pela Anthropic. Nunca suas visitas, suas fotos, seu nome nem onde você está."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para te entender, o Chili envia as palavras que escreves e a data de hoje ao Claude, uma IA feita pela Anthropic. Nunca as tuas visitas, as tuas fotos, o teu nome nem onde estás."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Żeby cię zrozumieć, Chili wysyła wpisane przez ciebie słowa i dzisiejszą datę do Claude, AI stworzonej przez Anthropic. Nigdy twoich wizyt, zdjęć, imienia ani tego, gdzie jesteś."
-          }
-        }
-      }
-    },
-    "Chili sends the words you type in Ask and today's date to Claude, an AI made by Anthropic. Never your visits, your photos, your name or where you are.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chili envía las palabras que escribes en Pregunta y la fecha de hoy a Claude, una IA creada por Anthropic. Nunca tus visitas, tus fotos, tu nombre ni dónde estás."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Chili envia as palavras que você digita no Pergunte e a data de hoje ao Claude, uma IA feita pela Anthropic. Nunca suas visitas, suas fotos, seu nome nem onde você está."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Chili envia as palavras que escreves no Pergunta e a data de hoje ao Claude, uma IA feita pela Anthropic. Nunca as tuas visitas, as tuas fotos, o teu nome nem onde estás."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chili wysyła słowa wpisane w Zapytaj i dzisiejszą datę do Claude, AI stworzonej przez Anthropic. Nigdy twoich wizyt, zdjęć, imienia ani tego, gdzie jesteś."
           }
         }
       }
@@ -148216,6 +147949,546 @@
           "stringUnit": {
             "state": "translated",
             "value": "Osoby z linkiem widzą tylko to, co włączysz."
+          }
+        }
+      }
+    },
+    "Hello. What do you feel like?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hola. ¿Qué te apetece?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olá. O que você está com vontade de comer ou beber?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olá. O que te apetece?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cześć. Na co masz ochotę?"
+          }
+        }
+      }
+    },
+    "Any time. Ask me whenever you're hungry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando quieras. Pregúntame cada vez que tengas hambre."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre que precisar. É só perguntar quando a fome bater."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sempre que quiseres. Pergunta-me quando tiveres fome."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie ma za co. Pytaj, kiedy tylko zgłodniejesz."
+          }
+        }
+      }
+    },
+    "Those were all I'd vouch for.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esos eran todos los que recomendaría."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esses eram todos os que eu recomendaria."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esses eram todos os que eu recomendaria."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To wszystkie, za które ręczę."
+          }
+        }
+      }
+    },
+    "Anything else would be a guess. Try another dish, another area or another city.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo demás sería adivinar. Prueba con otro plato, otra zona u otra ciudad."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O resto seria um palpite. Tente outro prato, outra região ou outra cidade."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O resto seria um palpite. Experimenta outro prato, outra zona ou outra cidade."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reszta to byłoby zgadywanie. Spróbuj innego dania, innej okolicy albo innego miasta."
+          }
+        }
+      }
+    },
+    "Which did I love most?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cuál me gustó más?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De qual eu mais gostei?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De qual gostei mais?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Które podobało mi się najbardziej?"
+          }
+        }
+      }
+    },
+    "%@, last on %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, la última: %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, a última: %2$@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, a última: %2$@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, ostatnio: %2$@"
+          }
+        }
+      }
+    },
+    "%@ in all": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ en total"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no total"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no total"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Łącznie %@"
+          }
+        }
+      }
+    },
+    "Before we start": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de empezar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de começar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes de começar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zanim zaczniemy"
+          }
+        }
+      }
+    },
+    "To understand you and choose well, Chili sends what you type here, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para entenderte y elegir bien, Chili envía a Claude, una IA de Anthropic, lo que escribes aquí, la fecha de hoy, la ciudad por la que preguntas y los sitios que podría sugerirte. Nunca tus visitas, tus fotos, tu nombre ni tu ubicación exacta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para entender você e escolher bem, o Chili envia ao Claude, uma IA da Anthropic, o que você escreve aqui, a data de hoje, a cidade sobre a qual pergunta e os lugares que pode sugerir. Nunca suas visitas, suas fotos, seu nome ou sua localização exata."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para te entender e escolher bem, o Chili envia ao Claude, uma IA da Anthropic, o que escreves aqui, a data de hoje, a cidade sobre a qual perguntas e os sítios que pode sugerir. Nunca as tuas visitas, as tuas fotos, o teu nome ou a tua localização exata."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żeby Cię zrozumieć i dobrze wybrać, Chili wysyła do Claude, sztucznej inteligencji firmy Anthropic, to, co tu piszesz, dzisiejszą datę, miasto, o które pytasz, i miejsca, które może polecić. Nigdy Twoich wizyt, zdjęć, imienia ani dokładnej lokalizacji."
+          }
+        }
+      }
+    },
+    "Chili sends what you type in Ask, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili envía a Claude, una IA de Anthropic, lo que escribes en Pregunta, la fecha de hoy, la ciudad por la que preguntas y los sitios que podría sugerirte. Nunca tus visitas, tus fotos, tu nombre ni tu ubicación exacta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili envia ao Claude, uma IA da Anthropic, o que você escreve em Pergunte, a data de hoje, a cidade sobre a qual pergunta e os lugares que pode sugerir. Nunca suas visitas, suas fotos, seu nome ou sua localização exata."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili envia ao Claude, uma IA da Anthropic, o que escreves em Pergunta, a data de hoje, a cidade sobre a qual perguntas e os sítios que pode sugerir. Nunca as tuas visitas, as tuas fotos, o teu nome ou a tua localização exata."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili wysyła do Claude, sztucznej inteligencji firmy Anthropic, to, co piszesz w zakładce Zapytaj, dzisiejszą datę, miasto, o które pytasz, i miejsca, które może polecić. Nigdy Twoich wizyt, zdjęć, imienia ani dokładnej lokalizacji."
+          }
+        }
+      }
+    },
+    "At %lld different places.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "At %lld place."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "At %lld different places."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "En %lld sitio."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "En %lld sitios distintos."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "En %lld sitios distintos."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Em %lld lugar."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Em %lld lugares diferentes."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Em %lld lugares diferentes."
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Em %lld sítio."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Em %lld sítios diferentes."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Em %lld sítios diferentes."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "W %lld miejscu."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "W %lld różnych miejscach."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "W %lld różnych miejscach."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "W %lld różnych miejscach."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld visits in all.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visit in all."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visits in all."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visita en total."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visitas en total."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visitas en total."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visita no total."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visitas no total."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visitas no total."
+                }
+              }
+            }
+          }
+        },
+        "pt-PT": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visita no total."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visitas no total."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld visitas no total."
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Łącznie %lld wizyta."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Łącznie %lld wizyty."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Łącznie %lld wizyt."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Łącznie %lld wizyty."
+                }
+              }
+            }
           }
         }
       }

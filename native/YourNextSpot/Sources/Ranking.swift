@@ -150,12 +150,12 @@ struct RankCompare: View {
             .accessibilityElement(children: .combine)
             if !t.pool.isEmpty {
                 Button("Redo the ranking") { duel = RankDuel(count: t.pool.count); self.rank = nil }
-                    .font(Typo.secondary).foregroundStyle(Theme.primaryText)
+                    .font(Typo.secondary).foregroundStyle(Ember.link)
             }
         } else if !t.pool.isEmpty, verdict.rawValue >= Rating.solid.rawValue {
             // It has a place already, from before or from its verdict: moving it is still a tap away, and says what it does.
             Button("Compare it with your others") { duel = RankDuel(count: t.pool.count); self.rank = nil }
-                .font(Typo.secondary).foregroundStyle(Theme.primaryText)
+                .font(Typo.secondary).foregroundStyle(Ember.link)
         }
     }
 
@@ -175,7 +175,7 @@ struct RankCompare: View {
                 .transition(.opacity)
         }
         Button("Too close to call") { answer(.same, i, t) }
-            .font(Typo.secondary.weight(.semibold)).foregroundStyle(Theme.primaryText)
+            .font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
             .frame(maxWidth: .infinity, minHeight: 40)
         // The first time only: what the taps are for.
         FirstUseHint("rank-country", String(localized: "You're only asked about spots with the same verdict, in the same country."))

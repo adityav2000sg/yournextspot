@@ -382,11 +382,11 @@ struct SDLobbyScreen: View {
         VStack(spacing: 16) {
             VStack(spacing: 4) {
                 if sd.onMyCode {
-                    Text("My code").font(Typo.headline).foregroundStyle(Theme.primaryText)
+                    Text("My code").font(Typo.headline).foregroundStyle(Ember.link)
                     Text("Friends type this under Got a code and land in your game, wherever they are. It never changes.")
                         .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 } else {
-                    Text(verbatim: sd.gameName).font(Typo.headline).foregroundStyle(Theme.primaryText)
+                    Text(verbatim: sd.gameName).font(Typo.headline).foregroundStyle(Ember.link)
                     Text(sd.isHost ? "Friends type this under Got a code to join, wherever they are." : "Pass this code on to bring more people in.")
                         .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 }
@@ -414,19 +414,19 @@ struct SDLobbyScreen: View {
                 // Invite friends gets the full width, so it never breaks onto two lines beside the others.
                 if Session.shared.user != nil, !Store.shared.friends.isEmpty {
                     Button { inviting = true } label: { Label("Invite friends", systemImage: "person.2.fill").lineLimit(1).minimumScaleFactor(0.8) }
-                        .buttonStyle(EmberButtonStyle(height: 48, wide: true))
+                        .buttonStyle(EmberButtonStyle(height: 52, wide: true))
                 }
                 let sideBySide = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                 sideBySide {
                     ShareLink(item: url, message: Text("Where are we going? Join my Chili Showdown, code \(room.code)")) {
                         Label("Send link", systemImage: "paperplane.fill").lineLimit(1).minimumScaleFactor(0.8)
                     }
-                    .buttonStyle(GlassButtonStyle(height: 48, wide: true))
+                    .buttonStyle(GlassButtonStyle(height: 52, wide: true))
                     if faceTime.isEligibleForGroupSession {
                         Button { Task { await sd.shareOnFaceTime() } } label: {
                             Label("SharePlay", systemImage: "shareplay").lineLimit(1).minimumScaleFactor(0.8)
                         }
-                        .buttonStyle(GlassButtonStyle(height: 48, wide: true))
+                        .buttonStyle(GlassButtonStyle(height: 52, wide: true))
                     }
                 }
             }
@@ -458,7 +458,7 @@ struct SDLobbyScreen: View {
                         Circle().fill(Ember.wash)
                             .frame(width: 56, height: 56)
                             .overlay(Image(systemName: "plus").scaledFont(18, .semibold, cap: 1.35).foregroundStyle(Ember.ink2))
-                        Text("Waiting").font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
+                        Text("Waiting").font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
                     }
                     .frame(minWidth: 68)
                 }
@@ -526,7 +526,7 @@ struct SDLobbyScreen: View {
                                 PlaceThumb(place: p, size: CGSize(width: 48, height: 48), corner: 12).frame(width: 48, height: 48)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(p.name).font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                                    Text(Store.shared.visited(p) ? String(localized: "Been, \(p.subtitle)") : p.subtitle).font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                                    Text(Store.shared.visited(p) ? String(localized: "Been, \(p.subtitle)") : p.subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                                 }
                                 Spacer()
                                 Image(systemName: on ? "checkmark" : "plus")
@@ -799,7 +799,7 @@ struct SDWaitingScreen: View {
                                         .contentTransition(.symbolEffect(.replace))
                                 }
                                 .opacity(p.swiped || p.id == sd.meID ? 1 : 0.55)
-                            Text(p.id == sd.meID ? String(localized: "You") : p.name).font(Typo.caption.weight(.medium))
+                            Text(p.id == sd.meID ? String(localized: "You") : p.name).font(Typo.secondary.weight(.medium))
                         }
                     }
                 }
@@ -881,7 +881,7 @@ struct SDLeaderboard: View {
                         PlaceThumb(place: c.place, size: CGSize(width: 56, height: 56), corner: 14).frame(width: 56, height: 56)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(c.name).font(Typo.headline).lineLimit(3)
-                            Text(c.line).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
+                            Text(c.line).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
                         }
                         Spacer()
                         let n = room.tally[id] ?? 0
@@ -1195,7 +1195,7 @@ struct SDInviteSheet: View {
                         .sensoryFeedback(.selection, trigger: on)
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
-                    if let note { Text(note).scaledFont(15, cap: 1.8).foregroundStyle(Ember.link).padding(.top, 16) }
+                    if let note { Text(note).scaledFont(15, cap: 1.8).foregroundStyle(Ember.mark).padding(.top, 16) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12)
@@ -1243,7 +1243,7 @@ struct ShowdownEntryCard: View {
                 CreamButton(title: String(localized: "Start one")) { sd.open() }
                     .zoomTile("showdown", corner: 23)
                 if let onCode {
-                    GlassButton(title: String(localized: "Got a code?"), height: 46, dark: true, action: onCode)
+                    GlassButton(title: String(localized: "Got a code?"), height: 44, dark: true, action: onCode)
                 }
             }
             .padding(.top, 8)

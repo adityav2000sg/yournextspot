@@ -44,7 +44,7 @@ struct FriendsView: View {
                                      button: String(localized: "Sign in")) { showProfile = true }
                             .padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
-                        UsernameCard().padding(.horizontal, Theme.margin).gapAbove(20)
+                        UsernameCard().padding(.horizontal, Theme.margin).gapAbove(24)
                         // Nobody here yet: a crew is the quickest way in, one link for the whole group chat.
                         if !store.incoming.isEmpty || !store.outgoing.isEmpty {
                             RequestsCard(onAccepted: { f in path.append(Route.friend(f)) })
@@ -66,14 +66,14 @@ struct FriendsView: View {
                             #endif
                             FriendsEmpty(title: String(localized: "Know someone already?"), text: String(localized: "Send them your invite link and swap spots."),
                                          share: "invite", step: .section)
-                                .padding(.horizontal, Theme.margin).gapAbove(48)
+                                .padding(.horizontal, Theme.margin).gapAbove(32)
                             CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
-                                .padding(.horizontal, Theme.margin).gapAbove(48)
+                                .padding(.horizontal, Theme.margin).gapAbove(32)
                             clinkCard.gapAbove(24)
                         } else {
                             // Everyone once, ranked, with what they did last. Then the quickest way to add someone.
                             FriendsRanking(blocking: $blocking, removing: $removing, reporting: $reportingFriend) { f in friendActions(f) }
-                                .padding(.horizontal, Theme.margin).gapAbove(16).id("board")
+                                .padding(.horizontal, Theme.margin).gapAbove(12).id("board")
                             clinkCard.gapAbove(24)
                             VStack(spacing: 0) {
                                 // Only while there's something left to link (nothing skipped or linked comes back).
@@ -94,15 +94,15 @@ struct FriendsView: View {
                                     .buttonStyle(.row)
                                 }
                             }
-                            .padding(.horizontal, Theme.margin).gapAbove(8)
+                            .padding(.horizontal, Theme.margin).gapAbove(12)
                             CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
-                                .padding(.horizontal, Theme.margin).gapAbove(48)
-                            BothWantSection().gapAbove(48)
+                                .padding(.horizontal, Theme.margin).gapAbove(32)
+                            BothWantSection().gapAbove(32)
                         }
-                        PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(20)
+                        PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(24)
                         // The invite ladder, one card: 1 friend a Host seal, 3 Ember and Saffron, 10 the Scoville finish.
-                        InviteLadderCard().padding(.horizontal, Theme.margin).gapAbove(20).id("unlock")
-                        ShowdownEntryCard(onCode: { codingShowdown = true }).padding(.horizontal, Theme.margin).gapAbove(20)
+                        InviteLadderCard().padding(.horizontal, Theme.margin).gapAbove(24).id("unlock")
+                        ShowdownEntryCard(onCode: { codingShowdown = true }).padding(.horizontal, Theme.margin).gapAbove(24)
                     }
                 }
                 .padding(.bottom, 32)
@@ -277,7 +277,7 @@ struct FriendCodeCard: View {
                     InviteShareLink {
                         Label("Share invite link", systemImage: "square.and.arrow.up")
                     }
-                    .buttonStyle(EmberButtonStyle(height: 50, wide: false))
+                    .buttonStyle(EmberButtonStyle(height: 52, wide: false))
                     Button {
                         UIPasteboard.general.string = code
                         withAnimation { copied = true }

@@ -62,9 +62,9 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
     // Show nudges even with the app open, and open the log screen when tapped.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
-        // A request or a yes while Chili is open: Friends catches up with the banner.
-        if notification.request.content.userInfo["kind"] as? String == "friends" {
-            Task { @MainActor in await Store.shared.pullFriends() }
+        // A request, a yes or a tag while Chili is open: Friends and Waiting on you catch up with the banner.
+        if let kind = notification.request.content.userInfo["kind"] as? String, kind == "friends" || kind == "outing" {
+            Task { @MainActor in await Store.shared.pullFriends(); await OutingStore.shared.load() }
         }
         // Something said in a chat: Friends catches up, and nothing drops over the chat you're reading it in.
         let said = notification.request.content.userInfo["kind"] as? String == "chat" ? notification.request.content.userInfo["friendId"] as? String : nil

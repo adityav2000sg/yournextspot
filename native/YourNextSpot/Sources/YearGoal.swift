@@ -380,7 +380,7 @@ struct YearGoalView: View {
                             Color.clear.overlay(VisitPhoto(visit: v, corner: 0, words: 0.4)).clipped()
                             VStack(alignment: .leading, spacing: 0) {
                                 Text("\(i + 1)").typo(.group).monospacedDigit()
-                                Text(v.place.name).scaledFont(13, .semibold, cap: 1.4).lineLimit(4).minimumScaleFactor(0.75)
+                                Text(v.place.name).scaledFont(15, .semibold, cap: 1.4).lineLimit(4).minimumScaleFactor(0.87)
                             }
                             .foregroundStyle(.white).padding(12)
                         }
@@ -429,7 +429,7 @@ struct YearGoalSheet: View {
     }
 
     private static func quick(_ year: Int) -> [Int] { [12, YearGoal.number(year), 52] }
-    private var own: Int? { Int(typed.trimmingCharacters(in: .whitespaces)) }
+    private var own: Int? { Int(typed.figures.trimmingCharacters(in: .whitespaces)) }
     private var valid: Bool { typed.isEmpty || own.map(YearGoal.range.contains) == true }
 
     var body: some View {

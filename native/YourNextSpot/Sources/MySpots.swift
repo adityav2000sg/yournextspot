@@ -337,7 +337,7 @@ struct MySpotsView: View {
         }
         .toolbar {
             // "Best restaurants" in large text gets a little smaller instead of losing its end.
-            ToolbarItem(placement: .principal) { Text(heading).font(.system(.headline)).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader) }
+            ToolbarItem(placement: .principal) { Text(heading).font(.system(.headline)).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.77).accessibilityAddTraits(.isHeader) }
             ToolbarItem(placement: .topBarTrailing) {
                 if selecting {
                     Button("Done") { endSelecting() }.fontWeight(.semibold)
@@ -352,7 +352,7 @@ struct MySpotsView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { filtering = true } label: {
                     Image(systemName: filter.isEmpty && picked == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
-                        .foregroundStyle(filter.isEmpty && picked == nil ? Ember.ink : Ember.kicker)
+                        .foregroundStyle(Ember.ink)
                 }
                 .sensoryFeedback(.impact(weight: .light), trigger: filtering) { _, new in new }
                 .accessibilityLabel(filter.isEmpty && picked == nil ? "Filter and sort" : "Filter and sort, \(filter.count + (picked == nil ? 0 : 1)) on")

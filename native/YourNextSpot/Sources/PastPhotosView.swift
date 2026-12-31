@@ -149,7 +149,7 @@ struct PastPhotosView: View {
                     Toggle(isOn: $keepPhotos) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(f.files.count == 1 ? "Add this photo to the visit" : "Add these photos to the visit").font(Typo.headline).foregroundStyle(Ember.ink)
-                            Text(photoLine).font(Typo.caption).foregroundStyle(Ember.ink2)
+                            Text(photoLine).font(Typo.secondary).foregroundStyle(Ember.ink2)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     }
@@ -166,7 +166,7 @@ struct PastPhotosView: View {
                         }
                     }
                     if f.options.isEmpty { EmberButton(title: String(localized: "Find the place"), icon: "magnifyingglass") { finding = true } }
-                    else { GlassButton(title: String(localized: "Somewhere else"), height: 48, wide: true) { finding = true } }
+                    else { GlassButton(title: String(localized: "Somewhere else"), height: 52, wide: true) { finding = true } }
                 }
             }
             .padding(16)
@@ -179,7 +179,7 @@ struct PastPhotosView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(p.name).font(Typo.headline).foregroundStyle(Ember.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    Text(p.kindLine).font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Text(p.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 EmberChevron()

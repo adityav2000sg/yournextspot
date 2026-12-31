@@ -14,7 +14,7 @@ struct ChiliClipApp: App {
                 .environmentObject(Session.shared)
                 .environmentObject(Connectivity.shared)
                 .environmentObject(Showdown.shared)
-                .tint(Theme.primaryText)
+                .tint(Ember.link)
                 // Follows the phone: Ember Night or Ember Light.
         }
     }

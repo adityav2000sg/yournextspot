@@ -166,8 +166,12 @@ fun HomeView() {
                 ListsShelf()
             } else {
                 HomeHero(top)
+                // Somewhere none of your spots are: say so, rather than quietly showing another city.
+                AwayCard(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
                 HomeActions(Modifier.padding(horizontal = 12.dp).padding(top = 24.dp))
                 com.adityavaidya.chili.app.pro.ProBanner(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
+                // Spots near you that friends have logged and you haven't: one tap on a verdict.
+                BeenThereCard(Modifier.padding(top = SECTION))
                 // One thing at a time after the first open; once those are answered or waved away, a new account's first three.
                 NextOrFirstThree(Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
                 // Where you've been lately, as photos, then every visit as a strip of days.

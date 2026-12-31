@@ -174,3 +174,19 @@ fun FirstThreeCard(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** Home, when you're somewhere none of your spots are: say so, and what we're showing instead (AwayCard in Coverage.swift). */
+@Composable
+fun AwayCard(modifier: Modifier = Modifier) {
+    if (Whereabouts.nearby != false) return
+    Row(modifier.fillMaxWidth().glass(corner(Corner.card), dark = false).padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).glass(CircleShape, dark = false, shadow = false), Alignment.Center) { Icon(sf("location.fill"), null, Modifier.size(17.dp), tint = Ember.link) }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+            Text(Whereabouts.hereName?.let { L("Nothing logged in %@ yet", it) } ?: L("Nothing logged around here yet"), style = Typo.headline, color = Ember.ink)
+            Text(L("Showing %@, your nearest. Found somewhere good? Add it.", locCity(Store.city.name)), style = Typo.secondary, color = Ember.ink2)
+        }
+        Box(Modifier.size(44.dp).emberFill(CircleShape).pressable { HomeDoors.search(null) }.semantics { contentDescription = L("Add a spot here") }, Alignment.Center) {
+            Icon(sf("plus"), null, Modifier.size(16.dp), tint = Theme.onPrimary)
+        }
+    }
+}

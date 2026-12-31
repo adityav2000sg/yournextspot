@@ -179,6 +179,7 @@ struct FriendVisitView: View {
                 .padding(.bottom, Theme.clearTabBar)   // clear of the tab bar
             }
             .readableColumn()
+            .staysPut()
         }
         .onChange(of: jump) { _, j in
             guard j > 0 else { return }

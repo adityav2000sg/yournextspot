@@ -10,7 +10,7 @@ import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { BLOCKED, isObjectionable } from "../lib/wordFilter.js";
 import { firstOf, pushText, yourSpot, type Lang } from "../lib/pushText.js";
 import { chatsClosed, closedClock } from "../lib/chatDoor.js";
-import { dayWords, isDay, leaveCrewChat, pairKey, placeNameOf, removeMessage, waitingFor } from "../lib/chats.js";
+import { dayWords, isDay, stillAhead, leaveCrewChat, pairKey, placeNameOf, removeMessage, waitingFor } from "../lib/chats.js";
 import { validTimeZone } from "../lib/archetype.js";
 
 /**
@@ -618,8 +618,17 @@ chatsRouter.delete("/chats/messages/:id", requireAuth, async (req, res) => {
   const m = await prisma.chatMessage.findUnique({ where: { id: req.params.id }, select: { userId: true, kind: true } });
   if (!m) return res.status(204).end();
   if (m.userId !== userId || !["text", "place", "vote", "trip"].includes(m.kind)) return res.status(403).json({ error: "Only the person who wrote it can take it back." });
-  await removeMessage(req.params.id);
+  // A place with a day still ahead is a plan: whoever's in it hears that it's off, or they could turn up alone.
+  const at = m.kind === "place" ? await messageFor(userId, req.params.id) : null;
+  const card = at?.m.cardId ? await prisma.chatPlace.findUnique({ where: { id: at.m.cardId }, include: cardInclude }) : null;
+  const went = await removeMessage(req.params.id);
   res.status(204).end();
+  if (!went || !at || !card?.day) return;
+  const { day, time } = card, mine = await prisma.user.findUnique({ where: { id: userId }, select: { timeZone: true } });
+  if (!stillAhead(day, time, mine?.timeZone ?? null)) return;
+  // The same alert as the day's own, so "picked the day" doesn't stay on the lock screen beside it.
+  void tell(userId, at.chat, at.m.roomId, `day-${card.id}`, (who, l) => pushText.chatOff(who, placeNameOf(card.place) || yourSpot[l], dayWords(day, time, l), l),
+    (who, l) => `${pushText.chatOff(who, placeNameOf(card.place) || yourSpot[l], "", l).title}, ${dayWords(day, time, l)}`, new Set(card.wants.map((w) => w.userId)));
 });
 
 // ---------- A place's own state ----------

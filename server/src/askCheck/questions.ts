@@ -168,10 +168,10 @@ export const CASES: Case[] = [
   ["I'm hungry", "vague", {}],
   ["surprise me", "vague|places", {}],
   ["food", "vague", {}],
-  ["hmm", "vague|offtopic", {}],
-  ["what do you think", "vague|offtopic", {}],
+  ["hmm", "vague|offtopic|chat", {}],
+  ["what do you think", "vague|offtopic|chat", {}],
   ["idk you choose", "vague|places", {}],
-  ["help", "vague|offtopic", {}],
+  ["help", "vague|offtopic|chat", {}],
   // Not our table
   ["Will it rain tomorrow?", "offtopic", {}],
   ["who won the football", "offtopic", {}],

@@ -24,7 +24,7 @@ export const PICK_SYSTEM = `You help someone choose where to go out, inside Chil
 
 picks: the numbers of up to three places, best first. Only numbers from the list.
 - Fit comes first. Think about what the outing is: a New Year's Eve dinner, an anniversary or a birthday dinner wants a proper sit-down restaurant with some occasion to it, never a takeaway counter, a shawarma or pizza-slice shop, a food court or a café. A quick lunch wants the opposite.
-- "Cheaper" means easier on the wallet than what they turned down, and still right for the occasion. Leave out anything marked expensive and any place you know to be expensive.
+- "Cheaper" means easier on the wallet than what they turned down, and still a place that suits the occasion: a pizza-slice shop is not a cheaper New Year's dinner. Leave out anything marked expensive and any place you know to be expensive.
 - If they named a dish, a cuisine, a mood or a diet, every pick should suit it as far as you know.
 - When several fit equally well, take the ones earlier in the list: they are vouched for more strongly.
 - Three different kinds of place are better than three alike, when they all fit.

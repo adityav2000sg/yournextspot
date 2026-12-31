@@ -269,7 +269,7 @@ extension Outing {
     }
 }
 
-/// "Is Meera Shah “Aunty”?": a name you typed on a visit, and the new friend it may be. Chili never guesses, because the
+/// "Is Meera Shah “mshah99”?": a name you typed on a visit, and the friend whose username it is (the server only asks then). Chili never guesses, because the
 /// bill and the photos are on that visit: only you can say.
 struct WhoQuestion: Decodable, Identifiable, Equatable {
     let clientKey: String

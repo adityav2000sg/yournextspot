@@ -4,11 +4,10 @@ import MapKit
 
 // MARK: - Trips: a tab of its own
 //
-// Nothing planned: a turning globe with your cities on it, and one place to say where and when. A trip planned: that trip,
+// Nothing planned: a map with your cities on it, and one place to say where and when. A trip planned: that trip,
 // big, and a way to change it. Ask makes them too: its shape falls into this tab and the page opens out of it.
 
 struct TripsTab: View {
-    var isOn: Bool
     @ObservedObject private var desk = TripDesk.shared
     /// The trip being made is a page in here like any other, so a place opened from it lies on top of it.
     @State private var path = TripsTab.start(TripDesk.shared.order)
@@ -19,7 +18,7 @@ struct TripsTab: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            TripsView(isOn: isOn && path.isEmpty && desk.order == nil)
+            TripsView()
                 .toolbarVisibility(.hidden, for: .navigationBar)
                 .appDestinations()
                 .navigationDestination(for: TripOrder.self) { TripMakeView(order: $0).id($0.id) }
@@ -69,7 +68,6 @@ private struct Opening: Shape {
 }
 
 struct TripsView: View {
-    var isOn = true
     @EnvironmentObject private var session: Session
     @ObservedObject private var trips = TripPlans.shared
     @ObservedObject private var built = BuiltTrips.shared
@@ -119,7 +117,7 @@ struct TripsView: View {
                         }
                         .padding(.top, 4)
                     } else {
-                        TripGlobe(isOn: isOn && !typing, isAlone: been.isEmpty && built.finished.isEmpty && built.cancelled.isEmpty && trips.plans.isEmpty)
+                        WorldMap(cities: WorldMap.been(store)).frame(height: UIScreen.main.bounds.height < 700 ? 200 : 300)
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Going somewhere?").typo(.title).foregroundStyle(Ember.ink)
                             Text("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.").font(Typo.body).foregroundStyle(Ember.ink2)
@@ -419,106 +417,6 @@ private struct NextTripCard: View {
         .accessibilityElement(children: .combine).accessibilityIdentifier("trips.next")
         .contextMenu { MenuItems { TripActions(trip: trip) } }
         .task(id: trip.id) { scene.show(trip) }
-    }
-}
-
-/// The world turning slowly, with the cities you've eaten in on it. Only ever yours: none yet, none shown.
-/// Drawn here from the outlines on the phone: Apple's map lies flat at this size.
-private struct TripGlobe: View {
-    var isOn: Bool
-    /// Nothing under it but the field: on a tall phone it takes the room that's left.
-    var isAlone: Bool
-    @EnvironmentObject private var store: Store
-    @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.scenePhase) private var phase
-    @State private var world: GlobeLand?
-    /// How far it had turned when it last stopped, and since when it's been turning.
-    @State private var turned = 0.0
-    @State private var since: Date?
-
-    /// With no spots the store answers "Anywhere", which is nowhere on a globe.
-    private var cities: [City] { store.cities.filter { !$0.id.isEmpty } }
-    private var isTurning: Bool { isOn && phase == .active && !still && world != nil }
-    private func angle(_ now: Date) -> Double { turned + (since.map { now.timeIntervalSince($0) * 5 } ?? 0) }
-
-    var body: some View {
-        // It starts over the city they eat in most.
-        let from = cities.first?.center.longitude ?? 40
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isTurning)) { t in
-            Canvas { g, size in draw(&g, size, from - angle(t.date)) }
-        }
-        .frame(height: UIScreen.main.bounds.height < 700 ? 128 : !isAlone ? 260 : min(360, max(260, UIScreen.main.bounds.height - 600)))
-        .frame(maxWidth: .infinity)
-        .opacity(world == nil ? 0 : 1)
-        .animation(Weight.fade, value: world == nil)
-        .allowsHitTesting(false).accessibilityHidden(true)
-        .task(id: isOn) { if isOn, world == nil { world = await GlobeLand.shared.value } }
-        .onChange(of: isTurning, initial: true) { _, on in
-            if on { since = .now } else { turned = angle(.now); since = nil }
-        }
-    }
-
-    private func draw(_ g: inout GraphicsContext, _ size: CGSize, _ middle: Double) {
-        guard let world else { return }
-        let r = min(size.width, size.height) / 2 - 1, c = CGPoint(x: size.width / 2, y: size.height / 2)
-        let eye = GlobeEye(lat: 20, lng: middle)
-        let ball = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
-        g.fill(ball, with: .color(Ember.wash))
-        var land = Path()
-        for ring in world.rings {
-            let p = ring.map { eye.see($0) }
-            guard p.contains(where: { $0.z > 0 }) else { continue }
-            // What has gone round the back is laid along the edge.
-            land.addLines(p.map { q in
-                let k = q.z > 0 ? 1 : 1 / max(hypot(q.x, q.y), 0.0001)
-                return CGPoint(x: c.x + q.x * k * r, y: c.y - q.y * k * r)
-            })
-            land.closeSubpath()
-        }
-        g.fill(land, with: .color(Ember.deckB))
-        g.stroke(land, with: .color(Ember.char), lineWidth: 0.5)
-        g.stroke(ball, with: .color(Ember.ember), lineWidth: 1.5)
-        for city in cities.prefix(30) {
-            let q = eye.see(GlobeLand.point(lat: city.center.latitude, lng: city.center.longitude))
-            guard q.z > 0.05 else { continue }
-            // Smaller as it nears the edge, so it never pops in or out.
-            let d = 4 * min(1, 0.3 + q.z * 2), at = CGRect(x: c.x + q.x * r - d, y: c.y - q.y * r - d, width: d * 2, height: d * 2)
-            g.fill(Path(ellipseIn: at), with: .color(Ember.ember))
-            g.stroke(Path(ellipseIn: at), with: .color(Ember.cream), lineWidth: 1.5)
-        }
-    }
-}
-
-/// Every country as points on a ball, thinned to what a globe this small can show.
-struct GlobeLand: Sendable {
-    let rings: [[SIMD3<Double>]]
-    static let shared = Task.detached(priority: .userInitiated) {
-        GlobeLand(Bundle.main.url(forResource: "outlines", withExtension: "json").flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([String: [[Int]]].self, from: $0) } ?? [:])
-    }
-    init(_ all: [String: [[Int]]]) {
-        rings = all.sorted { $0.key < $1.key }.flatMap(\.value).compactMap { r in
-            var kept: [(x: Double, y: Double)] = []
-            for i in stride(from: 0, to: r.count - 1, by: 2) {
-                let p = (x: Double(r[i]) / 1000, y: Double(r[i + 1]) / 1000)
-                if let l = kept.last, hypot((p.x - l.x) * cos(p.y * .pi / 180), p.y - l.y) < 0.8 { continue }
-                kept.append(p)
-            }
-            return kept.count < 4 ? nil : kept.map { Self.point(lat: $0.y, lng: $0.x) }
-        }
-    }
-    static func point(lat: Double, lng: Double) -> SIMD3<Double> {
-        let a = lat * .pi / 180, o = lng * .pi / 180
-        return [cos(a) * sin(o), sin(a), cos(a) * cos(o)]
-    }
-}
-
-/// Looking straight at one point of the ball: x to the right, y up, z towards you.
-struct GlobeEye {
-    private let sinLat: Double, cosLat: Double, sinLng: Double, cosLng: Double
-    init(lat: Double, lng: Double) { sinLat = sin(lat * .pi / 180); cosLat = cos(lat * .pi / 180); sinLng = sin(lng * .pi / 180); cosLng = cos(lng * .pi / 180) }
-    func see(_ p: SIMD3<Double>) -> SIMD3<Double> {
-        let x = p.x * cosLng - p.z * sinLng, z = p.x * sinLng + p.z * cosLng
-        return [x, p.y * cosLat - z * sinLat, p.y * sinLat + z * cosLat]
     }
 }
 #endif

@@ -408,7 +408,12 @@ struct WrappedView: View {
                     HTKicker(text: String(localized: "Your world"))
                     Text(d.cities.count == 1 ? d.visits < 10 ? "One city so far." : "One city, thoroughly eaten." : "\(d.cities.count) cities, eaten and drunk.")
                         .font(Typo.fixedDisplay(40)).tracking(-1.3).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
-                    HTCities(cities: Array(d.cities.prefix(5))).padding(.top, 18)
+                    // The map goes when a small iPhone has no room for it over five cities.
+                    ViewThatFits(in: .vertical) {
+                        VStack(spacing: 8) { HTWorld(cities: d.cities); HTCities(cities: Array(d.cities.prefix(5))) }
+                        HTCities(cities: Array(d.cities.prefix(5)))
+                    }
+                    .padding(.top, 20)
                     Spacer()
                 }
             }
@@ -547,6 +552,16 @@ private struct HTSplit: View {
         }
         .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.2).delay(0.3)) { grow = true } }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The year's cities on the same map as Passport's, always the night one.
+private struct HTWorld: View {
+    let cities: [(name: String, flag: String, spots: Int)]
+    @EnvironmentObject private var store: Store
+    var body: some View {
+        WorldMap(cities: cities.compactMap { c in store.cities.first { $0.id == c.name }.map { ($0, c.spots) } })
+            .frame(height: 200).environment(\.colorScheme, .dark)
     }
 }
 

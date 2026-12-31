@@ -14,6 +14,7 @@ class ChiliApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         instance = this
         com.adityavaidya.chili.kit.L10n.load(this)
+        com.adityavaidya.chili.app.place.SpotsSetup.start()
         // 1.3.6: the iPhone's store and session, in the order the iPhone starts them.
         com.adityavaidya.chili.core.PersonColour.load(this)
         com.adityavaidya.chili.core.Store.start()

@@ -40,6 +40,14 @@ window.chiliBoot = function () {
   bridge.ready();
 };
 
+function placeOut(p) {
+  return {
+    id: p.id || null, name: p.name, lat: p.coordinate.latitude, lng: p.coordinate.longitude,
+    address: p.formattedAddress || "", city: p.locality || "", country: p.countryCode || "", category: p.pointOfInterestCategory || "",
+    area: p.subLocality || "", street: p.fullThoroughfare || "", region: p.administrativeArea || "", url: p.urls && p.urls[0] || "",
+    phone: p.telephone || "", postcode: p.postCode || "",
+  };
+}
 function later(f) { if (map) f(); else pending.push(f); }
 function region(lat, lng, dLat, dLng) { return new mapkit.CoordinateRegion(new mapkit.Coordinate(lat, lng), new mapkit.CoordinateSpan(dLat, dLng)); }
 
@@ -88,12 +96,14 @@ window.chili = {
     }
     new mapkit.Search(o).search(text, (err, data) => {
       if (err) return bridge.results(ask, "null");
-      bridge.results(ask, JSON.stringify((data.places || []).map((p) => ({
-        id: p.id || null, name: p.name, lat: p.coordinate.latitude, lng: p.coordinate.longitude,
-        address: p.formattedAddress || "", city: p.locality || "", country: p.countryCode || "", category: p.pointOfInterestCategory || "",
-        area: p.subLocality || "", street: p.fullThoroughfare || "", region: p.administrativeArea || "", url: p.urls && p.urls[0] || "",
-      }))));
+      bridge.results(ask, JSON.stringify((data.places || []).map(placeOut)));
     });
+  }),
+  // One place by Apple's own id (MKMapItemRequest on the iPhone).
+  lookup: (ask, id) => later(() => {
+    try {
+      new mapkit.PlaceLookup({ language: bridge.language() }).getPlace(id, (err, p) => bridge.results(ask, err || !p ? "null" : JSON.stringify(placeOut(p))));
+    } catch (e) { bridge.results(ask, "null"); }
   }),
   // A town or area by name, for where to look (never shown on its own).
   geocode: (ask, text) => later(() => {

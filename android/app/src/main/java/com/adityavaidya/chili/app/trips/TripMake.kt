@@ -140,7 +140,7 @@ private fun Question(step: TripMaker.Step, maker: TripMaker, map: AppleMapContro
         TripMaker.Step.Reading, TripMaker.Step.Calendar, TripMaker.Step.Building, TripMaker.Step.Done -> LateSpinner()
         TripMaker.Step.Pro -> {
             val mine = TripWords.country(TripRules.mine ?: ""); val there = TripWords.country(maker.country ?: ""); val again = TripRules.mine == maker.country
-            Ask(if (again) L("Third time's the charm.") else L("Your free trip is %@.", mine),
+            Ask(if (again) L("You've already changed this trip") else L("Your free trip is %@.", mine),
                 if (again) L("Your plan stays as it is. With Chili Pro, change it as often as you like.") else L("It stays yours. %@ comes with Chili Pro.", there)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     EmberButton(if (again) L("Change it with Pro") else L("See Chili Pro")) { offer() }
@@ -207,7 +207,7 @@ private fun LateSpinner() {
 /** The one time the calendar is asked for: while planning, never in setup. `dated`: they've said when already. */
 @Composable
 private fun ColumnScope.TripCalendarSheet(dated: Boolean, done: (Boolean) -> Unit) = SnugColumn(Modifier.padding(horizontal = Theme.margin.dp).padding(top = 32.dp, bottom = 16.dp)) {
-    TripHead(if (dated) L("Anything booked already?") else L("Your calendar knows when."), L("Chili looks for flights, hotels and tables you've already booked. Your calendar stays on your phone."))
+    TripHead(if (dated) L("Anything booked already?") else L("Look for bookings in your calendar"), L("Chili looks for flights, hotels and tables you've already booked. Your calendar stays on your phone."))
     Spacer(Modifier.height(24.dp))
     EmberButton(L("Use my calendar")) { done(true) }
     Spacer(Modifier.height(8.dp))
@@ -292,9 +292,9 @@ private fun BuildWords(maker: TripMaker, slow: Boolean) {
         val at = s.at; val leg = s.leg
         val (title, line) = when {
             s.routed -> all to L("Putting your days in order.")
-            leg != null -> leg.to.shown to L("Next stop.")
-            at != null -> at.shown to if (s.kept > 0) L("%lld made it, out of %lld.", s.kept, s.count) else if (slow) L("Still looking. This can take a minute.") else if (s.count > 1) L("%lld places with a vote behind them.", s.count) else L("Reading who loves what here.")
-            else -> (if (s.country.isEmpty()) " " else TripWords.country(s.country)) to if (s.cities.size > 1) L("Finding your cities.") else L("Reading who loves what here.")
+            leg != null -> leg.to.shown to L("Finding places in the next city.")
+            at != null -> at.shown to if (s.kept > 0) L("Chose %lld of %lld places.", s.kept, s.count) else if (slow) L("Still looking. This can take a minute.") else if (s.count > 1) L("%lld places with a vote behind them.", s.count) else L("Looking for good places here.")
+            else -> (if (s.country.isEmpty()) " " else TripWords.country(s.country)) to if (s.cities.size > 1) L("Finding your cities.") else L("Looking for good places here.")
         }
         Text(title, style = TypoStep.Title.style, color = Ember.ink)
         Text(line, style = Typo.body.copy(fontFeatureSettings = "tnum"), color = Ember.ink2)

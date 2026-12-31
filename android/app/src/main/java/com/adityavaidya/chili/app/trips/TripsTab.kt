@@ -165,7 +165,7 @@ private fun TripsView() {
                     TripMonth(Modifier.gapAbove(32.dp))
                     TripConnectCard()
                     Column(Modifier.gapAbove(24.dp), Arrangement.spacedBy(12.dp)) {
-                        TitleLine(if (works) L("Going somewhere?") else L("Change of plan?"))
+                        TitleLine(if (works) L("Going somewhere?") else L("Change your trip"))
                         say(if (works) L("I'm going to Italy next week. Make me a food trip.") else L("Make it five days, or start a day later."), if (works) L("Plan my trip") else L("Change my trip"))
                     }
                 } else {

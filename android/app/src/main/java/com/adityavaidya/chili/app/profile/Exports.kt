@@ -170,7 +170,7 @@ fun ColumnScope.BackupRestoreView(uri: android.net.Uri) {
         Text(title, Modifier.weight(1f), style = Typo.headline, color = Ember.ink); if (note != null) Text(note, style = Typo.caption.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink2)
     }
     if (r != null) Column(Modifier.weight(1f).fillMaxWidth().padding(Theme.margin.dp), Arrangement.spacedBy(12.dp)) {
-        Text(if (r.visits + r.lists + r.wants == 0) L("Nothing missing.") else L("Back where it belongs."), style = TypoStep.Title.style, color = Ember.ink)
+        Text(if (r.visits + r.lists + r.wants == 0) L("Nothing missing.") else L("Your backup is restored"), style = TypoStep.Title.style, color = Ember.ink)
         for ((n, words, icon) in listOf(Triple(r.visits, L("%lld visits back on your map", r.visits), "fork.knife"), Triple(r.wants, L("%lld on your hit list", r.wants), "bookmark.fill"), Triple(r.lists, L("%lld lists added", r.lists), "list.bullet"), Triple(r.photos, L("%lld photos", r.photos), "photo.on.rectangle")))
             if (n > 0) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(sf(icon), null, Modifier.size(20.dp), tint = Ember.ink); Text(words, style = Typo.body, color = Ember.ink) }
     } else if (b != null) {

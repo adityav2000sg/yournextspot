@@ -128,6 +128,7 @@ object MineSetup {
         Account.onWipe { ArchetypeStore.reset() }
         Connectivity.start()
         Links.cachedCuisine = { PlaceInfoStore.cached(it)?.cuisineName }
+        ProfileParts.how = { close -> com.adityavaidya.chili.app.onboarding.HowChiliWorks(finish = close, skip = close, close = close) }
         // Your past, the calendar and the critics.
         Destinations.show<Route.YourPast> { YourPastView() }
         Destinations.show<Route.Critics> { CriticsView() }
@@ -153,6 +154,7 @@ object MineSetup {
      * `--es proNudge offer|renewing|leaving`, `--es goingPro gift|bought`, `--ei friendsOffer 2`, `--ei proPromo 0`, and `--es page trip` or `--es make "Milan next week"`.
      */
     fun test(i: Intent) {
+        com.adityavaidya.chili.app.onboarding.HowParts.test = i.getIntExtra("how", 1)
         if (i.getBooleanExtra("pastFinds", false)) CalendarWatch.seedDemo(PastDemo.finds())
         if (i.getBooleanExtra("scanDemo", false)) CalendarWatch.demoScan(PastDemo.finds())
         if (i.getBooleanExtra("walk", false)) walkTest = true
@@ -184,7 +186,7 @@ object MineSetup {
         "bought" to { GoingProView(GoingPro.Kind.bought, "Carry on") {} }, "gift" to { GoingProView(GoingPro.Kind.gift, "Open Chili") {} },
         "ask-receipt" to { ProAsking(ProAsk.receipt, {}) }, "banner" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding().padding(20.dp)) { ProBanner(); FriendsOfferRow() } },
         "type" to { TypePageView() }, "types" to { AllTypesView() }, "habits" to { EatingTypeView() }, "coverage" to { CoverageView() }, "guide" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "") }, "guide-seen" to { GuideEditor(GuideStore.cities().firstOrNull() ?: "", startSeen = true) }, "diet" to { DietarySettingsView() },
-        "past" to { YourPastView() }, "critics" to { CriticsView() }, "critics-visit" to { Store.visits.maxByOrNull { it.visitDate }?.let { CriticsView(it) } }, "past-visits" to { Sheet(true, {}) { PastVisitsSheet() } }, "past-photos" to { Sheet(true, {}) { PastPhotosView() } }, "finds" to { PastFindsList {} }, "finds-all" to { Sheet(true, {}) { CalendarFindsView() } },
+        "how" to { com.adityavaidya.chili.app.onboarding.HowChiliWorks(finish = {}, skip = {}, close = {}) }, "past" to { YourPastView() }, "critics" to { CriticsView() }, "critics-visit" to { Store.visits.maxByOrNull { it.visitDate }?.let { CriticsView(it) } }, "past-visits" to { Sheet(true, {}) { PastVisitsSheet() } }, "past-photos" to { Sheet(true, {}) { PastPhotosView() } }, "finds" to { PastFindsList {} }, "finds-all" to { Sheet(true, {}) { CalendarFindsView() } },
         "hot-takes" to { HotTakesShelfView() }, "recap" to { DarkCover(true, {}) { WrappedView(remember { WrappedData.make(HotTakesSeason.year) }) } }, "goal" to { YearGoalView(Facts.thisYear) }, "year" to { YearHabitsView() }, "final" to { YearFinalView() },
         "story" to { Sheet(true, {}) { StoryShareSheet("https://mychili.app", "", L("Share")) } }, "goal-story" to { Sheet(true, {}) { StoryShareSheet("https://mychili.app", "", L("Share"), goalYear = Facts.thisYear) } },
         "composer" to { val v = Store.visits.maxByOrNull { it.visitDate }; val c by androidx.compose.runtime.produceState<ShareCardContent?>(null) { v?.let { value = ShareCardContent.make(it.place, it) } }; c?.let { ShareComposer(it) } }, "video" to { YearVideoSheet(true, Facts.thisYear) {} }, "finish" to { Column(Modifier.fillMaxSize().background(Theme.ground).statusBarsPadding()) { FinishPicker() } },

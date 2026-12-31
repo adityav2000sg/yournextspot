@@ -84,8 +84,9 @@ data class TripDay(val y: Int, val m: Int, val d: Int) : Comparable<TripDay> {
     /** 1 Sunday … 7 Saturday. */
     val weekday: Int get() = date.dayOfWeek.value % 7 + 1
     fun at(hour: Double, zone: ZoneId): Instant {
-        val h = hour.toInt(); val min = ((hour - h) * 60).toInt()
-        return ZonedDateTime.of(date.atStartOfDay().plusHours(h.toLong()).plusMinutes(min.toLong()), zone).toInstant()
+        // Rounded: 8:20 as a part of an hour is a hair under, and came out as 8:19.
+        val mins = Math.round(hour * 60)
+        return ZonedDateTime.of(date.atStartOfDay().plusMinutes(mins), zone).toInstant()
     }
     val local: LocalDate get() = date
     override fun compareTo(other: TripDay): Int = compareValuesBy(this, other, { it.y }, { it.m }, { it.d })

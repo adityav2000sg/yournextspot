@@ -9255,7 +9255,7 @@
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld more places in common unlocks it"
+                  "value": "%lld more places in common unlock it"
                 }
               }
             }
@@ -25291,31 +25291,31 @@
         }
       }
     },
-    "Only friends, people you follow back, see the exact day. \"Just me\" visits never show.": {
+    "Friends are people who follow each other. Only they see the exact day. \"Just me\" visits never show.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo tus amigos, la gente a la que también sigues, ven el día exacto. Las visitas «Solo yo» nunca se ven."
+            "value": "Sois amigos cuando os seguís mutuamente. Solo los amigos ven el día exacto. Las visitas «Solo yo» nunca se ven."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Só amigos, quem você segue de volta, veem o dia exato. Visitas \"Só eu\" nunca aparecem."
+            "value": "Amigos são pessoas que se seguem. Só eles veem o dia exato. Visitas \"Só eu\" nunca aparecem."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Só os amigos, quem também segues, veem o dia exato. As visitas \"Só eu\" nunca aparecem."
+            "value": "Amigos são pessoas que se seguem mutuamente. Só eles veem o dia exato. As visitas \"Só eu\" nunca aparecem."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dokładny dzień widzą tylko znajomi, czyli osoby, które też obserwujesz. Wizyt „Tylko ja” nie widzi nikt."
+            "value": "Znajomi to osoby, które obserwują się nawzajem. Tylko oni widzą dokładny dzień. Wizyt „Tylko ja” nie widzi nikt."
           }
         }
       }
@@ -49291,7 +49291,7 @@
         }
       }
     },
-    "Your %lld waiting requests are accepted.": {
+    "Your %lld waiting requests will be accepted.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -49300,13 +49300,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Your %lld waiting request is accepted."
+                  "value": "Your %lld waiting request will be accepted."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Your %lld waiting requests are accepted."
+                  "value": "Your %lld waiting requests will be accepted."
                 }
               }
             }
@@ -49318,19 +49318,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Se acepta tu %lld solicitud pendiente."
+                  "value": "Se aceptará tu %lld solicitud pendiente."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Se aceptan tus %lld solicitudes pendientes."
+                  "value": "Se aceptarán tus %lld solicitudes pendientes."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Se aceptan tus %lld solicitudes pendientes."
+                  "value": "Se aceptarán tus %lld solicitudes pendientes."
                 }
               }
             }
@@ -49342,19 +49342,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Seu %lld pedido pendente é aceito."
+                  "value": "Seu %lld pedido pendente será aceito."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Seus %lld pedidos pendentes são aceitos."
+                  "value": "Seus %lld pedidos pendentes serão aceitos."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Seus %lld pedidos pendentes são aceitos."
+                  "value": "Seus %lld pedidos pendentes serão aceitos."
                 }
               }
             }
@@ -49366,19 +49366,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "O teu %lld pedido pendente é aceite."
+                  "value": "O teu %lld pedido pendente será aceite."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Os teus %lld pedidos pendentes são aceites."
+                  "value": "Os teus %lld pedidos pendentes serão aceites."
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Os teus %lld pedidos pendentes são aceites."
+                  "value": "Os teus %lld pedidos pendentes serão aceites."
                 }
               }
             }
@@ -145036,6 +145036,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Z powodu czatów zaktualizowaliśmy regulamin i politykę prywatności."
+          }
+        }
+      }
+    },
+    "New followers": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevos seguidores"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novos seguidores"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novos seguidores"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowi obserwujący"
           }
         }
       }

@@ -60,7 +60,8 @@ final class FollowsUITests: XCTestCase {
         open(as: old, asked: false)
         XCTAssertTrue(app.staticTexts["You can follow people now"].waitForExistence(timeout: 30), "Never asked")
         sleep(1); shot("asked once")
-        app.buttons["Not now"].tapWhenReady()
+        // Tapped where it is: iOS 27's simulator never calls it tappable in this sheet, though a finger closes it.
+        app.buttons["Not now"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         sleep(2)
         XCTAssertNil(me(old)["account"] as? String, "Not now chose something")
         app.terminate(); app.launchArguments.removeAll { $0 == "-freshStart" }; app.launch()
@@ -72,7 +73,7 @@ final class FollowsUITests: XCTestCase {
         shot("privacy, not chosen")
         app.buttons["account.public"].firstMatch.tapWhenReady()
         XCTAssertTrue(app.buttons["Go public"].waitForExistence(timeout: 6))
-        XCTAssertTrue(says("Your 1 waiting request is accepted").exists, "Going public doesn't say who it lets in")
+        XCTAssertTrue(says("Your 1 waiting request will be accepted").exists, "Going public doesn't say who it lets in")
         sleep(1); shot("going public")
         app.buttons["Go public"].tapWhenReady()
         until("Ema public") { self.me(old)["account"] as? String == "public" }

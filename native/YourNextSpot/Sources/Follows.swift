@@ -472,7 +472,7 @@ enum AccountWords {
     static var isPublic: String { String(localized: "Anyone on Chili can follow you and see your spots, photos and verdicts.") }
     static var isPrivate: String { String(localized: "Only people you say yes to see your spots, photos and verdicts.") }
     /// Never shown to anyone but friends, whatever you choose.
-    static var closer: String { String(localized: "Only friends, people you follow back, see the exact day. \"Just me\" visits never show.") }
+    static var closer: String { String(localized: "Friends are people who follow each other. Only they see the exact day. \"Just me\" visits never show.") }
 }
 
 /// Asked once of everyone who joined before there were accounts to follow. Closed without an answer, nothing changes.
@@ -502,8 +502,8 @@ struct AccountChoice: View {
                         .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 VStack(spacing: 12) {
-                    choice("private", "lock.fill", String(localized: "Private account"), AccountWords.isPrivate)
                     choice("public", "globe", String(localized: "Public account"), AccountWords.isPublic + " " + store.waitingLine)
+                    choice("private", "lock.fill", String(localized: "Private account"), AccountWords.isPrivate)
                 }
                 Text(AccountWords.closer).font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 8) {
@@ -541,9 +541,9 @@ struct AccountChoice: View {
 }
 
 extension Store {
-    /// "Your 2 waiting requests are accepted." Going public says yes to everyone waiting. Empty when nobody is.
+    /// "Your 2 waiting requests will be accepted." Going public says yes to everyone waiting. Empty when nobody is.
     @MainActor var waitingLine: String {
         let n = incoming.count + Follows.shared.waiting.count
-        return n == 0 ? "" : String(localized: "Your \(n) waiting requests are accepted.")
+        return n == 0 ? "" : String(localized: "Your \(n) waiting requests will be accepted.")
     }
 }

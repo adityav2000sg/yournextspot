@@ -440,13 +440,14 @@ struct FriendProfileView: View {
     }
 
     @ViewBuilder private func passport(_ s: FriendSummary) -> some View {
-        if let t = taste(s) {
-            TasteMatchHero(friend: friend, taste: t, onShare: { shareMatch(t) })
-        }
+        let match = taste(s)
+        if isFriend, let match { TasteMatchHero(friend: friend, taste: match, onShare: { shareMatch(match) }) }
         stats(s)
         // What they've been up to comes first; their map, what you share and their type follow.
         if s.cityRows.count > 1 { citiesRow(s) }
         recent(s)
+        // Somebody you're only looking at: Follow is the one red thing up there, and a match shows once there is one.
+        if !isFriend, let match, shareCard(match) != nil { TasteMatchHero(friend: friend, taste: match, onShare: { shareMatch(match) }) }
         if !s.visits.isEmpty { mapCard(s) }
         if !s.bothBeen.isEmpty { bothBeen(s) }
         typeHero(s)

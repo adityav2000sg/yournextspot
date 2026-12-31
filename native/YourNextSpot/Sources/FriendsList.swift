@@ -324,7 +324,7 @@ struct RequestsCard: View {
         let n = store.incoming.count + follows.asking.count, waiting = store.incoming.count + follows.waiting.count
         VStack(alignment: .leading, spacing: 4) {
             if n > 0 {
-                EmberTitle(title: asks.isEmpty ? String(localized: "\(n) people want to be friends") : waiting == 0 ? String(localized: "Requests") : String(localized: "\(waiting) people want to follow you")).padding(.bottom, 4)
+                EmberTitle(title: asks.isEmpty ? String(localized: "\(n) people want to be friends") : waiting == 0 ? String(localized: "New followers") : String(localized: "\(waiting) people want to follow you")).padding(.bottom, 4)
                 ForEach(Array(asks.enumerated()), id: \.element.id) { i, p in FollowRequestRow(card: p).lineAbove(i > 0) }
                 ForEach(Array(friends.enumerated()), id: \.element.id) { i, f in
                     RequestRow(friend: f, onAccepted: onAccepted).lineAbove(i > 0 || !asks.isEmpty)

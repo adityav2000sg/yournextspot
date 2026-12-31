@@ -453,7 +453,7 @@ struct PrivacyPage: View {
                         Text(me.account == nil ? String(localized: "You haven't picked one, so only friends see your visits.") : AccountWords.closer)
                     }
                     .sensoryFeedback(.selection, trigger: me.account)
-                    .confirmationDialog("Make your account public?", isPresented: $goingPublic, titleVisibility: .visible) {
+                    .alert("Make your account public?", isPresented: $goingPublic) {
                         Button("Go public") { Task { await session.update(account: "public"); await store.pullFriends() } }
                         Button("Not now", role: .cancel) {}
                     } message: { Text((String(localized: "Anyone on Chili can see all your visits, with photos, verdicts and notes. \"Just me\" visits, what you paid and who you were with stay hidden.") + " " + store.waitingLine).trimmingCharacters(in: .whitespaces)) }

@@ -43,6 +43,10 @@ final class MoneyUITests: XCTestCase {
         let app = money()
         app.buttons["money.dates"].tap()
         XCTAssertTrue(app.buttons["Last 7 days"].waitForExistence(timeout: 5)); shot("money dates")
+        // The sheet is as tall as six weeks: nothing under the button's fade, and no empty half.
+        let see = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'See '")).firstMatch, top = app.staticTexts["Pick your dates"].firstMatch
+        print("dates sheet: title \(top.frame), button \(see.frame), screen \(app.frame)")
+        XCTAssertLessThanOrEqual(see.frame.maxY, app.frame.maxY); XCTAssertLessThan(see.frame.minY - top.frame.maxY, 560, "Half empty")
         app.buttons["Last 7 days"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["money.period"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(title(app).contains("7 days"), title(app)); XCTAssertTrue(app.buttons["money.dates"].isSelected); shot("money 7 days")
@@ -72,14 +76,19 @@ final class MoneyUITests: XCTestCase {
         for _ in 0..<12 where !(pick.exists && pick.isHittable) { app.swipeUp() }
         XCTAssertTrue(pick.exists, "Home doesn't ask"); shot("goal ask"); pick.tap()
         let field = app.textFields["Your number"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5)); shot("goal sheet")
+        XCTAssertTrue(field.waitForExistence(timeout: 5)); sleep(1); shot("goal sheet")
+        let last = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Three a month' OR label BEGINSWITH 'Two a month' OR label BEGINSWITH 'One a week' OR label BEGINSWITH 'Two a week'")).allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0
+        let go = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Go for'")).firstMatch
+        print("goal sheet: last row \(last), button \(go.frame), screen \(app.frame)")
+        XCTAssertGreaterThanOrEqual(go.frame.minY, last - 1, "The button covers a choice"); XCTAssertLessThan(go.frame.minY - last, 100, "Half empty")
         // Which paces are offered depends on last year's count, so it goes by whatever number is there.
         let n = Int(field.value as? String ?? "") ?? 0
         XCTAssertGreaterThan(n, 0); XCTAssertNotEqual(n, 27, "The year's own number again")
         app.buttons["One more"].tap(); XCTAssertEqual(field.value as? String, "\(n + 1)")
         app.buttons["One fewer"].tap(); XCTAssertEqual(field.value as? String, "\(n)")
         field.tap(); field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "51")
-        XCTAssertEqual(field.value as? String, "51")
+        XCTAssertEqual(field.value as? String, "51"); shot("goal typing")
+        XCTAssertTrue(app.buttons["Go for 51"].isHittable, "The keyboard hides the button")
         app.buttons["Go for 51"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'of 51'")).firstMatch.waitForExistence(timeout: 5), "Home doesn't show 51"); shot("goal set")
     }

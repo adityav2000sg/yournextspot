@@ -16,7 +16,7 @@ import { slidingWindow } from "../lib/rateLimit.js";
 import { creditInvite, invitedCountOf } from "../lib/invites.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
 import { firstOf, pushText, type Lang } from "../lib/pushText.js";
-import { billTab } from "../lib/tabData.js";
+import { billTab, stillOwed } from "../lib/tabData.js";
 import { answerWho, whoQuestions, createOuting, giveNameBack, offerShared, seatGuest } from "../lib/waitingNames.js";
 import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, claimShares, editedParts, friendForName, guestsBesides, isPastVisit, keepGuests, nameShares, outingAlert, stableJson, reconcileTags, sameOuting, sharedChanges, shares, spreadPatch, type Bill, type SharedPart } from "../lib/outings.js";
 
@@ -712,10 +712,11 @@ export async function leaveOuting(userId: string, outingId: string) {
   await dropIfEmpty([outingId]);
 }
 
-/** Outings nobody's in any more. */
+/** Outings nobody's in any more, unless somebody who was there still owes somebody else who was. */
 export async function dropIfEmpty(outingIds: string[]) {
   if (outingIds.length === 0) return;
-  await prisma.outing.deleteMany({ where: { id: { in: outingIds }, members: { none: { status: "joined" } } } });
+  const owed = await stillOwed(outingIds);
+  await prisma.outing.deleteMany({ where: { id: { in: outingIds.filter((id) => !owed.has(id)) }, members: { none: { status: "joined" } } } });
 }
 
 /**

@@ -725,12 +725,12 @@ struct SurpriseReveal: View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
             // Seen some already: they can come round again. Never a dead end.
-            Text(skipped.isEmpty ? (among == nil ? "Nothing new near you right now" : "Nothing new with a vote for what you chose") : "You've seen every spot with a vote around here")
+            Text(skipped.isEmpty ? (among == nil ? "Nothing new near you right now" : "Nothing new recommended for what you chose") : "You've seen every recommended place around here")
                 .typo(.title).foregroundStyle(Self.cream)
                 .fixedSize(horizontal: false, vertical: true)
             if let n = nearest {
-                Text(n.metres > 1500 ? "Nearest with a vote: \(n.pick.place.name), \(n.minutes) min by car."
-                     : "Nearest with a vote: \(n.pick.place.name), \(n.minutes) min on foot.")
+                Text(n.metres > 1500 ? "Nearest recommended place: \(n.pick.place.name), \(n.minutes) min by car."
+                     : "Nearest recommended place: \(n.pick.place.name), \(n.minutes) min on foot.")
                     .font(Typo.body).foregroundStyle(Self.cream.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
             } else {

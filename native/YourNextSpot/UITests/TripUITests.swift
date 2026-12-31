@@ -285,7 +285,7 @@ final class TripUITests: XCTestCase {
     func testACityWithoutAnOutline() {
         build("Jaipur, 10 to 12 January")
         let until = Date.now.addingTimeInterval(60); while Date.now < until, !id("trip.more").exists { XCTAssertFalse(outline.exists, "Jaipur has an outline"); usleep(200_000) }
-        XCTAssertTrue(id("trip.more").exists || app.staticTexts["There aren't enough places with a vote behind them there yet."].exists, "It never finished"); shot("t71 jaipur")
+        XCTAssertTrue(id("trip.more").exists || app.staticTexts["There aren't enough recommended places there yet."].exists, "It never finished"); shot("t71 jaipur")
     }
     /// The places lie elsewhere: the outline goes, for good, and the trip is made all the same.
     func testPlacesOutsideTheOutline() {

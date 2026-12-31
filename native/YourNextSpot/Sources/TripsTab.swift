@@ -124,7 +124,7 @@ struct TripsView: View {
                         } else {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(offer == nil ? "Going somewhere?" : "Going somewhere else?").typo(.title).foregroundStyle(Ember.ink)
-                            if offer == nil { Text("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.").font(Typo.body).foregroundStyle(Ember.ink2) }
+                            if offer == nil { Text("Say where and when. Chili plans where to eat and drink each day, only in places somebody recommends.").font(Typo.body).foregroundStyle(Ember.ink2) }
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         say(String(localized: "I'm going to Italy next week. Make me a food trip."), String(localized: "Plan my trip"))

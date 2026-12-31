@@ -780,7 +780,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         }
         if left.isEmpty {
             skipped = []
-            note = String(localized: "That's every spot with a vote here. Starting again.")
+            note = String(localized: "That's every recommended place here. Starting again.")
         }
     }
 
@@ -1339,7 +1339,7 @@ struct ExploreView: View {
                     Spacer(minLength: 8)
                 }
                 Text(m.loading ? String(localized: "Looking around…")
-                     : [String(localized: "\(list.count) spots"), String(localized: "\(list.filter(\.vouched).count) with a vote")].joined(separator: ", "))
+                     : [String(localized: "\(list.count) spots"), String(localized: "\(list.filter(\.vouched).count) recommended")].joined(separator: ", "))
                     .font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 12)
@@ -1373,7 +1373,7 @@ struct ExploreView: View {
                             ExplorePlaceholder.card.padding(.top, 16)
                         } else if let n = m.nearest {
                             Button { taps += 1; open(n.pick.place) } label: {
-                                Text("Nothing vouched here yet. Nearest: \(n.pick.place.name)")
+                                Text("Nothing recommended here yet. Nearest: \(n.pick.place.name)")
                                     .font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -1386,12 +1386,12 @@ struct ExploreView: View {
                         }
                         if !m.loading && list.isEmpty { empty }
                         if !vouched.isEmpty {
-                            Text(top == nil ? "With a vote" : "More with a vote").typo(.group).foregroundStyle(Ember.ink)
+                            Text(top == nil ? "Recommended" : "More recommended places").typo(.group).foregroundStyle(Ember.ink)
                                 .padding(.top, 24).padding(.bottom, 4)
                             ForEach(vouched) { s in row(s) }
                         }
                         if !rest.isEmpty {
-                            Text("No votes yet").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                            Text("Other places").font(Typo.secondary).foregroundStyle(Ember.ink2)
                                 .padding(.top, 24).padding(.bottom, 4)
                             ForEach(rest) { s in row(s) }
                         }

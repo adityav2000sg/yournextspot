@@ -520,7 +520,7 @@ struct SearchAddView: View {
                         .frame(width: 46, height: 46).background(.white, in: Circle())
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Pick for me").typo(.group).foregroundStyle(.white)
-                        Text("Near you, with a vote behind it").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
+                        Text("A recommended place near you").font(Typo.secondary).foregroundStyle(.white.opacity(0.85))
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.right").scaledFont(17, .bold, cap: 1.35).foregroundStyle(.white)

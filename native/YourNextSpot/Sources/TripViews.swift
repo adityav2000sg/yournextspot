@@ -419,7 +419,7 @@ struct TripBuildView: View {
                 Text("Finding places in the next city.").font(Typo.body).foregroundStyle(Ember.ink2)
               } else if let c = scene.at {
                 Text(c.shown).typo(.title).foregroundStyle(Ember.ink)
-                Text(scene.kept > 0 ? "Chose \(scene.kept) of \(scene.count) places." : slow ? "Still looking. This can take a minute." : scene.count > 1 ? "\(scene.count) places with a vote behind them." : "Looking for good places here.")
+                Text(scene.kept > 0 ? "Chose \(scene.kept) of \(scene.count) places." : slow ? "Still looking. This can take a minute." : scene.count > 1 ? "\(scene.count) recommended places." : "Looking for good places here.")
                     .font(Typo.body).foregroundStyle(Ember.ink2).monospacedDigit().contentTransition(.numericText(value: Double(scene.count)))
             } else {
                 Text(scene.country.isEmpty ? " " : TripWords.country(scene.country)).typo(.title).foregroundStyle(Ember.ink)

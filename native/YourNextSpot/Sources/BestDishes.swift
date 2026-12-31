@@ -264,6 +264,8 @@ struct BestDishPlacesView: View {
         .background(Theme.ground)
         .navigationTitle(dish.name)
         .navigationBarTitleDisplayMode(.inline)
+        // The name is right below, big: the bar doesn't say it again.
+        .toolbar { ToolbarItem(placement: .principal) { Text(dish.name).opacity(0).accessibilityHidden(true) } }
         .toolbarBackground(Theme.ground, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .solidTopEdge()

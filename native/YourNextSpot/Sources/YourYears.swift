@@ -70,7 +70,7 @@ struct YourYearsView: View {
                     }
                     if finalOpen { YearFinalRow() }
                     if YearVideo.available(store: store), store.visits.count >= 5 { YearVideoRow(); Hairline() }
-                    if yearsToCompare { YearHabitsRow(); Hairline() }
+                    if yearsToCompare { YearHabitsRow(both: store.visits.contains { $0.year < Facts.thisYear }); Hairline() }
                     if HotTakesShelf.available(store) { HotTakesRow(); Hairline() }
                     YourPastRow()
                 }

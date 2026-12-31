@@ -802,6 +802,8 @@ struct ExploreView: View {
     @State private var surprising = false
     /// The free pick this page has just counted, while nothing has been done with it.
     @State private var passing: Place?
+    /// The top pick whose name has been on the screen: until then it hasn't been given, and doesn't count.
+    @State private var seen: String?
     @EnvironmentObject private var sd: Showdown
     @State private var opened: Place?
     @State private var article: WebPage?
@@ -871,7 +873,7 @@ struct ExploreView: View {
                     .transition(.opacity)
                 }
                 // iPad: the map fills the window; the panel, search and suggestions keep to one centred column.
-                resultsPanel(list: list, top: top, locked: locked, full: h).readableColumn()
+                resultsPanel(list: list, top: top, locked: locked, full: h, bottom: geo.frame(in: .global).maxY).readableColumn()
                 if typing { suggestions.readableColumn().transition(.opacity) }
             }
             .animation(Weight.fade, value: moved)
@@ -884,8 +886,9 @@ struct ExploreView: View {
         .onAppear { withAnimation(Weight.fade) { shown = true } }
         .task { await m.start() }
         // Settled on one, with its vote: that's a pick. A better one landing a moment later in the same look isn't another.
-        .task(id: PickSeen(id: m.loading ? nil : top?.id, look: m.look)) {
-            guard let top, !m.loading, top.vouched else { return }
+        .task(id: PickSeen(id: m.loading ? nil : top?.id, look: m.look, seen: seen == top?.id)) {
+            // On a small iPhone the card starts below the screen.
+            guard let top, !m.loading, top.vouched, seen == top.id else { return }
             try? await Task.sleep(for: .milliseconds(1200))
             // Today's again, with none left: that one place shows, but it doesn't open the rest.
             guard !Task.isCancelled, !surprising, m.counted != m.look, pro.canPick else { return }
@@ -1276,9 +1279,9 @@ struct ExploreView: View {
         return m.withFriends.isEmpty ? String(localized: "\(what) near you") : m.groupLine(.title(what))
     }
 
-    private struct PickSeen: Equatable { let id: String?; let look: Int }
+    private struct PickSeen: Equatable { let id: String?; let look: Int; let seen: Bool }
 
-    private func resultsPanel(list: [ExploreSpot], top: ExploreSpot?, locked: Bool, full: CGFloat) -> some View {
+    private func resultsPanel(list: [ExploreSpot], top: ExploreSpot?, locked: Bool, full: CGFloat, bottom: CGFloat) -> some View {
         let vouched = list.filter { $0.vouched && $0.id != top?.id }
         let rest = list.filter { !$0.vouched }
         return ExploreSheet(detent: $detent, full: full, onMove: { taps += 1 }) {
@@ -1307,6 +1310,8 @@ struct ExploreView: View {
                         }
                         if let top {
                             ExploreTopPick(spot: top, origin: m.distanceOrigin, working: m.ranking, lastFree: !pro.canPick, article: $article, turns: $turns,
+                                           bottom: bottom,
+                                           onSeen: { if $0 { seen = top.id } else if seen == top.id { seen = nil } },
                                            onOpen: { open(top.place) },
                                            onAnother: { taps += 1; passing = nil; m.note = nil; m.another(after: top, in: list) },
                                            onNotForMe: { why in taps += 1; m.notForMe(top, because: why, in: list) })
@@ -1452,6 +1457,9 @@ struct ExploreTopPick: View {
     @Binding var article: WebPage?
     /// Each tap on refresh is one full turn of its arrow.
     @Binding var turns: Int
+    /// Where the screen ends, and told whether the photo with its name is above that.
+    var bottom: CGFloat = .infinity
+    var onSeen: (Bool) -> Void = { _ in }
     var onOpen: () -> Void
     var onAnother: () -> Void
     var onNotForMe: (TastePrefs.NotForMe) -> Void
@@ -1486,6 +1494,7 @@ struct ExploreTopPick: View {
                         .frame(height: 200)
                         .frame(maxWidth: .infinity)
                         .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                        .onGeometryChange(for: Bool.self) { [bottom] in $0.frame(in: .global).maxY <= bottom + 1 } action: { onSeen($0) }
                     Text(ExploreRow.meta(spot, origin: origin)).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

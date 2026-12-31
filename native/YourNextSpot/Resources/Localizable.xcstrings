@@ -145309,6 +145309,64 @@
           }
         }
       }
+    },
+    "It's off while your account is private.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está desactivada mientras tu cuenta sea privada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fica desligada enquanto sua conta for privada."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fica desligada enquanto a tua conta for privada."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyłączona, dopóki twoje konto jest prywatne."
+          }
+        }
+      }
+    },
+    "It's off while nobody can see your visits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está desactivada mientras nadie pueda ver tus visitas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fica desligada enquanto ninguém puder ver suas visitas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fica desligada enquanto ninguém puder ver as tuas visitas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyłączona, dopóki nikt nie widzi twoich wizyt."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

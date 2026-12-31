@@ -503,12 +503,16 @@ struct PrivacyPage: View {
                         Text("Friends see how many new spots, cities and best-of list spots you've logged. Never which ones. You still see the board either way.")
                     }
                 }
+                // The page is closed to everyone while the account is private or nobody may see your visits, whatever was picked here.
+                let closed: String? = me.account == "private" ? String(localized: "It's off while your account is private.")
+                    : !me.shareVisits ? String(localized: "It's off while nobody can see your visits.") : nil
                 Section {
                     Toggle("Public best-spots page", isOn: Binding(
-                        get: { session.user?.publicList ?? false },
+                        get: { closed == nil && session.user?.publicList == true },
                         set: { v in Task { await session.update(publicList: v) } }))
                         .tint(Ember.ember)
-                    if session.user?.publicList == true, let s = session.user?.publicListUrl, let url = URL(string: s) {
+                        .disabled(closed != nil)
+                    if closed == nil, session.user?.publicList == true, let s = session.user?.publicListUrl, let url = URL(string: s) {
                         ShareLink(item: url, message: Text("My best spots, on Chili")) {
                             Label("Share my best spots", systemImage: "square.and.arrow.up")
                         }
@@ -517,7 +521,7 @@ struct PrivacyPage: View {
                             Label("Copy link for your bio", systemImage: "link")
                         }
                     }
-                } header: { Text("Your best spots, public") } footer: { Text("Anyone with the link sees your top 10 spots: names and areas only. Never dates, notes or who you were with.") }
+                } header: { Text("Your best spots, public") } footer: { if let closed { Text(closed) } else { Text("Anyone with the link sees your top 10 spots: names and areas only. Never dates, notes or who you were with.") } }
                 if PhoneCheck.available {
                     Section { PhoneFindRow() } footer: { Text("Friends who have your number in their contacts can find you on Chili.") }
                 }

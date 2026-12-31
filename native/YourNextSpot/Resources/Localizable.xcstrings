@@ -146134,6 +146134,64 @@
           }
         }
       }
+    },
+    "Nothing new near you right now": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora mismo no hay nada nuevo cerca de ti"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada de novo perto de você agora"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada de novo perto de ti neste momento"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teraz nie ma nic nowego w pobliżu"
+          }
+        }
+      }
+    },
+    "Until you're back, only your own spots show here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta que vuelva la conexión, aquí solo salen tus sitios."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Até a conexão voltar, só os seus lugares aparecem aqui."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Até a ligação voltar, só os teus sítios aparecem aqui."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopóki nie wróci połączenie, widać tu tylko Twoje miejsca."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

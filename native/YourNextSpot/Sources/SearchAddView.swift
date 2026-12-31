@@ -397,7 +397,7 @@ struct SearchAddView: View {
                 if !Connectivity.shared.online || apple.unheard {
                     // Offline, Apple Maps can't search: don't pretend the place doesn't exist.
                     Text("You're offline").typo(.section)
-                    Text("Search needs a connection. Your own spots still show above.").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                    Text("Until you're back, only your own spots show here.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                 } else {
                     Text("Nothing called that. Yet.").typo(.section)
                     Text("Try the name plus the city, like \u{201C}\(apple.query) Dubai\u{201D}.").font(Typo.secondary).foregroundStyle(Ember.ink2)

@@ -703,7 +703,7 @@ struct SurpriseReveal: View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
             // Seen some already: they can come round again. Never a dead end.
-            Text(skipped.isEmpty ? "Nothing new with a vote behind it near you yet" : "You've seen every spot with a vote around here")
+            Text(skipped.isEmpty ? "Nothing new near you right now" : "You've seen every spot with a vote around here")
                 .typo(.title).foregroundStyle(Self.cream)
                 .fixedSize(horizontal: false, vertical: true)
             if let n = nearest {

@@ -31,6 +31,7 @@ import { phoneRouter } from "./routes/phone.js";
 import { walletPassRouter } from "./routes/walletPass.js";
 import { recsRouter } from "./routes/recs.js";
 import { askCheck, runAskCheck } from "./askCheck/index.js";
+import { runTripCheck, tripCheck } from "./askCheck/trip.js";
 import { askRouter } from "./routes/ask.js";
 import { startBuzzRefresh } from "./lib/buzzJob.js";
 import { friendMatchesRouter } from "./routes/friendMatches.js";
@@ -137,6 +138,7 @@ api.get("/health", (_req, res) =>
 );
 // How well the Ask Chili model does on our own made-up questions. No one's data, so anyone may read it.
 api.get("/ask-check", (_req, res) => res.set("Cache-Control", "no-store").json(askCheck()));
+api.get("/trip-check", (_req, res) => res.set("Cache-Control", "no-store").json(tripCheck()));
 // Google Text Search is billed per call: signed-in people only, and a daily cap for everyone together.
 api.get("/places", requireAuth, async (req, res) => {
   if (process.env.GOOGLE_PLACES_API_KEY && !(await spend("places-search", env.placesSearchDailyCap))) {
@@ -238,5 +240,5 @@ app.listen(env.port, () => {
   console.log(`  Claude concierge: ${hasClaude ? "live" : "local fallback"}`);
   console.log(`  Email OTP: ${hasEmail ? "live (Resend)" : "console (dev)"}\n`);
   // Tests start the server too: only the real one spends money on this.
-  if (process.env.NODE_ENV === "production" || process.env.RAILWAY_ENVIRONMENT) setTimeout(() => void runAskCheck().catch((e) => console.warn(`ask check: ${(e as Error).name}`)), 20_000);
+  if (process.env.NODE_ENV === "production" || process.env.RAILWAY_ENVIRONMENT) setTimeout(() => void runAskCheck().then(() => runTripCheck()).catch((e) => console.warn(`ask check: ${(e as Error).name}`)), 20_000);
 });

@@ -13,6 +13,7 @@ class ChiliApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        com.adityavaidya.chili.kit.L10n.load(this)
         store = Store(this)
     }
 

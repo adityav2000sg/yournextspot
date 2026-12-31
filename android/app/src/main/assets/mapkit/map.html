@@ -6,10 +6,8 @@
 <style>
   html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
   body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-  .pin { width: 30px; height: 30px; border-radius: 15px; box-sizing: border-box; border: 2.5px solid #fff;
-         box-shadow: 0 2px 6px rgba(0,0,0,.28); display: flex; align-items: center; justify-content: center;
-         font: 600 13px -apple-system, Roboto, sans-serif; color: #fff; transition: transform .35s cubic-bezier(.34,1.4,.64,1); }
-  .pin.on { transform: scale(1.25); }
+  .pin { display: block; transform-origin: 50% calc(100% - 8px); transition: transform .35s cubic-bezier(.34,1.4,.64,1); }
+  .pin.on { transform: scale(1.93); }
 </style>
 <script>
 // Apple's map for Chili on Android. Kotlin drives it with chili.* calls and hears back through ChiliBridge.
@@ -46,6 +44,10 @@ function later(f) { if (map) f(); else pending.push(f); }
 function region(lat, lng, dLat, dLng) { return new mapkit.CoordinateRegion(new mapkit.Coordinate(lat, lng), new mapkit.CoordinateSpan(dLat, dLng)); }
 
 window.chili = {
+  still: () => later(() => {
+    map.isScrollEnabled = false; map.isZoomEnabled = false; map.isRotationEnabled = false; map.showsPointsOfInterest = false;
+    map.element.style.pointerEvents = "none";
+  }),
   look: (dark, top, bottom) => later(() => {
     map.colorScheme = dark ? mapkit.Map.ColorSchemes.Dark : mapkit.Map.ColorSchemes.Light;
     map.padding = new mapkit.Padding(top, 0, bottom, 0);
@@ -59,9 +61,9 @@ window.chili = {
       if (old && old.data.sig === p.sig) return;
       if (old) map.removeAnnotation(old);
       const a = new mapkit.Annotation(new mapkit.Coordinate(p.lat, p.lng), () => {
-        const d = document.createElement("div"); d.className = "pin" + (p.on ? " on" : "");
-        d.style.background = p.colour; d.textContent = p.label || ""; return d;
-      }, { data: { id: p.id, sig: p.sig }, anchorOffset: new DOMPoint(0, 0), calloutEnabled: false,
+        const d = document.createElement("img"); d.className = "pin" + (p.on ? " on" : "");
+        d.src = p.art; d.width = p.w; d.height = p.h; d.alt = ""; return d;
+      }, { data: { id: p.id, sig: p.sig }, anchorOffset: new DOMPoint(0, p.below), calloutEnabled: false,
            title: p.title || "", clusteringIdentifier: p.cluster ? "spots" : null, displayPriority: p.on ? 1000 : 750 });
       pins.set(p.id, a); map.addAnnotation(a);
     });
@@ -76,14 +78,28 @@ window.chili = {
       }))));
     });
   }),
-  search: (ask, text, lat, lng) => later(() => {
-    new mapkit.Search({ coordinate: new mapkit.Coordinate(lat, lng), region: map.region, language: bridge.language() }).search(text, (err, data) => {
-      if (err) return bridge.results(ask, "[]");
+  // span 0: anywhere (Apple decides what's meant). food: only places to eat and drink (PlaceSearch.foodFilter).
+  search: (ask, text, lat, lng, span, food) => later(() => {
+    const o = { language: bridge.language(), includeAddresses: false, includePhysicalFeatures: false };
+    if (span > 0) o.region = region(lat, lng, span, span); else o.coordinate = new mapkit.Coordinate(lat, lng);
+    if (food) {
+      const C = mapkit.PointOfInterestCategory;
+      o.pointOfInterestFilter = mapkit.PointOfInterestFilter.including([C.Restaurant, C.Cafe, C.Bakery, C.Brewery, C.Winery, C.Distillery, C.Nightlife, C.FoodMarket].filter(Boolean));
+    }
+    new mapkit.Search(o).search(text, (err, data) => {
+      if (err) return bridge.results(ask, "null");
       bridge.results(ask, JSON.stringify((data.places || []).map((p) => ({
         id: p.id || null, name: p.name, lat: p.coordinate.latitude, lng: p.coordinate.longitude,
         address: p.formattedAddress || "", city: p.locality || "", country: p.countryCode || "", category: p.pointOfInterestCategory || "",
-        area: p.subLocality || "",
+        area: p.subLocality || "", street: p.fullThoroughfare || "", region: p.administrativeArea || "", url: p.urls && p.urls[0] || "",
       }))));
+    });
+  }),
+  // A town or area by name, for where to look (never shown on its own).
+  geocode: (ask, text) => later(() => {
+    new mapkit.Geocoder({ language: bridge.language() }).lookup(text, (err, data) => {
+      const r = !err && data.results && data.results[0];
+      bridge.results(ask, r ? JSON.stringify([{ name: r.name || text, lat: r.coordinate.latitude, lng: r.coordinate.longitude, city: r.locality || "", country: r.countryCode || "" }]) : "[]");
     });
   }),
 };

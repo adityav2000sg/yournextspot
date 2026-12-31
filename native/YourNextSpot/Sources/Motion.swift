@@ -18,7 +18,7 @@ struct OnePull: UIViewRepresentable {
     final class Finder: UIView {
         private var watch: NSKeyValueObservation?
         override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false }
-        required init?(coder: NSCoder) { nil }
+        required init?(coder: NSCoder) { return nil }
         override func didMoveToWindow() {
             super.didMoveToWindow()
             guard window != nil, watch == nil else { return }

@@ -200,7 +200,7 @@ struct ListDetailView: View {
     /// is never taken for shut: with Open now on it has a section of its own.
     private func shown(_ all: [Place], unknown: Bool = false) -> [Place] {
         _ = hoursLoaded
-        var out = openNow ? all.filter(unknown ? WantNow.isUnknown : WantNow.isOpen) : all
+        var out = openNow ? all.filter { unknown ? WantNow.isUnknown($0) : WantNow.isOpen($0) } : all
         if nearest, let here { out.sort { WantNow.metres($0, from: here) < WantNow.metres($1, from: here) } }
         return out
     }

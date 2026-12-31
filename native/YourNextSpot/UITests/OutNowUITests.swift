@@ -16,12 +16,14 @@ final class OutNowUITests: XCTestCase {
         XCUIDevice.shared.press(.home); sleep(2); shot("table-island")
         lockScreen(); XCTAssertTrue(asks.waitForExistence(timeout: 120), "The time came and it didn't ask"); shot("table-asks")
         let solid = ios.buttons.matching(NSPredicate(format: "label CONTAINS 'Solid'")).firstMatch
-        XCTAssertTrue(solid.waitForExistence(timeout: 5)); solid.tap()
+        XCTAssertTrue(solid.waitForExistence(timeout: 5)); let tapped = Date.now; solid.tap()
         let word = ios.staticTexts["Logged"].firstMatch.waitForExistence(timeout: 60), still = asks.exists
+        // Read before Chili is opened again: opening it would let a verdict that was held up through.
+        let told = "Tapped \(tapped), looked until \(Date.now), Chili: \((try? String(contentsOfFile: "/tmp/chili-table.txt", encoding: .utf8)) ?? "nothing")"
         shot("table-logged")
         XCUIDevice.shared.press(.home); app.activate()
-        XCTAssertTrue(app.buttons["Log round 2"].firstMatch.waitForExistence(timeout: 10), "Not saved, or saved twice. Said Logged: \(word), still asking: \(still)")
-        XCTAssertTrue(word, "Saved, but it never said Logged. Still asking: \(still)")
+        XCTAssertTrue(app.buttons["Log round 2"].firstMatch.waitForExistence(timeout: 10), "Not saved, or saved twice. Said Logged: \(word), still asking: \(still). \(told)")
+        XCTAssertTrue(word, "Saved, but it never said Logged. Still asking: \(still). \(told)")
     }
 
     /// Logged in Chili: gone straight away, so it never asks what's been answered.

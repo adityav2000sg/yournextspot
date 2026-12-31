@@ -150337,6 +150337,35 @@
           }
         }
       }
+    },
+    "Ask me again in a moment.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregúntame otra vez en un momento."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunte de novo daqui a pouco."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunta-me outra vez daqui a pouco."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapytaj ponownie za chwilę."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

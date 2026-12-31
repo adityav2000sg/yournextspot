@@ -154,8 +154,7 @@ struct RankCompare: View {
             }
         } else if !t.pool.isEmpty, verdict.rawValue >= Rating.solid.rawValue {
             // It has a place already, from before or from its verdict: moving it is still a tap away, and says what it does.
-            Button("Compare it with your others") { duel = RankDuel(count: t.pool.count); self.rank = nil }
-                .font(Typo.secondary).foregroundStyle(Ember.link)
+            TextLink(title: String(localized: "Compare it with your others")) { duel = RankDuel(count: t.pool.count); self.rank = nil }.tapTarget()
         }
     }
 

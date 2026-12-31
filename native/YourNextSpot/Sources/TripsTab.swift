@@ -121,7 +121,7 @@ struct TripsView: View {
                             if offer == nil { Text("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.").font(Typo.body).foregroundStyle(Ember.ink2) }
                         }
                         .fixedSize(horizontal: false, vertical: true)
-                        say(String(localized: "I'm going to Italy next week. Make me a food trip."), String(localized: "Plan my trip"))
+                        say(String(localized: "I'm going to Italy next week. Make me a food trip."), String(localized: "Plan my trip"), later: offer != nil)
                     }
                 }
                 if next == nil { TripMonth(); TripConnectCard() }
@@ -148,11 +148,14 @@ struct TripsView: View {
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Theme.ground, ignoresSafeAreaEdges: .top) }
     }
 
-    private func say(_ hint: String, _ title: String) -> some View {
+    /// `later`: a trip is offered above with a button of its own, so this one waits for words. On a small phone it lay behind the tab bar.
+    private func say(_ hint: String, _ title: String, later: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             TripField(hint: hint, sentence: $desk.draft, typing: $typing, go: make).accessibilityIdentifier("tripSentence")
-            EmberButton(title: title) { make() }
-                .padding(.bottom, 12).id("trips.go").padding(.bottom, -12)
+            if !later || typing || !desk.draft.isEmpty {
+                EmberButton(title: title) { make() }
+                    .padding(.bottom, 12).id("trips.go").padding(.bottom, -12)
+            }
             if !pro.works { Text(TripRules.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.rule") }
         }
     }

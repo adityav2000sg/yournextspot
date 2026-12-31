@@ -354,7 +354,7 @@ final class AskTalk: ObservableObject {
         }
         // A count can't be guessed from loose words.
         if guessed, f.intent == .count {
-            return AskReply(pose: .declining(.question), title: String(localized: "I can't count that right now."), lines: [AskConsent.shared.said == false ? String(localized: "Claude has to read your question for that. You can let it in Profile, under Privacy.") : String(localized: "Ask me again when you have a signal.")])
+            return AskReply(pose: .declining(.question), title: String(localized: "I can't count that right now."), lines: [AskConsent.shared.said == false ? String(localized: "Claude has to read your question for that. You can let it in Profile, under Privacy.") : Connectivity.shared.online ? String(localized: "Ask me again in a moment.") : String(localized: "Ask me again when you have a signal.")])
         }
         switch diary.answer(f, question: q) {
         case .nothingLogged:

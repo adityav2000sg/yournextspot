@@ -401,7 +401,8 @@ struct VisitDetailView: View {
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > (media.isEmpty ? heroHeight - 40 : 420) - 80 } action: { _, s in
             withAnimation(Weight.fade) { scrolled = s }
         }
-        .solidTopEdge()
+        // No edge until the bar has a ground of its own: over the photo it drew a grey strip.
+        .solidTopEdge(scrolled)
         .lightClock(!scrolled && !onStreet, shade: !media.isEmpty || heroPhoto)
         .background(Theme.ground)
         .task { if visit.outingId == nil { await PastVisits.shared.load() } }

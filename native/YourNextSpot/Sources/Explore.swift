@@ -1405,26 +1405,27 @@ struct ExploreView: View {
 
     /// The two other ways to settle it: Chili picks one, or everybody swipes.
     private func ways(locked: Bool) -> some View {
-        let surprise = Button {
+        // Side by side they share the width, so the longer one keeps to its words: half of it broke "Pick with friends" in two.
+        func surprise(_ snug: Bool) -> some View { Button {
             taps += 1
             // One look at this page and one surprise are one pick, whichever came first.
             if let p = passing { passing = nil; picks.giveBack(p) }
             if !locked { m.counted = m.look }
             plain { surprising = true }
-        } label: { Label("Pick for me", systemImage: "dice") }
+        } label: { Label("Pick for me", systemImage: "dice").fixedSize(horizontal: snug, vertical: false) }
         .buttonStyle(QuietButtonStyle(height: 44))
-        .accessibilityHint("Chili picks one place for you")
-        let showdown = Button {
+        .accessibilityHint("Chili picks one place for you") }
+        func showdown(_ snug: Bool) -> some View { Button {
             taps += 1
             leave()
             // It opens over the whole app, so this page has to be gone first.
             Task { try? await Task.sleep(for: .milliseconds(700)); sd.open() }
-        } label: { Label("Pick with friends", systemImage: "person.2") }
+        } label: { Label("Pick with friends", systemImage: "person.2").fixedSize(horizontal: snug, vertical: false) }
         .buttonStyle(QuietButtonStyle(height: 44))
-        .accessibilityHint("Everyone swipes and one spot wins")
+        .accessibilityHint("Everyone swipes and one spot wins") }
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { surprise; showdown }
-            VStack(spacing: 8) { surprise; showdown }
+            HStack(spacing: 8) { surprise(true); showdown(true) }
+            VStack(spacing: 8) { surprise(false); showdown(false) }
         }
     }
 

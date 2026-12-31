@@ -60,6 +60,8 @@ struct FormDraft: Codable {
     var splitTyped: [String] = []
     var gaveWay: [String] = []
     var splitWhole: Double?
+    /// The total was typed last, over the shares.
+    var totalLeads: Bool?
     var splitNames: [String: String] = [:]
     var notInBill: [BillSplitEditor.Person] = []
     var putIn: [BillSplitEditor.Person] = []
@@ -76,7 +78,10 @@ struct FormDraft: Codable {
         // Visits are kept to the whole second. Compared any closer, every edit brought back after Chili was closed looked
         // changed on another phone, and lost who came and the bill.
         e.dateEncodingStrategy = .iso8601
-        return (try? e.encode(a)) == (try? e.encode(b))
+        // The account writes when it was logged and "not only me" onto a visit the verdict has just made. That's the same
+        // visit: taken for a change, closing Chili over the form lost the friend tagged on it, and the bill.
+        func plain(_ v: Visit?) -> Visit? { v.map { var x = $0; x.loggedAt = nil; x.justMe = x.justMe == true ? true : nil; return x } }
+        return (try? e.encode(plain(a))) == (try? e.encode(plain(b)))
     }
     @MainActor static func stamp(_ o: Outing?) -> String {
         guard let o else { return "" }

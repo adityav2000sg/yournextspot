@@ -1,4 +1,5 @@
 import XCTest
+import StoreKitTest
 
 /// Ask Chili, on a Chili server running on this Mac that understands these questions. Never the real server.
 final class AskUITests: XCTestCase {
@@ -295,6 +296,16 @@ final class AskUITests: XCTestCase {
         ask("Odette"); found(); XCTAssertTrue(has("Odette")); XCTAssertFalse(id("ask.held").exists)
         ask("That tiramisu I had"); found(); XCTAssertFalse(id("ask.held").exists, "The same question the same day counted twice")
         ask("That paella I had"); found(); XCTAssertFalse(id("ask.held").exists, "Finding nothing was held back")
+    }
+    /// Held, then paid for with Apple's test store: the answer that was waiting is there.
+    func testAHeldAnswerThenPro() throws {
+        let store = try SKTestSession(configurationFileNamed: "ChiliPro"); store.resetToDefaultState(); store.clearTransactions(); store.disableDialogs = true
+        defer { store.clearTransactions() }
+        diary(); open(["-picks", "3"]); sleep(3)
+        ask("The bar with Sam"); XCTAssertTrue(id("ask.held").waitForExistence(timeout: 12)); id("ask.pro").tap()
+        XCTAssertTrue(id("pro.buy").waitForExistence(timeout: 20), "No plans"); sleep(1); id("pro.buy").tap()
+        XCTAssertTrue(id("goingPro.go").waitForExistence(timeout: 40), "Bought, and nothing happened"); sleep(1); id("goingPro.go").tap(); sleep(3); shot("a37 paid for")
+        XCTAssertFalse(id("ask.held").exists, "Still held after paying"); XCTAssertTrue(id("ask.choice.0").waitForExistence(timeout: 8) || has("Atlas"), "The answer didn't come")
     }
     /// Three used, and the month after they're back. A clock moved to the month before gives nothing.
     func testNextMonthAskingWorksAgain() {

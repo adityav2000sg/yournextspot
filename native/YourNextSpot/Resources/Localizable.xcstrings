@@ -4060,35 +4060,6 @@
         }
       }
     },
-    "%@'s Obsessed": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obsesión de %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "É Obsessão para %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ diz Obsessão"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: obsesja"
-          }
-        }
-      }
-    },
     "%@'s already here.": {
       "extractionState": "manual",
       "localizations": {
@@ -95616,35 +95587,6 @@
         }
       }
     },
-    "Send the link to the group chat": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manda el enlace al grupo"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mandar o link no grupo"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enviar o link para o grupo"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wyślij link na czat grupowy"
-          }
-        }
-      }
-    },
     "Anyone who opens it joins the crew and becomes your friend": {
       "extractionState": "manual",
       "localizations": {
@@ -142863,6 +142805,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twój hotel"
+          }
+        }
+      }
+    },
+    "%@ is Obsessed": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obsesión de %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É Obsessão para %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ diz Obsessão"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: obsesja"
           }
         }
       }

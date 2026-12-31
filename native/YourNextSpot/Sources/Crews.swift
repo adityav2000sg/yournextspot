@@ -785,7 +785,7 @@ struct CrewView: View {
     private func menu(_ c: CrewDetail) -> some View {
         Menu {
             MenuItems {
-                Button { Task { await crews.share(crewId) } } label: { Label("Send the link to the group chat", systemImage: "square.and.arrow.up") }
+                Button { Task { await crews.share(crewId) } } label: { Label("Share invite link", systemImage: "square.and.arrow.up") }
                     .disabled(c.members.count >= Crews.maxMembers)
                 Button { renaming = true } label: { Label("Rename", systemImage: "pencil") }
                 Button { addingPeople = true } label: { Label("Add people", systemImage: "person.badge.plus") }

@@ -63,12 +63,13 @@ enum TripDays {
         var slots: Set<TripSlot> = Set(TripSlot.everyDay)
     }
     /// What this person goes out for, from their own visits, as the first answer on "Is this right?". One in eight visits is a habit.
-    /// Under ten visits says nothing yet, so it's coffee, lunch and dinner.
+    /// Under ten visits says nothing yet, so it's coffee, lunch and dinner. Lunch and dinner are always found: away from home
+    /// people eat out for both, whatever they log at home, and a day with one dinner on it looks unfinished.
     static func usual(_ visits: [TripSlot]) -> Set<TripSlot> {
         guard visits.count >= 10 else { return Set(TripSlot.everyDay) }
         // Coffee is coffee, whether it's at ten or at four.
         let n = Dictionary(grouping: visits.map { $0 == .afternoon ? .morning : $0 }) { $0 }.mapValues(\.count)
-        return Set(n.filter { $0.value * 8 >= visits.count }.keys)
+        return Set(n.filter { $0.value * 8 >= visits.count }.keys).union([.lunch, .evening])
     }
 
     /// Which city a meal is in. Before noon on a day they move, they're still where they slept, unless a train says otherwise.

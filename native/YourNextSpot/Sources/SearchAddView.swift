@@ -388,8 +388,10 @@ struct SearchAddView: View {
                 }
             }
           }
-            Text("Somewhere else? Add the city: \u{201C}\(apple.query) \(store.city.name == "London" ? "Paris" : "London")\u{201D}.")
-                .font(Typo.caption).foregroundStyle(Ember.ink2)
+            if !namesCity {
+                Text("Somewhere else? Add the city: \u{201C}\(apple.query) \(store.city.name == "London" ? "Paris" : "London")\u{201D}.")
+                    .font(Typo.caption).foregroundStyle(Ember.ink2)
+            }
         } else if !apple.loading && apple.query.count >= 2 && apple.completions.isEmpty && known.isEmpty && history.isEmpty && apple.items.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 if !Connectivity.shared.online || apple.unheard {
@@ -461,6 +463,15 @@ struct SearchAddView: View {
                     .buttonStyle(.pressable)
             }
         }
+    }
+
+    /// "Zuma Dubai" says where already.
+    private var namesCity: Bool {
+        #if APPCLIP
+        false
+        #else
+        !TripCities.find(in: apple.query).isEmpty
+        #endif
     }
 
     private var emptyState: some View {

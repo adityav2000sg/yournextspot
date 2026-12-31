@@ -18,6 +18,12 @@ extension EnvironmentValues {
     @Entry var noStreet = false
 }
 
+/// The street is up where a photo would be, so a page needn't show the same corner twice.
+struct StreetUp: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 struct StreetMap: View {
     let place: Place
     /// Covered at the top: the clock and the page's buttons.
@@ -53,6 +59,7 @@ struct StreetMap: View {
             }
             .frame(width: size.width, height: size.height)
             .stretches(height: stretching ? size.height : nil)
+            .preference(key: StreetUp.self, value: true)
             .task(id: "\(want)|\(Int(size.width))x\(Int(size.height))") {
                 guard size.width > 40, size.height > 40 else { return }
                 // The words under it settle first, so one map is drawn and not two.

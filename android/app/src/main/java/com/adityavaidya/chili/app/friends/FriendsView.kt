@@ -47,6 +47,14 @@ object FriendsSetup {
         Destinations.show<Route.TheirVisit> { com.adityavaidya.chili.app.outings.FriendVisitView(it.visit) }
         Destinations.show<Route.Tab> { com.adityavaidya.chili.app.money.TabPage() }
         Destinations.show<com.adityavaidya.chili.app.money.TabPersonPage> { com.adityavaidya.chili.app.money.TabPersonView(it.key) }
+        Destinations.show<com.adityavaidya.chili.app.money.MoneyPage> { com.adityavaidya.chili.app.money.MoneyView() }
+        Destinations.show<Route.Chat> { com.adityavaidya.chili.app.chats.ChatView(it.friend) }
+        Chats.offerFace = com.adityavaidya.chili.app.chats.ShareRowFaces::offer; Chats.forgetFace = com.adityavaidya.chili.app.chats.ShareRowFaces::forget
+        com.adityavaidya.chili.app.spots.SpotsParts.faces = { com.adityavaidya.chili.app.outings.VisitFaces(it) }
+        com.adityavaidya.chili.app.place.TableBooking.info = { p -> PlaceInfoStore.info(p).let { it?.website to it?.phone } }
+        ReelInbox.take = com.adityavaidya.chili.app.chats.ShareIn::take
+        Links.chatHeaders = ChatCountry::headers
+        com.adityavaidya.chili.app.place.PlaceDoors.send = { com.adityavaidya.chili.app.chats.ChatStage.sending = it }
         FriendsParts.all.add(FriendsPart({ TabStore.people.isNotEmpty() }, { TabStore.load() }) { com.adityavaidya.chili.app.money.TabRow() })
         OutingStore.reveal = com.adityavaidya.chili.app.outings.Reveal::offer
         Links.followsDrop = Follows::drop
@@ -59,7 +67,8 @@ object FriendsSetup {
         Links.inviteWaitingClear = { InviteWaiting.clear(it) }
         Links.seedDemo = { Sample.load() }
         // Sign-out: nothing about the last person's friends stays for the next one.
-        Account.onWipe { Follows.reset(); FriendProfiles.reset(); ActivityStore.reset(); Leaderboards.reset(); Reactions.reset(); Social.reset(); Crews.reset(); OutingStore.reset(); TabStore.reset(); DwellLog.reset(); WaitingAnswers.reset() }
+        Account.onWipe { Follows.reset(); FriendProfiles.reset(); ActivityStore.reset(); Leaderboards.reset(); Reactions.reset(); Social.reset(); Crews.reset(); OutingStore.reset(); TabStore.reset(); DwellLog.reset(); WaitingAnswers.reset(); Chats.reset(it); TasteTwins.reset(); ReelInbox.reset() }
+        Account.onBack { Chats.back(it) }
     }
 }
 

@@ -22,6 +22,12 @@ object DemoOpen {
             "together" -> Store.friendVisits.firstOrNull()?.let { push(Route.TheirVisit(it.copy(outingId = "demo-outing"))) }
             "outing" -> r.openOuting = "demo-invite"; "reveal" -> r.reveal = "demo-outing"
             "tab" -> push(Route.Tab); "tabperson" -> TabStore.people.firstOrNull()?.let { push(com.adityavaidya.chili.app.money.TabPersonPage(it.key)) }
+            "chat", "chatplan", "chatafter", "chattyping" -> { if (name != "chat") { Chats.demoFlags.add(name.removePrefix("chat")); Chats.demoAgain() }; f.firstOrNull { it.id == "f-priya" }?.let { push(Route.Chat(it)) } }
+            "crewchat", "crewdoor" -> { if (name == "crewdoor") { Chats.demoFlags.add("door"); Chats.demoAgain() }; push(Route.Chat(crewFriend("demo-crew", "Thursday dinner lot"))) }
+            "chatempty" -> f.firstOrNull { it.id == "f-arjun" }?.let { push(Route.Chat(it)) }
+            "money" -> push(com.adityavaidya.chili.app.money.MoneyPage)
+            "sharein", "shareone" -> com.adityavaidya.chili.app.chats.ShareIn.seedDemo(name == "shareone")
+            "send" -> com.adityavaidya.chili.app.chats.ChatStage.sending = Store.visits.firstOrNull()?.place
             "pending" -> WaitingInbox.seedDemo(5)
             else -> more[name]?.invoke()
         }

@@ -30,6 +30,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="server-production-86e3bd3e.up.railway.app" android:pathPrefix="/invite/" />
             </intent-filter>
+            <!-- A link, some words or a screenshot shared from another app: Chili finds the place in it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
         <!-- The app icons to pick from (AppIcons.kt): each is a way in, and one is on at a time. -->
         <activity-alias android:name=".IconChili" android:targetActivity=".MainActivity" android:exported="true" android:enabled="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="@string/app_name">

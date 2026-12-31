@@ -287,9 +287,9 @@ val systemRed: Color @Composable get() = if (LocalDark.current) Color(0xFFFF4245
 
 class MenuItem(val title: String, val icon: String? = null, val destructive: Boolean = false, val checked: Boolean = false, val action: () -> Unit)
 
-/** `.contextMenu`: hold the content for its menu. A tap still does what the content does. */
+/** `.contextMenu`: hold the content for its menu. A tap still does what the content does. `top`: something over its rows (the marks on a message). */
 @Composable
-fun HoldMenu(items: List<MenuItem>, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun HoldMenu(items: List<MenuItem>, modifier: Modifier = Modifier, top: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null, content: @Composable BoxScope.() -> Unit) {
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val any by rememberUpdatedState(items.isNotEmpty())
@@ -313,7 +313,7 @@ fun HoldMenu(items: List<MenuItem>, modifier: Modifier = Modifier, content: @Com
             .then(if (items.isEmpty()) Modifier else Modifier.semantics { onLongClick { open = true; true } }),
     ) {
         content()
-        MenuCard(open, { open = false }, items)
+        MenuCard(open, { open = false }, items, top)
     }
 }
 
@@ -329,8 +329,9 @@ fun TapMenu(items: List<MenuItem>, label: String, modifier: Modifier = Modifier,
 }
 
 @Composable
-fun MenuCard(open: Boolean, close: () -> Unit, items: List<MenuItem>) {
+fun MenuCard(open: Boolean, close: () -> Unit, items: List<MenuItem>, top: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null) {
     DropdownMenu(open, close, shape = corner(26f), containerColor = Ember.solidGlass, tonalElevation = 0.dp, shadowElevation = 12.dp) {
+        top?.invoke(this, close)
         for (m in items) {
             val press = rememberPress()
             val pressed by press.collectIsPressedAsState()

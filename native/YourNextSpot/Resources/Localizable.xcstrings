@@ -9836,35 +9836,6 @@
         }
       }
     },
-    "%lld of %lld open now": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld de %lld abiertos ahora"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld de %lld abertos agora"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld de %lld abertos agora"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "otwarte teraz: %lld z %lld"
-          }
-        }
-      }
-    },
     "%lld of %lld · %@": {
       "extractionState": "manual",
       "localizations": {
@@ -57045,35 +57016,6 @@
         }
       }
     },
-    "Or we don't have their hours yet. Turn off Open now to see them all.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O aún no tenemos su horario. Desactiva Abierto ahora para verlos todos."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ou ainda não temos os horários deles. Desative Aberto agora para ver todos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ou ainda não temos o seu horário. Desliga Aberto agora para ver todos."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Albo nie znamy jeszcze ich godzin. Wyłącz „Teraz otwarte”, żeby zobaczyć wszystkie."
-          }
-        }
-      }
-    },
     "Order": {
       "extractionState": "manual",
       "localizations": {
@@ -66442,35 +66384,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pokazuje miejsca tej osoby"
-          }
-        }
-      }
-    },
-    "Shows your Hit list spots that are open now, nearest first": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muestra los sitios de tu lista de antojos abiertos ahora, del más cercano al más lejano"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra os lugares da sua Lista de desejos abertos agora, do mais perto ao mais longe"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra os sítios da tua Lista de desejos abertos agora, os mais perto primeiro"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokazuje otwarte teraz miejsca z twojej listy życzeń, od najbliższych"
           }
         }
       }
@@ -148216,6 +148129,118 @@
           "stringUnit": {
             "state": "translated",
             "value": "Osoby z linkiem widzą tylko to, co włączysz."
+          }
+        }
+      }
+    },
+    "Opening hours unknown": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horario desconocido"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieznane godziny otwarcia"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horário desconhecido"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horário desconhecido"
+          }
+        }
+      }
+    },
+    "They may be open. Check before you go.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que estén abiertos. Compruébalo antes de ir."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mogą być otwarte. Sprawdź przed wyjściem."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podem estar abertos. Confira antes de ir."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podem estar abertos. Confirma antes de ir."
+          }
+        }
+      }
+    },
+    "Turn off Open now to see them all.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactiva Abierto ahora para verlos todos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyłącz „Teraz otwarte”, żeby zobaczyć wszystkie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desative Aberto agora para ver todos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliga Aberto agora para ver todos."
+          }
+        }
+      }
+    },
+    "%lld open now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abiertos ahora: %lld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teraz otwarte: %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abertos agora: %lld"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abertos agora: %lld"
           }
         }
       }

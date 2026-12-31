@@ -54,8 +54,10 @@ extension SwipeAction {
 // MARK: - Q5: Open now and Nearest, for the Hit list and every list
 
 enum WantNow {
-    /// Open now, from hours already on the phone. Unknown hours aren't open as far as this filter knows.
+    /// Open now, from hours already on the phone.
     @MainActor static func isOpen(_ p: Place) -> Bool { RightNow.today(p) == .open }
+    /// Nobody has told us its hours: it may well be open.
+    @MainActor static func isUnknown(_ p: Place) -> Bool { RightNow.today(p) == .unknown }
 
     static func metres(_ p: Place, from here: CLLocationCoordinate2D) -> CLLocationDistance {
         CLLocation(latitude: p.lat, longitude: p.lng).distance(from: CLLocation(latitude: here.latitude, longitude: here.longitude))
@@ -81,21 +83,12 @@ enum WantNow {
     }
 }
 
-/// The two controls over a list: Open now and Nearest. Plain chips, side by side.
+/// The two controls over a list: Open now and Nearest. Plain chips, side by side, and each changes only itself.
 struct WantNowBar: View {
     @Binding var openNow: Bool
     @Binding var nearest: Bool
-    /// "Where now?" in front, on the Hit list: both at once, one tap.
-    var whereNow = false
     var body: some View {
         FlowLayout(spacing: 8) {
-            if whereNow {
-                let both = openNow && nearest
-                Button { withAnimation(Weight.fade) { openNow = !both; nearest = !both } } label: { Chip(text: String(localized: "Where now?"), selected: both) }
-                    .buttonStyle(.pressable)
-                    .accessibilityAddTraits(both ? .isSelected : [])
-                    .accessibilityHint("Shows your Hit list spots that are open now, nearest first")
-            }
             Button { withAnimation(Weight.fade) { openNow.toggle() } } label: { Chip(text: String(localized: "Open now"), selected: openNow) }
                 .buttonStyle(.pressable)
                 .accessibilityAddTraits(openNow ? .isSelected : [])

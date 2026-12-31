@@ -91,6 +91,16 @@ export async function closeness(viewer: string, owner: string): Promise<Closenes
   return who.account === "public" ? "anyone" : "none";
 }
 
+/**
+ * Whose photos `viewer` may see, and how close they are: the same people who see them on that person's own page. Sitting
+ * at the same table isn't enough, and nobody's are here once they've turned photos or visits off. Yours always are.
+ */
+export async function photosSeen(viewer: string, owners: string[]): Promise<Map<string, Closeness>> {
+  const open = await prisma.user.findMany({ where: { id: { in: owners }, OR: [{ id: viewer }, { shareVisits: true, sharePhotos: true }] }, select: { id: true } });
+  const near = await Promise.all(open.map(async (u) => [u.id, await closeness(viewer, u.id)] as const));
+  return new Map(near.filter(([, n]) => n !== "none"));
+}
+
 /** Friends and one-way followers (or the people they follow), newest first. */
 export async function followerIds(id: string): Promise<string[]> { return people(id, "followers"); }
 export async function followingIds(id: string): Promise<string[]> { return people(id, "following"); }

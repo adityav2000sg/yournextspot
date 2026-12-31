@@ -1,21 +1,21 @@
 import { Router, type Request } from "express";
 import { env } from "../env.js";
-import { cityForZone, countEat, EAT_FROM, EAT_STEPS, eatCities, eatFrom, eatPlaces, type EatStep } from "../lib/eat.js";
+import { citiesForZone, countEat, EAT_FROM, EAT_STEPS, eatCities, eatCity, eatFrom, type EatStep } from "../lib/eat.js";
 import { cityKey } from "../lib/guide.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { APP_STORE_ID, brandPage, esc, storeLink } from "./pages.js";
 
 /**
  * - /w            printed on the hoodie, so it must answer for as long as the hoodie exists. Change where it goes, never remove it.
- * - /eat          "Where are we eating?": one real place in the city you're in, another if you like, then Chili
- * - /eat/places   the places for a time zone or a city
+ * - /eat          the hoodie says "The best coffee in this city is at", so this names the café, then offers Chili
+ * - /eat/places   the places for a city, or for a time zone. A zone with several cities answers with a choice instead
  */
 export const eatPageRouter = Router();
 
 const BOT = /bot|crawl|spider|preview|facebookexternalhit|whatsapp|telegram|slack|discord|twitter|linkedin|embed|curl|wget|headless/i;
 const person = slidingWindow(1, 24 * 3_600_000), taps = slidingWindow(80, 3_600_000);
 const isPerson = (req: Request) => { const ua = req.get("user-agent") ?? ""; return ua !== "" && !BOT.test(ua); };
-const titleCase = (s: string) => s.replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
+const cityName = (s: string) => s.replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase()).replace(/ Dc$/, " DC");
 const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
 
 function count(req: Request, from: ReturnType<typeof eatFrom>, step: EatStep) {
@@ -26,10 +26,12 @@ function count(req: Request, from: ReturnType<typeof eatFrom>, step: EatStep) {
 
 eatPageRouter.get("/w", (_req, res) => res.set("Cache-Control", "no-store").redirect(302, "/eat?f=h"));
 
+const cityJson = (key: string) => ({ key, city: cityName(key), ...eatCity(key) });
 eatPageRouter.get("/eat/places", (req, res) => {
   const asked = cityKey(String(req.query.city ?? "").slice(0, 60));
-  const city = eatCities().includes(asked) ? asked : cityForZone(String(req.query.zone ?? "").slice(0, 60));
-  res.set("Cache-Control", "public, max-age=3600").json(city ? { key: city, city: titleCase(city), places: eatPlaces(city) } : { key: null, city: null, places: [] });
+  const found = eatCities().includes(asked) ? [asked] : citiesForZone(String(req.query.zone ?? "").slice(0, 60));
+  res.set("Cache-Control", "public, max-age=3600").json(found.length === 1 ? cityJson(found[0])
+    : { key: null, city: null, places: [], choices: found.map((key) => ({ key, city: cityName(key) })) });
 });
 
 eatPageRouter.post("/eat/step", (req, res) => {
@@ -49,33 +51,34 @@ eatPageRouter.get("/eat", (req, res) => {
   count(req, from, "scan");
   // A link somebody sent opens on the place they picked, if it's really one of ours.
   const asked = cityKey(String(req.query.c ?? "").slice(0, 60)), city = eatCities().includes(asked) ? asked : null;
-  const places = city ? eatPlaces(city) : [], named = String(req.query.p ?? "").slice(0, 160);
+  const places = city ? eatCity(city).places : [], named = String(req.query.p ?? "").slice(0, 160);
   const at = Math.max(0, places.findIndex((p) => p.name === named)), sent = places[at]?.name === named ? places[at] : null;
-  const desc = sent && city ? `${esc(sent.name)}, ${esc(titleCase(city))}. Or tap for another.` : "One good place, wherever you are.";
-  const start = city ? { key: city, city: titleCase(city), places, at } : null;
-  const meta = `<meta name="robots" content="noindex"><meta name="description" content="${desc}"><meta property="og:site_name" content="Chili"><meta property="og:title" content="Where are we eating?"><meta property="og:description" content="${desc}">
+  const desc = sent && city ? `${esc(sent.name)}, ${esc(cityName(city))}. Picked by Chili.` : "The best coffee in your city, picked by Chili.";
+  const start = city ? { ...cityJson(city), at } : null;
+  const title = city && eatCity(city).kind === "food" ? "A good place to eat" : "The best coffee in this city";
+  const meta = `<meta name="robots" content="noindex"><meta name="description" content="${desc}"><meta property="og:site_name" content="Chili"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}">
 <meta property="og:image" content="${env.publicWebBase}/og/invite.jpg"><meta name="twitter:card" content="summary_large_image">${android ? "" : `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">`}
 <style>
-main{padding-top:34px;min-height:100svh;display:flex;flex-direction:column}main>.icon{width:52px;height:52px;border-radius:13px;margin-bottom:22px}footer{margin-top:auto;padding-top:36px}
+main{padding-top:24px;min-height:100svh;display:flex;flex-direction:column}main>.icon{width:52px;height:52px;border-radius:13px;margin-bottom:16px}footer{margin-top:auto;padding-top:36px}
 .ask{font-family:Bric,-apple-system,sans-serif;font-weight:600;font-size:22px;letter-spacing:-.02em;color:#F7EEE6;margin:0}
 .in{position:relative;display:inline-flex;align-items:center;gap:7px;min-height:44px;color:#FF9A6E;font-weight:600;margin:0 0 18px;align-self:flex-start}
 .in select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:17px;cursor:pointer}.in:focus-within{outline:2px solid #FF9A6E;outline-offset:3px;border-radius:8px}
 #name{font-size:clamp(46px,15vw,76px);line-height:.98;letter-spacing:-.035em;margin:0 0 12px;overflow-wrap:break-word;text-wrap:balance}#name.long{font-size:clamp(36px,11vw,54px)}
-#line{min-height:3em;margin:0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair .btn{margin-top:12px;padding-inline:10px}
+#line{min-height:3em;margin:0}#which{margin-top:4px}#which .btn{margin-top:10px}.pair{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pair .btn{margin-top:12px;padding-inline:6px;font-size:16px}
 button.btn{border:0;font-family:inherit;width:100%;cursor:pointer}.btn:focus-visible{outline:2px solid #FF9A6E;outline-offset:3px}
-.get{margin-top:34px;padding:22px;border-radius:26px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}.get h2,.get p{text-wrap:balance}.get h2{font-family:Bric,-apple-system,sans-serif;font-weight:600;font-size:24px;line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}.get p{margin:0}.get .btn{margin-top:18px}
+.get{margin-top:24px;padding:22px;border-radius:26px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}.get p{text-wrap:balance}.get p{margin:0}.get .btn{margin-top:18px}
 @media(prefers-reduced-motion:no-preference){.in2{animation:up .32s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{opacity:0;transform:translateY(14px)}}}
 </style>`;
   const get = android
-    ? `<div class="get"><h2>Chili remembers the good ones</h2><p>Every place you eat, ranked by you. It's on iPhone for now.</p></div>`
-    : `<div class="get"><h2>Chili remembers the good ones</h2><p>Every place you eat, ranked by you, so you always know where to go back.</p><a class="btn ember" href="/eat/get?f=${from}">Get Chili, it's free</a></div>`;
-  res.set("Cache-Control", "no-store").type("html").send(brandPage("Where are we eating?", `
-<p class="ask">Where are we eating?</p>
-<label class="in"><span id="city">${start ? `In ${esc(start.city)}` : "Finding your city"}</span><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-<select id="pick" aria-label="City"><option value="" disabled${start ? "" : " selected"}>Pick a city</option>${eatCities().map((c) => `<option value="${esc(c)}"${c === city ? " selected" : ""}>${esc(titleCase(c))}</option>`).join("")}</select></label>
+    ? `<div class="get"><p>This is from Chili, an app that keeps all your favourite restaurants, cafés and bars in one place. It's only on iPhone for now.</p></div>`
+    : `<div class="get"><p>This is from Chili, an app that keeps all your favourite restaurants, cafés and bars in one place.</p><a class="btn ember" href="/eat/get?f=${from}">Get Chili, it's free</a></div>`;
+  res.set("Cache-Control", "no-store").type("html").send(brandPage(title, `
+<p class="ask" id="ask">${title}</p>
+<label class="in"><span id="city">${start ? esc(start.city) : "Finding your city"}</span><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<select id="pick" aria-label="City"><option value="" disabled${start ? "" : " selected"}>Pick a city</option>${eatCities().map((c) => `<option value="${esc(c)}"${c === city ? " selected" : ""}>${esc(cityName(c))}</option>`).join("")}<option value="none">My city isn't here</option></select></label>
 <div aria-live="polite"><h1 id="name">&nbsp;</h1><p id="line"></p></div>
-<div id="acts" hidden><button class="btn ember" id="next" style="margin-top:20px">Somewhere else</button>
-<div class="pair"><a class="btn glass" id="map" target="_blank" rel="noopener">Take me there</a><button class="btn glass" id="send">Send it</button></div></div>
+<div id="which" hidden></div>
+<div id="acts" hidden><div class="pair"><button class="btn glass" id="next">Another</button><a class="btn glass" id="map" target="_blank" rel="noopener">Directions</a><button class="btn glass" id="send">Share</button></div></div>
 <noscript><p><a href="/best" style="color:#FF9A6E">Pick your city</a></p></noscript>
 ${get}
 <script>(function(){
@@ -84,15 +87,16 @@ function step(s){try{fetch("/eat/step",{method:"POST",headers:{"content-type":"a
 function show(){var p=d.places[i],n=$("name");n.textContent=p.name;n.className="in2"+(p.name.length>16||/\\S{11,}/.test(p.name)?" long":"");$("line").textContent=p.line+".";$("line").className="";
  n.style.animation="none";void n.offsetWidth;n.style.animation="";
  $("map").href="https://maps.apple.com/?q="+encodeURIComponent(p.name+" "+d.city);${android ? `$("map").href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.name+" "+d.city);` : ""}
- $("city").textContent="In "+d.city;$("pick").value=d.key;$("acts").hidden=false}
-function none(t){$("city").textContent="Pick a city";$("name").className="long";$("name").textContent=t;$("line").textContent="";$("acts").hidden=true}
-function load(q){fetch("/eat/places?"+q).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(x){if(!x.places.length)return none("Where are you tonight?");d=x;i=Math.floor(Math.random()*Math.min(5,x.places.length));show()}).catch(function(){none("Pick your city and try again")})}
+ $("ask").textContent=(d.kind==="food"?"A good place to eat in ":"The best coffee in ")+d.city;$("city").textContent="Change city";$("pick").value=d.key;$("which").hidden=true;$("acts").hidden=false}
+function ask(l){none("Which city are you in?");$("city").textContent="Another city";var w=$("which");w.textContent="";l.forEach(function(c){var b=document.createElement("button");b.className="btn glass";b.textContent=c.city;b.onclick=function(){load("city="+encodeURIComponent(c.key))};w.appendChild(b)});w.hidden=false}
+function none(t){$("which").hidden=true;$("city").textContent="Pick a city";$("name").className="long";$("name").textContent=t;$("line").textContent="";$("acts").hidden=true}
+function load(q){fetch("/eat/places?"+q).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(x){if(x.choices&&x.choices.length)return ask(x.choices);if(!x.places.length)return none("Which city are you in?");d=x;i=0;show()}).catch(function(){none("That didn't load. Pick your city to try again.")})}
 $("next").onclick=function(){i=(i+1)%d.places.length;show();step("another")};
 $("map").onclick=function(){step("maps")};
-$("pick").onchange=function(){load("city="+encodeURIComponent(this.value))};
+$("pick").onchange=function(){if(this.value==="none"){none("We don't have your city yet");$("line").textContent="Chili still works there. You can save the places you like and see where your friends go.";return}load("city="+encodeURIComponent(this.value))};
 $("send").onclick=function(){var p=d.places[i],u=base+"/eat?f=s&c="+encodeURIComponent(d.key)+"&p="+encodeURIComponent(p.name),b=this;step("share");
- if(navigator.share)return navigator.share({text:"Where are we eating? I vote "+p.name+".",url:u}).catch(function(){});
- if(navigator.clipboard)navigator.clipboard.writeText(u).then(function(){b.textContent="Link copied";setTimeout(function(){b.textContent="Send it"},1800)}).catch(function(){})};
+ if(navigator.share)return navigator.share({text:p.name+" in "+d.city+", from Chili",url:u}).catch(function(){});
+ if(navigator.clipboard)navigator.clipboard.writeText(u).then(function(){b.textContent="Link copied";setTimeout(function(){b.textContent="Share"},1800)}).catch(function(){})};
 if(d)show();else{var z="";try{z=Intl.DateTimeFormat().resolvedOptions().timeZone||""}catch(e){}load("zone="+encodeURIComponent(z))}
 })()</script>`, meta));
 });

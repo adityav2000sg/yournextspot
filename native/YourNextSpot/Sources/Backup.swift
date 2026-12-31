@@ -151,7 +151,7 @@ enum BackupFile {
             v.photoFiles = v.photoFiles.compactMap { renamed[$0] ?? (Photos.data($0) != nil ? $0 : nil) }
             v.videoFiles = []
             // Shared visits and tagged friends belong to the account the backup came from; the names stay.
-            v.outingId = nil; v.withIds = []; v.bill = nil; v.clearBill = nil; v.newBill = nil; v.takenOff = nil; v.namesOff = nil
+            v.outingId = nil; v.withIds = []; v.bill = nil; v.clearBill = nil; v.newBill = nil; v.paidBy = nil; v.takenOff = nil; v.namesOff = nil
             return v
         }
         let r = store.restore(visits: visits, wantToGo: b.wantToGo, lists: b.lists, rankings: b.rankings)

@@ -9,7 +9,7 @@ import { env } from "../env.js";
 import { Prisma } from "@prisma/client";
 
 /**
- * "Your three": the places somebody named in setup, sent to friends with "What are yours?". It rides on their own
+ * "Your three": the places somebody named in setup, sent to friends as "my favourite places". It rides on their own
  * invite link (&t=TOKEN), so an app that has never heard of it still makes the two of them friends. Names, types and
  * areas only: never a date, a verdict or a note. Kept on the account (User.three), so it goes when the account does.
  */
@@ -50,9 +50,9 @@ export const threeCity = (places: ThreePlace[]): string | null => {
   return c.size === 1 ? [...c][0] || null : null;
 };
 
-/** "Maya's three in Singapore", "Chris's favourite in Dubai", "Maya's two". */
+/** "Maya's favourite places in Singapore", "Chris's favourite place in Dubai". */
 export function threeTitle(first: string | null, places: ThreePlace[]): string {
-  const what = places.length === 1 ? "favourite" : places.length === 2 ? "two favourites" : "three favourites";
+  const what = places.length === 1 ? "favourite place" : "favourite places";
   const city = threeCity(places);
   return `${first ? `${first}'s` : "A friend's"} ${what}${city ? ` in ${city}` : ""}`;
 }

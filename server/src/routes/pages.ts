@@ -315,10 +315,10 @@ function qrSvg(url: string): string {
  * What to do next, by device. iPhone: Get Chili, which copies `carry`, then Paste. Computer: a code for the phone's
  * camera (an iPad says it's a Mac, so one with a touch screen gets the iPhone's). Android: `android`, and no button.
  */
-function nextStep(o: { get?: string; device: Device; why: string; android: string; ct: string; carry: string; self: string; appLink: string; then: string; note: string }): string {
+function nextStep(o: { device: Device; why: string; android: string; ct: string; carry: string; self: string; appLink: string; then: string; note: string }): string {
   if (o.device === "android") return `<p>${o.android}</p>`;
   const phone = `<p>${o.why}</p>
-<a class="btn ember" id="get" href="${storeLink(o.ct)}">${o.get ?? "Get Chili, it's free"}</a>
+<a class="btn ember" id="get" href="${storeLink(o.ct)}">Get Chili, it's free</a>
 <ol class="how">
 <li><span>Open Chili and tap Paste. The button above copied your invite.</span></li>
 <li><span>${o.then}</span></li>
@@ -355,7 +355,7 @@ pagesRouter.get("/invite/:code", async (req, res) => {
   const c = inviter ? crewToken(req.query.c) : null;
   const peek = c ? await crewLinkPeek(c, ip).catch(() => null) : null;
   const crew = peek && peek.inviterId === inviter!.id ? peek.crew : null;
-  // Or the three places they named in setup, and "What are yours?" (lib/three.ts).
+  // Or the three places they named in setup, (lib/three.ts).
   const three = inviter && !crew ? await threeOf(inviter.id, req.query.t) : null;
   const query = [k && `k=${k}`, crew && `c=${c}`, three && `t=${req.query.t}`].filter(Boolean).join("&");
   const appLink = esc(`yournextspot://invite/${code}${query ? `?${query}` : ""}`);
@@ -367,7 +367,7 @@ pagesRouter.get("/invite/:code", async (req, res) => {
   const desc = crew
     ? `${crew.count > 1 ? `${crew.count} people so far. ` : ""}One list, one map of everywhere you all eat and drink, and whose turn it is to pick.`
     : three
-    ? `${three.map((t) => esc(t.name)).join(", ")}. What ${three.length === 1 ? "is yours" : "are yours"}?`
+    ? three.map((t) => esc(t.name)).join(", ")
     : spots > 1
     ? `${who} has logged ${spots} spots. Swap restaurants, cafés and bars, and see where they'd go back.`
     : "Log every restaurant, café and bar you love, and swap spots with friends.";
@@ -388,20 +388,20 @@ pagesRouter.get("/invite/:code", async (req, res) => {
   // A code nobody has any more brings in no friend, so the page promises none.
   const next = inviter
     ? nextStep({
-        get: three ? "Answer with Chili, it's free" : undefined, device, ct: crew ? "crew" : three ? "three" : "invite", why: three ? THREE_WHY(them, three.length) : desc, appLink,
+        device, ct: crew ? "crew" : three ? "three" : "invite", why: three ? THREE_WHY(them) : desc, appLink,
         carry: `${base}/invite/${code}${query ? `?${query}` : ""}`, self: `${base}/invite/${code}${query ? `?${query}` : ""}`,
         android: `${three ? "" : `${desc} `}Chili is on iPhone for now, so there's nothing to install on this phone yet.`,
-        then: crew ? `Make your account. You're in the crew, and friends with ${them}.` : three ? `Name yours. You're friends with ${them} from the start.` : `Make your account. You're friends with ${them}.`,
+        then: crew ? `Make your account. You're in the crew, and friends with ${them}.` : `Make your account. You're friends with ${them}.`,
         note: `No Paste button? Tap this link again once Chili's on your iPhone, or type <span class="code">${code}</span> in Friends.`,
       })
     : `<p>${desc}</p>${device === "android" ? "<p>Chili is on iPhone for now, so there's nothing to install on this phone yet.</p>" : `<a class="btn ember" href="${storeLink("invite")}">Get Chili, it's free</a>`}`;
   res.set("Cache-Control", "no-store").type("html").send(brandPage(title, `${GUEST_STYLE}
 ${three ? "" : `<p class="kick">${first ? `An invite from ${who}` : "You're invited"}</p>`}
-<h1>${three ? `${threeName}. <span class="hot">${three.length === 1 ? "What's yours?" : "What are yours?"}</span>` : crew ? `${who} wants you in <span class="hot">${crewName}</span>` : first ? `${who} wants you on <span class="hot">Chili</span>` : `Come join <span class="hot">Chili</span>`}</h1>
+<h1>${three ? threeName : crew ? `${who} wants you in <span class="hot">${crewName}</span>` : first ? `${who} wants you on <span class="hot">Chili</span>` : `Come join <span class="hot">Chili</span>`}</h1>
 ${three ? `<ul class="three">${three.map((t) => `<li style="background:linear-gradient(200deg,${THREE_LOOK[t.experience].join(",")})"><b>${esc(t.name)}</b><span>${esc(threeLine(t, threeCity(three)))}</span></li>`).join("")}</ul>` : ""}
 ${next}`, meta));
 });
-const THREE_WHY = (them: string, n: number) => n === 1 ? `Name a place you love and ${them} sees it.` : `Name the places you love and ${them} sees them.`;
+const THREE_WHY = (them: string) => `Add yours and ${them} can see them.`;
 
 /** The picture under a link with someone's three on it. */
 pagesRouter.get("/og/three/:code/:file", async (req, res) => {

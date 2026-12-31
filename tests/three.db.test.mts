@@ -32,14 +32,14 @@ test("your three", { skip: !process.env.DATABASE_URL }, async (t) => {
       assert.match(link, /^\/invite\/T\d+\?k=[\w-]{16}&t=[\w-]{12}$/);
       const again = new URL(((await (await call("PUT", "/three", maya, { places: places.slice(0, 2) })).json()) as { url: string }).url);
       assert.equal(again.pathname + again.search, link, "the same link shows the newest");
-      assert.match(await page(link), /Maya&#39;s two favourites in Singapore/);
+      assert.match(await page(link), /<h1>Maya&#39;s favourite places in Singapore/);
       await call("PUT", "/three", maya, { places });
     });
     await t.test("the page says who, what and where, and nothing it was fed runs", async () => {
       const h = await page(link);
-      assert.match(h, /Maya&#39;s three favourites in Singapore\. <span class="hot">What are yours\?/);
+      assert.match(h, /<h1>Maya&#39;s favourite places in Singapore<\/h1>/);
       assert.ok(h.includes("Italian in Duxton") && h.includes("Café in Tiong Bahru") && h.includes("Half&lt;b&gt;day") && !h.includes("Half<b>day"));
-      assert.ok(h.includes("Answer with Chili") && h.includes("/og/three/") && !h.includes("undefined"));
+      assert.ok(h.includes("Get Chili, it's free") && h.includes("Add yours and Maya can see them.") && h.includes("/og/three/") && !h.includes("undefined"));
       assert.match(h, /yournextspot:\/\/invite\/T\d+\?k=[\w-]{16}&amp;t=/);
       const a = await page(link, "Mozilla/5.0 (Linux; Android 15)");
       assert.ok(a.includes("Osteria Nina") && a.includes("Chili is on iPhone for now") && !a.includes("apps.apple.com"));

@@ -335,13 +335,18 @@ struct RootView: View {
         .modifier(ProNudgeHooks(tab: tab))
         #endif
         .onChange(of: tab == "friends" && phase == .active, initial: true) { _, on in store.friendsOpen = on }
-        // While Chili is open, friend requests (and yeses) turn up within half a minute, not on the next launch.
+        // While Chili is open: chats every half a minute, and friends and their feed every two. The pulse below brings
+        // anything about your people sooner, so the long lists aren't fetched over and over for nothing.
         .task(id: phase) {
             guard phase == .active, !AppConfig.demo else { return }
+            var turn = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 if Task.isCancelled { break }
-                if API.token != nil { await store.pullFriends(); await Chats.shared.load(); await openNewOutingInvite(); await PhotoSync.shared.retryIfDue() }
+                turn += 1
+                guard API.token != nil else { continue }
+                if turn % 4 == 0 { await store.pullFriends(); await openNewOutingInvite() }
+                await Chats.shared.load(); await PhotoSync.shared.retryIfDue()
             }
         }
         // And within seconds when something about your people changed: a new friend, a tag, their visit.

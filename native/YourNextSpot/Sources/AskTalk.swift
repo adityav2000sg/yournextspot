@@ -154,6 +154,12 @@ final class AskTalk: ObservableObject {
         let understood = await Self.understand(q, last, said: said(besidesLast: true), shown: lastSuggested)
         guard me == run else { return }
         var f = understood ?? AskFilters()
+        // A day, an hour or a number they plainly said is never lost, whoever read the rest.
+        if understood?.intent == .book, f.booking != "show", let b = BookingAsk.read(q, today: TripDay(.now, .current)) {
+            if f.from.isEmpty, let d = b.want.day { f.from = d.description; f.to = f.from }
+            if f.time?.isEmpty != false { f.time = b.want.clock }
+            if f.party == 0 { f.party = b.want.party }
+        }
         if understood == nil {
             f.intent = TripRules.isTrip(q) ? .trip : AskGuess.intent(q)
             // An allergy wins over everything, a booking over the rest.

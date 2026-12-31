@@ -105,7 +105,10 @@ object PlacesHere {
 /** What else Log it opens: the full form on the visit its verdict made (LogVisitView), and Log it from anywhere. */
 object LogDoors {
     /** The rest of the visit, after the verdict saved it. `undo` takes the whole visit back. */
-    var form: @Composable (visit: Visit, result: LogResult?, undo: () -> Unit, close: () -> Unit) -> Unit = { _, r, undo, close -> Logged(r, undo, close) }
+    var form: @Composable (visit: Visit, result: LogResult?, undo: (() -> Unit)?, close: () -> Unit) -> Unit = { v, r, undo, close ->
+        val f = androidx.compose.runtime.remember(v.id) { LogForm(v.place, editing = v, fresh = undo?.let { LogForm.Fresh(r, it) }) }
+        LogFormView(f, close)
+    }
     /** Opens Log it, over whatever is showing. */
     var open: (QuickLogStart) -> Unit = {}
 }
@@ -162,6 +165,7 @@ fun LogHost() {
     var start by remember { mutableStateOf<QuickLogStart?>(null) }
     androidx.compose.runtime.SideEffect { LogDoors.open = { start = it } }
     QuickLogCover(start) { start = null }
+    LogFormHost()
     // Save to a list, from any page that offers it (PlaceDoors.lists).
     com.adityavaidya.chili.app.spots.SpotsParts.saving?.let { p -> com.adityavaidya.chili.app.spots.SaveToListSheet(p) { com.adityavaidya.chili.app.spots.SpotsParts.saving = null } }
 }
@@ -255,7 +259,7 @@ fun QuickLogView(start: QuickLogStart, dismiss: () -> Unit) {
     val sv = saved
     if (sv != null) { LogDoors.form(sv, result, { undo() }, dismiss); return }
     val ed = editing
-    if (ed != null) { LogDoors.form(ed, null, {}, dismiss); return }
+    if (ed != null) { LogDoors.form(ed, null, null, dismiss); return }
     if (step == Step.Search) {
         SearchAddView(pick = { p -> there = false; choose(p, null) }, onClose = { val b = before; if (b == null) dismiss() else { before = null; step = b } })
         return
@@ -378,14 +382,3 @@ fun QuickLogView(start: QuickLogStart, dismiss: () -> Unit) {
     }
 }
 
-/** Until the full form is copied: the visit is saved, Undo takes it back, Done closes. */
-@Composable
-private fun Logged(result: LogResult?, undo: () -> Unit, close: () -> Unit) {
-    LaunchedEffect(Unit) { Store.holdUndo() }
-    Column(Modifier.fillMaxSize().padding(horizontal = Theme.margin.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
-        Text(L("Logged"), style = TypoStep.Hero.style, color = Ember.ember)
-        result?.let { Text(L("Spot number %lld", it.spotNumber), style = Typo.body, color = Ember.ink2) }
-        EmberButton(L("Done")) { Store.releaseUndo(); close() }
-        TextLink(L("Undo"), Modifier.fillMaxWidth().heightIn(min = 44.dp), chevron = false) { undo() }
-    }
-}

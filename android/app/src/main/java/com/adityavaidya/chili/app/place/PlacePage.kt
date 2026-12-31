@@ -104,7 +104,7 @@ import java.util.Locale
 object PlaceDoors {
     var log: (Place) -> Unit = { com.adityavaidya.chili.app.log.LogDoors.open(com.adityavaidya.chili.app.log.QuickLogStart(it)) }
     var visit: (Visit) -> Unit = {}
-    var edit: (Visit) -> Unit = {}
+    var edit: (Visit) -> Unit = { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it)) }
     var lists: (Place) -> Unit = { com.adityavaidya.chili.app.spots.SpotsParts.saving = it }
     var send: (Place) -> Unit = {}
     var share: (Place, Visit?) -> Unit = { _, _ -> }
@@ -119,6 +119,7 @@ object SpotsSetup {
         Destinations.show<Route.Place> { PlacePage(it.place) }
         com.adityavaidya.chili.app.map.MapPages.register()
         com.adityavaidya.chili.app.spots.SpotsPages.register()
+        com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }
     }
 }
 

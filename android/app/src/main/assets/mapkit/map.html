@@ -78,14 +78,28 @@ window.chili = {
       }))));
     });
   }),
-  search: (ask, text, lat, lng) => later(() => {
-    new mapkit.Search({ coordinate: new mapkit.Coordinate(lat, lng), region: map.region, language: bridge.language() }).search(text, (err, data) => {
-      if (err) return bridge.results(ask, "[]");
+  // span 0: anywhere (Apple decides what's meant). food: only places to eat and drink (PlaceSearch.foodFilter).
+  search: (ask, text, lat, lng, span, food) => later(() => {
+    const o = { language: bridge.language(), includeAddresses: false, includePhysicalFeatures: false };
+    if (span > 0) o.region = region(lat, lng, span, span); else o.coordinate = new mapkit.Coordinate(lat, lng);
+    if (food) {
+      const C = mapkit.PointOfInterestCategory;
+      o.pointOfInterestFilter = mapkit.PointOfInterestFilter.including([C.Restaurant, C.Cafe, C.Bakery, C.Brewery, C.Winery, C.Distillery, C.Nightlife, C.FoodMarket].filter(Boolean));
+    }
+    new mapkit.Search(o).search(text, (err, data) => {
+      if (err) return bridge.results(ask, "null");
       bridge.results(ask, JSON.stringify((data.places || []).map((p) => ({
         id: p.id || null, name: p.name, lat: p.coordinate.latitude, lng: p.coordinate.longitude,
         address: p.formattedAddress || "", city: p.locality || "", country: p.countryCode || "", category: p.pointOfInterestCategory || "",
-        area: p.subLocality || "",
+        area: p.subLocality || "", street: p.fullThoroughfare || "", region: p.administrativeArea || "", url: p.urls && p.urls[0] || "",
       }))));
+    });
+  }),
+  // A town or area by name, for where to look (never shown on its own).
+  geocode: (ask, text) => later(() => {
+    new mapkit.Geocoder({ language: bridge.language() }).lookup(text, (err, data) => {
+      const r = !err && data.results && data.results[0];
+      bridge.results(ask, r ? JSON.stringify([{ name: r.name || text, lat: r.coordinate.latitude, lng: r.coordinate.longitude, city: r.locality || "", country: r.countryCode || "" }]) : "[]");
     });
   }),
 };

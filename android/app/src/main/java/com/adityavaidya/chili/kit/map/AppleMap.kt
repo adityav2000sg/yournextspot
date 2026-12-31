@@ -78,6 +78,7 @@ data class MapRegion(val lat: Double, val lng: Double, val dLat: Double, val dLn
 data class ApplePlace(
     val id: String? = null, val name: String = "", val lat: Double = 0.0, val lng: Double = 0.0, val address: String = "",
     val city: String = "", val country: String = "", val category: String = "", val area: String = "",
+    val street: String = "", val region: String = "", val url: String = "",
 )
 
 /** One of Apple's suggestions while typing. */
@@ -102,19 +103,28 @@ class AppleMapControl {
     fun show(region: MapRegion, animated: Boolean = true) =
         run("chili.region(${region.lat},${region.lng},${region.dLat},${region.dLng},$animated)")
 
-    private suspend fun ask(kind: String, text: String, near: MapRegion): String {
+    private suspend fun ask(js: (Int) -> String): String? {
         val n = next.getAndIncrement()
         val d = CompletableDeferred<String>()
         asks[n] = d
-        run("chili.$kind($n,${Json.encodeToString(String.serializer(), text)},${near.lat},${near.lng})")
-        return withTimeoutOrNull(12_000) { d.await() }.also { asks.remove(n) } ?: "[]"
+        run(js(n))
+        return withTimeoutOrNull(12_000) { d.await() }.also { asks.remove(n) }
+    }
+    private fun q(s: String) = Json.encodeToString(String.serializer(), s)
+
+    /** Apple's places for some words, around [near] ([span] degrees; 0 means anywhere). Null when Apple didn't answer. */
+    suspend fun search(text: String, near: MapRegion, span: Double = 0.0, food: Boolean = true): List<ApplePlace>? {
+        val got = ask { n -> "chili.search($n,${q(text)},${near.lat},${near.lng},$span,$food)" } ?: return null
+        if (got == "null") return null
+        return runCatching { json.decodeFromString<List<ApplePlace>>(got) }.getOrNull()
     }
 
-    suspend fun search(text: String, near: MapRegion): List<ApplePlace> =
-        runCatching { json.decodeFromString<List<ApplePlace>>(ask("search", text, near)) }.getOrDefault(emptyList())
-
     suspend fun complete(text: String, near: MapRegion): List<AppleSuggestion> =
-        runCatching { json.decodeFromString<List<AppleSuggestion>>(ask("complete", text, near)) }.getOrDefault(emptyList())
+        runCatching { json.decodeFromString<List<AppleSuggestion>>(ask { n -> "chili.complete($n,${q(text)},${near.lat},${near.lng})" } ?: "[]") }.getOrDefault(emptyList())
+
+    /** Where a town or area is, to look round it. */
+    suspend fun geocode(text: String): ApplePlace? =
+        runCatching { json.decodeFromString<List<ApplePlace>>(ask { n -> "chili.geocode($n,${q(text)})" } ?: "[]").firstOrNull() }.getOrNull()
 
     companion object { internal val json = Json { ignoreUnknownKeys = true } }
 }

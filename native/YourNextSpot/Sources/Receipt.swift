@@ -372,7 +372,7 @@ struct ReceiptButton: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(reading ? "Reading it…" : "Snap the receipt").font(Typo.headline).foregroundStyle(Theme.ink)
                     Text(result ?? String(localized: "Scan it, or pick a photo you took earlier."))
-                        .font(Typo.caption).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        .font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if reading { ProgressView() }
@@ -771,7 +771,7 @@ struct ReceiptSheet: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Typo.headline).foregroundStyle(Ember.ink)
-                Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2)
+                Text(sub).font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
         }
         .padding(.vertical, 4)

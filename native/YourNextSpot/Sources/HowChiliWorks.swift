@@ -227,7 +227,7 @@ private struct HowFaces: View {
     let ground: Color
     var body: some View {
         HStack(spacing: -8) {   // design-ok: faces overlap
-            ForEach(friends) { f in Avatar(friend: f, size: 32).padding(2).background(ground, in: Circle()) }   // design-ok: a ring round a face
+            ForEach(friends) { f in Avatar(friend: f, size: 32).overlay(Circle().inset(by: -1).stroke(ground, lineWidth: 2)) }
         }
     }
 }
@@ -244,7 +244,7 @@ private struct HowTabs: View {
             ForEach(tabs, id: \.0) { id, icon, name in
                 VStack(spacing: 4) {
                     Image(systemName: icon).symbolVariant(.fill).font(.system(size: 17, weight: .medium)).frame(height: 20)
-                    Text(name).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(name).font(.system(size: 11, weight: .medium)).lineLimit(1)
                 }
                 .foregroundStyle(id == on ? Ember.link : Ember.ink2)
                 .frame(maxWidth: .infinity).frame(height: 52)
@@ -460,13 +460,13 @@ private struct HowFriends: View {
     private func row(_ r: Row, saved: Bool) -> some View {
         HStack(spacing: 12) {
             HowTile(kind: r.place.experience, side: 52)
-                .overlay(alignment: .bottomTrailing) { Avatar(friend: r.friend, size: 24).padding(2).background(Ember.night, in: Circle()).offset(x: 6, y: 6) }   // design-ok: a ring round a face
+                .overlay(alignment: .bottomTrailing) { Avatar(friend: r.friend, size: 24).overlay(Circle().inset(by: -1).stroke(Ember.night, lineWidth: 2)).offset(x: 4, y: 4) }
             VStack(alignment: .leading, spacing: 4) {
                 Text(r.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 HStack(spacing: 4) { RatingMark(rating: r.rating, size: 15); Text(r.rating.word).font(.system(.subheadline)).foregroundStyle(Ember.ink) }
                 Text(verbatim: "\(r.friend.name), \(FriendListRow.ago(Calendar.current.date(byAdding: .day, value: -r.days, to: .now) ?? .now))").font(.system(.footnote)).foregroundStyle(Ember.ink2)
             }
-            .lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading)
+            .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
             Text(saved ? String(localized: "Saved") : String(localized: "I want to go")).font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(saved ? Ember.emberLo : Ember.ink).lineLimit(1).fixedSize()
                 .padding(.horizontal, 12).frame(height: 40)
@@ -547,7 +547,7 @@ private struct HowAsk: View {
                 Text(HowSample.atlas.kindLine).font(.system(.body)).foregroundStyle(Ember.ink2)
                 HStack(spacing: 8) {
                     Avatar(friend: HowSample.priya, size: 32)
-                    Text("Priya had the negroni and loved it").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.8)
+                    Text("Priya had the negroni and loved it").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.87)
                 }
                 .padding(.top, 8)
             }
@@ -580,7 +580,7 @@ private struct HowPick: View {
                 Text(p.kindLine).font(.system(.body)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
                 HStack(spacing: 8) {
                     HowFaces(friends: [HowSample.mei, HowSample.arjun], ground: Ember.night)
-                    Text("Mei and Arjun, obsessed").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.8)
+                    Text("Mei and Arjun, obsessed").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2).minimumScaleFactor(0.87)
                 }
                 .padding(.top, 8)
                 HStack(spacing: 8) {
@@ -617,7 +617,7 @@ private struct HowPassport: View {
                 .padding(.top, 8)
             VStack(alignment: .leading, spacing: 12) {
                 Text("Rarely the same place twice, always somewhere new.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                    .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(2).minimumScaleFactor(0.87).fixedSize(horizontal: false, vertical: true)
                 HStack(alignment: .top, spacing: 12) {
                     fact(14, String(localized: "\(14) visits"))
                     fact(4, String(localized: "\(4) cities"))
@@ -636,7 +636,7 @@ private struct HowPassport: View {
     private func fact(_ n: Int, _ counted: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: "\(n)").typo(.section).foregroundStyle(Ember.ink)
-            Text(counted.trimmingCharacters(in: CharacterSet.letters.inverted)).font(.system(.footnote)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
+            Text(counted.trimmingCharacters(in: CharacterSet.letters.inverted)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.87)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

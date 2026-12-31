@@ -1,7 +1,9 @@
 # Chili's design system: one scale
 
-Every screen is built from these sets. `scripts/design-check.py` fails the build on anything outside them.
-Exempt, because they are drawn at a fixed size: share posters, the Wallet card, the year video, widgets, Hot Takes story pages.
+Every screen is built from these sets. `scripts/design-check.py` runs on every push that touches the app
+and fails on anything new outside them. What was already off on 30 December 2026 is counted in `scripts/design-exceptions.json`: those
+numbers can only go down. Exempt, because they are drawn at a fixed size: share posters, the Wallet card, the year video, widgets.
+**A page someone reads and taps is never exempt**, also when it lies over a photo or a film: Pro, Hot Takes and going Pro count.
 
 ## Titles: Bricolage, six sizes, each drawn for its size
 
@@ -26,9 +28,36 @@ All six follow the reader's text size. Two sizes never sit next to each other wi
 17 body and row titles, 15 second lines, 13 captions, 11 tab labels and photo credits only. Weights: regular, medium, semibold.
 Numbers in a column are tabular and right-aligned in a fixed column.
 
+**Which one goes where**
+
+| What | Size |
+|---|---|
+| A row's title, a sentence to read, what's typed in a field | 17 |
+| The line under a title or a name, always | 15 |
+| Only a note: small print under a button, a time, a label under a round picture | 13 |
+| Tab labels and photo credits | 11 |
+
+Nothing shrinks below these: `minimumScaleFactor` may never take words under 13. Let them wrap instead.
+
 ## Space
 
-4, 8, 12, 16, 20, 24, 32, 48. The screen margin is 20. A heading is closer to what it heads than to what came before.
+The scale is 4, 8, 12, 16, 20, 24, 32, 48. Each step has its own job, so the same thing is the same distance everywhere:
+
+| Where | Room |
+|---|---|
+| The sides of every page (`Theme.margin`) | 20 |
+| Above a part of a page with its own heading (`Theme.section`) | 32 |
+| Above a card with no heading | 24 |
+| Above something that belongs to what's over it | 12 |
+| Between a heading and what it heads | 12, or 16 before a picture |
+| Inside a card, all round (`Theme.cardPad`) | 16 |
+| Above and below the words in a row | 12, or 8 beside a picture |
+| Between a title and the line under it | 4 |
+| Between a picture and the words beside it | 12 or 16 |
+| 48 | full-screen moments only |
+
+**Rooms add up.** A stack's 16 and a row's own 12 are 28 on the phone. Count what's seen, not what's typed: leave the room in one place.
+No gap is worked out from the screen's size (`28 * u`): it lands on a different number on every iPhone.
 
 Lines between rows start exactly where the row's words start (`.words()` on the words, `.lineBelow()` on the row), or at the row's own left
 edge. Never at a number typed in by hand.
@@ -36,7 +65,7 @@ edge. Never at a number typed in by hand.
 ## Controls
 
 - Separate rows of pills or controls sit 16 apart (12 on a phone under 700 pt tall). Pills in one row: 8 apart, 16 inside when there's room.
-- A search bar is 52 high; the main button 52.
+- Buttons are 52 high (the main one on a page, and a search bar) or 44 (every other one). No third height.
 - A small button never sits alone under text: beside it at the right, or full width underneath.
 - A row of numbers is centred in equal columns that match the card above it.
 - A big number beside words is exactly as tall as the words (`BlockNumber`).

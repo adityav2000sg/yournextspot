@@ -6,6 +6,7 @@ import SwiftUI
 // - a friend added you to a visit: were you there?
 // - a calendar booking or a "How was it?" stay (one row when it's the same place on the same day): were you there?
 // - a friend request.
+// - a name you typed on a visit, when a new friend may be them: is it?
 // Rating comes second. It opens under the row after a tick, takes one tap, and can wait. The place, the day and who came
 // are already known, so they're stated and never asked.
 // Two speeds, and no setting: tap a verdict and that's it, on to the next; or open the full card (photos, dishes, the bill)
@@ -65,6 +66,7 @@ struct WaitingItem: Identifiable {
         case rate(place: Place, date: Date, bookings: [CalendarWatch.Booking], stayed: Bool)
         case invite(Outing)
         case friend(Friend)
+        case who(WhoQuestion)
         case imports(Int)
         case trip(Social.Trip)
         /// Rated with no signal: only its name is missing.
@@ -80,6 +82,7 @@ struct WaitingItem: Identifiable {
         case .rate(let p, _, _, _): p.name
         case .invite(let o): o.place.name
         case .friend(let f): FirstName.of(f.name)
+        case .who(let q): q.who
         case .imports(let n): String(localized: "\(n) imported spots to rate")
         case .trip(let t): t.city
         case .unnamed: String(localized: "Which place was it?")
@@ -89,7 +92,7 @@ struct WaitingItem: Identifiable {
     /// Answered with a cross or a tick.
     var isQuestion: Bool {
         switch kind {
-        case .rate, .invite, .friend: true
+        case .rate, .invite, .friend, .who: true
         case .imports, .trip, .unnamed: false
         }
     }
@@ -146,6 +149,7 @@ enum WaitingInbox {
         let all = dated.map(\.item)
         var out = all.filter { !putOff($0) }
         out += store.incoming.map { WaitingItem(id: "friend|" + $0.id, kind: .friend($0), date: nil) }
+        out += OutingStore.shared.who.map { WaitingItem(id: "who|" + $0.id, kind: .who($0), date: nil) }
         out += all.filter(putOff)
         let queued = RateQueue.shared.places.count
         if queued > 0 { out.append(WaitingItem(id: "imports", kind: .imports(queued), date: nil)) }
@@ -398,6 +402,7 @@ struct WaitingRow: View {
         case .rate(let p, _, _, _): p.name
         case .invite(let o): o.place.name
         case .friend(let f): f.name
+        case .who(let q): String(localized: "Is \(q.who) “\(q.name)”?")
         case .imports(let n): String(localized: "\(n) imported spots to rate")
         case .trip(let t): String(localized: "In \(t.city)?")
         case .unnamed: String(localized: "Which place was it?")
@@ -407,6 +412,7 @@ struct WaitingRow: View {
     private var subtitle: String {
         if stage == .leaving {
             if case .friend = item.kind { return String(localized: "Request removed") }
+            if case .who = item.kind { return String(localized: "Somebody else") }
             return String(localized: "You weren't there")
         }
         if stage == .saved, let r = answers.saved?.rating { return String(localized: "\(r.word), saved") }
@@ -420,6 +426,7 @@ struct WaitingRow: View {
             return o.names.isEmpty ? WaitingInbox.whenStart(o.visitDate) : String(localized: "With \(Outing.list(o.names))")
         case .friend(let f):
             return f.mutualFriends.flatMap { $0 > 0 ? String(localized: "\($0) friends in common") : nil } ?? String(localized: "Wants to be friends")
+        case .who(let q): return String(localized: "The name you typed at \(q.place), \(WaitingInbox.when(q.visitDate))")
         case .imports: return String(localized: "One tap each and they're on your map")
         case .trip(let t): return String(localized: "\(t.places.count) spots your friends love here")
         case .unnamed(let u): return String(localized: "\(u.rating.word), \(WaitingInbox.when(u.date))")
@@ -436,6 +443,7 @@ struct WaitingRow: View {
                 }
             }
         case .friend(let f): Avatar(friend: f, size: 56)
+        case .who(let q): Avatar(friend: q.person, size: 56)
         case .imports: RateQueue.shared.places.first.map { photo($0) }
         case .trip(let t): t.places.first.map { photo($0.place.place) }
         case .unnamed(let u): RatingMark(rating: u.rating, size: 56)
@@ -471,14 +479,26 @@ struct WaitingRow: View {
         }
     }
 
-    private var isFriend: Bool { if case .friend = item.kind { true } else { false } }
-    private var yesLabel: String { isFriend ? String(localized: "Say yes") : String(localized: "I was there") }
-    private var noLabel: String { isFriend ? String(localized: "Not now") : String(localized: "I wasn't there") }
+    private var yesLabel: String {
+        switch item.kind {
+        case .friend: String(localized: "Say yes")
+        case .who: String(localized: "Yes, that's them")
+        default: String(localized: "I was there")
+        }
+    }
+    private var noLabel: String {
+        switch item.kind {
+        case .friend: String(localized: "Not now")
+        case .who: String(localized: "Somebody else")
+        default: String(localized: "I wasn't there")
+        }
+    }
 
     private func yes() {
         answers.keep(item.id)
         switch item.kind {
         case .friend(let f): Task { await store.acceptRequest(f) }
+        case .who(let q): Task { await OutingStore.shared.answer(q, true) }
         case .rate:
             answers.confirm(item)
             answers.openRating(item)
@@ -494,6 +514,7 @@ struct WaitingRow: View {
             answers.cross(item) {
                 switch item.kind {
                 case .friend(let f): store.dropRequest(f)
+                case .who(let q): Task { await OutingStore.shared.answer(q, false) }
                 case .rate: drop()
                 case .invite(let o):
                     // Your calendar may have the same booking: you've answered it, so it doesn't come up next.

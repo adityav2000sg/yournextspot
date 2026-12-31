@@ -105,13 +105,13 @@ struct SignInMethodsPage: View {
                     ProgressView().frame(minWidth: 72, minHeight: 36)
                 } else {
                     Button("Link") { Task { await link(provider) } }
-                        .buttonStyle(.ember(height: 36, wide: false))
+                        .buttonStyle(.ember(height: 44, wide: false))
                         .disabled(busy != nil)
                         .accessibilityLabel("Link \(title)")
                 }
             }
             if let f = failure, f.provider == provider {
-                Text(f.text).font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.link)
+                Text(f.text).font(.system(.footnote, weight: .medium)).foregroundStyle(Ember.mark)
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.opacity)
             }

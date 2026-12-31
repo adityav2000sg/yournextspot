@@ -32709,31 +32709,31 @@
         }
       }
     },
-    "Comes to %@. The total follows your shares.": {
+    "Comes to %@.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suma %@. El total sigue a las partes."
+            "value": "Suma %@."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dá %@. O total acompanha suas partes."
+            "value": "Dá %@."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dá %@. O total acompanha as vossas partes."
+            "value": "Dá %@."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wychodzi %@. Suma idzie za waszymi częściami."
+            "value": "Wychodzi %@."
           }
         }
       }
@@ -32763,35 +32763,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jedzenie na pocieszenie"
-          }
-        }
-      }
-    },
-    "Coming from Beli?": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Vienes de Beli?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vindo do Beli?"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vens do Beli?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przychodzisz z Beli?"
           }
         }
       }
@@ -64631,35 +64602,6 @@
         }
       }
     },
-    "Screenshot your Been list in Beli as you scroll, then pick the screenshots. Your scores and order come with them.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Haz capturas de tu lista “Been” en Beli mientras te desplazas y luego elígelas. Tus notas y tu orden vienen con ellas."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capture a tela da sua lista Been no Beli enquanto rola e escolha as imagens. Suas notas e a ordem vêm junto."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tira capturas de ecrã da tua lista Been no Beli enquanto deslizas, e depois escolhe-as. As tuas notas e a ordem vêm com elas."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przewijaj swoją listę Been w Beli i rób zrzuty ekranu, a potem je wybierz. Oceny i kolejność przejdą razem z nimi."
-          }
-        }
-      }
-    },
     "Screenshots": {
       "extractionState": "manual",
       "localizations": {
@@ -64685,35 +64627,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zrzuty ekranu"
-          }
-        }
-      }
-    },
-    "Screenshots of Been or Want to try. Your scores and order come too.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capturas de “Been” o “Want to try”. También llegan tus notas y tu orden."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capturas de tela de Been ou Want to try. Suas notas e a ordem vêm junto."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Capturas de ecrã de Been ou Want to try. As tuas notas e a ordem também vêm."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zrzuty Been albo Want to try. Oceny i kolejność też przejdą."
           }
         }
       }
@@ -86179,35 +86092,6 @@
         }
       }
     },
-    "Your Beli list, ranked.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu lista de Beli, en orden."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sua lista do Beli, em ordem."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A tua lista do Beli, por ordem."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoja lista z Beli, w kolejności."
-          }
-        }
-      }
-    },
     "Your Chili card": {
       "extractionState": "manual",
       "localizations": {
@@ -99836,35 +99720,6 @@
         }
       }
     },
-    "Notes, Google or Apple Maps, Beli, or a screenshot.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notas, Google Maps o Apple Maps, Beli o una captura."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notas, Google Maps ou Apple Maps, Beli ou um print."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notas, Google Maps ou Apple Maps, Beli ou uma captura de ecrã."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notatki, Mapy Google lub Apple, Beli albo zrzut ekranu."
-          }
-        }
-      }
-    },
     "Add a friend": {
       "extractionState": "manual",
       "localizations": {
@@ -100441,6 +100296,151 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nie było mnie tam"
+          }
+        }
+      }
+    },
+    "Is %@ “%@”?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿%1$@ es “%2$@”?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ é “%2$@”?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ é “%2$@”?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czy %1$@ to „%2$@”?"
+          }
+        }
+      }
+    },
+    "The name you typed at %@, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El nombre que escribiste en %1$@, %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O nome que você digitou em %1$@, %2$@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O nome que escreveste em %1$@, %2$@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imię wpisane przy %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Somebody else": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es otra persona"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É outra pessoa"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É outra pessoa"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To ktoś inny"
+          }
+        }
+      }
+    },
+    "Yes, that's them": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sí, es esa persona"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sim, é essa pessoa"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sim, é essa pessoa"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tak, to ta osoba"
+          }
+        }
+      }
+    },
+    "%@ will be asked if they were there.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le preguntaremos a %@ si estuvo ahí."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vamos perguntar a %@ se esteve lá."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vamos perguntar a %@ se esteve lá."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapytamy, czy %@ też tam był(a)."
           }
         }
       }
@@ -125715,35 +125715,6 @@
         }
       }
     },
-    "From Notes, Google Maps, Apple Maps or Beli": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De Notas, Google Maps, Mapas de Apple o Beli"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Do Notas, Google Maps, Mapas da Apple ou Beli"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Notas, Google Maps, Mapas da Apple ou Beli"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Z Notatek, Map Google, Map Apple lub Beli"
-          }
-        }
-      }
-    },
     "From your photos": {
       "extractionState": "manual",
       "localizations": {
@@ -137209,6 +137180,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kontur miasta © autorzy OpenStreetMap"
+          }
+        }
+      }
+    },
+    "From Notes, Google Maps or Apple Maps": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De Notas, Google Maps o Mapas de Apple"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Notas, Google Maps ou Mapas da Apple"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Notas, Google Maps ou Mapas da Apple"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z Notatek, Map Google lub Map Apple"
+          }
+        }
+      }
+    },
+    "Notes, Google or Apple Maps, or a screenshot.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas, Google Maps o Apple Maps, o una captura."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas, Google Maps ou Apple Maps, ou um print."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas, Google Maps ou Apple Maps, ou uma captura de ecrã."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notatki, Mapy Google lub Apple albo zrzut ekranu."
           }
         }
       }

@@ -154,7 +154,7 @@ enum PlacesHere {
 /// The slider, as everywhere else a visit is rated: tap where you mean, or slide and let go. Either one is the answer, there's
 /// nothing to press after it. With VoiceOver or the largest text it's a button for each verdict: a slider can't be let go of
 /// without a finger, and five rows can be read.
-private struct HowWasIt: View {
+private struct HowWasItSlider: View {
     /// The answer, once it's given: nothing here can change it after that.
     var picked: Rating?
     var said: Rating? = nil
@@ -317,7 +317,7 @@ struct QuickLogView: View {
                     .font(.system(.body)).foregroundStyle(Ember.ink2)
             }
             .fixedSize(horizontal: false, vertical: true)
-            HowWasIt(picked: picked, title: false) { r in keepForLater(r) }
+            HowWasItSlider(picked: picked, title: false) { r in keepForLater(r) }
         }
         findAnother
         if let u = start.unnamed {
@@ -411,7 +411,7 @@ struct QuickLogView: View {
             VStack(alignment: .leading, spacing: 12) {
                 day(spot)
                 if let v = sameDay(spot), !separate, picked == nil, !logged { again(v) } else {
-                    HowWasIt(picked: QuickLog.verdictSaves ? picked : nil, said: picked) { r in say(r) }
+                    HowWasItSlider(picked: QuickLog.verdictSaves ? picked : nil, said: picked) { r in say(r) }
                     if !QuickLog.verdictSaves, let picked {
                         PrimaryButton(title: String(localized: "Log it")) { log(picked) }.transition(.opacity)
                     }

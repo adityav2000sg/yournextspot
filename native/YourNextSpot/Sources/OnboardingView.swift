@@ -55,6 +55,8 @@ struct OnboardingView: View {
     @State private var leaving = false
     /// Signed in on the last screen, seeing what the account already has.
     @State private var settling = false
+    /// Making you friends with whoever invited you, started the moment you signed in. Whether it went through.
+    @State private var joining: Task<Bool, Never>?
     @StateObject private var starter = StarterModel()
 
     var body: some View {
@@ -198,6 +200,7 @@ struct OnboardingView: View {
     private func signedIn() {
         guard !settling else { return }
         settling = true
+        joinThem()
         Task {
             // The account's own spots are on their way down. Not waited for long.
             for _ in 0..<40 where session.busy { try? await Task.sleep(for: .milliseconds(100)) }
@@ -217,13 +220,29 @@ struct OnboardingView: View {
         return u.username != nil || !store.visits.contains { !named.contains($0.id) }
     }
 
+    /// "Join Ana" was the button you came in on: friends from the moment you're signed in, not at the end of setup, so she
+    /// sees you while you're still picking a name. A visit's link does the same, and the visit opens once you're in.
+    private func joinThem() {
+        guard joining == nil, !AppConfig.demo else { return }
+        if let token = UserDefaults.standard.string(forKey: "outing.waiting") { Task { _ = await OutingStore.shared.claim(token) } }
+        guard let ask = InviteWaiting.ask, ask.crew == nil, UserDefaults.standard.bool(forKey: Self.saidYes),
+              ask.code.caseInsensitiveCompare(session.user?.inviteCode ?? "") != .orderedSame else { return }
+        joining = Task { await store.acceptInvite(ask.code, key: ask.key) }
+    }
+
     /// In. "Join Thursday dinner lot" was the button you came in on, so that happens now.
     private func arrive() {
         Task {
             if let ask = InviteWaiting.ask, UserDefaults.standard.bool(forKey: Self.saidYes) {
                 if ask.crew != nil {
                     if let id = await Crews.shared.join(ask) { AppRouter.shared.show(crew: id) }
-                } else if await store.acceptInvite(ask.code, key: ask.key) { AppRouter.shared.tab = "friends" }
+                } else if joining == nil, await store.acceptInvite(ask.code, key: ask.key) { AppRouter.shared.tab = "friends" }
+            }
+            // Asked at sign-in. No signal then: once more now. After that it waits on Home.
+            if let joining {
+                var ok = await joining.value
+                if !ok, let ask = InviteWaiting.ask { ok = await store.acceptInvite(ask.code, key: ask.key) }
+                if ok { AppRouter.shared.tab = "friends" }
             }
             UserDefaults.standard.removeObject(forKey: Self.saidYes)
             leave()
@@ -335,10 +354,10 @@ private struct HookStep: View {
     private var ways: some View {
         VStack(spacing: 8) {
             if invite == nil {
-                EmberButton(title: String(localized: "Take a look"), height: 56) { look(true) }.accessibilityIdentifier("hook.look")
+                EmberButton(title: String(localized: "Take a look"), height: 52) { look(true) }.accessibilityIdentifier("hook.look")
                 second(startTitle, "hook.start") { begin() }
             } else {
-                EmberButton(title: startTitle, height: 56) { begin() }.accessibilityIdentifier("hook.start")
+                EmberButton(title: startTitle, height: 52) { begin() }.accessibilityIdentifier("hook.start")
                 second(String(localized: "Take a look"), "hook.look") { look(true) }
             }
         }
@@ -882,7 +901,7 @@ private struct RevealStep: View {
 
     var body: some View {
         GeometryReader { g in
-            let w = min(g.size.width - 2 * Theme.margin - 8, 300, g.size.height * 0.32)
+            let w = min(g.size.width - 2 * Theme.margin - 8, 300, g.size.height * (g.size.height < 760 ? 0.28 : 0.32))   // on a short phone the last line keeps its room above the button
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     card(w).frame(maxWidth: .infinity).padding(.top, max(28, g.size.height * 0.07))
@@ -896,7 +915,7 @@ private struct RevealStep: View {
                     .padding(.horizontal, 4)
                     .opacity(words ? 1 : 0).offset(y: words || still ? 0 : 14)
                     Text(places.count < 3 ? "An early read. Every spot you add sharpens it." : "From \(places.count) spots. Every one you add sharpens it.")
-                        .font(.footnote).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                        .font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
                         .opacity(rest ? 1 : 0)
                 }
@@ -1111,8 +1130,14 @@ struct InviterFace: View {
     /// The first name behind an invite code, or nil (offline, or the server doesn't say yet).
     static func name(_ code: String) async -> String? {
         struct R: Decodable { let name: String? }
-        let r: R? = try? await API.call("GET", "/invite/\(code.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? code)", timeout: 6)
-        return r?.name?.split(separator: " ").first.map(String.init)
+        // A slow line on the first screen: asked again, so it still says who it was.
+        for wait in [1.0, 2, 4, 0] {
+            let r: R? = try? await API.call("GET", "/invite/\(code.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? code)", timeout: 6)
+            if let r { return r.name?.split(separator: " ").first.map(String.init) }
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            if Task.isCancelled { return nil }
+        }
+        return nil
     }
 }
 

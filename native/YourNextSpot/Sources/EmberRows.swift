@@ -8,10 +8,12 @@ struct EmberRowLabel<Trailing: View>: View {
     let icon: String
     let title: String
     var subtitle: String? = nil
+    /// Below rows that lead with a picture, the icon takes the picture's width, so the words line up.
+    var iconWidth: CGFloat? = nil
     @ViewBuilder var trailing: () -> Trailing
     var body: some View {
         HStack(spacing: 16) {
-            IconTile(icon: icon)
+            IconTile(icon: icon).frame(width: iconWidth)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 if let subtitle, !subtitle.isEmpty {
@@ -28,8 +30,8 @@ struct EmberRowLabel<Trailing: View>: View {
 }
 
 extension EmberRowLabel where Trailing == EmberChevron {
-    init(icon: String, title: String, subtitle: String? = nil) {
-        self.init(icon: icon, title: title, subtitle: subtitle) { EmberChevron() }
+    init(icon: String, title: String, subtitle: String? = nil, iconWidth: CGFloat? = nil) {
+        self.init(icon: icon, title: title, subtitle: subtitle, iconWidth: iconWidth) { EmberChevron() }
     }
 }
 

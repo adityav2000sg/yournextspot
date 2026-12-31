@@ -15,7 +15,7 @@ import { GUEST_LINK_MS, MAX_TAGGED, claimShares, friendForName, isPastVisit, typ
  * a friend at the same table may add them first: then they're friends, and the visit stayed a name nobody looked up.
  * So whenever two people become friends, the names waiting on each other's visits are checked. Only a name that can mean
  * nobody else is taken, and they're asked ("Were you there?") like anyone tagged: the bill and photos wait for their yes.
- * A nickname, or a name two people have, is never guessed: whoever made the visit is asked (`unsurePlace`).
+ * A nickname, or a name two people have, is never guessed, and never asked about either.
  */
 
 const lower = (s: string) => s.trim().toLowerCase();
@@ -207,17 +207,13 @@ export async function nowFriends(a: string, b: string): Promise<void> {
   }
 }
 
-/** "Is Meera the Aunty at your dinner?": one name on one of your visits, and the friend it may be. */
+/** "Is Meera Shah the Meera at your dinner?": one name on one of your visits, and the friend whose name it is. */
 type Unsure = { visitId: string; clientKey: string; place: string; visitDate: Date; name: string; person: { id: string; displayName: string | null; avatarAt: Date | null } };
 
-const firstWord = (s: string) => lower(s).split(/\s+/)[0];
-const words = (s: string) => new Set(lower(s).split(/\s+/));
-
 /**
- * The names on `maker`'s recent visits that nobody answers to, each with a friend who joined Chili after that visit was
- * logged and could be them. Newest visit first, the newest friend first. A friend who had Chili already was offered as
- * they typed, so isn't asked about, nor is one whose answer is in: on the visit, or a no. "Tom Baker" is never asked
- * about somebody who shares neither name; a single word ("Aunty") can be anyone.
+ * The names on `maker`'s recent visits that nobody answers to yet, each with the one friend whose own name or username it
+ * is and who joined Chili after that visit was logged. Newest visit first. Any other name ("Aunty", "Oscar" when no
+ * friend is called that) is nobody Chili knows, so nothing is asked: never "Is Nils Oscar?".
  */
 async function unsure(maker: string): Promise<Unsure[]> {
   const visits = await prisma.visitEntry.findMany({
@@ -236,12 +232,11 @@ async function unsure(maker: string): Promise<Unsure[]> {
     where: { id: { in: friends.map((f) => f.id) }, createdAt: { gt: oldest }, bannedAt: null },
     orderBy: { createdAt: "desc" },
     take: 50,
-    select: { id: true, displayName: true, avatarAt: true, createdAt: true },
+    select: { id: true, displayName: true, username: true, avatarAt: true, createdAt: true },
   });
   if (!people.length) return [];
   const mine = await blockedIds(maker);
   const blocks = new Map<string, Set<string>>();
-  // A no is for the name, not only for that visit; and after two, they aren't one of the names you use.
   const noes = visits.flatMap((v) => v.notThem);
   const out: Unsure[] = [];
   for (const v of visits) {
@@ -251,20 +246,12 @@ async function unsure(maker: string): Promise<Unsure[]> {
     const taken = new Set((v.outing?.guestLinks ?? []).filter((l) => l.claimedById).map((l) => lower(l.name)));
     for (const name of v.withNames) {
       if (taken.has(lower(name)) || friendForName(name, table)) continue;
-      const known = friendForName(name, friends);
-      // One friend from before has exactly this name: it's them, and the app offers to tag them.
-      if (known && !people.some((p) => p.id === known && p.createdAt > v.createdAt)) continue;
-      const typed = words(name);
-      for (const p of people) {
+      // One no closes the name, whoever was asked about: the next friend is never tried on it.
+      if (noes.some((n) => lower(n.name) === lower(name))) continue;
+      const known = friendForName(name, friends) ?? people.find((p) => p.username && lower(p.username) === lower(name).replace(/^@/, ""))?.id;
+      const p = known && people.find((x) => x.id === known);
+      if (p) {
         if (p.createdAt <= v.createdAt || !p.displayName?.trim() || mine.has(p.id) || members.some((m) => m.userId === p.id)) continue;
-        const no = noes.filter((n) => n.personId === p.id);
-        if (no.some((n) => lower(n.name) === lower(name))) continue;
-        const theirs = words(p.displayName);
-        const shares = [...typed].some((w) => theirs.has(w));
-        if (!shares && no.length >= 2) continue;
-        if (typed.size > 1 && !shares) continue;
-        // Friends share the typed name ("Meera", with two Meeras): then it's one of them, and nobody else.
-        if (!shares && friends.some((f) => f.displayName && firstWord(f.displayName) === firstWord(name))) continue;
         if (members.length) {
           if (!blocks.has(p.id)) blocks.set(p.id, await blockedIds(p.id));
           if (members.some((m) => blocks.get(p.id)!.has(m.userId))) continue;

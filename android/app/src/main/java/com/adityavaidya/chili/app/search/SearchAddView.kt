@@ -224,7 +224,7 @@ private fun indexMatches(raw: String, filter: Experience?): List<Place> {
 }
 
 /** One of your spots that Apple found too: the same id, or the same name close by. */
-private fun isSame(p: Place, i: Place): Boolean {
+internal fun isSame(p: Place, i: Place): Boolean {
     if (p.id == i.id) return true
     return SearchNames.sameName(p.name, i.name) && metres(p.lat, p.lng, i.lat, i.lng) < 200
 }
@@ -327,7 +327,7 @@ private val Experience.notThese: String get() = when (this) {
 }
 
 @Composable
-private fun ResultGroup(title: String, content: @Composable () -> Unit) {
+internal fun ResultGroup(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Theme.inside.dp)) {
         Text(title, style = TypoStep.Group.style, color = Ember.ink, modifier = Modifier.semantics { heading() })
         Column(Modifier.clip(RoundedCornerShape(Corner.card.dp)).emberSurface(RoundedCornerShape(Corner.card.dp))) { content() }

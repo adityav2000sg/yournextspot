@@ -647,7 +647,9 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
 
     static func friendLine(_ fs: [Friend], _ r: Rating) -> String {
         guard let first = fs.first.map({ FirstName.of($0.name) }) else { return ExploreVouch.says(String(localized: "A friend"), r) }
-        return ExploreVouch.says(fs.count == 1 ? first : String(localized: "\(first) and \(fs.count - 1) more"), r)
+        // Two friends are both named: "Priya and 1 more" left you guessing who.
+        let who = fs.count == 1 ? first : fs.count == 2 ? String(localized: "\(first) and \(FirstName.of(fs[1].name))") : String(localized: "\(first) and \(fs.count - 1) more")
+        return ExploreVouch.says(who, r)
     }
 
     private static func vouch(_ v: SmartPicks.Vouch) -> ExploreVouch? {
@@ -1415,16 +1417,19 @@ struct ExploreView: View {
         } label: { Label("Pick for me", systemImage: "dice").fixedSize(horizontal: snug, vertical: false) }
         .buttonStyle(QuietButtonStyle(height: 44))
         .accessibilityHint("Chili picks one place for you") }
-        func showdown(_ snug: Bool) -> some View { Button {
+        func showdown(_ snug: Bool, short: Bool = false) -> some View { Button {
             taps += 1
             leave()
             // It opens over the whole app, so this page has to be gone first.
             Task { try? await Task.sleep(for: .milliseconds(700)); sd.open() }
-        } label: { Label("Pick with friends", systemImage: "person.2").fixedSize(horizontal: snug, vertical: false) }
+        } label: { Label(short ? "With friends" : "Pick with friends", systemImage: "person.2").fixedSize(horizontal: snug, vertical: false) }
         .buttonStyle(QuietButtonStyle(height: 44))
+        .accessibilityLabel("Pick with friends")
         .accessibilityHint("Everyone swipes and one spot wins") }
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) { surprise(true); showdown(true) }
+            // The small iPhone: the longer one says it shorter, so the two still sit side by side.
+            HStack(spacing: 8) { surprise(true); showdown(true, short: true) }
             VStack(spacing: 8) { surprise(false); showdown(false) }
         }
     }

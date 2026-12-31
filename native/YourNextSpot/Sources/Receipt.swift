@@ -629,10 +629,11 @@ struct ReceiptSheet: View {
                         HStack {
                             Text("Total").font(Typo.headline)
                             Spacer()
-                            Text(cur).foregroundStyle(Ember.ink2)
+                            if !Money.after(cur) { Text(cur).foregroundStyle(Ember.ink2) }
                             TextField("0.00", text: $draft.totalText).accessibilityIdentifier("receipt.total").keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                                 .font(Typo.headline.monospacedDigit()).frame(minWidth: 40).fixedSize()
                                 .focused($onTotal)
+                            if Money.after(cur) { Text(cur).foregroundStyle(Ember.ink2) }
                         }
                         .id("total")
                     } footer: {
@@ -707,8 +708,11 @@ struct ReceiptSheet: View {
                 Task { try? await Task.sleep(for: .milliseconds(on ? 350 : 600)); guard on || !typing else { return }; withAnimation(Weight.settle) { proxy.scrollTo("total", anchor: .center) } }
             }
             // Any figure can bring in a row or a notice above it, which pushed the field under the keyboard.
-            .onChange(of: draft.totalText) { _, _ in
+            .onChange(of: draft.totalText) { old, new in
                 guard onTotal else { return }
+                // To the cent, like every amount: "286.001" was taken as typed.
+                let clean = CostField.entered(new, after: old, decimals: cur == "¥" ? 2 : Currency.digits(cur))   // "¥" could be yuan
+                if clean != new { draft.totalText = clean; return }
                 Task { try? await Task.sleep(for: .milliseconds(100)); withAnimation(Weight.settle) { proxy.scrollTo("total", anchor: .center) } }
             }
             .safeAreaInset(edge: .bottom) {
@@ -809,9 +813,10 @@ private struct PriceField: View {
     @State private var text = ""
     var body: some View {
         HStack(spacing: 4) {
-            if !currency.isEmpty { Text(currency).foregroundStyle(Ember.ink2) }
+            if !currency.isEmpty, !Money.after(currency) { Text(currency).foregroundStyle(Ember.ink2) }
             TextField("0.00", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                 .frame(minWidth: 72).fixedSize()   // 125,000.00 needs more room than 38.00
+            if Money.after(currency) { Text(currency).foregroundStyle(Ember.ink2) }
         }
         .font(Typo.body.monospacedDigit())
         .onAppear { text = ReceiptSheet.plain(value) }

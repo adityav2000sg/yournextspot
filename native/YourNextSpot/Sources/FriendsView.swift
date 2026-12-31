@@ -78,6 +78,8 @@ struct FriendsView: View {
                                 .padding(.horizontal, Theme.margin).gapAbove(32)
                             clinkCard.gapAbove(24)
                         } else {
+                            // Once, and where it's seen: under Crews it was two screens down.
+                            TellMatchesQuestion().padding(.horizontal, Theme.margin).gapAbove(12)
                             // Everyone once, ranked, with what they did last. Then the quickest way to add someone.
                             FriendsRanking(blocking: $blocking, removing: $removing, reporting: $reportingFriend) { f in friendActions(f) }
                                 .padding(.horizontal, Theme.margin).gapAbove(12).id("board")
@@ -99,7 +101,6 @@ struct FriendsView: View {
                             .padding(.horizontal, Theme.margin).gapAbove(12)
                             CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
                                 .padding(.horizontal, Theme.margin).gapAbove(32)
-                            TellMatchesQuestion().padding(.horizontal, Theme.margin).gapAbove(32)
                             BothWantSection().gapAbove(32)
                         }
                         PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(24)

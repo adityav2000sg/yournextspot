@@ -202,9 +202,11 @@ enum ReceiptReader {
     }
 
     /// Before the number, or after it ("12,50 €", "1.234,50 zł", "45.00 AED").
-    private static let signs = #"(?:S\$|HK\$|R\$|A\$|NZ\$|C\$|NT\$|MX\$|[£$€₹¥₩฿₱₫₺]|(?<![A-Za-z])(?:RM|Rs\.?|Rp\.?|Dhs?\.?|zł|AED|INR|SGD|USD|GBP|EUR|JPY|PLN|MYR|HKD|THB|IDR|QAR|SAR|CHF))"#
+    private static let signs = #"(?:(?<![A-Za-z])(?:US|SG|CA|AU|HK|NZ|NT|MX|S|R|A|C)\$|[£$€₹¥₩฿₱₫₺]|(?<![A-Za-z])(?:RM|Rs\.?|Rp\.?|Dhs?\.?|zł|AED|INR|SGD|USD|AUD|CAD|NZD|GBP|EUR|JPY|PLN|MYR|HKD|THB|IDR|QAR|SAR|CHF))"#
+    /// Dollars said in full: "US$100" was read as "S$100", Singapore's. As a code, so the spot's own "$" can't take it over either.
+    private static let dollars = ["US$": "USD", "SG$": "SGD", "CA$": "CAD", "AU$": "AUD"]
     /// After it: the currency, a tax letter ("12.50 A"), and a minus or a bracket that takes it off the bill.
-    private static let tail = #"\s{0,2}(?:([£€₹円元đ₫]|zł|(?:AED|INR|SGD|USD|GBP|EUR|JPY|PLN|MYR|HKD|THB|IDR|QAR|SAR|CHF|VND|KRW|COP|CLP|Dhs?)\b\.?)|(?!AM|PM)[A-Z*]{1,2}(?![A-Za-z]))?\s{0,2}(/-|-|\))?\s*$"#
+    private static let tail = #"\s{0,2}(?:([£€₹円元đ₫]|zł|(?:AED|INR|SGD|USD|AUD|CAD|NZD|GBP|EUR|JPY|PLN|MYR|HKD|THB|IDR|QAR|SAR|CHF|VND|KRW|COP|CLP|Dhs?)\b\.?)|(?!AM|PM)[A-Z*]{1,2}(?![A-Za-z]))?\s{0,2}(/-|-|\))?\s*$"#
     // "1,412.00", "1,25,000.00", "1.234,50" and "38.00". Without cents only right after the currency ("Rs. 650", "¥1,200"):
     // a number on its own is as often a quantity or a table. Never the end of a longer number: 1,412.00 isn't 412.00.
     private static let priceRe = try! NSRegularExpression(pattern: "(" + signs + #")?\s{0,3}(?<![\d.,])(\d{1,3}(?:,\d{2,3})+\.\d{2}|\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,6}[.,]\d{2})"# + tail)
@@ -227,7 +229,7 @@ enum ReceiptReader {
             guard let m = priced ?? wholeRe.firstMatch(in: line, range: all) ?? (loose ? looseRe.firstMatch(in: line, range: all) : nil) else { continue }
             let sym = part(m, 1).isEmpty ? part(m, 3) : part(m, 1)
             // "Rs" is rupees in four countries: the spot's own country says which.
-            if !sym.isEmpty { currency = sym.hasPrefix("Rs") ? "" : sym == "円" || sym == "元" ? "¥" : sym == "đ" ? "₫" : sym }
+            if !sym.isEmpty { currency = sym.hasPrefix("Rs") ? "" : sym == "円" || sym == "元" ? "¥" : sym == "đ" ? "₫" : dollars[sym] ?? sym }
             let amount = Money.number(part(m, 2)) ?? 0
             let label = ns.substring(to: m.range.location).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
             let lower = label.lowercased(), spoken = words(lower)
@@ -595,6 +597,7 @@ struct ReceiptSheet: View {
                                 }
                             }
                             .listRowBackground(it.unsure ? Theme.amber.opacity(0.14) : Theme.card)
+                            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }   // or it starts under the "AED" behind the price
                             .onChange(of: it.name) { _, _ in it.unsure = false }
                             .onChange(of: it.price) { _, _ in it.unsure = false }
                         }
@@ -612,6 +615,7 @@ struct ReceiptSheet: View {
                                     PriceField(value: $c.price, currency: cur)
                                 }
                                 .listRowBackground(c.unsure ? Theme.amber.opacity(0.14) : Theme.card)
+                                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }   // or it starts under the "AED" behind the price
                                 .onChange(of: c.price) { _, _ in c.unsure = false }
                             }
                             .onDelete { draft.charges.remove(atOffsets: $0) }
@@ -634,6 +638,7 @@ struct ReceiptSheet: View {
                                 .font(Typo.headline.monospacedDigit()).frame(minWidth: 40).fixedSize()
                                 .focused($onTotal)
                         }
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                         .id("total")
                     } footer: {
                         if read.total == nil, !read.typed {

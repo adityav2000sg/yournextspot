@@ -118,7 +118,7 @@ fun SharedListView(token: String, close: () -> Unit) {
                             }
                         }
                         Text(name, Modifier.semantics { heading() }, style = TypoStep.Title.style, color = Ember.ink)
-                        Text(L("%lld spots worth stealing.", places.size), style = Typo.body, color = Ember.ink2)
+                        Text(L("%lld spots on this list.", places.size), style = Typo.body, color = Ember.ink2)
                     }
                     if (places.isNotEmpty()) {
                         // Save all, then the two places it can go as rows, then what happened.

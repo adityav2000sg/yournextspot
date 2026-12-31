@@ -122,7 +122,7 @@ fun ShowdownView() {
         // A plain, quick fade between steps: a slide plus fade made the winner screen lag mid-way.
         Crossfade(screen, animationSpec = tween(300, easing = Weight.EaseOutSwift), label = "phase") { s ->
             when (s) {
-                "loading" -> SDLoading(L("Shuffling the deck…"))
+                "loading" -> SDLoading(L("Getting the places ready…"))
                 "start" -> SDStartScreen()
                 "lobby" -> SDLobbyScreen()
                 "waiting" -> SDWaitingScreen()
@@ -174,13 +174,13 @@ private fun SDStartScreen() {
             Arrangement.spacedBy(24.dp)) {
             Column(Modifier.staggerIn(0), Arrangement.spacedBy(12.dp)) {
                 Text(L("Can't decide where to go?"), style = TypoStep.Large.style, color = Ember.ink)
-                Text(L("Everyone swipes, the top four fight it out, and Chili names a winner. About two minutes, no arguments."), style = Typo.body, color = Ember.ink2)
+                Text(L("Everyone votes on places, and Chili picks the winner. It takes about two minutes."), style = Typo.body, color = Ember.ink2)
             }
             SDFaceOffArt(Modifier.height(210.dp).staggerIn(1))
             Column(Modifier.staggerIn(2).emberSurface(corner(Theme.radius)).padding(vertical = 8.dp)) {
                 SDStep(1, L("Drop in your spots"), L("Your hit list goes in, plus places nearby that fit the mood."))
                 SDStep(2, L("Swipe for 15 seconds"), L("Everyone at once. Right if you'd go, left if not."))
-                SDStep(3, L("Vote in the face-offs"), L("Top four, head to head, live. Ties go to a coin flip."))
+                SDStep(3, L("Vote in the face-offs"), L("Vote between the top four. If there's a tie, we flip a coin."))
             }
             if (Session.user?.displayName == null) {
                 Column(Modifier.staggerIn(3), Arrangement.spacedBy(8.dp)) {
@@ -191,7 +191,7 @@ private fun SDStartScreen() {
             SDCodeEntry(Modifier.staggerIn(4))
         }
         Box(Modifier.bottomGround().padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = 8.dp).navigationBarsPadding()) {
-            EmberButton(if (sd.busy) L("Shuffling the deck…") else L("Start a game"), icon = "flame.fill", enabled = !sd.busy) { scope.launch { sd.create() } }
+            EmberButton(if (sd.busy) L("Getting the places ready…") else L("Start a game"), icon = "flame.fill", enabled = !sd.busy) { scope.launch { sd.create() } }
         }
     }
 }
@@ -285,7 +285,7 @@ private fun SDFace(name: String, size: Dp = 52.dp, ring: Color? = null) {
 @Composable
 private fun SDLobbyScreen() {
     val sd = Showdown
-    val room = sd.room ?: run { SDLoading(L("Shuffling the deck…")); return }
+    val room = sd.room ?: run { SDLoading(L("Getting the places ready…")); return }
     val scope = rememberCoroutineScope()
     var inviting by remember { mutableStateOf(false) }
     var pickingCity by remember { mutableStateOf(false) }
@@ -481,13 +481,13 @@ private fun Picks() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(L("Stack the deck"), Modifier.weight(1f), style = TypoStep.Section.style, color = Ember.ink)
+                Text(L("Add places from your list"), Modifier.weight(1f), style = TypoStep.Section.style, color = Ember.ink)
                 if (pickable.isNotEmpty()) Text(L("%lld of 8 in", sd.myPicks.size), style = Typo.secondary, color = Ember.ink2)
             }
-            if (pickable.isNotEmpty()) Text(L("Tick spots from your list to sneak them into the game. Everyone still swipes, so no promises."), style = Typo.secondary, color = Ember.ink2)
+            if (pickable.isNotEmpty()) Text(L("Tick places from your list to add them. Everyone still votes."), style = Typo.secondary, color = Ember.ink2)
         }
         if (pickable.isEmpty()) {
-            Text(L("Nothing on your list to sneak in yet. Save spots you want to try and you can stack the deck next time."),
+            Text(L("Your hit list is empty. Save places you want to try and you can add them next time."),
                 Modifier.fillMaxWidth().emberSurface(corner(Corner.tile)).padding(16.dp), style = Typo.secondary, color = Ember.ink2)
         } else {
             Column(Modifier.fillMaxWidth().emberSurface(corner(Corner.tile))) {
@@ -520,7 +520,7 @@ private fun LobbyBottom(room: SDRoom, start: () -> Unit) {
         Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         if (sd.isHost) {
             EmberButton(if (room.players.size == 1) L("Start anyway") else L("Start the showdown"), icon = "flame.fill", enabled = !sd.busy, action = start)
-            if (room.players.size == 1) Text(L("Works solo too, but it's better with company."), style = Typo.caption, color = Ember.ink2)
+            if (room.players.size == 1) Text(L("You can play on your own or with friends."), style = Typo.caption, color = Ember.ink2)
         } else {
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).glass(Capsule, dark = false, shadow = false), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
                 SDDots()
@@ -718,7 +718,7 @@ private fun SDWaitingScreen() {
         Spacer(Modifier.weight(1f))
         Text(L("Votes are in."), style = TypoStep.Large.style, color = Ember.ink)
         Spacer(Modifier.height(24.dp))
-        Text(if (room.players.size <= 1) L("Tallying your picks.") else L("Waiting on the slowpokes."), style = Typo.body, color = Ember.ink2)
+        Text(if (room.players.size <= 1) L("Tallying your picks.") else L("Waiting for everyone to finish."), style = Typo.body, color = Ember.ink2)
         Spacer(Modifier.height(24.dp))
         // Scrolls sideways when the group is big, so six faces never push past a small phone's edge.
         Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = width - 40.dp).padding(horizontal = 4.dp), Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
@@ -795,7 +795,7 @@ private fun SDLeaderboard(room: SDRoom) {
             }
         }
         val cut = room.deck.size - room.finalists.size
-        if (cut > 0) Text(L("%lld spots didn't make it. Brutal.", cut), Modifier.padding(top = 8.dp), style = Typo.secondary, color = Ember.ink2)
+        if (cut > 0) Text(L("%lld spots are out.", cut), Modifier.padding(top = 8.dp), style = Typo.secondary, color = Ember.ink2)
     }
 }
 
@@ -810,7 +810,7 @@ private fun SDMatchResult(room: SDRoom, match: SDMatch) {
             Box(Modifier.size(250.dp, 290.dp).iosShadow(Ember.shadow.copy(alpha = 0.15f), 18.dp, 10.dp, shape = corner(Corner.hero)).clip(corner(Corner.hero))) {
                 PlaceThumb(w.place, Modifier.fillMaxSize(), side = 290.dp, cornerRadius = 0f, hero = true)
             }
-            Text(if (match.coinFlip) L("Dead heat. The coin flip says this one goes through.") else L("Goes through, %lld to %lld.", max(match.votesA, match.votesB), min(match.votesA, match.votesB)),
+            Text(if (match.coinFlip) L("It was a tie, so we flipped a coin. This one goes through.") else L("Goes through, %lld to %lld.", max(match.votesA, match.votesB), min(match.votesA, match.votesB)),
                 style = Typo.body, color = Ember.ink2, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.weight(2f))
@@ -890,12 +890,12 @@ private fun winnerWhen(): String {
 private fun subline(room: SDRoom, w: SDCard): String {
     val final = room.matches.lastOrNull()
     val score = final?.let { L("%lld to %lld", max(it.votesA, it.votesB), min(it.votesA, it.votesB)) } ?: ""
-    if (final?.coinFlip == true) return L("Won the final on a coin flip. Fate has spoken.")
+    if (final?.coinFlip == true) return L("The final was a tie, so we flipped a coin.")
     // One voter: no score to speak of.
-    if (room.players.size <= 1 || (final?.let { it.votesA + it.votesB <= 1 } ?: true)) return L("Your call. No take-backs.")
+    if (room.players.size <= 1 || (final?.let { it.votesA + it.votesB <= 1 } ?: true)) return L("You chose this one.")
     val r = w.verdict
     if (r != null && r.raw >= Rating.GoBack.raw) return L("Won the final %@. Someone here already rates it %@.", score, r.word.lowercase())
-    return L("Won the final %@. No take-backs.", score)
+    return L("Won the final %@.", score)
 }
 
 @Composable
@@ -909,7 +909,7 @@ private fun SDWinnerScreen() {
         // The room came back without its winner card: never leave people stuck on a blank screen.
         Box(Modifier.fillMaxSize().background(Ember.char), Alignment.Center) {
             Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(L("That's a wrap"), style = TypoStep.Large.style, color = Ember.ink)
+                Text(L("Showdown finished"), style = TypoStep.Large.style, color = Ember.ink)
                 Text(L("We couldn't load the winner. Everyone's phone has it too."), style = Typo.body, color = Ember.ink2, textAlign = TextAlign.Center)
                 GlassButton(L("Done"), Modifier.width(160.dp), dark = false, wide = true) { sd.close() }
             }
@@ -952,7 +952,7 @@ private fun SDWinnerScreen() {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     GlassButton(L("Share"), Modifier.weight(1f), icon = "square.and.arrow.up", height = 52.dp, wide = true, dark = false) { PlaceDoors.share(place, null) }
-                    GlassButton(if (saved) L("On your list") else L("Save it"), Modifier.weight(1f), icon = if (saved) "bookmark.fill" else "bookmark", height = 52.dp, wide = true, dark = false) {
+                    GlassButton(if (saved) L("On your Hit list") else L("Add to Hit list"), Modifier.weight(1f), icon = if (saved) "bookmark.fill" else "bookmark", height = 52.dp, wide = true, dark = false) {
                         if (!saved) { Store.setHitList(place, true); saved = true }
                     }
                 }

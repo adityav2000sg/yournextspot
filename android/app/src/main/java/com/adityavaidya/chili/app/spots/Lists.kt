@@ -222,7 +222,7 @@ suspend fun shareList(context: android.content.Context, id: String) {
         l = Store.lists.firstOrNull { it.id == id } ?: return
     }
     val url = l.shareUrl ?: return
-    Leave.share(context, L("My list on Chili: %@. %lld spots worth stealing.", l.name, l.places.size) + " " + url, L("%@ on Chili", l.name))
+    Leave.share(context, L("My list on Chili: %@. It has %lld spots.", l.name, l.places.size) + " " + url, L("%@ on Chili", l.name))
 }
 
 @Composable

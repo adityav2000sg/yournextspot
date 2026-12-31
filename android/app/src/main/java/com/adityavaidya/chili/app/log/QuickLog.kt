@@ -225,7 +225,7 @@ fun QuickLogView(start: QuickLogStart, dismiss: () -> Unit) {
         place = p
         val kind = p.filed(Store.visits(at = p).firstOrNull()?.place?.experience ?: p.experience).experience
         date = minOf(Instant.now(), on ?: WhereYouAre.day(Instant.now(), there, kind != com.adityavaidya.chili.core.Experience.Coffee))
-        if (!momentTouched || moment !in kind.moments) moment = kind.moment(date)
+        if (!momentTouched || moment !in kind.moments) moment = on?.let { com.adityavaidya.chili.app.past.CalendarWatch.moment(p, it) } ?: kind.moment(date)
         separate = false; picked = null; now = null; before = null
         step = Step.Ask
     }

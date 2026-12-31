@@ -37,6 +37,8 @@ object NextUp {
     /** Parts other screens build: "how was it" alerts (WalkPast), places waiting to be rated (RateQueue), the phone check. */
     var walkPastOn: () -> Boolean = { true }
     var turnOnWalkPast: () -> Unit = {}
+    /** Location was refused, so it can't start by itself: only Settings can put it right. */
+    var walkPastRefused: () -> Boolean = { false }
     var rateQueueEmpty: () -> Boolean = { true }
     var phoneCheckAvailable: () -> Boolean = { false }
     var phoneVerify: @Composable (done: () -> Unit) -> Unit = {}
@@ -91,7 +93,8 @@ fun NextUpCard(modifier: Modifier = Modifier, listsAsked: Boolean = false) {
         Row(Modifier.fillMaxWidth().emberSurface(corner(Theme.radius)), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).pressable {
                 when (step) {
-                    NextUp.Step.HowWasIt -> { NextUp.turnOnWalkPast(); NextUp.rest() }
+                    // Refused earlier: it went on without a word and never asked about anything.
+                    NextUp.Step.HowWasIt -> if (NextUp.walkPastRefused()) sheet = "locationOff" else { NextUp.turnOnWalkPast(); NextUp.rest() }
                     NextUp.Step.SignIn -> HomeDoors.profile()
                     NextUp.Step.Lists -> HomeDoors.import()
                     NextUp.Step.Friend -> sheet = "friend"
@@ -114,6 +117,11 @@ fun NextUpCard(modifier: Modifier = Modifier, listsAsked: Boolean = false) {
     com.adityavaidya.chili.app.friends.AddFriendsSheet(sheet == "friend") { sheet = null }
     Sheet(sheet == "diet", { sheet = null }, Detent.Medium) { DietSheet { sheet = null; NextUp.close(NextUp.Step.Diet) } }
     Sheet(sheet == "phone", { sheet = null }) { NextUp.phoneVerify { sheet = null } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Alert(sheet == "locationOff", { sheet = null }, L("Location is off for Chili. Turn it on in Settings and Chili can ask how it was."), null, listOf(
+        DialogButton(L("Open Settings")) { com.adityavaidya.chili.app.friends.openAppSettings(context) },
+        DialogButton(L("Not now"), ButtonKind.Cancel) {},
+    ))
 }
 
 private fun words(s: NextUp.Step): Triple<String, String, String> = when (s) {

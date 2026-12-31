@@ -89,7 +89,7 @@ data class FormDraft(
     companion object {
         /** Two copies of a visit are the same one, bill and people included. Kept to the whole second, as visits are. */
         fun same(a: Visit?, b: Visit?): Boolean {
-            fun text(v: Visit?) = v?.let { Api.json.encodeToString(Visit.serializer(), it.copy(visitDate = Instant.ofEpochSecond(it.visitDate.epochSecond))) }
+            fun text(v: Visit?) = v?.let { Api.json.encodeToString(Visit.serializer(), it.copy(visitDate = Instant.ofEpochSecond(it.visitDate.epochSecond), loggedAt = null, justMe = if (it.justMe == true) true else null)) }
             return text(a) == text(b)
         }
         fun stamp(o: Outing?): String {

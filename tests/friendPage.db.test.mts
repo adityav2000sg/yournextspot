@@ -15,7 +15,8 @@ test("the page a friend's link opens, in every state", { skip: !process.env.DATA
   const app = express();
   app.use(((await import("../server/src/routes/pages.ts")) as Record<string, unknown>).pagesRouter as never);
   const server = app.listen(0), base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`, tag = `fp-${Date.now()}`;
-  const user = (n: string) => prisma.user.create({ data: { email: `${tag}-${n}@example.com`, displayName: `${n} Test`, friendCode: `F${crypto.randomBytes(5).toString("hex").toUpperCase()}` } });
+  // Digits only: a code with letters can spell "AED", and the page prints it.
+  const user = (n: string) => prisma.user.create({ data: { email: `${tag}-${n}@example.com`, displayName: `${n} Test`, friendCode: `F${crypto.randomInt(1e10, 1e11)}` } });
   /** What someone reads: no styles, scripts or tags. */
   const get = async (path: string, ua = IPHONE) => {
     const r = await fetch(base + path, { headers: { "user-agent": ua } }), html = await r.text();

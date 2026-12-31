@@ -52,7 +52,7 @@ struct StreetMap: View {
                 }
                 if topInset > 0 {
                     // Street names pass under the clock: gone by there, back by the buttons.
-                    LinearGradient(stops: [.init(color: Theme.ground.opacity(0.94), location: 0.5), .init(color: Theme.ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(stops: [.init(color: Theme.ground, location: 0.5), .init(color: Theme.ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 84).frame(maxHeight: .infinity, alignment: .top)
                 }
                 StandingPin(face: .been(place.experience), size: pin).position(x: at.x, y: at.y - StandingPin.height(pin) / 2)
@@ -132,28 +132,42 @@ struct PinTile: View {
 
         // Moved up the street, so the spot sits lower than the middle. Where it really landed is asked of the picture.
         // A card sees a little further than a page: near enough for one wide road to fill it, it could be anywhere.
-        let far: CGFloat = page ? max(280, min(520, size.height * 2)) : max(380, min(640, size.height * 3.4)), tilt = 52.0, turn = 24.0
+        let near: CGFloat = page ? max(280, min(520, size.height * 2)) : max(380, min(640, size.height * 3.4)), tilt = 52.0, turn = 24.0
         let lean: Double = tilt * Double.pi / 180, half: Double = tan(15 * Double.pi / 180)
+        // Apple leaves its name off a map this small, so a bigger one is drawn and cut down to its lower left corner,
+        // where the name is. The camera moves up and to the right by as much, so the spot stays where it was wanted.
+        let whole = CGSize(width: max(size.width, 350), height: max(size.height, 200))
+        let far: CGFloat = near * whole.height / size.height
         // Ground nearer the camera is drawn bigger, so the way down the picture is worked out with that in it.
-        let down: Double = Double(foot - size.height / 2), lens: Double = Double(size.height) / 2 / half
+        let down: Double = Double(foot + whole.height - size.height - whole.height / 2), lens: Double = Double(whole.height) / 2 / half
         let metres: Double = down * Double(far) / (lens * cos(lean) + down * sin(lean))
-        for shift in [metres, 0] {
+        let aside: Double = Double(whole.width - size.width) / 2 * (Double(far) - metres * sin(lean)) / lens
+        for (shift, sideways, drawn) in whole == size ? [(metres, aside, whole), (0, 0, size)] : [(metres, aside, whole)] {
             let o = MKMapSnapshotter.Options()
-            o.size = size
+            o.size = drawn
             o.traitCollection = UITraitCollection { $0.userInterfaceStyle = dark ? .dark : .light; $0.displayScale = min(3, scale) }
             let look = MKStandardMapConfiguration(elevationStyle: .realistic)
             look.pointOfInterestFilter = .excludingAll
             o.preferredConfiguration = look
-            o.camera = MKMapCamera(lookingAtCenter: Self.moved(p.coordinate, by: shift, towards: turn), fromDistance: Double(far), pitch: tilt, heading: turn)
+            o.camera = MKMapCamera(lookingAtCenter: Self.moved(Self.moved(p.coordinate, by: shift, towards: turn), by: sideways, towards: turn + 90), fromDistance: Double(drawn == size ? near : far), pitch: tilt, heading: turn)
             guard let s = try? await MKMapSnapshotter(options: o).start() else { return nil }
-            let at = s.point(for: p.coordinate)
+            var at = s.point(for: p.coordinate)
+            at.y -= drawn.height - size.height
             let fits = at.x > pin * 0.5 && at.x < size.width - pin * 0.5 && at.y > pin && at.y < size.height - 16
-            guard fits || shift == 0 else { continue }
-            let made = Picture(image: s.image, pin: fits ? CGPoint(x: at.x / size.width, y: at.y / size.height) : CGPoint(x: 0.5, y: 0.5))
+            guard fits || (shift == 0 && sideways == 0) else { continue }
+            let made = Picture(image: Self.corner(s.image, size), pin: fits ? CGPoint(x: at.x / size.width, y: at.y / size.height) : CGPoint(x: 0.5, y: 0.5))
             kept.setObject(made, forKey: key, cost: Int(size.width * size.height * scale * scale * 4))
             return made
         }
         return nil
+    }
+
+    /// The lower left corner of a map, this big.
+    private static func corner(_ i: UIImage, _ size: CGSize) -> UIImage {
+        guard i.size != size, let whole = i.cgImage else { return i }
+        let tall = size.height * i.scale
+        guard let cut = whole.cropping(to: CGRect(x: 0, y: CGFloat(whole.height) - tall, width: size.width * i.scale, height: tall)) else { return i }
+        return UIImage(cgImage: cut, scale: i.scale, orientation: i.imageOrientation)
     }
 
     private static func moved(_ c: CLLocationCoordinate2D, by m: Double, towards heading: Double) -> CLLocationCoordinate2D {

@@ -40,6 +40,7 @@ object NudgeSetup {
         ProfileParts.notifications = { NotificationsPageBody() }
         WalkPast.wake()
         NudgeBook.settle()
+        FriendWatch.schedule()
     }
 
     /** You're leaving Chili: the notes for later carry what's true now. */
@@ -48,10 +49,11 @@ object NudgeSetup {
         MonthRecap.schedule(Store.visits)
         TableTonight.refresh()
         WalkPast.sync()
+        FriendWatch.markSeen()
     }
 
     /** Sign-out: nothing about the last person's spots arrives later. */
-    fun signedOut() { AlertLine.removeAll(); NudgeBook.reset() }
+    fun signedOut() { AlertLine.removeAll(); NudgeBook.reset(); FriendWatch.reset() }
 
     /** Bookings found in your calendar: one note for all of them. */
     private suspend fun calendarFinds(b: List<CalendarWatch.Booking>) {

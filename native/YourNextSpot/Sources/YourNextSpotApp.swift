@@ -120,7 +120,7 @@ enum Route: Hashable {
     case trip(String)
     /// One that built itself, day by day.
     case built(String)
-    /// "27 in 2027": the year's goal and the places so far.
+    /// "40 in 2027": the year's goal and the places so far.
     case yearGoal(Int)
     /// Your habits, year on year (Chili Pro).
     case yearHabits
@@ -298,7 +298,7 @@ struct RootView: View {
             Tab("Home", systemImage: "map", value: "home") { HomeView().tint(Ember.link) }
             #if !APPCLIP
             Tab("Ask", systemImage: "sparkle", value: "ask") { AskView(isOn: tab == "ask").tint(Ember.link) }
-            Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab(isOn: tab == "trips").tint(Ember.link) }
+            Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab().tint(Ember.link) }
             #endif
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView().tint(Ember.link) }
                 .badge(store.incoming.count + follows.waiting.count + store.chatsWaiting)
@@ -338,13 +338,18 @@ struct RootView: View {
         .modifier(ProNudgeHooks(tab: tab))
         #endif
         .onChange(of: tab == "friends" && phase == .active, initial: true) { _, on in store.friendsOpen = on }
-        // While Chili is open, friend requests (and yeses) turn up within half a minute, not on the next launch.
+        // While Chili is open: chats every half a minute, and friends and their feed every two. The pulse below brings
+        // anything about your people sooner, so the long lists aren't fetched over and over for nothing.
         .task(id: phase) {
             guard phase == .active, !AppConfig.demo else { return }
+            var turn = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 if Task.isCancelled { break }
-                if API.token != nil { await store.pullFriends(); await Chats.shared.load(); await openNewOutingInvite(); await PhotoSync.shared.retryIfDue() }
+                turn += 1
+                guard API.token != nil else { continue }
+                if turn % 4 == 0 { await store.pullFriends(); await openNewOutingInvite() }
+                await Chats.shared.load(); await PhotoSync.shared.retryIfDue()
             }
         }
         // And within seconds when something about your people changed: a new friend, a tag, their visit.
@@ -374,8 +379,8 @@ struct RootView: View {
                 Task { await Pro.shared.refresh() }
                 #if !APPCLIP
                 if !Pro.shared.canBuy, !AppConfig.demo || Launch.has("-picks") || Launch.has("-proBanner") { Task { await Pro.shared.loadPlans() } }
-                OutNow.tidy()
                 Tables.shared.turnOver(store: store)
+                OutNow.tidy(); OutNow.tables()
                 #endif
                 // A must-update (minVersion) applies on the next return to the app, not only on a relaunch.
                 if Date.now.timeIntervalSince(lastMeRefresh) > 300 || (session.user != nil && session.user?.invitedCount == nil) {

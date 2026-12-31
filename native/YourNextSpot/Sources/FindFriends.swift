@@ -69,12 +69,19 @@ final class FindFriendsModel: ObservableObject {
             return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         }.value
 
-        let hashes = Array(Set(contacts.flatMap(\.hashes)).prefix(3000))
+        // The server takes 3,000 at a time. In the order of the list, up to three goes: picked at random, a friend could be
+        // found one day and not the next.
+        var seen = Set<String>()
+        let hashes = Array(contacts.flatMap(\.hashes).filter { seen.insert($0).inserted }.prefix(9000))
         struct Body: Encodable { let hashes: [String] }
         struct R: Decodable { let people: [ContactMatch] }
-        let r: R? = hashes.isEmpty ? nil : try? await API.call("POST", "/friends/match", body: Body(hashes: hashes))
-        if r == nil && !hashes.isEmpty { state = .failed; return }
-        let people = r?.people ?? []
+        var people: [ContactMatch] = [], answered = false
+        for start in stride(from: 0, to: hashes.count, by: 3000) {
+            guard let r: R = try? await API.call("POST", "/friends/match", body: Body(hashes: Array(hashes[start..<min(start + 3000, hashes.count)]))) else { break }
+            answered = true
+            people += r.people.filter { new in !people.contains { $0.id == new.id } }
+        }
+        if !answered && !hashes.isEmpty { state = .failed; return }
         var matched = Set<String>()
         onChili = people.compactMap { m in
             guard let c = contacts.first(where: { $0.hashes.contains(m.emailHash ?? "") }) else { return (m.name, m) }

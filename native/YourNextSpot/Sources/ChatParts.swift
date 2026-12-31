@@ -42,21 +42,22 @@ enum ChatFeeling: String, CaseIterable, Identifiable {
 /// The marks on a message's corner. Tapping takes yours off.
 struct ReactionMarks: View {
     let all: [ChatReaction]
-    let first: String
+    var name: (String?) -> String
     var takeOff: (ChatFeeling) -> Void
 
-    private var known: [(mine: Bool, what: ChatFeeling)] { all.compactMap { r in ChatFeeling(rawValue: r.kind).map { (r.mine, $0) } } }
+    private var known: [(mine: Bool, by: String?, what: ChatFeeling)] { all.compactMap { r in ChatFeeling(rawValue: r.kind).map { (r.mine, r.by, $0) } } }
 
     var body: some View {
         let mine = known.first { $0.mine }?.what
         Button { if let mine { takeOff(mine) } } label: {
             HStack(spacing: 8) {
-                // Both picked the same one: it shows once, with a 2.
-                if known.count == 2, known[0].what == known[1].what {
-                    known[0].what.mark.foregroundStyle(Ember.ember)
-                    Text("2").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink)
-                } else {
-                    ForEach(known.map { $0.what }) { $0.mark.foregroundStyle(Ember.ember) }
+                // The same one from several of you shows once, with how many.
+                ForEach(ChatFeeling.allCases.filter { f in known.contains { $0.what == f } }) { f in
+                    let n = known.filter { $0.what == f }.count
+                    HStack(spacing: 4) {
+                        f.mark.foregroundStyle(Ember.ember)
+                        if n > 1 { Text("\(n)").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink) }
+                    }
                 }
             }
             .padding(.horizontal, 12).frame(minHeight: 28)
@@ -65,7 +66,7 @@ struct ReactionMarks: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain).disabled(mine == nil)
-        .accessibilityLabel(known.map { ($0.mine ? String(localized: "You") : first) + ": " + $0.what.word }.joined(separator: ", "))
+        .accessibilityLabel(known.map { ($0.mine ? String(localized: "You") : name($0.by)) + ": " + $0.what.word }.joined(separator: ", "))
         .accessibilityHint(mine == nil ? "" : String(localized: "Takes yours off"))
     }
 }
@@ -324,7 +325,7 @@ struct ChatSearch: View {
                         Button { dismiss(); pick(m) } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(spacing: 8) {
-                                    Text(m.mine ? String(localized: "You") : FirstName.of(friend.name)).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                                    Text(m.mine ? String(localized: "You") : FirstName.of((m.by.flatMap { Chats.shared.face($0, in: friend) } ?? friend).name)).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
                                     Spacer(minLength: 8)
                                     Text(m.createdAt.formatted(date: .abbreviated, time: .omitted)).font(.system(.footnote)).foregroundStyle(Ember.ink2)
                                 }
@@ -342,7 +343,7 @@ struct ChatSearch: View {
             .background(Theme.ground)
             .navigationTitle("Search").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
-            .searchable(text: $words, isPresented: $looking, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search your chat with \(FirstName.of(friend.name))"))
+            .searchable(text: $words, isPresented: $looking, placement: .navigationBarDrawer(displayMode: .always), prompt: friend.crewId == nil ? Text("Search your chat with \(FirstName.of(friend.name))") : Text("Search this chat"))
             .task(id: "\(q)-\(tries)") {
                 failed = false
                 guard q.count > 1 else { found = []; answered = nil; return }

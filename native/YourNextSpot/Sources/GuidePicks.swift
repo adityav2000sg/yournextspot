@@ -20,7 +20,11 @@ final class GuidePicks {
         let url: String?
         let website: Bool
     }
-    private struct Cache: Codable { var at: Date; var found: [Found]; var tried: [String] }
+    private struct Cache: Codable { var at: Date; var found: [Found]; var tried: [String]
+        /// Yesterday's, still shown while today's are being found again: without them the first pick of the day had only friends to go on.
+        var old: [Found]? = nil
+        var oldAt: Date? = nil
+    }
 
     private var cache: [String: Cache] = [:]
     private var loading = Set<String>()
@@ -33,11 +37,16 @@ final class GuidePicks {
 
     private static func key(_ city: City, _ kind: Experience) -> String { "\(city.id)|\(kind.rawValue)" }
 
-    /// What's resolved so far for a city and kind (fresh within a day).
+    /// What's resolved so far for a city and kind: today's, then any from the last two weeks not found again yet.
     func places(in city: City, kind: Experience) -> [Found] {
-        guard let c = cache[Self.key(city, kind)], Date.now.timeIntervalSince(c.at) < Self.ttl else { return [] }
-        return c.found
+        guard let c = cache[Self.key(city, kind)] else { return [] }
+        let now = Date.now
+        guard now.timeIntervalSince(c.at) < Self.ttl else { return now.timeIntervalSince(c.at) < Self.keep ? c.found : [] }
+        guard let old = c.old, let at = c.oldAt, now.timeIntervalSince(at) < Self.keep else { return c.found }
+        let ids = Set(c.found.map(\.place.id))
+        return c.found + old.filter { !ids.contains($0.place.id) }
     }
+    private static let keep: TimeInterval = 14 * 24 * 3600
 
     /// Fetch the guide list and resolve the names on Apple Maps, strongest first, a few at a time. What's found
     /// is usable straight away, so the first pick doesn't wait for all sixty.
@@ -51,7 +60,11 @@ final class GuidePicks {
             let k = kind == .coffee ? "coffee" : kind == .bar ? "bar" : "restaurant"
             guard let out: Out = try? await API.call("GET", "/recs/guide", query: ["city": city.name, "kind": k, "limit": "60"]) else { continue }
             if out.covered == false { cache[key] = Cache(at: .now, found: [], tried: []); save(); continue }
-            var c = cache[key].flatMap { Date.now.timeIntervalSince($0.at) < Self.ttl ? $0 : nil } ?? Cache(at: .now, found: [], tried: [])
+            var c = cache[key].flatMap { Date.now.timeIntervalSince($0.at) < Self.ttl ? $0 : nil } ?? {
+                // A new day: start again, with the last lot standing in until each is found (or the list is done).
+                guard let last = cache[key], Date.now.timeIntervalSince(last.at) < Self.keep, !last.found.isEmpty else { return Cache(at: .now, found: [], tried: []) }
+                return Cache(at: .now, found: [], tried: [], old: last.found, oldAt: last.at)
+            }()
             let region = MKCoordinateRegion(center: city.center, span: .init(latitudeDelta: max(city.span * 3, 0.3), longitudeDelta: max(city.span * 3, 0.3)))
             let todo = out.places.filter { !c.tried.contains($0.name) }
             for start in stride(from: 0, to: todo.count, by: 4) {
@@ -73,6 +86,7 @@ final class GuidePicks {
                 cache[key] = c
                 save()
             }
+            if c.old != nil { c.old = nil; c.oldAt = nil; cache[key] = c; save() }
         }
     }
 

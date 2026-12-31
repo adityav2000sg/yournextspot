@@ -96,10 +96,10 @@ struct TripSyncHook: ViewModifier {
 extension BuiltTrip {
     /// When it last changed.
     var at: Date { changed ?? cancelled ?? made }
-    /// Without the tables read from the calendar.
+    /// Without anything read from the calendar: no table, no event, and not that a place is close to one.
     var forAccount: BuiltTrip {
         var t = self
-        t.days = days.map { d in var d = d; d.meals.removeAll { $0.spot == nil }; return d }
+        t.days = days.map(\.withoutCalendar)
         return t
     }
     /// This trip as another phone changed it, with the tables this phone had on those days.
@@ -107,6 +107,8 @@ extension BuiltTrip {
         var t = self
         for i in t.days.indices {
             guard let was = mine.days.first(where: { $0.day == t.days[i].day }) else { continue }
+            t.days[i].fixed = was.fixed
+            for k in t.days[i].meals.indices { t.days[i].meals[k].near = was.meals.first { $0.id == t.days[i].meals[k].id && $0.at == t.days[i].meals[k].at }?.near }
             for m in was.meals where m.spot == nil && !t.days[i].meals.contains(where: { $0.slot == m.slot }) {
                 // Where it sat in the day.
                 let before = was.meals.prefix { $0 != m }.map(\.slot)

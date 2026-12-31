@@ -155,7 +155,11 @@ struct API {
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         req.setValue(language, forHTTPHeaderField: "Accept-Language")
-        if path.hasPrefix("/chats"), let c = ChatCountry.known { req.setValue(c, forHTTPHeaderField: "X-Store-Country") }
+        // Whether chats and crew links are open where this phone is.
+        if path.hasPrefix("/chats") || path.hasPrefix("/crew") {
+            if let c = ChatCountry.known { req.setValue(c, forHTTPHeaderField: "X-Store-Country") }
+            req.setValue(ChatCountry.clock, forHTTPHeaderField: "X-Time-Zone")
+        }
         let sent = token
         if let sent { req.setValue("Bearer \(sent)", forHTTPHeaderField: "Authorization") }
         if let body {
@@ -738,6 +742,7 @@ enum LocalData {
         #if !APPCLIP
         BuiltTrips.shared.reset(parkFor: id)
         Tables.shared.reset(parkFor: id); BookCount.shared.reset()
+        OutNow.reset()
         GuideStore.shared.reset(parkFor: id)
         #endif
         Pro.shared.forgetAccount()
@@ -766,7 +771,7 @@ enum LocalData {
         if let id { Parked.taste(for: id) }
         for key in ["taste.budget", "taste.style", "taste.newcomer", "taste.looks", "taste.rejectedNames", "taste.notForMe",
                     "taste.rejected", "showdown-my-code", "showdown-name", "recentSearches", "setup.skipped", "setup.closed",
-                    "friends.phoneCardHidden", "league.month", "leaderboard.period", "leaderboard.metric", "interests", "trackHabit", "surprise.recent", "friends.findableCardHidden", "money.home",
+                    "friends.phoneCardHidden", "league.month", "leaderboard.period", "leaderboard.metric", "interests", "trackHabit", "surprise.recent", "surprise.mix", "friends.findableCardHidden", "money.home",
                     // How many joined through you (the server says again), who was already your friend, and when you log.
                     "ladder.best", "friend-watch", "log-last", "log-minutes",
                     // The weekly share note, and when a card was last shared.

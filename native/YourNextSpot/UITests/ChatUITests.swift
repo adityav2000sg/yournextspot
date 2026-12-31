@@ -2,15 +2,7 @@ import XCTest
 
 /// The chat with a friend, about places. The first tests run on the demo; the last ones are two people on a Chili server
 /// running on this Mac, one on the phone and one through the server. Never the real server.
-final class ChatUITests: XCTestCase {
-    private var app: XCUIApplication!
-    private static let api = ProcessInfo.processInfo.environment["CHILI_API"] ?? "http://localhost:8099"
-    private struct Someone { let id: String, name: String, token: String; var first: String { name.components(separatedBy: " ")[0] } }
-    private static let bar: [String: Any] = ["key": "test-bar", "name": "Duxton Cellar", "experience": "bar", "cuisine": "Bar", "area": "Duxton",
-                                             "city": "Singapore", "country": "SG", "lat": 1.2790, "lng": 103.8430, "applePlaceId": "test-bar"]
-
-    override func setUp() { continueAfterFailure = false; app = XCUIApplication() }
-
+final class ChatUITests: ChatCase {   // CHILI_API: the last ones want a server
     // MARK: Demo
 
     /// She's sent a place: wanting to go too, picking a day, then writing something.
@@ -43,7 +35,7 @@ final class ChatUITests: XCTestCase {
     /// Friends: the row says there's something new, opens the chat, and goes back to normal once it's read.
     func testTheFriendsRowOpensTheChat() {
         demo()
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'New message' AND label CONTAINS 'Priya'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'New message' AND label CONTAINS 'Priya' AND NOT label CONTAINS 'Thursday'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), "Nothing new on Priya's row")
         for _ in 0..<6 where !row.isHittable { app.swipeUp() }
         sleep(1); shot("friends-new"); row.tap()
@@ -397,96 +389,5 @@ final class ChatUITests: XCTestCase {
         sleep(3); XCTAssertFalse(row.label.contains("New message"), "Says there's a message")
         row.tap(); XCTAssertTrue(app.buttons["More for \(friend.name)"].waitForExistence(timeout: 10) || app.navigationBars.buttons.firstMatch.exists)
         sleep(1); XCTAssertFalse(app.buttons["Message \(friend.name)"].exists, "A way into a chat"); XCTAssertFalse(app.descendants(matching: .any)["chat.box"].exists)
-    }
-
-    // MARK: Hands
-
-    /// The App Store account's country, which a simulator doesn't have.
-    private func there(_ args: [String]) -> [String] { args.contains("-store") ? args : args + ["-store", "SGP"] }
-
-    private var extra: [String] { (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init) }
-    private func demo(_ args: String...) {
-        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-tab", "friends"] + args + extra
-        app.launch()
-    }
-    private func open(_ p: Someone, _ args: String...) {
-        app.launchArguments = ["-freshStart", "-onboarded", "YES", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-localToken", p.token, "-tab", "friends"] + there(args) + extra
-        app.launch()
-    }
-    /// Closed and opened again, still signed in, with everything it had.
-    private func again(_ p: Someone, _ args: String...) {
-        app.terminate()
-        app.launchArguments = ["-onboarded", "YES", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-api", Self.api, "-tab", "friends"] + there(args) + extra
-        app.launch()
-    }
-    /// Ben has sent Ana a place, so the two can talk.
-    private func started() throws -> (Someone, Someone) {
-        let (ana, ben) = try two()
-        XCTAssertLessThan(raw("POST", "/chats/with/\(ana.id)/places", ben, ["id": UUID().uuidString.lowercased(), "placeKey": "test-bar", "place": Self.bar, "want": true]).0, 300)
-        return (ana, ben)
-    }
-    private func lines(_ p: Someone, _ with: Someone) -> [String] { messages(p, with).filter { $0["kind"] as? String == "text" }.compactMap { $0["text"] as? String } }
-    private func says(_ t: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch }
-    private func ready(_ e: XCUIElement, _ t: TimeInterval = 20, line: UInt = #line) {
-        XCTAssertTrue(e.waitForExistence(timeout: t), "\(e) never came", line: line)
-        let x = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: e)
-        XCTAssertEqual(XCTWaiter().wait(for: [x], timeout: 8), .completed, "\(e) can't be tapped", line: line)
-        sleep(1)
-    }
-    private func swipeRight(_ e: XCUIElement) {
-        let from = e.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
-        from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: 140, dy: 0)))
-    }
-    private func write(_ t: String) {
-        let box = app.descendants(matching: .any)["chat.box"].firstMatch
-        ready(box); focus(box); box.typeText(t); app.buttons["Send"].tap()
-    }
-    /// A tap that came while the page was still moving opens no keyboard, so it's tapped again until there is one.
-    private func focus(_ box: XCUIElement) {
-        for _ in 0..<4 { box.tap(); if app.keyboards.firstMatch.waitForExistence(timeout: 3) { return } }
-        XCTFail("No keyboard")
-    }
-    private func until(_ what: String, _ t: TimeInterval = 20, line: UInt = #line, _ ok: () -> Bool) {
-        let end = Date.now + t
-        while Date.now < end { if ok() { return }; usleep(400_000) }
-        XCTFail("Waited \(Int(t)) seconds for \(what)", line: line)
-    }
-    private func shot(_ name: String) {
-        guard let out = ProcessInfo.processInfo.environment["LOG_OUT"] else { return }
-        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
-    }
-
-    /// Two friends whose Chili both know chats.
-    private func two() throws -> (Someone, Someone) {
-        guard ["localhost", "127.0.0.1"].contains(URL(string: Self.api)?.host() ?? ""), raw("GET", "/config", nil).0 != 0 else { throw XCTSkip("No Chili server on this Mac") }
-        let a = signIn("Ana"), b = signIn("Ben")
-        _ = raw("POST", "/friends/\(b.id)/request", a, [:]); _ = raw("POST", "/friends/\(a.id)/accept", b, [:])
-        for p in [a, b] { XCTAssertEqual(raw("GET", "/chats", p).0, 200) }
-        return (a, b)
-    }
-    private func signIn(_ first: String) -> Someone {
-        let name = first + " " + String((0..<6).map { _ in "abcdefghijklmnopqrstuvwxyz".randomElement()! }).capitalized
-        let d = raw("POST", "/auth/dev", nil, ["name": name]).1 as? [String: Any]
-        return Someone(id: (d?["user"] as? [String: Any])?["id"] as? String ?? "", name: name, token: d?["token"] as? String ?? "")
-    }
-    private func chat(_ p: Someone, _ with: Someone, _ key: String) -> [[String: Any]] {
-        ((raw("GET", "/chats/with/\(with.id)", p).1 as? [String: Any])?[key] as? [[String: Any]]) ?? []
-    }
-    private func messages(_ p: Someone, _ with: Someone) -> [[String: Any]] { chat(p, with, "messages") }
-    private func places(_ p: Someone, _ with: Someone) -> [[String: Any]] { chat(p, with, "places") }
-    private func raw(_ method: String, _ path: String, _ p: Someone?, _ body: [String: Any]? = nil) -> (Int, Any?) {
-        var r = URLRequest(url: URL(string: Self.api + "/api/native" + path)!, timeoutInterval: 10)
-        r.httpMethod = method
-        if let p { r.setValue("Bearer " + p.token, forHTTPHeaderField: "Authorization") }
-        if let body { r.httpBody = try? JSONSerialization.data(withJSONObject: body); r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
-        var out: (Int, Any?) = (0, nil)
-        let done = DispatchSemaphore(value: 0)
-        URLSession.shared.dataTask(with: r) { d, res, _ in
-            out = ((res as? HTTPURLResponse)?.statusCode ?? 0, d.flatMap { try? JSONSerialization.jsonObject(with: $0) })
-            done.signal()
-        }.resume()
-        done.wait()
-        return out
     }
 }

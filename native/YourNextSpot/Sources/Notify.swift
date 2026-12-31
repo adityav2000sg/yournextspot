@@ -219,6 +219,9 @@ enum FriendWatch {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: taskID, using: nil) { task in
             guard let task = task as? BGAppRefreshTask else { return }
             let work = Task { @MainActor in
+                #if !APPCLIP
+                OutNow.tidy()
+                #endif
                 await FriendWatch.check()
                 task.setTaskCompleted(success: true)
             }

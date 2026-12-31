@@ -596,7 +596,7 @@ struct FriendProfileView: View {
         return Map(position: Binding(get: { camera ?? framing(s) }, set: { camera = $0 })) {
             ForEach(all) { v in
                 Annotation(v.place.name, coordinate: v.place.coordinate, anchor: .bottom) {
-                    StandingPin(face: .been(v.place.experience), size: 26).opacity(inCity(v.place) ? 1 : 0.3)
+                    StandingPin(face: .been(v.place.experience), size: 30).opacity(inCity(v.place) ? 1 : 0.3)
                 }
                 .annotationTitles(.hidden)
             }
@@ -619,11 +619,8 @@ struct FriendProfileView: View {
                 withAnimation(.smooth(duration: 0.8)) { camera = framing(s) }
             }
         }
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .mapOnPage()
         .allowsHitTesting(false)
-        .safeAreaPadding(.top, 16)   // a pin's head stands above its place
-        .frame(height: 180)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 
     private func citiesRow(_ s: FriendSummary) -> some View {

@@ -49,7 +49,7 @@ final class MapUITests: XCTestCase {
     func testTheWholeOfTheUnitedStates() {
         log(me, "Cicheti", "restaurant", "Italian", "Singapore", "SG", 1.3010, 103.8590)
         var seen: [String] = []
-        for (at, want) in [("39.5,-98.3,17000", "United States"), ("39.5,-98.3,21000", "Americas"), ("40.72,-73.98,180", "New York"), ("40.72,-73.98,900", "New York"), ("40.678,-73.944,20", "Brooklyn")] {
+        for (at, want) in [("39.5,-98.3,17000", "United States"), ("39.5,-98.3,21000", "Americas"), ("40.72,-73.98,180", "New York"), ("40.72,-73.98,900", "New York"), ("40.678,-73.944,20", "Crown Heights")] {
             launch("home", also: ["-map", "-mapAt", at])
             let name = app.staticTexts["map.name"]
             XCTAssertTrue(name.waitForExistence(timeout: 40), "The full map never opened"); sleep(5)
@@ -57,7 +57,7 @@ final class MapUITests: XCTestCase {
             app.terminate()
         }
         print("NAMES", seen.joined(separator: " > "))
-        XCTAssertTrue(seen[0].hasSuffix("United States"), "\(seen)"); XCTAssertTrue(seen[1].hasSuffix("Americas"), "\(seen)"); XCTAssertTrue(seen[2].contains("New York"), "\(seen)"); XCTAssertTrue(seen[3].contains("New York"), "\(seen)"); XCTAssertTrue(seen[4].hasSuffix("Brooklyn"), "\(seen)")
+        XCTAssertTrue(seen[0].hasSuffix("United States"), "\(seen)"); XCTAssertTrue(seen[1].hasSuffix("Americas"), "\(seen)"); XCTAssertTrue(seen[2].contains("New York"), "\(seen)"); XCTAssertTrue(seen[3].contains("New York"), "\(seen)"); XCTAssertTrue(seen[4].hasSuffix("New York, Crown Heights"), "\(seen)")
     }
 
     // MARK: Steps

@@ -30,12 +30,8 @@ struct PastFind: Codable, Identifiable, Hashable {
 @MainActor
 final class PastFinds: ObservableObject {
     static let shared = PastFinds()
-    /// The one switch for photos from the past. Off, no screen offers them: 1.3.6 goes out without them, 1.3.7 is the plan.
-    #if DEBUG
-    nonisolated static let on = Launch.has("-pastOn")
-    #else
-    nonisolated static let on = false
-    #endif
+    /// The one switch for photos from the past: false takes them off every screen.
+    nonisolated static let on = true
 
     /// Waiting for an answer: ones with a name to offer first, then the newest.
     @Published private(set) var finds: [PastFind] = []
@@ -93,6 +89,11 @@ final class PastFinds: ObservableObject {
     nonisolated private static func file(_ id: String, in dir: URL) -> URL { dir.appendingPathComponent(id + ".jpg") }
 
     static func image(_ id: String) -> UIImage? { UIImage(contentsOfFile: file(id, in: folder).path) }
+    /// Ready to draw, opened off the main thread: opening it while the screen slides up makes the slide stutter.
+    static func ready(_ id: String) async -> UIImage? {
+        let at = file(id, in: folder)
+        return await Task.detached(priority: .userInitiated) { UIImage(contentsOfFile: at.path)?.preparingForDisplay() }.value
+    }
 
     private func save() {
         guard let d = try? JSONEncoder().encode(Saved(finds: finds, waiting: waiting)) else { return }
@@ -377,6 +378,41 @@ final class PastFinds: ObservableObject {
     }
     #endif
 }
+
+#if DEBUG
+/// Tests: -stallLog <file> writes down every time the app's main thread is stuck for over three seconds and what it was doing, so
+/// a test that times out can say whether the app was frozen or the Mac was slow.
+enum StallLog {
+    nonisolated(unsafe) fileprivate static var out: Int32 = -1
+
+    @MainActor static func start() {
+        guard Launch.once("-stallLog"), let path = Launch.value("-stallLog") else { return }
+        out = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+        guard out >= 0 else { return }
+        let main = pthread_self()
+        // Runs on the stuck thread itself: where it is, function by function.
+        signal(SIGUSR2) { _ in
+            var frames = [UnsafeMutableRawPointer?](repeating: nil, count: 80)
+            let n = backtrace(&frames, 80)
+            backtrace_symbols_fd(&frames, n, StallLog.out)
+        }
+        Thread.detachNewThread {
+            func note(_ s: String) { _ = s.withCString { write(out, $0, strlen($0)) } }
+            while true {
+                let turn = DispatchSemaphore(value: 0), asked = Date.now
+                DispatchQueue.main.async { turn.signal() }
+                var looks = 0
+                while turn.wait(timeout: .now() + 3) == .timedOut {
+                    looks += 1
+                    if looks <= 3 { note("STUCK at \(asked.formatted(date: .omitted, time: .standard))\n"); pthread_kill(main, SIGUSR2); Thread.sleep(forTimeInterval: 0.5) }
+                }
+                if looks > 0 { note("FREE after \(Int(Date.now.timeIntervalSince(asked)))s\n") }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+        }
+    }
+}
+#endif
 
 /// One photo: when, where and the words in it. All on the phone.
 enum PhotoReader {

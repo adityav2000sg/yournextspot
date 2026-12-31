@@ -28,9 +28,6 @@
  "Ember.swift": {
   "design-ok": 1
  },
- "FirstOpenFilm.swift": {
-  "design-ok": 3
- },
  "FriendProfile.swift": {
   "design-ok": 2
  },
@@ -129,9 +126,6 @@
  "Social.swift": {
   "computed": 1
  },
- "SurpriseReveal.swift": {
-  "design-ok": 1
- },
  "SwipeRow.swift": {
   "shrink": 1
  },
@@ -155,15 +149,15 @@
   "shrink": 3
  },
  "Wrapped.swift": {
-  "gap": 32,
+  "gap": 31,
   "second": 1,
   "shrink": 2,
-  "sum": 2,
+  "sum": 1,
   "text": 7,
   "title": 23,
   "tracking": 24
  },
  "YearGoal.swift": {
-  "design-ok": 2
+  "design-ok": 1
  }
 }

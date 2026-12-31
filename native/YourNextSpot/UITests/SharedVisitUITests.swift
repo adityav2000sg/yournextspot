@@ -737,6 +737,18 @@ final class SharedVisitUITests: XCTestCase {
                 picks: "Lobster", total: 1403.38, hers: 453.76, his: 949.62, sign: "S$")
     }
 
+    /// What a friend says about your visit is on your own page of it, with a way to report it. The page never asked for it.
+    func testAFriendsCommentIsOnYourOwnVisit() {
+        let key = log(ana, Self.cafe, with: [], tag: [])
+        let id = visits(ana).first { $0["clientKey"] as? String == key }?["id"] as? String ?? ""
+        XCTAssertFalse(id.isEmpty)
+        api(ben, "POST", "/visits/\(id)/comments", ["text": "Try the flat white"])
+        openVisit(as: ana, "Tanjong Beans")
+        let said = find(says("Try the flat white").firstMatch); shot("a friend's comment")
+        said.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Report comment"].waitForExistence(timeout: 6), "No way to report it"); shot("report it")
+    }
+
     /// The total a receipt put in the field is put right by hand: that's the bill. 1000 was typed over it, and 1,225 saved.
     func testAScannedTotalPutRightByHandIsTheBill() {
         log(ana, Self.cafe, with: [ben.name], tag: [ben])

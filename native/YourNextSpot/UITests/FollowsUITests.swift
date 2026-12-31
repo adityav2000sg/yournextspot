@@ -31,7 +31,13 @@ final class FollowsUITests: XCTestCase {
         shot("setup, public")
         app.buttons["keepUsername"].tapWhenReady()
         until("Cleo's account") { self.me(self.signIn("Cleo " + self.tag))["account"] as? String == "public" }
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 20))
+        // Past the one offer after setup.
+        let home = app.buttons["Profile"].firstMatch
+        for _ in 0..<20 where !(home.exists && home.isHittable) {
+            for x in [app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
+            sleep(1)
+        }
+        XCTAssertTrue(home.exists && home.isHittable, "Home never came")
     }
 
     /// The switch beside it, and Later is only about the name.

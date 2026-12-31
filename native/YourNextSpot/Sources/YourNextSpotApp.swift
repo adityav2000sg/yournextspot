@@ -138,6 +138,7 @@ struct RootView: View {
     @EnvironmentObject var net: Connectivity
     @EnvironmentObject var showdown: Showdown
     @ObservedObject private var trips = Trips.shared
+    @ObservedObject private var follows = Follows.shared
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var past = PastVisits.shared
     @ObservedObject private var news = AppNews.shared
@@ -300,7 +301,7 @@ struct RootView: View {
             Tab("Trips", systemImage: "suitcase", value: "trips") { TripsTab(isOn: tab == "trips").tint(Ember.link) }
             #endif
             Tab("Friends", systemImage: "person.2", value: "friends") { FriendsView().tint(Ember.link) }
-                .badge(store.incoming.count + store.chatsWaiting)
+                .badge(store.incoming.count + follows.waiting.count + store.chatsWaiting)
             Tab("Passport", systemImage: "globe.europe.africa", value: "passport") { PassportView().tint(Ember.link) }
         }
         // iPad, wide window: the tabs become a sidebar. Narrow (iPhone, iPad Split View): the same tab bar as ever.
@@ -722,9 +723,13 @@ struct RootView: View {
                 && !onboarding && !firstRun && pendingInvite == nil && router.openOuting == nil && !past.presented && !Self.isMinor
                 && AccountChoice.due(session.user)
         }
-        await ByItself.open(if: free) {
-            useOpening()
-            askPhotos = true
+        // Who you are and where you've been may still be on their way on a slow line.
+        for _ in 0..<5 where !Task.isCancelled {
+            if await ByItself.open(if: free, {
+                useOpening()
+                askPhotos = true
+            }) { return }
+            try? await Task.sleep(for: .seconds(2))
         }
     }
 

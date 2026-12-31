@@ -485,6 +485,10 @@ struct AccountChoice: View {
     static let askedKey = "asked.account"
     static func due(_ u: MeUser?) -> Bool {
         guard let u, u.follows == true, u.account == nil else { return false }
+        #if !APPCLIP
+        // Nobody known to be under 18 is offered to go public.
+        if AgeBand.isMinor { return false }
+        #endif
         return !UserDefaults.standard.bool(forKey: askedKey)
     }
 

@@ -195,9 +195,14 @@ final class ProPicksUITests: XCTestCase {
         }
         settled("opening")
         for k in ["Cafés", "Bars", "Restaurants"] { app.buttons[k].firstMatch.tap(); settled(k) }
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.42)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.36)))
+        // Back at the top, where the map is, and a little at a time: one long drag missed it, or ended over the sea with no spots.
+        for _ in 0..<3 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.6)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.9))) }
         let area = app.buttons["Search this area"]
-        XCTAssertTrue(area.waitForExistence(timeout: 6), "The map didn't move")
+        for _ in 0..<5 where !area.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.3)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.28)))
+            _ = area.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(area.exists, "The map didn't move")
         area.tap()
         settled("another area")
         XCTAssertFalse(last.exists, "Changing things used picks up")

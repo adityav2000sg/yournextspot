@@ -116,9 +116,12 @@ enum TotalSurprise {
         func has(_ p: Place) -> Bool { ids.contains(p.id) || brands.contains(Outlet.key(p)) }
     }
 
+    /// Whether you or your friends already have a place, from what's on the phone. For Find a spot's own pick.
+    static func circle(_ store: Store) -> (Place) -> Bool { let c = Circle(store); return { c.has($0) } }
+
     /// Whether a friend has logged this place, whenever that was: the feed on the phone only goes back so far. Nil when there's
     /// no telling, or nobody to ask about.
-    private static func friendsBeen(_ p: Place, _ store: Store) async -> Bool? {
+    static func friendsBeen(_ p: Place, _ store: Store) async -> Bool? {
         guard !store.friends.isEmpty else { return nil }
         if AppConfig.demo { return Circle(store).has(p) }
         struct Near: Decodable { let places: [BeenThere.Spot] }

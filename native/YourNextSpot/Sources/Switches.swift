@@ -40,6 +40,8 @@ enum Switches: String, CaseIterable {
         guard !AppConfig.demo, Date.now.timeIntervalSince(asked) > 600 else { return }
         asked = .now
         guard let a: Answer = try? await API.call("GET", "/switches", timeout: 8) else { return }
+        let chatted = Switches.chats.isOn
         UserDefaults.standard.set(a.switches, forKey: key)
+        if Switches.chats.isOn != chatted { await Chats.shared.countryChanged() }
     }
 }

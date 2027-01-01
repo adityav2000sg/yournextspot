@@ -341,7 +341,7 @@ final class Chats: ObservableObject {
     // MARK: Where there are no chats
 
     private static let outKey = "chats.closedFor"
-    /// Apple has said which country this is, or it has changed.
+    /// Apple has said which country this is, or it has changed. Also when chats go off or on from the server.
     func countryChanged() async {
         objectWillChange.send()
         await load(force: true)
@@ -367,6 +367,8 @@ final class Chats: ObservableObject {
 
     /// Friends is on screen, or Chili has just come forward.
     func load(force: Bool = false) async {
+        // Off for everybody for a while: hidden, with everything kept as it was. stayOut is for a country without chats.
+        if !Switches.chats.isOn, !ChatCountry.isClosed { Store.shared.chatsWaiting = 0; return }
         guard Self.isOn else { await stayOut(); return }
         if UserDefaults.standard.object(forKey: Self.outKey) != nil {
             UserDefaults.standard.removeObject(forKey: Self.outKey)

@@ -45,5 +45,14 @@ test("money is written as the app writes it", () => {
   assert.equal(showMoney("¥", 625050, "CN"), "¥6250.50");
   assert.equal(showMoney("AED", -4000), "−40.00 AED");
   assert.notEqual(pot("¥", "JP"), pot("¥", "CN"));
+  // The same money, written two ways, is one sum; the same sign for two kinds of money is two.
+  assert.equal(pot("$", "US"), pot("USD", "SG"));
+  assert.equal(pot("S$", "SG"), pot("SGD", "US"));
+  assert.equal(pot("¥", "JP"), pot("JPY", "SG"));
+  assert.equal(pot("¥", "CN"), pot("CNY", "JP"));
+  assert.notEqual(pot("$", "US"), pot("$", "CA"));
+  assert.equal(pot("$", "CA"), pot("C$", "CA"));
+  assert.notEqual(pot("Rs", "PK"), pot("Rs", "LK"));
+  assert.notEqual(pot("kr", "SE"), pot("$", "US"));
   assert.equal(nameKey(" Arjun  K "), "n:arjun k");
 });

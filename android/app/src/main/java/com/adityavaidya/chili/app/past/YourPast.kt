@@ -81,7 +81,7 @@ fun YourPastView() {
                 if (allowed && !allTheWay) add(Way("clock.arrow.circlepath", L("Look further back"), L("Up to five years of your calendar"), !FreeRules.open) { if (FreeRules.open) w.monthsBack = far else ask = ProAsk.past(null) })
                 if (WaitingInbox.imports().isNotEmpty()) add(Way("checkmark.circle", L("Rate the places you brought in"), L("One tap each")) { WaitingInbox.openImports() })
                 if (ProfileParts.importLists != null) add(Way("map", L("Bring in a list"), L("From Notes, Google Maps or Apple Maps")) { importing = true })
-                add(Way("camera", L("Start from your photos"), L("Pick a few and say where they were")) { photos = true })
+                if (PastFinds.on) add(Way("camera", L("Start from your photos"), L("Pick a few and say where they were")) { photos = true })
                 add(Way("plus", L("Add a place by hand"), L("Choose any date")) { AppRouter.openSearch = true })
             }
             Column { rows.forEachIndexed { i, r -> Lined(below = i < rows.lastIndex) { Row(Modifier.fillMaxWidth().rowPress { r.go() }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { IconTile(r.icon, glyph = 20.dp); Box(Modifier.weight(1f).words()) { PlainRowLabel(r.title, r.sub, if (r.pro) ({ ProPill() }) else null) } } } } }

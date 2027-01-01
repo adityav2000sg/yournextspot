@@ -1471,3 +1471,18 @@ model LinkPlace {
   @@id([link, userId])
   @@index([userId])
 }
+
+/// Every change made on the switches page (lib/switches.ts). The newest row for a name is its setting now.
+model SwitchChange {
+  id    Int      @id @default(autoincrement())
+  name  String
+  /// Null: back to what Railway says.
+  value Json?
+  /// What it was before, as people had it.
+  was   Json?
+  /// Who did it, by name, as it was then.
+  by    String
+  at    DateTime @default(now())
+
+  @@index([name, id])
+}

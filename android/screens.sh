@@ -55,6 +55,8 @@ revive() {
   for k in window_animation_scale transition_animation_scale animator_duration_scale; do A shell settings put global $k 0; done
   for k in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION READ_CALENDAR; do A shell pm grant $APP android.permission.$k; done
 }
+# Only the switches, for work on those.
+if [ "$GITHUB_REF_NAME" = claude/project-thread-7cd5ni ]; then . ./try-switches.sh; exit 0; fi
 # One thread's own screens instead of all of them: shots-<thread>.txt, each line "<name> <dark|light> <tab> <open|-> [swipes] [small]".
 LIST=""
 [ "$GITHUB_REF_NAME" = claude/project-thread-m6ld3z ] && LIST=shots-friends.txt

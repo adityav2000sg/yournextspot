@@ -103,6 +103,19 @@ export async function photosSeen(viewer: string, owners: string[]): Promise<Map<
   return new Map(near.filter(([, n]) => n !== "none"));
 }
 
+/**
+ * Were you both on the shared visit this one belongs to, and did its owner's app say the whole table sees it? Then its
+ * photos are yours to see however the two of you know each other. Being asked and not having answered yet counts.
+ */
+export async function sharesTable(viewer: string, owner: string, visitId: string): Promise<boolean> {
+  const at = { in: ["invited", "joined"] satisfies ("invited" | "joined")[] };
+  return !!(await prisma.visitEntry.findFirst({
+    where: { id: visitId, userId: owner, justMe: false, openTable: true, AND: [
+      { outing: { members: { some: { userId: viewer, status: at } } } }, { outing: { members: { some: { userId: owner, status: "joined" } } } },
+    ] }, select: { id: true },
+  }));
+}
+
 /** Friends and one-way followers (or the people they follow), newest first. */
 export async function followerIds(id: string): Promise<string[]> { return people(id, "followers"); }
 export async function followingIds(id: string): Promise<string[]> { return people(id, "following"); }

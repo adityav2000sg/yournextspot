@@ -12,6 +12,7 @@ type Json = Record<string, any>;
 test("a private guest, a friend and a stranger at one table", { skip }, async () => {
   const { prisma } = await import("../server/src/prisma.ts");
   const { outingsRouter } = await import("../server/src/routes/outings.ts");
+  const { sharesTable } = await import("../server/src/lib/follows.ts");
   const { signToken } = await import("../server/src/lib/auth.ts");
   const { default: express } = await import("express");
   const app = express();
@@ -75,6 +76,34 @@ test("a private guest, a friend and a stranger at one table", { skip }, async ()
       assert.equal(own.of(vera).length, 1, "Vera still sees Vera's");
       assert.equal(own.of(nils).length, 1);
     }
+
+    // Saved by an app that says the whole table sees it: a stranger there does, cleaned, and the dishes, vibes and note.
+    const answers = { dishes: JSON.stringify([{ name: "Burrata", qty: 1 }]) }, veras = { userId_clientKey: { userId: vera.id, clientKey: `${tag}-${vera.id}` } };
+    await prisma.visitEntry.update({ where: veras, data: { openTable: true, answers, note: "Ask for the window", vibes: ["Cosy"] } });
+    await prisma.follow.deleteMany({ where: { followerId: oscar.id } });
+    const row = (at: Json) => (at.o.people as Json[]).find((p) => p.id === vera.id)!;
+    const now = await sees(oscar);
+    assert.equal(now.of(vera).length, 1, "visits switched off on Vera's page, and the table still sees this one");
+    assert.match(now.of(vera)[0].url, /^\/api\/native\/people\//, "without where and when it was taken");
+    assert.deepEqual([row(now).dishes[0].name, row(now).note, row(now).vibes], ["Burrata", "Ask for the window", ["Cosy"]]);
+    assert.equal((now.o.people as Json[]).find((p) => p.id === nils.id)!.note, undefined, "Nils saved his on an older app");
+    assert.equal(await sharesTable(oscar.id, vera.id, (await prisma.visitEntry.findUniqueOrThrow({ where: veras })).id), true);
+
+    // Asked and not answered: photos, dishes and the bill, and nothing of what anyone thought.
+    const zoe = await join("Zoe");
+    await prisma.outingMember.create({ data: { outingId: outing.id, userId: zoe.id, status: "invited", invitedById: vera.id } });
+    const asked = await sees(zoe);
+    assert.deepEqual([asked.of(vera).length, asked.of(nils).length, row(asked).dishes.length, asked.o.bill.total], [1, 0, 1, 80]);
+    assert.deepEqual([row(asked).verdict, row(asked).note, row(asked).vibes], [undefined, undefined, undefined], "say yours first");
+    assert.ok(row(asked).visitId, "and it can be reported");
+    await prisma.outingMember.updateMany({ where: { outingId: outing.id, userId: zoe.id }, data: { status: "declined" } });
+    const veraVisit = (await prisma.visitEntry.findUniqueOrThrow({ where: veras })).id;
+    assert.equal(await sharesTable(zoe.id, vera.id, veraVisit), false, "said no: nothing any more");
+    await prisma.blockedUser.create({ data: { blockerId: vera.id, blockedId: oscar.id } });
+    assert.equal((await sees(oscar)).of(vera).length, 0, "blocked");
+    await prisma.blockedUser.deleteMany({ where: { blockerId: vera.id } });
+    await prisma.visitEntry.update({ where: veras, data: { openTable: false } });
+    await prisma.user.update({ where: { id: vera.id }, data: { sharePhotos: true, shareVisits: true } });
 
     // From before there were public and private accounts, and never chosen: "The friends you were with can see these photos."
     await prisma.user.update({ where: { id: vera.id }, data: { account: null, publicProfile: false, sharePhotos: false, shareVisits: true } });

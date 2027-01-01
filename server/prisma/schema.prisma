@@ -330,6 +330,9 @@ model VisitEntry {
   applePlaceId   String?
   // "Just me": no one else ever sees this visit or counts it (feed, profile, boards, picks, public pages).
   justMe         Boolean            @default(false)
+  // Saved by an app that says so on its form: everyone on the shared visit sees all of this one, photos, dishes and notes
+  // too. Visits saved by older apps keep what those apps promised (lib/follows.ts, photosSeen).
+  openTable      Boolean            @default(false)
   // Logged together with friends: the shared visit this one belongs to (place, day, who, photos, bill).
   outing         Outing?            @relation(fields: [outingId], references: [id], onDelete: SetNull)
   outingId       String?

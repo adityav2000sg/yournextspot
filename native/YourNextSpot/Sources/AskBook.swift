@@ -117,16 +117,19 @@ extension AskTalk {
     }
 
     private func start(_ p: Place, _ note: BookingNote) async -> AskReply {
-        await BookCount.shared.refresh()
+        // Both at once: how many are left this month, and how the place takes bookings.
+        async let left: Void = BookCount.shared.refresh()
+        let ways = await BookingWays.of(p)
+        await left
         // One they already have there: that's the one they mean, unless it's for another day.
         if let t = Tables.shared.at(p), note.want.day == nil || note.want.day == t.want.day {
-            let talk = TableTalk(t, ways: await BookingWays.of(p), counts: true)
+            let talk = TableTalk(t, ways: ways, counts: true)
             if note.want.minutes != nil || note.want.party > 0 { talk.hear(note.want) }
             return reply(talk)
         }
         // Started before and not finished: still the same booking.
         let was = Tables.shared.tried.flatMap { Outlet.same($0.place, p) ? $0.id : nil }
-        return reply(TableTalk(place: p, want: note.want, ways: await BookingWays.of(p), counts: true, also: note.also, id: was ?? UUID()))
+        return reply(TableTalk(place: p, want: note.want, ways: ways, counts: true, also: note.also, id: was ?? UUID()))
     }
 
     /// A table they have: to see, change or cancel.
@@ -209,6 +212,7 @@ extension AskTalk {
 
     /// Every place of that name they could mean, nearest first: their own spots and their friends', then the map.
     private static func named(_ name: String, _ city: String, _ s: Store) async -> [Place] {
+        // No clock on this: the first time, iOS is asking them whether Chili may know.
         let here = await Whereabouts.shared.current() != nil ? Whereabouts.shared.here : nil
         var centre = here ?? (s.city.id.isEmpty ? nil : s.city.center)
         var known = (s.visits.map(\.place) + s.wantToGo + s.friendVisits.map(\.place)).filter { AskDiary.sameName($0.name, name) && $0.lat != 0 && !ClosedPlaces.shared.isClosed($0) }
@@ -222,7 +226,8 @@ extension AskTalk {
         let r = MKLocalSearch.Request()
         r.naturalLanguageQuery = city.isEmpty ? name : "\(name), \(city)"; r.resultTypes = .pointOfInterest
         if let c = centre { r.region = MKCoordinateRegion(center: c, latitudinalMeters: 40_000, longitudinalMeters: 40_000) }
-        let items = await TripMaker.within(8) { try? await MKLocalSearch(request: r).start().mapItems } ?? []
+        // One they know already is most likely the one they mean: the map gets less time to add another.
+        let items = await TripMaker.within(known.isEmpty ? 8 : 3) { try? await MKLocalSearch(request: r).start().mapItems } ?? []
         for i in PlaceSearch.sure(items) {
             guard let n = i.name, AskDiary.sameName(n, name) || HistoryImport.similarity(name, n) >= 0.6 else { continue }
             let p = Place(item: i)

@@ -439,6 +439,10 @@ final class AskUITests: XCTestCase {
     /// An answer landed: the looking line has gone.
     private func found(for s: TimeInterval = 14) {
         _ = id("ask.looking").waitForExistence(timeout: 3)
+        // The first time on a phone, iOS asks about the location over the looking line, and Ask waits for the answer.
+        // The made-up visits are in Singapore and the test phone stands in Dubai, so no.
+        let no = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
+        if id("ask.looking").exists, no.waitForExistence(timeout: 3) { no.tap() }
         XCTAssertTrue(id("ask.looking").waitForNonExistence(timeout: s), "Still looking"); sleep(1)
         XCTAssertFalse(app.staticTexts.allElementsBoundByIndex.contains { $0.label.contains("\u{2026}") }, "Something is cut short")
     }

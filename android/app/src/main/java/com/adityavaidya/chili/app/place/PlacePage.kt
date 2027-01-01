@@ -153,7 +153,7 @@ object SpotsSetup {
             put("logform") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it)) } }
             put("lognew") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place)) } }
             put("visitpage") { v()?.let { com.adityavaidya.chili.app.log.VisitDoors.open(it) } }
-            put("place") { com.adityavaidya.chili.core.Store.visits.firstOrNull { it.place.experience == com.adityavaidya.chili.core.Experience.Restaurant }?.let { com.adityavaidya.chili.kit.nav.AppRouter.open(com.adityavaidya.chili.kit.nav.Route.Place(it.place)) } }
+            put("place") { com.adityavaidya.chili.core.Store.visits.firstOrNull { it.place.experience == com.adityavaidya.chili.core.Experience.Restaurant }?.let { com.adityavaidya.chili.kit.nav.AppRouter.open(com.adityavaidya.chili.kit.nav.Route.Place(it.place), "home") } }
             put("explore") { com.adityavaidya.chili.app.explore.ExploreDoors.open() }
             put("surprise") { com.adityavaidya.chili.app.surprise.SurpriseDoors.open(null) }
             // `--es open showdown-lobby|showdown-swipe|showdown-finals|showdown-done` (plus `showdown-away`: Mei is in Dubai).

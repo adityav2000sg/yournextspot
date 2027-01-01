@@ -16,7 +16,7 @@ for m in re.finditer(r'<node[^>]*>',s):
         a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 P
 )
-  [ -n "$x" ] && A shell input tap "$x" "$y" || echo "nothing says $1 in $2" >> shots/progress.txt
+  [ -n "$x" ] && A shell input tap "$x" "$y" || { echo "nothing says $1 in $2" >> shots/progress.txt; cp u.xml "shots/$2.xml"; }
 }
 open() { # name, extras, words to press
   A shell am force-stop $APP

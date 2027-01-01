@@ -148,7 +148,7 @@ object SpotsSetup {
         com.adityavaidya.chili.kit.nav.Slots.showdownEntry = { onCode -> com.adityavaidya.chili.app.showdown.ShowdownEntryCard(onCode) }
         com.adityavaidya.chili.kit.nav.Slots.showdownJoin = { com.adityavaidya.chili.app.showdown.ShowdownDoors.open(it) }
         // Test builds' pictures: `--es open logform|lognew|visitpage|moment`.
-        if (com.adityavaidya.chili.core.AppConfig.demo) com.adityavaidya.chili.app.friends.DemoOpen.more.apply {
+        if (com.adityavaidya.chili.BuildConfig.DEMO_ALLOWED) com.adityavaidya.chili.app.friends.DemoOpen.more.apply {
             val v = { com.adityavaidya.chili.core.Store.visits.firstOrNull { it.photoFiles.isEmpty() } ?: com.adityavaidya.chili.core.Store.visits.firstOrNull() }
             put("logform") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it)) } }
             put("lognew") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place)) } }

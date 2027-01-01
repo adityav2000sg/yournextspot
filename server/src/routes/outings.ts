@@ -176,7 +176,8 @@ async function outingView(outingId: string, viewerId: string) {
         status: m.status,
         // In or not, never what they said, until you've said yours.
         rated: m.status === "joined",
-        ...(joined && v ? { visitId: v.id, verdict: v.verdict } : {}),
+        // The id comes along whenever something of theirs shows, so it can be reported.
+        ...(v ? { visitId: v.id } : {}), ...(joined && v ? { verdict: v.verdict } : {}),
         // The dishes show before you've answered. Notes and vibes say what they thought, so they come with the ratings.
         ...(v?.openTable ? { ...visitDishes((v.answers ?? {}) as Record<string, unknown>), ...(joined ? { note: v.note, vibes: v.vibes } : {}) } : {}),
         ...(was ? { was } : {}),

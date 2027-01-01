@@ -95,6 +95,7 @@ test("a private guest, a friend and a stranger at one table", { skip }, async ()
     const asked = await sees(zoe);
     assert.deepEqual([asked.of(vera).length, asked.of(nils).length, row(asked).dishes.length, asked.o.bill.total], [1, 0, 1, 80]);
     assert.deepEqual([row(asked).verdict, row(asked).note, row(asked).vibes], [undefined, undefined, undefined], "say yours first");
+    assert.ok(row(asked).visitId, "and it can be reported");
     await prisma.outingMember.updateMany({ where: { outingId: outing.id, userId: zoe.id }, data: { status: "declined" } });
     const veraVisit = (await prisma.visitEntry.findUniqueOrThrow({ where: veras })).id;
     assert.equal(await sharesTable(zoe.id, vera.id, veraVisit), false, "said no: nothing any more");

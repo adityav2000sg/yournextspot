@@ -28,7 +28,7 @@ struct BookedTable: Codable, Identifiable, Equatable {
 @MainActor
 final class Tables: ObservableObject {
     /// The one switch for booking: false, and Ask doesn't take bookings and a place's Book button opens the plain list, as in 1.3.5.
-    nonisolated static let isOn = !Launch.has("-noBooking")
+    nonisolated static var isOn: Bool { !Launch.has("-noBooking") && Switches.booking.isOn }
     static let shared = Tables()
     /// Soonest first.
     @Published private(set) var all: [BookedTable] = []

@@ -31,4 +31,4 @@ jobs:
       # Into the log as text, between two marks: whoever commits it reads it from there.
       - name: Print it
         run: |
-          echo "PROJECT BEGINS"; tar -cJf - YourNextSpot.xcodeproj | base64 -b 180; echo "PROJECT ENDS"
+          echo "PROJECT BEGINS"; COPYFILE_DISABLE=1 tar -cJf - YourNextSpot.xcodeproj | base64 -b 180; echo "PROJECT ENDS"

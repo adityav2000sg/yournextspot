@@ -1,7 +1,7 @@
 # Makes the Xcode project out of project.yml, for Xcode Cloud: Apple wants a project that's always in the repository, with
 # its shared scheme and Package.resolved. Runs when the newest commit in a push has [xcode-project] in its message.
 #
-# The result is a download for a day: file names and build settings only, all of it already public in project.yml.
+# The result is printed in the log, packed: file names and build settings only, all of it already public in project.yml.
 name: Xcode project
 on:
   push:
@@ -28,10 +28,7 @@ jobs:
           find YourNextSpot.xcodeproj -type f -exec ls -l {} +
           test -f YourNextSpot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
           if grep -rn "/Users/" YourNextSpot.xcodeproj; then echo "A path of this Mac is in it"; exit 1; fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: xcodeproj
-          path: native/YourNextSpot/YourNextSpot.xcodeproj
-          include-hidden-files: true
-          retention-days: 1
-          if-no-files-found: error
+      # Into the log as text, between two marks: whoever commits it reads it from there.
+      - name: Print it
+        run: |
+          echo "PROJECT BEGINS"; tar -cJf - YourNextSpot.xcodeproj | base64 -b 180; echo "PROJECT ENDS"

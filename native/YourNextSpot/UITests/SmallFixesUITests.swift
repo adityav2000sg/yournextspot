@@ -228,4 +228,10 @@ final class SmallFixesUITests: XCTestCase {
         }
         return read(Int(from * scale)..<Int((to ?? Double(e.frame.width) - 4) * scale))
     }
+
+    private func shot(_ name: String) {
+        guard let out = ProcessInfo.processInfo.environment["LOG_OUT"] else { return }
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
+    }
 }

@@ -173,7 +173,11 @@ struct YearHabitsView: View {
     private func row(_ d: HabitCompare, _ step: TypoStep, stacked: Bool) -> some View {
         let box = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
         return box {
-            fact(countLabel(String(localized: "\(d.now.visits) visits")), "\(d.now.visits)", d.alone ? nil : "\(d.before.visits)", step)
+            // The visits it counts, for the year or the month picked.
+            NavigationLink(value: Route.visitsOf(SpotsScope(year: d.year, month: month))) {
+                fact(countLabel(String(localized: "\(d.now.visits) visits")), "\(d.now.visits)", d.alone ? nil : "\(d.before.visits)", step).contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable).disabled(d.now.visits == 0).accessibilityIdentifier("habits.visits")
             fact(countLabel(String(localized: "\(d.now.newSpots) new spots")), "\(d.now.newSpots)", d.alone ? nil : "\(d.before.newSpots)", step)
             if pro.works, let sym = d.symbol {
                 fact(d.approx ? String(localized: "spent, about") : String(localized: "spent"), Money.format(sym, d.now.spend), d.alone ? nil : Money.format(sym, d.before.spend), step)
@@ -280,14 +284,24 @@ struct YearHabitsView: View {
         if let first = all.first {
             VStack(alignment: .leading, spacing: 12) {
                 EmberTitle(title: String(localized: "Areas"))
-                MapTile(id: "\(first.city)|\(first.name)", at: first.visits.points, title: first.name, line: under(first, \.areas, d)) {
-                    Text(verbatim: "\(d.now.count(first.name, in: \.areas))").typo(.large).monospacedDigit()
+                opens(first, d) {
+                    MapTile(id: "\(first.city)|\(first.name)", at: first.visits.points, title: first.name, line: under(first, \.areas, d)) {
+                        Text(verbatim: "\(d.now.count(first.name, in: \.areas))").typo(.large).monospacedDigit()
+                    }
                 }
                 Pairs(items: Array(all.dropFirst())) { a in
-                    MapTile(id: "\(a.city)|\(a.name)", at: a.visits.points, title: a.name, line: ([String(localized: "\(d.now.count(a.name, in: \.areas)) visits")] + (d.before.visits > 0 ? ["\(last): \(d.before.count(a.name, in: \.areas))"] : [])).joined(separator: ", "),
-                            step: .section, map: 112, narrow: true) { EmptyView() }
+                    opens(a, d) { MapTile(id: "\(a.city)|\(a.name)", at: a.visits.points, title: a.name, line: ([String(localized: "\(d.now.count(a.name, in: \.areas)) visits")] + (d.before.visits > 0 ? ["\(last): \(d.before.count(a.name, in: \.areas))"] : [])).joined(separator: ", "),
+                            step: .section, map: 112, narrow: true) { EmptyView() } }
                 }
             }
+        }
+    }
+    /// An area's tile opens the visits it counts. With none this year (last year's are shown), there's nothing to open.
+    @ViewBuilder private func opens(_ a: HabitSpan.Count, _ d: HabitCompare, @ViewBuilder _ tile: () -> some View) -> some View {
+        if d.now.count(a.name, in: \.areas) > 0, let p = a.visits.first?.place {
+            NavigationLink(value: Route.visitsOf(SpotsScope(city: a.city, area: p.areaName, year: d.year, month: month))) { tile() }.buttonStyle(.pressable)
+        } else {
+            tile()
         }
     }
     /// The city, and last year's number when there was a last year.

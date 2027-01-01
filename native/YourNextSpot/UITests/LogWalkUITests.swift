@@ -44,6 +44,11 @@ final class LogWalkUITests: XCTestCase {
         open(ben)
         let how = app.staticTexts["How was it?"].firstMatch
         XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 20), "Ben wasn't asked. On screen: \(words())")
+        // Everyone on it sees what's there, before answering too. What Ana thought comes after Ben has said it himself.
+        let asked = invites(ben).first ?? [:]
+        XCTAssertEqual((asked["media"] as? [[String: Any]])?.count, 1, "The photo isn't on Ben's invite"); XCTAssertTrue(text(asked).contains("Burrata"), "Nor the dish")
+        XCTAssertFalse(text(asked).contains("Sit by the window") || text(asked).contains("\"verdict\""), "Ben is told what Ana thought before saying it himself")
+        XCTAssertTrue(app.buttons["\(ana.first)'s photo"].firstMatch.waitForExistence(timeout: 15), "The photo isn't on the page that asks him")
         reach(app.buttons.matching(identifier: "I was there")).tapWhenReady()
         XCTAssertTrue(how.waitForExistence(timeout: 10)); sleep(1)
         reach(app.buttons.matching(identifier: "Solid")).tapWhenReady()
@@ -56,12 +61,13 @@ final class LogWalkUITests: XCTestCase {
         let media = his["media"] as? [[String: Any]] ?? []
         XCTAssertEqual(media.count, 1, "Ben has \(media.count) of Ana's photos")
         XCTAssertGreaterThan(opened(media.first?["url"] as? String), 10_000, "Ben's link opens no photo")
-        XCTAssertFalse(text(his).contains("Sit by the window"), "Ana's note went to Ben")
+        XCTAssertTrue(text(his).contains("Sit by the window") && text(his).contains("Burrata"), "Ana's note and dish aren't Ben's to see")
 
         open(ben, "-visits"); toVisit()
         let hers = app.buttons["\(ana.first)'s photo"].firstMatch
         find(hers); sleep(3)
         XCTAssertGreaterThan(colours(hers), 40, "Ben's screen has a frame and no photo in it")
+        XCTAssertTrue(says("Had Burrata").firstMatch.exists, "What Ana had isn't on Ben's screen: \(words())")
         XCTAssertTrue(says("612.50").firstMatch.waitForExistence(timeout: 5) || { app.swipeUp(); return says("612.50").firstMatch.exists }(), "Ben's half isn't on his screen. On screen: \(words())")
 
         // Cat and Dan.

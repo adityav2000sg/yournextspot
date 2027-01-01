@@ -135,6 +135,17 @@ struct Outing: Decodable, Identifiable {
         var joined: Bool { status == "joined" }
         /// Their verdict is in, whether or not you may see it yet.
         var rated: Bool? = nil
+        /// What they had and wrote down, when their visit is open to everyone on it. The note comes once you've rated it too.
+        struct Dish: Decodable { let name: String; let qty: Int? }
+        var dishes: [Dish]? = nil
+        var ordered: String? = nil
+        var note: String? = nil
+        /// "Burrata, 2 Negroni"
+        var had: String? {
+            let d = (dishes ?? []).map { ($0.qty ?? 1) > 1 ? "\($0.qty ?? 1) \($0.name)" : $0.name }.joined(separator: ", ")
+            return d.isEmpty ? ordered.flatMap { $0.isEmpty ? nil : $0 } : d
+        }
+        var wrote: String? { note.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 } }
     }
     /// Somebody who rated it on the web page their link opens, without Chili. `name` is as it was typed in.
     struct GuestVerdict: Decodable { let name: String; let verdict: Int }
@@ -419,9 +430,10 @@ final class OutingStore: ObservableObject {
         // Friends by the name you know them by, as the form saves them.
         let names = o.people.map { m in store.friends.first { $0.id == m.id }?.name ?? m.name } + o.guestNames
         let place = o.place.place
-        let v = Visit(id: UUID().uuidString.lowercased(), place: place, visitDate: o.visitDate,
+        var v = Visit(id: UUID().uuidString.lowercased(), place: place, visitDate: o.visitDate,
                       moment: o.moment.flatMap { $0.isEmpty ? nil : $0 } ?? place.experience.moment(at: o.visitDate),
                       rating: r, rank: nil, vibes: [], answers: [:], note: "", with: names, outingId: o.id, withIds: o.people.map(\.id))
+        v.openTable = true   // the page they rate it on says so
         _ = store.log(v, rankPosition: nil)
         joined(o.id)
     }
@@ -581,7 +593,7 @@ final class OutingStore: ObservableObject {
         {"id":"demo-outing","place":\(place("cicheti")),
          "visitDate":"\(two)","moment":"Dinner","guests":["Sam"],"you":{"status":"joined","clientKey":"demo-cicheti-2"},
          "invitedBy":null,
-         "people":[{"id":"f-priya","name":"Priya","status":"joined","visitId":"fv-priya","verdict":5},
+         "people":[{"id":"f-priya","name":"Priya","status":"joined","visitId":"fv-priya","verdict":5,"dishes":[{"name":"Burrata","qty":1},{"name":"Negroni","qty":2}],"note":"Ask for the table by the window."},
                    {"id":"f-arjun","name":"Arjun","status":"joined","visitId":"fv-arjun","verdict":4}],
          "media":[],
          "bill":{"currency":"\(DemoSpots.money)","total":186,"mode":"percent","parts":[{"userId":"me","value":40},{"userId":"f-priya","value":30},{"userId":"f-arjun","value":30}]},
@@ -673,7 +685,7 @@ struct OutingInviteSheet: View {
         }
         .presentationBackground(Theme.ground)
         // As tall as what it's asking, so the answer is never followed by an empty half screen.
-        .presentationDetents([typeSize.isAccessibilitySize ? largeText : saidYes || current?.accepted == true ? (typeSize > .large || UIScreen.main.bounds.height < 750 ? .large : .fraction(0.9)) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
+        .presentationDetents([typeSize.isAccessibilitySize ? largeText : current?.media?.isEmpty == false ? .large : saidYes || current?.accepted == true ? (typeSize > .large || UIScreen.main.bounds.height < 750 ? .large : .fraction(0.9)) : .custom(AskHeight.self)])   // design-ok: a sheet height, not a font
         // What they owe comes with the yes: before it, the bill isn't theirs to see.
         .task(id: saidYes || current?.accepted == true) {
             guard let o = current, o.invited, saidYes || o.accepted, let now = await outings.afterYes(outingId), !Task.isCancelled else { return }
@@ -736,6 +748,8 @@ struct OutingInviteSheet: View {
                 .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
         if !typeSize.isAccessibilitySize { buttons(o) }
+        // Everyone on it sees what's there, also before they've answered. What people thought comes once they've said it themselves.
+        TablePhotos(outing: o)
     }
 
     private func buttons(_ o: Outing) -> some View {
@@ -782,7 +796,7 @@ struct OutingInviteSheet: View {
                 .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 48).buttonStyle(.pressable)
         }
         .disabled(picked != nil)
-        Text("Everyone who was there sees the day, the bill and your rating. What you had and your notes stay yours, and your photos follow your Privacy settings.")
+        Text("Everyone on this visit sees all of it: ratings, photos, what you ordered, notes and the bill.")
             .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
     }
 
@@ -972,8 +986,6 @@ struct TogetherSection: View {
     let visit: Visit
     @EnvironmentObject var store: Store
     @ObservedObject private var outings = OutingStore.shared
-    @State private var opening: Int?
-    @State private var reporting: Outing.Media?
 
     private var outing: Outing? { visit.outingId.flatMap { outings.byId[$0] } }
 
@@ -990,7 +1002,7 @@ struct TogetherSection: View {
                             people(o)
                         }
                     }
-                    if !(o.media ?? []).isEmpty { photos(o) }
+                    TablePhotos(outing: o)
                     if let bill = o.bill { split(o, bill) }
                 }
                 .transition(.opacity)
@@ -999,28 +1011,6 @@ struct TogetherSection: View {
         .task(id: visit.outingId) {
             if let id = visit.outingId { _ = await outings.get(id) }
         }
-        .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
-            MediaViewer(items: media(outing), start: o.index)
-        }
-        .confirmationDialog("Report this photo?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
-            Button("Shows me without my permission") { report(ReportReason.showsMe) }
-            Button("Report", role: .destructive) { report("inappropriate") }
-        }
-        .sensoryFeedback(.selection, trigger: opening)
-    }
-
-    private func report(_ reason: String) {
-        if let m = reporting, let o = outing, let who = o.people.first(where: { $0.id == m.userId }), let vid = who.visitId {
-            let fv = FriendVisit(id: vid, friend: who.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
-                                 rating: who.rating ?? .solid, note: "")
-            Task { await store.report(visit: fv, user: nil, reason: reason) }
-        }
-    }
-
-    private struct Opening: Identifiable { let index: Int; var id: Int { index } }
-
-    private func media(_ o: Outing?) -> [MediaItem] {
-        (o?.media ?? []).compactMap { m in MediaFetch.resolve(m.url).map { MediaItem(id: m.id, kind: m.kind == "video" ? .video : .photo, url: $0) } }
     }
 
     private func people(_ o: Outing) -> some View {
@@ -1038,14 +1028,17 @@ struct TogetherSection: View {
                             } else {
                                 Text("Hasn't rated it yet").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                             }
+                            if let h = m.had { Text("Had \(h)").font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(3) }
+                            if let w = m.wrote { Text("“\(w)”").font(.system(.subheadline)).foregroundStyle(Ember.ink).lineLimit(4) }
                         }
+                        .multilineTextAlignment(.leading)
                         Spacer(minLength: 8)
                     }
                     .padding(.leading, 16).padding(.vertical, 12)
                     .contentShape(Rectangle())
                   }
                   .buttonStyle(.row)
-                  .accessibilityLabel(m.joined ? Text(m.first) : Text("\(m.first) hasn't rated it yet"))
+                  .accessibilityLabel(m.joined ? Text([m.first, m.had.map { String(localized: "Had \($0)") }, m.wrote].compactMap { $0 }.joined(separator: ". ")) : Text("\(m.first) hasn't rated it yet"))
                   .accessibilityHint("Opens their page")
                   if m.joined, let vid = m.visitId {
                     NavigationLink(value: Route.friendVisit(FriendVisit(id: vid, friend: m.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
@@ -1058,7 +1051,7 @@ struct TogetherSection: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("\(m.first): \(m.rating?.word ?? String(localized: "rated")). See their take")
+                    .accessibilityLabel("\(m.first): \(m.rating?.word ?? String(localized: "rated")). See their visit")
                   }
                 }
                 if i < o.people.count - 1 { Hairline().padding(.leading, 16) }
@@ -1097,6 +1090,45 @@ struct TogetherSection: View {
           if known == nil, under { GuestLinkButton(visitID: visit.id, name: g, place: visit.place.name, wide: true) }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
+    }
+
+    private func split(_ o: Outing, _ bill: OutingBill) -> some View { OutingBillCard(outing: o, bill: bill) }
+}
+
+/// Everyone's photos from a shared visit, in one row: yours and theirs.
+struct TablePhotos: View {
+    let outing: Outing
+    @EnvironmentObject var store: Store
+    @State private var opening: Int?
+    @State private var reporting: Outing.Media?
+
+    var body: some View {
+        if !(outing.media ?? []).isEmpty {
+            photos(outing)
+                .fullScreenCover(item: Binding(get: { opening.map(Opening.init) }, set: { opening = $0?.index })) { o in
+                    MediaViewer(items: media(outing), start: o.index)
+                }
+                .confirmationDialog("Report this photo?", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } }), titleVisibility: .visible) {
+                    Button("Shows me without my permission") { report(ReportReason.showsMe) }
+                    Button("Report", role: .destructive) { report("inappropriate") }
+                }
+                .sensoryFeedback(.selection, trigger: opening)
+        }
+    }
+
+    private func report(_ reason: String) {
+        let o = outing
+        if let m = reporting, let who = o.people.first(where: { $0.id == m.userId }), let vid = who.visitId {
+            let fv = FriendVisit(id: vid, friend: who.friend, place: o.place.place, visitDate: o.visitDate, createdAt: o.visitDate,
+                                 rating: who.rating ?? .solid, note: "")
+            Task { await store.report(visit: fv, user: nil, reason: reason) }
+        }
+    }
+
+    private struct Opening: Identifiable { let index: Int; var id: Int { index } }
+
+    private func media(_ o: Outing) -> [MediaItem] {
+        (o.media ?? []).compactMap(MediaItem.of)
     }
 
     private func photos(_ o: Outing) -> some View {
@@ -1140,8 +1172,6 @@ struct TogetherSection: View {
             }
         }
     }
-
-    private func split(_ o: Outing, _ bill: OutingBill) -> some View { OutingBillCard(outing: o, bill: bill) }
 }
 
 /// The bill on a shared visit: the total, how it was split, and everyone's part (yours in bold).

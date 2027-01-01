@@ -208,8 +208,11 @@ struct LogVisitView: View {
 
     /// What's saved with the bill.
     /// Nobody else sees this visit's photos: the padlock is only for that.
+    /// Somebody on Chili is on this visit with you: they see all of it.
+    private var tableSees: Bool { justMe != true && (!withIds.isEmpty || isShared || sentLink || joining != nil) }
     private var photosStayMine: Bool {
         let me = Session.shared.user
+        if tableSees { return false }
         if justMe == true || me?.shareVisits == false { return true }
         if me?.account == "public" || me?.account == "private" || !withIds.isEmpty || isShared || sentLink { return false }
         return me?.photosShown != true
@@ -1090,7 +1093,7 @@ struct LogVisitView: View {
                 if !knew { merged.paidBy = paid }
             }
             // Logged as Just me, so what's added here mustn't end up on a visit friends can see.
-            if justMe == true { merged.justMe = true; merged.outingId = nil; merged.withIds = [] }
+            if justMe == true { merged.justMe = true; merged.outingId = nil; merged.withIds = [] } else { merged.openTable = true }
             let n = note.trimmingCharacters(in: .whitespacesAndNewlines)
             if !n.isEmpty, !merged.note.contains(n) { merged.note = merged.note.isEmpty ? n : merged.note + "\n\n" + n }
             var items = merged.orderItems
@@ -1193,6 +1196,7 @@ struct LogVisitView: View {
                           clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill && billOnlyYours || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         visit.justMe = justMe
+        if !alone { visit.openTable = true }
         if !alone, bill != nil { visit.paidBy = asksWhoPaid ? payerToSave : editing.flatMap { e in store.visits.first { $0.id == e.id }?.paidBy } }
         var unsent = false
         if !alone {
@@ -1679,6 +1683,10 @@ struct LogVisitView: View {
                      : "They'll each get a notification to add their own rating.")
                     .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
+            if tableSees {
+                Text("Everyone on this visit sees all of it: photos, what you ordered, notes and the bill.")
+                    .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            }
             // Only people who really aren't your friends yet: a friend's first name is that friend, not someone to invite.
             // Someone on the shared visit is on Chili too, even when they're a friend's friend and not yours.
             let strangers = store.guestNames(with, tagged: withIds).filter { member(named: $0) == nil }
@@ -1856,17 +1864,21 @@ struct LogVisitView: View {
                 }
             }
             Label {
-                Text(justMe == true ? "Private to you. Only you can see this visit."
-                     : Session.shared.user?.shareVisits == false ? "Private to you. Friends see photos only if you turn that on in Privacy."
-                     : Session.shared.user?.account == "public" ? "Anyone on Chili can see your photos. You can make your account private in Privacy."
-                     : Session.shared.user?.account == "private" ? "Your followers can see your photos."
-                     : !withIds.isEmpty || isShared || sentLink ? "The friends you were with can see these photos."
-                     : Session.shared.user?.photosShown == true ? "Friends can see your photos. You can turn that off in Privacy."
-                     : "Private to you. Friends see photos only if you turn that on in Privacy.")
+                Text(whoSeesPhotos)
             } icon: { Image(systemName: photosStayMine ? "lock.fill" : "person.2.fill") }
                 .font(Typo.caption).foregroundStyle(Ember.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var whoSeesPhotos: LocalizedStringKey {
+        let me = Session.shared.user, hidden = me?.shareVisits == false
+        if justMe == true { return "Private to you. Only you can see this visit." }
+        if !hidden, me?.account == "public" { return "Anyone on Chili can see your photos. You can make your account private in Privacy." }
+        if tableSees { return !hidden && me?.account == "private" ? "Everyone on this visit and your followers can see these photos." : "Everyone on this visit can see these photos." }
+        if hidden { return "Private to you. Friends see photos only if you turn that on in Privacy." }
+        if me?.account == "private" { return "Your followers can see your photos." }
+        return me?.photosShown == true ? "Friends can see your photos. You can turn that off in Privacy." : "Private to you. Friends see photos only if you turn that on in Privacy."
     }
 
     private func vibeChip(_ v: String) -> some View {

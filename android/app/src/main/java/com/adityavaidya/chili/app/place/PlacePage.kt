@@ -136,6 +136,8 @@ object SpotsSetup {
         // Visit photos backed up to the account, and brought back on a new phone.
         com.adityavaidya.chili.core.PhotoSync.start()
         com.adityavaidya.chili.app.onboarding.SetupPages.register()
+        // Notes: How was it?, walk-past, before a table, the month's best.
+        com.adityavaidya.chili.app.nudges.NudgeSetup.start()
         // "Pick from the menu" above the dishes on the log form.
         com.adityavaidya.chili.app.log.LogFormParts.pickFromMenu = { place, dishes, onDishes, onSum -> PickFromMenu(place, dishes, onDishes, onSum) }
         com.adityavaidya.chili.kit.art.VibeWords.own = { com.adityavaidya.chili.app.log.OwnWords.occasions }
@@ -164,6 +166,10 @@ object SpotsSetup {
             }
             put("sharedlist") { com.adityavaidya.chili.kit.nav.AppRouter.openSharedList = "demo" }
             put("showdown") { com.adityavaidya.chili.app.showdown.Showdown.open() }
+            // Profile's Get set up, Sign-in methods and Notifications pages.
+            put("setup") { com.adityavaidya.chili.kit.nav.AppRouter.open(com.adityavaidya.chili.app.profile.Sub("setup") { com.adityavaidya.chili.app.onboarding.SetupPage() }, "home") }
+            put("signins") { com.adityavaidya.chili.kit.nav.AppRouter.open(com.adityavaidya.chili.app.profile.Sub("signins") { com.adityavaidya.chili.app.onboarding.SignInMethodsPage() }, "home") }
+            put("notifications") { com.adityavaidya.chili.kit.nav.AppRouter.open(com.adityavaidya.chili.app.profile.Sub("notifications") { com.adityavaidya.chili.app.profile.SettingsPage(com.adityavaidya.chili.kit.L("Notifications")) { view { com.adityavaidya.chili.app.nudges.NotificationsPageBody() } } }, "home") }
             put("moment") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it, moment = true)) } }
         }
         com.adityavaidya.chili.app.map.MapHere.coordinate = { ask -> com.adityavaidya.chili.core.Here.coordinate(ask) }
@@ -241,7 +247,7 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                 PlaceThumb(place, Modifier.fillMaxSize(), side = 800.dp, cornerRadius = 0f, hero = true, words = 0.5f)
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal = Theme.margin.dp).padding(bottom = 20.dp).semantics(mergeDescendants = true) { heading() },
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FullName(place.name, step = TypoStep.Large, color = if (onStreet) Ember.ink else Ember.paper)
+                    com.adityavaidya.chili.kit.BigName(place.name, TypoStep.Large, color = if (onStreet) Ember.ink else Ember.paper)
                     Text(facts(place), style = scaled(15f, cap = 1.5f), color = if (onStreet) Ember.ink2 else Color.White.copy(alpha = 0.8f))
                 }
                 // A photo belongs to a visit: your last one here, or the one you're about to log.
@@ -344,8 +350,8 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
         }
     }
     Choice(chooseMaps, { chooseMaps = false }, L("Open in"), buttons = listOf(
-        DialogButton(L("Apple Maps")) { chooseMaps = false; openApple() },
-        DialogButton(L("Google Maps")) { chooseMaps = false; openGoogle() },
+        DialogButton(L("Apple Maps")) { chooseMaps = false; openApple(); com.adityavaidya.chili.app.nudges.Trips.start(place) },
+        DialogButton(L("Google Maps")) { chooseMaps = false; openGoogle(); com.adityavaidya.chili.app.nudges.Trips.start(place) },
         DialogButton(L("Cancel"), ButtonKind.Cancel) { chooseMaps = false },
     ))
     MenuSheet(menuOpen, place, HadDish.of(history), friendDishes) { menuOpen = false }

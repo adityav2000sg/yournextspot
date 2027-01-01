@@ -101,6 +101,8 @@ class MainActivity : ComponentActivity() {
             runCatching { askFor.launch(perms) }.onFailure { wait.complete(false) }
             runCatching { wait.await() }.getOrDefault(false)
         }
+        com.adityavaidya.chili.app.nudges.Trips.askPermission = { com.adityavaidya.chili.core.Here.ask(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS)) }
+        if (savedInstanceState == null) readAlert(intent)
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) if (!com.adityavaidya.chili.app.past.ImportDoor.open(this, intent)) com.adityavaidya.chili.app.chats.ShareIn.open(intent)
         // Debug builds only: `adb shell am start ... --ez demo true --es screen passport` for screenshots.
         if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
@@ -143,6 +145,21 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         readInvite(intent)
         if (!com.adityavaidya.chili.app.past.ImportDoor.open(this, intent)) com.adityavaidya.chili.app.chats.ShareIn.open(intent)
+        readAlert(intent)
+    }
+
+    /** A note was tapped: what it's about opens. */
+    private fun readAlert(i: Intent?) {
+        if (i?.action != com.adityavaidya.chili.app.nudges.AlertLine.open) return
+        val id = i.getStringExtra("id") ?: return
+        val info = i.getStringExtra("info")?.let { runCatching { com.adityavaidya.chili.core.Api.json.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap()
+        i.action = null
+        com.adityavaidya.chili.app.nudges.Trips.opened(id, i.getStringExtra("action") ?: "open", info)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        com.adityavaidya.chili.app.nudges.NudgeSetup.leaving()
     }
 
     private fun readInvite(i: Intent?) {

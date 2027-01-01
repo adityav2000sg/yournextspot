@@ -719,6 +719,8 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
     // MARK: Pick for me
 
     /// Pick for me, out of what this page shows: any of its best five you haven't been to, with a vote or on your hit list.
+    /// Mostly somewhere nobody you know has been, like Surprise me: a friend's place or one off your hit list is never first,
+    /// and comes about one time in five, or when the page has nothing else.
     func pick(skipping: Set<String>, from shown: () -> [ExploreSpot]) async -> TotalSurprise.Outcome {
         let by = Date.now + 6
         while loading || ranking, Date.now < by, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
@@ -729,7 +731,20 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
             return (saved || voted.contains(s.id)) && !s.vouches.isEmpty && !skipping.contains(s.id) && !store.visited(s.place)
         }
         if withFriends.isEmpty { open.sort { ($0.rank ?? 99) < ($1.rank ?? 99) } } else { open.sort { $0.group + $0.strength > $1.group + $1.strength } }
-        guard let s = open.prefix(5).randomElement(), let v = s.vouches.max(by: { $0.strength < $1.strength }) else {
+        let known = TotalSurprise.circle(store)
+        func has(_ s: ExploreSpot) -> Bool { !s.friends.isEmpty || s.vouches.contains { $0.kind == .hitList } || store.wantToGo.contains(s.place) || known(s.place) }
+        let theirs = open.filter(has), finds = open.filter { !has($0) }
+        let turn = SurpriseMix.familiar(history: SurpriseMix.history, roll: .random(in: 0..<1))
+        var chosen = turn ? theirs.prefix(5).randomElement() : nil, been: Bool?
+        if chosen == nil {
+            // The server knows more of what your friends have logged than this page does.
+            for (n, s) in finds.prefix(5).shuffled().enumerated() {
+                been = n < 2 ? await TotalSurprise.capped(1.2) { await TotalSurprise.friendsBeen(s.place, self.store) } : nil
+                if been != true { chosen = s; break }
+            }
+        }
+        if chosen == nil { been = nil; chosen = theirs.prefix(5).randomElement() ?? finds.first }
+        guard let s = chosen, let v = s.vouches.max(by: { $0.strength < $1.strength }) else {
             return .nothing(nearest.flatMap { skipping.contains($0.pick.place.id) ? nil : $0 })
         }
         let kind: String
@@ -744,7 +759,9 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
         var pick = Surprise.Pick(place: s.place, reason: v.line, rating: r?.rating, ratingCount: r?.ratingCount, tags: r?.tags, signature: r?.signature,
                                  buzz: r?.buzz, mapsUri: r?.google?.mapsUri, priceLevel: r?.google?.priceLevel,
                                  vouch: SmartPicks.Vouch(kind: kind, line: v.line, source: v.source, url: v.url))
-        pick.familiar = !s.friends.isEmpty || store.wantToGo.contains(s.place)
+        pick.familiar = has(s)
+        // Said only when the server was asked and knows of nobody.
+        pick.unseen = been == false && !pick.familiar
         return .found(pick, [])
     }
 

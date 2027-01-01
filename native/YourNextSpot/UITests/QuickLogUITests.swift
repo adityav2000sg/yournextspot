@@ -27,7 +27,7 @@ final class QuickLogUITests: XCTestCase {
         app.swipeUp(velocity: .slow); sleep(1); shot("2-saved-below"); app.swipeUp(velocity: .slow); sleep(1); shot("2-saved-further")
         app.buttons["Done"].firstMatch.tap()
         shared("2-card")
-        doneOnCard?.tap()
+        closeCard()
         XCTAssertTrue(app.buttons["Log it"].firstMatch.waitForExistence(timeout: 8)); sleep(1)
         XCTAssertTrue(app.buttons["Log it"].firstMatch.isHittable, "Done didn't go home"); shot("3-home")
     }
@@ -129,7 +129,7 @@ final class QuickLogUITests: XCTestCase {
         launch(here: "cicheti")
         logIt()
         app.say("Solid")
-        saved(nil); app.buttons["Done"].firstMatch.tap(); shared(nil); doneOnCard?.tap(); sleep(2)
+        saved(nil); app.buttons["Done"].firstMatch.tap(); shared(nil); closeCard(); sleep(2)
         logIt()
         XCTAssertTrue(app.staticTexts["You logged this today. Add to that visit?"].waitForExistence(timeout: 8)); sleep(1); shot("twice")
         XCTAssertFalse(app.asksHowItWas(0), "It took a second verdict without asking")
@@ -171,7 +171,7 @@ final class QuickLogUITests: XCTestCase {
         shared("card")
         let asks = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Add one' OR label CONTAINS 'Add photos'")).allElementsBoundByIndex.filter(\.isHittable)
         XCTAssertTrue(asks.isEmpty, "The card to share still asks for something: \(asks.map(\.label))")
-        doneOnCard?.tap(); sleep(2)
+        closeCard(); sleep(2)
 
         logIt()
         let again = app.buttons["Add to that visit"]
@@ -363,12 +363,22 @@ final class QuickLogUITests: XCTestCase {
 
     /// The form is still counted behind the card, with a Done of its own: this is the one that can be tapped.
     private var doneOnCard: XCUIElement? { app.buttons.matching(identifier: "Done").allElementsBoundByIndex.last(where: \.isHittable) }
+    /// Taps where the card's Done is, as a finger would, and the card has to go. When it doesn't, it says what's in the way.
+    private func closeCard() {
+        let all = app.buttons.matching(identifier: "Done").allElementsBoundByIndex
+        let done = doneOnCard ?? all.last
+        let seen = all.map { "\($0.frame) \($0.isHittable)" }.joined(separator: "; ") + " of \(app.frame), alerts \(app.alerts.count + XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.count), " + app.buttons.allElementsBoundByIndex.map { "\($0.label) \(Int($0.frame.minY)) \($0.isHittable)" }.joined(separator: " | ")
+        done?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForNonExistence(timeout: 8), "Done on the card did nothing. Before the tap: \(seen)")
+    }
 
     /// The card to share, after Done.
     private func shared(_ name: String?) {
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No card to share at the end")
         sleep(4); if let name { shot(name) }
-        XCTAssertNotNil(doneOnCard, "Done can't be tapped")
+        // The card's buttons come in last, and a slow Mac can take its time over that.
+        for _ in 0..<12 where doneOnCard == nil { sleep(1) }
+        XCTAssertTrue(app.buttons["Done"].firstMatch.exists, "No Done on the card")
     }
 
     private func undo() {

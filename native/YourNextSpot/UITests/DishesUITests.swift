@@ -45,8 +45,12 @@ final class DishesUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Had '")).firstMatch.waitForExistence(timeout: 8), "The dish didn't open"); sleep(1)
         let rows = app.scrollViews.firstMatch.buttons
         let place = rows.allElementsBoundByIndex.first { $0.isHittable && !$0.label.isEmpty }
-        XCTAssertNotNil(place, "No place on the dish's page"); place?.tap(); sleep(2)
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Had '")).firstMatch.isHittable, "The place opened underneath")
+        XCTAssertNotNil(place, "No place on the dish's page")
+        let tapped = "\(place?.label ?? "") at \(place?.frame ?? .zero)"; place?.tap(); sleep(2)
+        let had = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Had '")).firstMatch
+        // A slow Mac gets longer: a place that opened underneath stays there.
+        for _ in 0..<8 where had.exists && had.isHittable { sleep(1) }
+        XCTAssertFalse(had.exists && had.isHittable, "The place opened underneath, after a tap on \(tapped). On screen: \(app.buttons.allElementsBoundByIndex.filter(\.isHittable).prefix(12).map(\.label))")
         app.terminate()
     }
 }

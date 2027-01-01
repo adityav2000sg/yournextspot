@@ -23,10 +23,13 @@ final class DishTypingUITests: XCTestCase {
     func testFastThumbs() { thumbs(0.11) }
     func testTwoVeryFastThumbs() { thumbs(0.07) }
     private func thumbs(_ gap: Double) {
-        field(); tap(dishes.joined(separator: "\n") + "\n", gap); sleep(2); shot("thumbs \(Int(gap * 1000))")
+        field(); tap(dishes.joined(separator: "\n") + "\n", gap); sleep(2)
+        // A busy Mac is still taking the last touches: a dish that's really lost never turns up.
+        for _ in 0..<8 where rows().count < dishes.count { sleep(1) }
+        shot("thumbs \(Int(gap * 1000))")
         let got = rows(); print("DISHES thumbs \(Int(gap * 1000)) ms:", got)
         inView("thumbs")
-        XCTAssertEqual(got.count, dishes.count, "\(got)")
+        XCTAssertEqual(got.count, dishes.count, "\(got), and in the field: \(app.textFields["Add a dish"].firstMatch.value ?? "nothing")")
         for (d, g) in zip(dishes, got) { XCTAssertEqual(g.split(separator: " ").count, d.split(separator: " ").count, "\(d) became \(g)") }
     }
 

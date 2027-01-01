@@ -110,7 +110,7 @@ private fun Spread(vs: List<Visit>, n: List<Int>, focus: Rating?, held: Boolean,
             Rating.entries.forEach { r -> val k = n[r.raw - 1]
                 Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                     Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp, Alignment.Bottom), Alignment.CenterHorizontally) {
-                        Text("$k", style = TypoStep.Section.style.copy(fontFeatureSettings = "tnum"), color = if (k == 0) Ember.ink2 else Ember.ink, maxLines = 1)
+                        Text("$k", style = TypoStep.Section.style.copy(fontFeatureSettings = "tnum"), color = if (k == 0) Ember.ink2 else Ember.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         val h by animateFloatAsState(150f * k / top, Weight.settle(), label = "bar")
                         Box(Modifier.fillMaxWidth(0.62f).height(h.dp).background(if (focus == null || focus == r) r.color else r.color.copy(alpha = 0.25f), corner(8f)))
                     }
@@ -136,7 +136,7 @@ private fun LazyListScope.behind(r: Rating, list: List<VerdictSpot>) {
     items(list.size) { i -> val s = list[i]; val pages = LocalPages.current
         Row(Modifier.fillMaxWidth().pressable { pages.push(Route.Place(s.place)) }.padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             PlaceThumb(s.place, Modifier.size(52.dp), 104.dp, 12f)
-            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(s.place.name, style = Typo.headline, color = Ember.ink, maxLines = 4); Under(s.place.kindLine); Under(L("%lld visits", s.visits) + ", " + SpotsText.lastLine(s.last)) }
+            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(s.place.name, style = Typo.headline, color = Ember.ink, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); Under(s.place.kindLine); Under(L("%lld visits", s.visits) + ", " + SpotsText.lastLine(s.last)) }
             Icon(sf("chevron.right"), null, Modifier.size(13.dp), tint = Ember.ink3)
         }
         if (i < list.lastIndex) Box(Modifier.padding(start = 16.dp)) { Hairline() }

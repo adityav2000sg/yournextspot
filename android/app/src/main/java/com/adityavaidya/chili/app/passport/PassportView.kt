@@ -275,7 +275,7 @@ internal fun shortDay(i: Int): String = java.time.DayOfWeek.of(i + 1).getDisplay
 @Composable
 private fun TrackRow(name: String, count: String, share: Float, open: () -> Unit) = Row(Modifier.fillMaxWidth().rowPress { open() }.padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
     Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) { Text(name, Modifier.weight(1f).alignByBaseline(), style = TypoStep.Section.style, color = Ember.ink); Text(count, Modifier.alignByBaseline(), style = scaled(13f, cap = 1.8f), color = Ember.ink2, maxLines = 1) }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) { Text(name, Modifier.weight(1f).alignByBaseline(), style = TypoStep.Section.style, color = Ember.ink); Text(count, Modifier.alignByBaseline(), style = scaled(13f, cap = 1.8f), color = Ember.ink2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         Box(Modifier.fillMaxWidth().height(4.dp).background(Ember.ink.copy(alpha = 0.1f), Capsule)) { if (share > 0) Box(Modifier.fillMaxWidth(share).fillMaxHeight().background(Ember.yes, Capsule)) }
     }
     EmberChevron()

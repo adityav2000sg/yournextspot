@@ -79,7 +79,7 @@ fun FriendProfileView(friend: Friend) {
         item(key = "places") { Column(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(16.dp)) {
             Text(L("Where %@ goes", first), Modifier.semantics { heading() }, style = TypoStep.Section.style, color = Ember.ink)
             if (s.visits.isEmpty()) Text(L("Nothing logged yet."), style = Typo.body, color = Ember.ink2)
-            else { Stats(s); TheirMap(s, city); if (s.cityRows.size > 1) CitiesRow(s, city) { city = it; showAll = false }; Recent(s, city, showAll) { showAll = true } }
+            else { Stats(s); if (com.adityavaidya.chili.kit.map.MapKitToken.on != false) TheirMap(s, city); if (s.cityRows.size > 1) CitiesRow(s, city) { city = it; showAll = false }; Recent(s, city, showAll) { showAll = true } }
         } }
         if (!isFriend && agreed != null) matchPart()
     }

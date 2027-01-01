@@ -177,10 +177,11 @@ private fun Logged(h: Float) {
         // Cream in both looks, like the finished card in the app.
         CompositionLocalProvider(LocalDark provides false) { Column(Modifier.weight(1f).fillMaxWidth().background(Ember.paper, corner(Corner.card)).padding(8.dp)) {
             // The photo takes whatever room the lines under it leave.
-            Box(Modifier.weight(1f).fillMaxWidth().clip(corner(Corner.tile))) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clip(corner(Corner.tile))) { val room = maxHeight
                 androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.adityavaidya.chili.R.drawable.ios_photo_old_fashioned), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.66f))))
-                Row(Modifier.padding(12.dp).height(32.dp).background(Color.Black.copy(alpha = 0.5f), Capsule).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(sf("camera.fill"), null, Modifier.size(14.dp), tint = Color.White); Text(L("Your photo"), style = Typo.footnote.copy(fontWeight = FontWeight.SemiBold), color = Color.White) }
+                // Not where it would lie on the name.
+                if (room >= 124.dp) Row(Modifier.padding(12.dp).height(32.dp).background(Color.Black.copy(alpha = 0.5f), Capsule).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(sf("camera.fill"), null, Modifier.size(14.dp), tint = Color.White); Text(L("Your photo"), style = Typo.footnote.copy(fontWeight = FontWeight.SemiBold), color = Color.White) }
                 if (short) Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) { RatingMark(Rating.Obsessed, 32.dp) }
                 Column(Modifier.align(Alignment.BottomStart).padding(12.dp), Arrangement.spacedBy(4.dp)) { One(Sample.jigger.name, TypoStep.Section.style, Color.White); One(Sample.jigger.kindLine, Typo.subheadline, Color.White) }
             }
@@ -207,7 +208,7 @@ private fun BoxScope.Friends(h: Float) { val tabs = fit(h); val room = h - 72 - 
             Row(Modifier.fillMaxWidth().height(87.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Box { Tile(r.p.experience, 52.dp); Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).background(Ember.night, CircleShape).padding(2.dp)) { Avatar(r.f, 24.dp) } }
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { One(r.p.name, Typo.headline, Ember.ink); Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { RatingMark(r.r, 15.dp); One(r.r.word, Typo.subheadline, Ember.ink) }; One("${r.f.name}, ${Sample.ago(r.days)}", Typo.footnote, Ember.ink2) }
-                Box(Modifier.height(40.dp).background(if (saved) Ember.cream else Ember.wash, Capsule).padding(horizontal = 12.dp), Alignment.Center) { Text(if (saved) L("Saved") else L("I want to go"), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = if (saved) Ember.emberLo else Ember.ink, maxLines = 1) }
+                Box(Modifier.height(40.dp).background(if (saved) Ember.cream else Ember.wash, Capsule).padding(horizontal = 12.dp), Alignment.Center) { Text(if (saved) L("On your Hit list") else L("Add to Hit list"), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = if (saved) Ember.emberLo else Ember.ink, maxLines = 1) }
             }
             Hairline()
         }

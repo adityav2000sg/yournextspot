@@ -99,7 +99,9 @@ fun PrivacyPage() {
                 }
             }
             ProfileParts.phoneFind?.let { f -> section(foot = L("Friends who have your number in their contacts can find you on Chili.")) { row(f) } }
-            ProfileParts.askConsent?.let { view(it) }
+            section(L("Ask"), if (com.adityavaidya.chili.app.ask.AskConsent.isYes) L("Chili sends what you type in Ask and when you plan a trip, today's date, the city you ask about and places it could suggest to Claude, an AI made by Anthropic. Never your visits, your photos, your name or your exact location.") else L("Off, Ask matches your words on your phone.")) {
+                row { SettingsSwitch(L("Let Claude read my questions"), com.adityavaidya.chili.app.ask.AskConsent.isYes) { com.adityavaidya.chili.app.ask.AskConsent.say(it) } }
+            }
         }
         section(L("Good to know")) {
             val shares = me?.shareVisits != false

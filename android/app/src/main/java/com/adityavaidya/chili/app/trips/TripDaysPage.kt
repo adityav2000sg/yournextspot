@@ -131,7 +131,7 @@ fun TripDaysView(opened: BuiltTrip) {
         }
         // A part with nothing to show takes no room, not even the gap above it.
         TidyStack(Modifier.weight(1f).verticalScroll(scroll).padding(bottom = underTabs), 32.dp) {
-            TripMap(trip, went, only, margin.fillMaxWidth().height(if (LocalConfiguration.current.screenHeightDp < 700) 220.dp else 260.dp).clip(corner(Corner.card)))
+            if (com.adityavaidya.chili.app.passport.mapsOpen) TripMap(trip, went, only, margin.fillMaxWidth().height(if (LocalConfiguration.current.screenHeightDp < 700) 220.dp else 260.dp).clip(corner(Corner.card)))
             Column(margin, Arrangement.spacedBy(8.dp)) {
                 Text(trip.title, Modifier.semantics { heading() }, style = TypoStep.Title.style, color = Ember.ink)
                 Text(trip.dates, style = Typo.body, color = Ember.ink2)

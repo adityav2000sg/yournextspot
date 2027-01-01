@@ -250,6 +250,11 @@ export const pushText = {
     "pt-PT": { title: `${who} também quer ir`, body: `${place}. Agora escolham um dia.` },
     pl: { title: `${who} też chce iść`, body: `${place}. Teraz wybierzcie dzień.` },
   }, l),
+  /** A yes to a day that's picked already. */
+  chatComing: (who: string, place: string, when: string, l: Lang) => ({
+    title: { en: `${who} is coming`, es: `${who} se apunta`, "pt-BR": `${who} vai`, "pt-PT": `${who} vai`, pl: `${who} też idzie` }[l],
+    body: `${place}, ${when}`,
+  }),
   chatDay: (who: string, place: string, when: string, l: Lang) => pick({
     en: { title: `${place}, ${when}`, body: `${who} picked the day. Change it if it doesn't suit you.` },
     es: { title: `${place}, ${when}`, body: `${who} ha elegido el día. Cámbialo si no te va bien.` },

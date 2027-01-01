@@ -111,7 +111,7 @@ fun MonthPage(day: LocalDate, kind: Experience, short: Boolean = false) {
 /** A day torn off a calendar: its month over its number. */
 @Composable
 fun DayLeaf(day: LocalDate) = Column(Modifier.background(Ember.wash, corner(Corner.small)).defaultMinSize(52.dp, 56.dp).clearAndSetSemantics { contentDescription = Days.say(day, "dMMMMyyyy") }, Arrangement.Center, Alignment.CenterHorizontally) {
-    Text(Days.say(day, "LLL"), style = scaled(13f, FontWeight.SemiBold, 1.2f), color = Ember.mark, maxLines = 1); Text("${day.dayOfMonth}", style = TypoStep.Section.style, color = Ember.ink, maxLines = 1)
+    Text(Days.say(day, "LLL"), style = scaled(13f, FontWeight.SemiBold, 1.2f), color = Ember.mark, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); Text("${day.dayOfMonth}", style = TypoStep.Section.style, color = Ember.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 }
 
 /** A day in its place's colour, with its month and year: several side by side say "these days". [on]: whether you were there that day; null, only a picture. */
@@ -122,7 +122,7 @@ fun DayTile(day: LocalDate, kind: Experience, modifier: Modifier = Modifier, big
         if (on == false) Box(Modifier.matchParentSize().background(Ember.wash)) else KindLight(kind, Modifier.matchParentSize())
         Column(Modifier.heightIn(min = if (big) 168.dp else 100.dp).padding(horizontal = 4.dp, vertical = 12.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             FitText(Days.say(day, "MMMyyyy"), scaled(if (big) 15f else 13f, FontWeight.SemiBold, 1.2f).copy(textAlign = TextAlign.Center), color = c, minScale = 0.87f)
-            Text("${day.dayOfMonth}", style = (if (big) TypoStep.Hero else TypoStep.Large).style, color = c, maxLines = 1)
+            Text("${day.dayOfMonth}", style = (if (big) TypoStep.Hero else TypoStep.Large).style, color = c, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (on != null) Box(Modifier.height(24.dp), Alignment.Center) { androidx.compose.animation.Crossfade(on, label = "there") { Icon(sf(if (it) "checkmark" else "xmark"), null, Modifier.size(20.dp), tint = c) } }
         }
     }

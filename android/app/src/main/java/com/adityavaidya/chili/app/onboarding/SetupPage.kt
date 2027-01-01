@@ -110,16 +110,16 @@ fun SetupPage() {
                     }
                 }
             }
-            if (ProfileParts.importLists != null) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 EmberTitle(L("Add places from your lists"))
                 Column {
-                    row("note.text", "Apple Notes", L("Copy a note and paste it")) { sheet = "lists" }
+                    row("note.text", "Apple Notes", L("Copy a note and paste it")) { com.adityavaidya.chili.app.past.ImportDoor.now = com.adityavaidya.chili.app.past.ImportDoor.Open() }
                     Hairline()
-                    row("map", "Google Maps", L("Choose screenshots of a list")) { sheet = "lists" }
+                    row("map", "Google Maps", L("Choose screenshots of a list")) { com.adityavaidya.chili.app.past.ImportDoor.now = com.adityavaidya.chili.app.past.ImportDoor.Open(com.adityavaidya.chili.app.past.ImportDoor.From.Screenshots) }
                     Hairline()
-                    row("location", "Apple Maps", L("Choose screenshots of a guide")) { sheet = "lists" }
+                    row("location", "Apple Maps", L("Choose screenshots of a guide")) { com.adityavaidya.chili.app.past.ImportDoor.now = com.adityavaidya.chili.app.past.ImportDoor.Open(com.adityavaidya.chili.app.past.ImportDoor.From.Screenshots) }
                     Hairline()
-                    row("doc", L("A file"), L("CSV, Excel or a Google Maps export")) { sheet = "lists" }
+                    row("doc", L("A file"), L("CSV, Excel or a Google Maps export")) { com.adityavaidya.chili.app.past.ImportDoor.now = com.adityavaidya.chili.app.past.ImportDoor.Open(com.adityavaidya.chili.app.past.ImportDoor.From.File) }
                 }
             }
             if ((ProfileParts.phoneFind != null)) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -134,7 +134,6 @@ fun SetupPage() {
             if (skipped.isNotEmpty()) QuietButton(L("Show these on Home again"), height = 44.dp) { prefs.edit().putString("setup.skipped", "").apply(); skipped = "" }
         }
     }
-    Sheet(sheet == "lists", { sheet = null }) { ProfileParts.importLists?.invoke() }
     Sheet(sheet == "phone", { sheet = null }) { ProfileParts.phoneFind?.invoke() }
     Sheet(sheet == "calendar", { sheet = null }) { com.adityavaidya.chili.app.past.WalkBackView() }
 }

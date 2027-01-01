@@ -160,7 +160,7 @@ fun DishPlacesView(d: BestDish) {
             Row(Modifier.fillMaxWidth().rowPress { pages.push(Route.Place(s.place)) }.padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 PlaceThumb(s.place, Modifier.size(56.dp), 112.dp, 14f)
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                    Text(s.place.name, style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink, maxLines = 4)
+                    Text(s.place.name, style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Text(listOf(s.rating.word, s.place.area).filter { it.isNotEmpty() }.joinToString(", "), style = Typo.subheadline, color = Ember.ink2)
                     if (s.star) StarredLine()
                 }

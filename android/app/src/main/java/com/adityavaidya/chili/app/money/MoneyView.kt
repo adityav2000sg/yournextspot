@@ -106,7 +106,8 @@ fun MoneyView() {
                 Text(if (showAll || cur == null) Currency.symbol(d.home) else if (cur.code.isEmpty()) "–" else cur.symbol, style = Typo.body.copy(fontWeight = FontWeight.Medium), color = Ember.link); Icon(sf("chevron.down"), null, Modifier.size(15.dp), tint = Ember.link)
             } }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = 32.dp).navigationBarsPadding(), Arrangement.spacedBy(16.dp)) {
+        // The tab bar floats over this page: the last lines end above it.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = 32.dp + 84.dp).navigationBarsPadding(), Arrangement.spacedBy(16.dp)) {
             // Four in one row, the same width. Where the words are longer they run on sideways, and none is cut.
             @Composable fun pill(by: Period.By, m: Modifier, wide: Boolean) { val on = p.by == by
                 Box(m.pressable(feel = Feel.Selection) { if (by == Period.By.Dates) choosingDates = true else if (!on) show(Period.of(by, minOf(p.last, today))) }.heightIn(min = 44.dp).background(if (on) Ember.selectedFill else Ember.wash, Capsule).padding(horizontal = if (wide) 8.dp else 16.dp).semantics { selected = on }, Alignment.Center) {

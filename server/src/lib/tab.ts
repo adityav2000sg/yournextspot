@@ -32,8 +32,25 @@ export function showMoney(currency: string, cents: number, country?: string | nu
   return cents < 0 ? `−${s}` : s;
 }
 
-/** Two currencies written alike are only one pot when they're split the same way: yen and yuan are both "¥". */
-export const pot = (currency: string, country?: string | null) => `${currency}|${wholeMoney(currency, country) ? 0 : 2}`;
+const CODES: Record<string, string> = {
+  S$: "SGD", US$: "USD", "£": "GBP", "€": "EUR", "₹": "INR", HK$: "HKD", A$: "AUD", NZ$: "NZD", C$: "CAD", RM: "MYR", "₩": "KRW", "฿": "THB", "₱": "PHP",
+  "₫": "VND", Rp: "IDR", NT$: "TWD", "₺": "TRY", "₪": "ILS", R$: "BRL", MX$: "MXN", R: "ZAR", "₽": "RUB", "₴": "UAH", "zł": "PLN", "₦": "NGN", "৳": "BDT",
+};
+/** Signs that mean another money from one country to the next, as the app reads them (Currency.code(forSymbol:) in CostField.swift). */
+const SHARED: Record<string, { by: Record<string, string>; or: string }> = {
+  $: { by: { SG: "SGD", HK: "HKD", AU: "AUD", NZ: "NZD", CA: "CAD", TW: "TWD", MX: "MXN" }, or: "USD" },
+  "¥": { by: { CN: "CNY" }, or: "JPY" },
+  Rs: { by: { LK: "LKR", NP: "NPR" }, or: "PKR" },
+};
+/** What a bill's sign stands for: "$" is the US's in New York and Canada's in Toronto. A sign nobody knows stays itself. */
+export function currencyCode(sign: string, country?: string | null): string {
+  if (/^[A-Za-z]{3}$/.test(sign)) return sign.toUpperCase();
+  const s = SHARED[sign];
+  return s ? s.by[country?.toUpperCase() ?? ""] ?? s.or : CODES[sign] ?? sign;
+}
+
+/** One sum for each kind of money: yen and yuan are both "¥" and stay apart, "$" in New York and "USD" in Singapore are one. */
+export const pot = (currency: string, country?: string | null) => `${currencyCode(currency, country)}|${wholeMoney(currency, country) ? 0 : 2}`;
 
 export const shareKey = (s: { userId?: string; name?: string }): Key => (s.userId ? userKey(s.userId) : nameKey(s.name ?? ""));
 

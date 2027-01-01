@@ -206,10 +206,10 @@ final class ProPicksUITests: XCTestCase {
         area.tap()
         settled("another area")
         XCTAssertFalse(last.exists, "Changing things used picks up")
-        next.tap(); settled("the second")
+        next.tap(); settled("the second"); sleep(6)   // a pick counts once its photo is there, which takes a slow Mac longer
         XCTAssertFalse(last.exists, "Two used, not three")
         next.tap(); settled("the third")
-        XCTAssertTrue(last.exists, "The third should say it's the last")
+        XCTAssertTrue(last.waitForExistence(timeout: 20), "The third should say it's the last")
         look("recommend, third after looking around")
         // Still the same look: changing the kind doesn't lock it.
         app.buttons["Cafés"].firstMatch.tap(); settled("a change on the last one")

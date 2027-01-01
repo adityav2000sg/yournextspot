@@ -47,7 +47,8 @@ final class DishesUITests: XCTestCase {
         let place = rows.allElementsBoundByIndex.first { $0.isHittable && !$0.label.isEmpty }
         XCTAssertNotNil(place, "No place on the dish's page")
         let tapped = "\(place?.label ?? "") at \(place?.frame ?? .zero)"; place?.tap(); sleep(2)
-        let had = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Had '")).firstMatch
+        // The dish's own line, "Had 2 times, at 1 places": the place's page says "Had it 2 times" beside the dish.
+        let had = app.staticTexts.matching(NSPredicate(format: "label MATCHES 'Had (once|[0-9]+ times), at .*'")).firstMatch
         // A slow Mac gets longer: a place that opened underneath stays there.
         for _ in 0..<8 where had.exists && had.isHittable { sleep(1) }
         XCTAssertFalse(had.exists && had.isHittable, "The place opened underneath, after a tap on \(tapped). On screen: \(app.buttons.allElementsBoundByIndex.filter(\.isHittable).prefix(12).map(\.label))")

@@ -508,7 +508,7 @@ struct SearchAddView: View {
     /// Surprise me is the big one; a link or a photo are the quieter ways in. (Bookings come in from your calendar on their own.)
     private var waysIn: some View {
         VStack(spacing: 12) {
-            if pick == nil { Button {
+            if pick == nil, Switches.pickForMe.isOn { Button {
                 note = nil; focused = false
                 // The reveal fades in over this screen: no slide.
                 var t = Transaction(); t.disablesAnimations = true

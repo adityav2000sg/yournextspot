@@ -151720,6 +151720,64 @@
           }
         }
       }
+    },
+    "Planning trips is off for now.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planear viajes está desactivado por ahora."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planejar viagens está desativado por enquanto."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planear viagens está desativado por agora."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planowanie podróży jest na razie wyłączone."
+          }
+        }
+      }
+    },
+    "We're fixing something. Trips you've already made are still here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estamos arreglando algo. Los viajes que ya planeaste siguen aquí."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estamos consertando uma coisa. As viagens que você já criou continuam aqui."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estamos a corrigir uma coisa. As viagens que já criaste continuam aqui."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coś naprawiamy. Gotowe podróże nadal tu są."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

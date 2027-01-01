@@ -1443,11 +1443,12 @@ struct ExploreView: View {
         .buttonStyle(QuietButtonStyle(height: 44))
         .accessibilityLabel("Pick with friends")
         .accessibilityHint("Everyone swipes and one spot wins") }
+        let door = Switches.pickForMe.isOn
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { surprise(true); showdown(true) }
+            HStack(spacing: 8) { if door { surprise(true) }; showdown(true) }
             // The small iPhone: the longer one says it shorter, so the two still sit side by side.
-            HStack(spacing: 8) { surprise(true); showdown(true, short: true) }
-            VStack(spacing: 8) { surprise(false); showdown(false) }
+            HStack(spacing: 8) { if door { surprise(true) }; showdown(true, short: true) }
+            VStack(spacing: 8) { if door { surprise(false) }; showdown(false) }
         }
     }
 

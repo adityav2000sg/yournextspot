@@ -18,6 +18,10 @@ enum Switches: String, CaseIterable {
     case pastPlaces
     /// Dishes read from a place's own website (MenuReader.readsSites).
     case siteDishes
+    /// Making and changing a trip (TripMakeView). Trips already made stay, and so does the Trips tab.
+    case trips
+    /// Pick for me: one place behind a door (SurpriseReveal). Find a spot and Pick with friends stay.
+    case pickForMe
 
     /// As this version ships it.
     var normally: Bool { self != .siteDishes }
@@ -39,7 +43,7 @@ enum Switches: String, CaseIterable {
     @MainActor static func load() async {
         guard !AppConfig.demo, Date.now.timeIntervalSince(asked) > 600 else { return }
         asked = .now
-        guard let a: Answer = try? await API.call("GET", "/switches", timeout: 8) else { return }
+        guard let a: Answer = try? await API.call("GET", "/switches", timeout: 8) else { asked = .distantPast; return }   // no signal: asked again the next time
         let chatted = Switches.chats.isOn
         UserDefaults.standard.set(a.switches, forKey: key)
         if Switches.chats.isOn != chatted { await Chats.shared.countryChanged() }

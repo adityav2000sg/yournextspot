@@ -135,7 +135,9 @@ final class TripUITests: XCTestCase {
         scrollTo(near); shot("t71 beside the dinner")
         // What the day has instead, so a failure says why: real places, with the hours they keep that weekday.
         func rows() -> String { app.buttons.allElementsBoundByIndex.map(\.label).filter { l in ["Coffee", "Lunch", "Dinner", "Drinks"].contains { l.hasPrefix($0) } }.joined(separator: " | ") }
-        XCTAssertTrue(near.exists, "No café beside the dinner. The day has: \(near.exists ? "" : rows())")
+        // Names the dinner only when it's close enough to walk from: real cafés come and go, so an evening one is enough here.
+        let evening = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee, ' AND label CONTAINS 'PM'")).firstMatch
+        XCTAssertTrue(near.exists || evening.exists, "No café beside the dinner. The day has: \(near.exists ? "" : rows())")
         let table = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Board dinner' AND label CONTAINS 'Already booked'")).firstMatch; XCTAssertTrue(table.exists)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dinner, '")).firstMatch.exists, "A second dinner")
         for _ in 0..<4 { app.swipeDown() }
@@ -793,6 +795,14 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(id("trip.more").waitForExistence(timeout: 90), "The trip never finished"); sleep(4)
         app.swipeUp(velocity: .slow); sleep(1); app.swipeUp(velocity: .slow); sleep(2); app.swipeDown(velocity: .slow); app.swipeDown(velocity: .slow); sleep(1)
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8)); sleep(4)
+    }
+
+    /// Planning switched off from the server: it says so instead of starting, and back is the Trips page as it was.
+    func testPlanningSwitchedOff() {
+        open(nil, "Milan for three days", also: ["-off", "trips"])
+        XCTAssertTrue(app.staticTexts["Planning trips is off for now."].waitForExistence(timeout: 12), "It doesn't say it's off"); sleep(3)
+        XCTAssertFalse(app.buttons["Build my trip"].exists); XCTAssertFalse(id("trip.more").exists, "It planned one anyway"); shot("t90 off")
+        app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.title").waitForExistence(timeout: 8))
     }
 
     // MARK: Steps

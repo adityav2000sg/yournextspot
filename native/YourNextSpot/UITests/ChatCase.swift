@@ -18,7 +18,7 @@ class ChatCase: XCTestCase {
 
     var extra: [String] { (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init) }
     func demo(_ args: String...) {
-        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-whatsnew.seen", "9", "-tab", "friends"] + args + extra
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-tab", "friends"] + args + extra
         app.launch()
     }
     func open(_ p: Someone, _ args: String...) { open(p, args: args) }

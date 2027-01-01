@@ -732,8 +732,8 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
   const edit = changed && before ? pickEdit(data, before, { changed, changedAnswers, baseNames }) : data;
   let visit = await prisma.visitEntry.upsert({
     where: { userId_clientKey: { userId, clientKey: clientKey.data } },
-    create: { userId, clientKey: clientKey.data, ...data },
-    update: edit,
+    create: { userId, clientKey: clientKey.data, ...data, openTable: rest.openTable === true },
+    update: rest.openTable ? { ...edit, openTable: true } : edit,
   });
   // Shared visits: an id joins (or links a visit you'd logged yourself), null leaves, left out keeps what it was.
   const was = before?.outingId ?? null;

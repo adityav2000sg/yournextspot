@@ -11,6 +11,7 @@ import { photosSeen, type Closeness } from "../lib/follows.js";
 import { mask } from "../lib/mask.js";
 import { downloadUrl, readRange } from "../lib/r2.js";
 import { befriend, blockedIds } from "../lib/social.js";
+import { visitDishes } from "../lib/dishes.js";
 import { visitPlace } from "../lib/friendStats.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { creditInvite, invitedCountOf } from "../lib/invites.js";
@@ -23,8 +24,10 @@ import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, claimS
 /**
  * Shared visits: log a spot with friends and they're tagged. Each tagged friend gets one push, and the visit goes
  * into their Passport only once they add their own rating (PUT /visits/:clientKey with `outingId`). The place, the
- * day, who came, the photos and the bill are shared; ratings, ranks, vibes, dishes and notes stay each person's own.
- * Photos are only ever shown to people who joined and may see that person's photos anywhere else, the bill to them and to anyone who's said they were there. Mounted under /native.
+ * day, who came and the bill are shared. Everyone rates it for themselves, and everyone on it sees everyone's rating,
+ * photos, dishes, vibes and notes (Boss, 1 Jan 2027: "It's like communal"): whoever was asked and hasn't answered yet sees the photos, the
+ * dishes and the bill, and what people thought once they've said it themselves. That goes for visits saved by an app that says so on its
+ * form (VisitEntry.openTable). From older apps, photos only reach who sees them elsewhere. Mounted under /native.
  */
 export const outingsRouter = Router();
 
@@ -92,9 +95,10 @@ async function yourMatch(userId: string, o: { place: Prisma.JsonValue; visitDate
 }
 
 /**
- * Everything the viewer may see of one outing. Invited: the place, the day, who tagged them and who's in, so they can
- * say yes or no. Said yes: the bill too. Joined: also everyone's rating, and the photos of whoever shows you theirs
- * (photosSeen). Anyone blocked either way is left out.
+ * Everything the viewer may see of one outing. Invited: the place, the day, who tagged them and who's in, and from visits
+ * open to the table their photos, dishes and bill. Said yes: the bill either way. Joined: also everyone's rating, vibes
+ * and notes, and from visits that aren't open the photos of whoever shows you theirs (photosSeen). Anyone blocked either
+ * way is left out.
  */
 async function outingView(outingId: string, viewerId: string) {
   const o = await prisma.outing.findUnique({
@@ -107,14 +111,14 @@ async function outingView(outingId: string, viewerId: string) {
   const shown = o.members.filter((m) => (m.status === "invited" || m.status === "joined") && !blocked.has(m.userId));
   const joined = mine.status === "joined";
 
-  // Each joined person's own visit: their rating, and their photos if they show you those.
-  const visits = joined
-    ? await prisma.visitEntry.findMany({
-        where: { outingId: o.id, userId: { in: shown.filter((m) => m.status === "joined").map((m) => m.userId) }, justMe: false, AND: [{ OR: [{ userId: viewerId }, NOT_REPORTED] }] },
-        select: { id: true, userId: true, clientKey: true, verdict: true },
-      })
-    : [];
-  const seen = joined && hasR2 ? await photosSeen(viewerId, visits.map((v) => v.userId)) : new Map<string, Closeness>();
+  // Each joined person's own visit. Not joined yourself yet: only the ones open to the whole table.
+  const visits = await prisma.visitEntry.findMany({
+    where: { outingId: o.id, userId: { in: shown.filter((m) => m.status === "joined").map((m) => m.userId) }, justMe: false, user: { bannedAt: null }, ...(joined ? {} : { openTable: true }), AND: [{ OR: [{ userId: viewerId }, NOT_REPORTED] }] },
+    select: { id: true, userId: true, clientKey: true, verdict: true, openTable: true, answers: true, note: true, vibes: true },
+  });
+  const seen = hasR2 && visits.length ? await photosSeen(viewerId, visits.map((v) => v.userId)) : new Map<string, Closeness>();
+  // Open to the table: theirs are here for everyone, however you know each other.
+  if (hasR2) for (const v of visits) if (v.openTable && !seen.has(v.userId)) seen.set(v.userId, "anyone");
   const withPhotos = visits.filter((v) => v.clientKey && seen.has(v.userId)).map((v) => ({ userId: v.userId, visitClientKey: v.clientKey! }));
   let media = withPhotos.length
     ? await prisma.cloudPhoto.findMany({
@@ -140,7 +144,8 @@ async function outingView(outingId: string, viewerId: string) {
     .map((l) => ({ name: guests.find((g) => lower(g) === lower(l.name))!, verdict: l.verdict! }));
   const yourVerdict = links.find((l) => l.claimedById === viewerId)?.verdict;
   // Said yes, not rated yet: the bill too, or the form opens empty and theirs is typed over the one that's there.
-  const bill = (joined || (mine.status === "invited" && mine.acceptedAt)) && o.bill ? nameShares(o.bill as unknown as Bill, shown.map((m) => m.user)) : null;
+  const openBill = visits.some((v) => v.openTable && v.userId === (mine.invitedById ?? o.creatorId));
+  const bill = (joined || mine.acceptedAt || openBill) && o.bill ? nameShares(o.bill as unknown as Bill, shown.map((m) => m.user)) : null;
   const amounts = bill ? shares(bill, (o.place as { country?: string | null } | null)?.country) : null;
   // Someone who has since taken it off their own phone keeps their name on the bill.
   const split = amounts?.map((s) => {
@@ -172,19 +177,20 @@ async function outingView(outingId: string, viewerId: string) {
         // In or not, never what they said, until you've said yours.
         rated: m.status === "joined",
         ...(joined && v ? { visitId: v.id, verdict: v.verdict } : {}),
+        // The dishes show before you've answered. Notes and vibes say what they thought, so they come with the ratings.
+        ...(v?.openTable ? { ...visitDishes((v.answers ?? {}) as Record<string, unknown>), ...(joined ? { note: v.note, vibes: v.vibes } : {}) } : {}),
         ...(was ? { was } : {}),
       };
     }),
-    ...(joined ? {
+    ...(joined || visits.length ? {
       media: await Promise.all(media.map(async (p) => ({
         id: p.id, userId: p.userId, kind: p.contentType.startsWith("video/") ? "video" : "photo", contentType: p.contentType,
         url: close(p.userId) ? await downloadUrl(p.objectKey)
           : `/api/native/people/${p.userId}/visits/${mask(visits.find((v) => v.userId === p.userId)!.id)}/media/${mask(p.id)}`,
         mine: p.userId === viewerId,
       }))),
-    } : {
-      yourMatch: await yourMatch(viewerId, o),
-    }),
+    } : {}),
+    ...(joined ? {} : { yourMatch: await yourMatch(viewerId, o) }),
     ...(joined || bill ? {
       bill,
       shares: split,

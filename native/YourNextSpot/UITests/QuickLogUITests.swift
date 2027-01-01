@@ -1,7 +1,7 @@
 import XCTest
 
-/// Log it in two taps: Log it, then how it was. Runs on the demo's spots with `-here` standing in for where you are;
-/// nothing reaches the server.
+/// Log it: the place and the day filled in, the whole form open from the start, one button that saves it. Runs on the demo's
+/// spots with `-here` standing in for where you are; nothing reaches the server.
 ///
 ///     TEST_RUNNER_LOG_OUT=/some/folder keeps a picture of every step.
 final class QuickLogUITests: XCTestCase {
@@ -10,57 +10,50 @@ final class QuickLogUITests: XCTestCase {
 
     // MARK: Naming the place
 
-    /// At the table: it knows the place, the verdict saves it and the form carries on in the same sheet. Done, the card to share, and home.
-    func testTwoTapsAtTheTable() {
+    /// At the table: it knows the place, and everything there is to say is on the page before a word is said. Only how it was is needed.
+    func testTheWholeFormIsThere() {
         launch(here: "cicheti")
         logIt()
         XCTAssertTrue(app.asksHowItWas(8), "It didn't name the place by itself")
-        sleep(1); shot("1-ask")
+        sleep(1); shot("1-form")
         let slider = app.verdictSlider
         XCTAssertNotNil(slider, "The slider isn't on the first screen")
         XCTAssertLessThanOrEqual(slider?.frame.maxY ?? 9999, app.frame.height, "The slider runs off the first screen")
         XCTAssertEqual(slider?.value as? String, "Not picked yet", "A verdict was picked for them")
-        app.say("Would go back")
-        saved("2-saved")
-        XCTAssertTrue(app.buttons["Undo"].exists, "No way back after the verdict")
-        XCTAssertFalse(app.buttons["Share your card"].exists, "The card to share came up before Done")
-        app.swipeUp(velocity: .slow); sleep(1); shot("2-saved-below"); app.swipeUp(velocity: .slow); sleep(1); shot("2-saved-further")
-        app.buttons["Done"].firstMatch.tap()
-        shared("2-card")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Today'")).firstMatch.exists, "It doesn't say when")
+        for part in ["Who came along?", "Add photos", "What did you order?", "The bill", "Your notes", "What was the occasion?", "The vibe"] {
+            let t = app.staticTexts[part].firstMatch
+            for _ in 0..<8 where !(t.exists && t.isHittable) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(t.exists, "\(part) isn't on the form before a verdict"); sleep(1); shot("1-" + part)
+        }
+        XCTAssertTrue(save.isHittable, "Log it isn't in reach at the end of the form")
+        for _ in 0..<10 where app.verdictSlider == nil { app.swipeDown(velocity: .fast) }
+        app.say("Would go back"); sleep(1); shot("2-rated")
+        XCTAssertTrue(app.staticTexts["Your notes"].exists || app.staticTexts["Who came along?"].exists, "The form changed under the verdict")
+        save.tap()
+        shared("3-card")
         closeCard()
         XCTAssertTrue(app.buttons["Log it"].firstMatch.waitForExistence(timeout: 8)); sleep(1)
-        XCTAssertTrue(app.buttons["Log it"].firstMatch.isHittable, "Done didn't go home"); shot("3-home")
+        XCTAssertTrue(app.buttons["Log it"].firstMatch.isHittable, "Done didn't go home"); shot("4-home")
     }
 
-    /// Slid and let go: that saves it, and the form says what it was let go on. Nothing is saved while the finger is down.
-    func testSlideAndLetGo() {
+    /// Slid and let go: the form says what it was let go on, and it can still be changed.
+    func testSlideAndChangeYourMind() {
         launch(here: "cicheti")
         logIt()
         XCTAssertTrue(app.asksHowItWas(8)); sleep(1)
         app.verdictSpot("Never again").press(forDuration: 0.1, thenDragTo: app.verdictSpot("Obsessed"), withVelocity: .slow, thenHoldForDuration: 0.6)
-        saved("slid")
-        XCTAssertTrue(verdictIs("Obsessed"), "Not the one it was let go on")
-        undo()
-        XCTAssertEqual(app.verdictSlider?.value as? String, "Not picked yet", "Undo kept the verdict")
+        sleep(1); XCTAssertTrue(verdictIs("Obsessed"), "Not the one it was let go on")
+        app.say("Meh"); sleep(1); XCTAssertTrue(verdictIs("Meh"), "It can't be changed before it's saved")
     }
 
-    /// The first slide on a card that's still asking, without a pause at the end: what's saved is where the finger let go, fast or slow.
-    func testEverySlideSavesWhereItLetGo() {
+    /// The day is one line at the top, and Change opens the calendar and the time of day.
+    func testAnotherDay() {
         launch(here: "cicheti")
         logIt()
-        let slow = XCUIGestureVelocity(90)   // the whole card in over two seconds
-        let slides: [(String, String, XCUIGestureVelocity)] = [
-            ("Never again", "Obsessed", slow), ("Meh", "Obsessed", .fast), ("Obsessed", "Never again", slow),
-            ("Would go back", "Never again", .fast), ("Never again", "Solid", slow), ("Obsessed", "Solid", .fast),
-        ]
-        for (from, to, speed) in slides {
-            XCTAssertTrue(app.asksHowItWas(8)); sleep(1)
-            XCTAssertEqual(app.verdictSlider?.value as? String, "Not picked yet")
-            app.verdictSpot(from).press(forDuration: 0, thenDragTo: app.verdictSpot(to), withVelocity: speed, thenHoldForDuration: 0)
-            saved("slide-\(from)-\(to)")
-            XCTAssertTrue(verdictIs(to), "Slid from \(from) to \(to), and something else was saved")
-            undo()
-        }
+        let change = app.buttons["Change the day"].firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout: 8)); change.tap()
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5), "No calendar"); sleep(1); shot("day")
     }
 
     /// Two on one spot: it asks which, and takes the one you say.
@@ -93,43 +86,27 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Log it"].firstMatch.isHittable)
     }
 
-    /// The wrong place: find another, and closing the search comes back to the question.
+    /// The wrong place: find another, and closing the search comes back to the form, with what was said still on it.
     func testFindAnotherAndBack() {
         launch(here: "cicheti")
         logIt()
-        let other = app.buttons["Find another place"]
-        XCTAssertTrue(other.waitForExistence(timeout: 8))
-        for _ in 0..<3 where !other.isHittable { app.swipeUp() }
-        other.tap()
+        app.say("Solid"); sleep(1)
+        let other = app.buttons["Change place"].firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 8)); other.tap()
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5)); sleep(1); shot("another")
         app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(app.asksHowItWas(5), "Closing the search lost the question")
+        XCTAssertTrue(app.asksHowItWas(5), "Closing the search lost the form"); sleep(1)
+        XCTAssertTrue(verdictIs("Solid"), "Closing the search lost the verdict")
     }
 
-    // MARK: After the verdict
-
-    /// Undo takes the visit back and asks again; the second verdict is the one that counts.
-    func testUndoAsksAgain() {
-        launch(here: "cicheti")
-        logIt()
-        app.say("Never again")
-        saved(nil)
-        let face = app.buttons["Priya"].firstMatch
-        show(face); face.tap(); sleep(1)
-        undo()
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You logged this today'")).firstMatch.exists, "It's still logged"); sleep(1); shot("undone")
-        app.say("Obsessed")
-        saved(nil)
-        XCTAssertTrue(verdictIs("Obsessed"))
-        show(face); XCTAssertFalse(face.isSelected, "Somebody from the undone one is on it")
-    }
+    // MARK: Saved
 
     /// Logged already today: it says so before a verdict, and still lets you.
     func testTwiceInOneDay() {
         launch(here: "cicheti")
         logIt()
-        app.say("Solid")
-        saved(nil); app.buttons["Done"].firstMatch.tap(); shared(nil); closeCard(); sleep(2)
+        app.say("Solid"); sleep(1)
+        save.tap(); shared(nil); closeCard(); sleep(8)
         logIt()
         XCTAssertTrue(app.staticTexts["You logged this today. Add to that visit?"].waitForExistence(timeout: 8)); sleep(1); shot("twice")
         XCTAssertFalse(app.asksHowItWas(0), "It took a second verdict without asking")
@@ -137,13 +114,12 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertTrue(app.asksHowItWas())
     }
 
-    /// The rest of the form, in the same sheet: a friend, a photo and a dish. Done ends on the card to share, which has nothing
+    /// A friend, a photo and a dish on the form. Log it ends on the card to share, which has nothing
     /// left to fill in, and all of it is on the visit after.
     func testTheRestOfTheForm() {
         launch(here: "cicheti")
         logIt()
-        app.say("Would go back")
-        saved("form")
+        app.say("Would go back"); sleep(1)
         let face = app.buttons["Priya"].firstMatch
         show(face); face.tap()
         XCTAssertTrue(app.staticTexts["Priya will get a notification to add their own rating."].waitForExistence(timeout: 3)); XCTAssertTrue(face.isSelected); shot("friend")
@@ -165,9 +141,9 @@ final class QuickLogUITests: XCTestCase {
         let dish = app.textFields.matching(NSPredicate(format: "label IN {'Add a dish', 'The dish'} OR label CONTAINS 'dish'")).firstMatch
         for _ in 0..<12 where !(dish.exists && dish.isHittable && dish.frame.maxY < app.frame.height * 0.8) { app.swipeUp(velocity: .slow) }
         dish.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8)); sleep(1); dish.typeText("Burrata\n"); sleep(1); shot("dish")
-        // Out of the next row's field, so the bar with Done is back.
+        // Out of the next row's field, so the bar with Log it is back.
         for _ in 0..<3 where app.keyboards.firstMatch.exists { app.swipeDown(velocity: .fast); sleep(1) }
-        app.buttons["Done"].firstMatch.tap()
+        save.tap()
         shared("card")
         let asks = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Add one' OR label CONTAINS 'Add photos'")).allElementsBoundByIndex.filter(\.isHittable)
         XCTAssertTrue(asks.isEmpty, "The card to share still asks for something: \(asks.map(\.label))")
@@ -185,52 +161,23 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Remove photo"].firstMatch.exists, "The photo isn't on the visit")
     }
 
-    /// Closed straight after the verdict: it's saved, there's no card, and Undo is on the page behind.
-    func testClosedAfterTheVerdict() {
+    /// Closed with something on it: it asks, and Discard saves nothing. Saved, Undo is on the page behind and takes it back.
+    func testDiscardAndUndo() {
         launch(here: "cicheti")
         logIt()
-        app.say("Solid")
-        saved(nil)
-        app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 5), "No way back once it's closed"); shot("closed")
-        XCTAssertFalse(app.buttons["Share your card"].exists, "A card nobody asked for")
-        XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForNonExistence(timeout: 12)); logIt()
-        XCTAssertTrue(app.buttons["Add to that visit"].waitForExistence(timeout: 8), "Closing it lost the visit")
-    }
-
-    /// Something added and then closed: it asks whether to keep that. Discard leaves the visit as the verdict made it; Keep,
-    /// here after a pull down, saves it and goes home without the card to share.
-    func testClosedWithSomethingAdded() {
-        launch(here: "cicheti")
+        app.say("Solid"); sleep(1)
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Discard your changes?"].waitForExistence(timeout: 6), "It didn't ask"); sleep(1); shot("discard")
+        app.buttons["Discard changes"].firstMatch.tap(); sleep(2)
         logIt()
-        app.say("Solid")
-        saved(nil)
-        let face = app.buttons["Priya"].firstMatch
-        show(face); face.tap(); sleep(1)
-        app.buttons["Close"].firstMatch.tap()
-        asksToKeep("keep-x"); app.buttons["Discard"].firstMatch.tap(); sleep(7)
-        logIt(); addToIt()
-        XCTAssertFalse(face.isSelected, "Discard kept Priya")
-        app.buttons["Cancel"].firstMatch.tap(); sleep(2)
-
+        XCTAssertTrue(app.asksHowItWas(8)); XCTAssertFalse(app.buttons["Log separately"].exists, "Discard saved it")
+        app.say("Solid"); sleep(1); save.tap(); shared(nil); closeCard()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 8), "No way back once it's closed"); shot("closed"); undo.tap(); sleep(2)
         logIt()
-        XCTAssertTrue(app.buttons["Log separately"].waitForExistence(timeout: 8)); app.buttons["Log separately"].tap()
-        app.say("Would go back")
-        saved(nil)
-        show(face); face.tap(); sleep(1)
-        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
-        app.navigationBars["Logged"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
-        asksToKeep("keep-pulled"); app.buttons["Keep"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Logged"].waitForNonExistence(timeout: 8), "Keep didn't close it"); sleep(1); shot("kept")
-        XCTAssertFalse(app.buttons["Share your card"].exists, "A card nobody asked for")
-        sleep(6); logIt(); addToIt()
-        XCTAssertTrue(face.isSelected, "Keep lost Priya")
+        XCTAssertTrue(app.asksHowItWas(8)); XCTAssertFalse(app.buttons["Log separately"].exists, "Undo left the visit")
     }
 
-    private func asksToKeep(_ name: String) {
-        XCTAssertTrue(app.staticTexts["Keep what you added?"].waitForExistence(timeout: 6), "It didn't ask"); sleep(1); shot(name)
-        XCTAssertTrue(app.staticTexts["Your visit is already saved."].exists)
-    }
     /// Logged here already today: into that visit, with everything on it.
     private func addToIt() {
         let add = app.buttons["Add to that visit"]
@@ -253,27 +200,25 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Log separately"].exists, "Something was saved")
     }
 
-    /// Two quick taps on a verdict are one visit: one Undo and there's none.
+    /// Two quick taps on Log it are one visit: one Undo and there's none.
     func testTappedTwiceIsOneVisit() {
         launch(here: "cicheti")
         logIt()
-        app.verdictSpot("Solid").doubleTap()
-        saved(nil)
-        undo()
+        app.say("Solid"); sleep(1); save.doubleTap()
+        shared(nil); closeCard()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 8)); undo.tap(); sleep(2)
+        logIt(); XCTAssertTrue(app.asksHowItWas(8))
         XCTAssertFalse(app.buttons["Log separately"].exists, "The second tap made a second visit")
     }
 
-    /// Out to another app and back between the two taps: still the same question, and one visit.
-    func testLeavingBetweenTheTaps() {
+    /// Out to another app and back with the form half filled: still there.
+    func testLeavingHalfWay() {
         launch(here: "cicheti")
         logIt()
-        XCTAssertTrue(app.asksHowItWas())
-        XCUIDevice.shared.press(.home); sleep(2); app.activate()
-        app.say("Solid")
-        XCUIDevice.shared.press(.home); sleep(2); app.activate()   // and straight after the verdict
-        saved(nil)
-        undo()
-        XCTAssertFalse(app.buttons["Log separately"].exists, "Leaving made a second visit")
+        XCTAssertTrue(app.asksHowItWas()); app.say("Solid"); sleep(1)
+        XCUIDevice.shared.press(.home); sleep(2); app.activate(); sleep(2)
+        XCTAssertTrue(verdictIs("Solid"), "Leaving lost the verdict")
     }
 
     /// No signal and nothing of yours around: the verdict is kept, and its name is asked for once you're back online.
@@ -328,9 +273,8 @@ final class QuickLogUITests: XCTestCase {
         logIt()
         XCTAssertTrue(app.asksHowItWas(8)); sleep(1); shot("large-ask")
         for _ in 0..<4 where onScreen("Would go back") == nil { app.swipeUp(velocity: .slow) }
-        app.say("Would go back")
-        saved("large-saved")
-        XCTAssertTrue(app.buttons["Undo"].firstMatch.isHittable)
+        app.say("Would go back"); sleep(1); shot("large-said")
+        XCTAssertTrue(save.isHittable)
         for i in 0..<4 { app.swipeUp(velocity: .slow); sleep(1); shot("large-\(i)") }
     }
 
@@ -354,12 +298,8 @@ final class QuickLogUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex.last(where: \.isHittable)
     }
 
-    /// The verdict saved it, and the rest of the form is there in the same sheet.
-    private func saved(_ name: String?) {
-        XCTAssertTrue(app.staticTexts["Saved. Add anything you like, or just tap Done."].waitForExistence(timeout: 10), "The verdict didn't save it")
-        sleep(1); if let name { shot(name) }
-        XCTAssertTrue(app.buttons["Done"].firstMatch.isHittable)
-    }
+    /// The one button that saves it, at the foot of the sheet. Home has one of the same name behind it.
+    private var save: XCUIElement { let all = app.buttons.matching(identifier: "Log it"); return all.allElementsBoundByIndex.last(where: \.isHittable) ?? all.firstMatch }
 
     /// The form is still counted behind the card, with a Done of its own: this is the one that can be tapped.
     private var doneOnCard: XCUIElement? { app.buttons.matching(identifier: "Done").allElementsBoundByIndex.last(where: \.isHittable) }
@@ -372,19 +312,13 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForNonExistence(timeout: 8), "Done on the card did nothing. Before the tap: \(seen)")
     }
 
-    /// The card to share, after Done.
+    /// The card to share, after Log it.
     private func shared(_ name: String?) {
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No card to share at the end")
         sleep(4); if let name { shot(name) }
         // The card's buttons come in last, and a slow Mac can take its time over that.
         for _ in 0..<12 where doneOnCard == nil { sleep(1) }
         XCTAssertTrue(app.buttons["Done"].firstMatch.exists, "No Done on the card")
-    }
-
-    private func undo() {
-        app.buttons["Undo"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Saved. Add anything you like, or just tap Done."].waitForNonExistence(timeout: 8), "Undo left the form open")
-        XCTAssertTrue(app.asksHowItWas(8), "Undo didn't go back to the question"); sleep(1)
     }
 
     private func verdictIs(_ word: String) -> Bool { (app.verdictSlider?.value as? String ?? "").hasPrefix(word) }

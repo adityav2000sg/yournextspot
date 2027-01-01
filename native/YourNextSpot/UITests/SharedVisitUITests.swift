@@ -1394,8 +1394,7 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee run'")).firstMatch.tapWhenReady()
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady()
         app.buttons["I've been! Log it"].tapWhenReady()
-        app.say("Would go back")
-        app.buttons["Done"].firstMatch.tapWhenReady()
+        app.say("Would go back"); sleep(1); app.saveLog()
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20)); sleep(4)
         app.buttons["Done"].firstMatch.tapWhenReady()
         until("the visit") { self.visits(self.ana).count == 1 }

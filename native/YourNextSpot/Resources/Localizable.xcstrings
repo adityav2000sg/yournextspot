@@ -151720,6 +151720,209 @@
           }
         }
       }
+    },
+    "Change place": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar sitio"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudar lugar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudar sítio"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmień miejsce"
+          }
+        }
+      }
+    },
+    "Everything below is optional.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo lo de abajo es opcional."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo abaixo é opcional."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo o que está abaixo é opcional."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wszystko poniżej jest opcjonalne."
+          }
+        }
+      }
+    },
+    "What was the occasion?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cuál era la ocasión?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qual foi a ocasião?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qual foi a ocasião?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jaka to była okazja?"
+          }
+        }
+      }
+    },
+    "Nobody is ranked yet this month. Log somewhere new and you're first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay nadie en la clasificación este mes. Registra un sitio nuevo y serás la primera persona."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém está no ranking este mês ainda. Registre um lugar novo e você fica em primeiro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda ninguém está na classificação este mês. Regista um sítio novo e ficas em primeiro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W tym miesiącu nikogo jeszcze nie ma w rankingu. Zapisz nowe miejsce, a będziesz na pierwszym miejscu."
+          }
+        }
+      }
+    },
+    "Nobody is ranked yet this year. Log somewhere new and you're first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay nadie en la clasificación este año. Registra un sitio nuevo y serás la primera persona."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém está no ranking este ano ainda. Registre um lugar novo e você fica em primeiro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda ninguém está na classificação este ano. Regista um sítio novo e ficas em primeiro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W tym roku nikogo jeszcze nie ma w rankingu. Zapisz nowe miejsce, a będziesz na pierwszym miejscu."
+          }
+        }
+      }
+    },
+    "Who came, your photos, what you had and the bill are on one page. Only how it was is needed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién vino, tus fotos, qué pediste y la cuenta están en una sola página. Solo hace falta decir qué tal."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem foi, suas fotos, o que você pediu e a conta ficam em uma só página. Só é preciso dizer como foi."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem foi, as tuas fotos, o que pediste e a conta ficam numa só página. Só é preciso dizer como foi."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kto był, Twoje zdjęcia, zamówienie i rachunek są na jednej stronie. Wystarczy powiedzieć, jak było."
+          }
+        }
+      }
+    },
+    "Tap Find a spot on Home for one good place near you, and who's behind it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca Busca un sitio en Inicio: un buen sitio cerca de ti, y quién lo respalda."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em Achar um lugar no Início: um bom lugar perto de você, e quem indica."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca em Procurar um sítio no Início: um bom sítio perto de ti, e quem o recomenda."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dotknij Znajdź miejsce na ekranie Start: jedno dobre miejsce blisko Ciebie i kto je poleca."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

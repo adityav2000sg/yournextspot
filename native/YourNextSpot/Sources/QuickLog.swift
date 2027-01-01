@@ -2,16 +2,11 @@ import SwiftUI
 import MapKit
 import CoreLocation
 
-// MARK: - Log it, in two taps
+// MARK: - Log it
 //
-// Log it already knows where you are and when it is, so it opens on the one thing left to say: how it was. The verdict saves
-// it, and everything else (who came, what you had, the bill, photos) waits on the finished card, to add or to skip.
+// Log it already knows where you are and when it is, so it opens on the whole form with both filled in (LogVisitView): how it
+// was at the top, then who came, photos, what you had and the bill, all there to add or to skip, and one button that saves it.
 // A place is only named when there's no real doubt (WhereYouAre). Otherwise it asks which one, or where you were.
-
-enum QuickLog {
-    /// The verdict saves it, with Undo on the finished card. False puts a Log it button under the verdicts instead.
-    static let verdictSaves = true
-}
 
 /// Opens Log it. With no place it works out where you are.
 struct QuickLogStart: Identifiable {
@@ -189,7 +184,8 @@ struct QuickLogView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var net = Connectivity.shared
 
-    private enum Step: Equatable { case finding, ask, which, earlier, search }
+    /// `ask`: there's a visit here that day already. `form`: everything there is to say.
+    private enum Step: Equatable { case finding, ask, form, which, earlier, search }
     @State private var step = Step.finding
     /// Where the search goes back to.
     @State private var before: Step?
@@ -202,22 +198,16 @@ struct QuickLogView: View {
     @State private var there = false
     @State private var date = Date.now
     @State private var moment = ""
-    @State private var momentTouched = false
-    @State private var pickingDate = false
+    /// The answer given with no signal, when only the name has to wait.
     @State private var picked: Rating?
+    /// A verdict already on the form when the place was changed.
+    @State private var said: Rating?
     /// Already logged here that day, and you want a second one.
     @State private var separate = false
-    /// Saved, with the rest of the form on the way: a second tap never makes a second visit.
-    @State private var logged = false
-    /// Home's city before this visit moved it, for Undo.
-    @State private var cityBefore: String?
     /// When you left Chili with the question still open.
     @State private var left: Date?
     @Environment(\.scenePhase) private var phase
     @State private var editing: Visit?
-    /// The visit its verdict made: the form carries on from it.
-    @State private var saved: Visit?
-    @State private var result: LogResult?
     @State private var loaded = false
     /// Where you are came in while you were searching for it yourself: shown if you close the search.
     @State private var late: PlacesHere.Found?
@@ -244,10 +234,11 @@ struct QuickLogView: View {
                     withAnimation(Weight.fade) { step = before }
                     if let late { self.late = nil; land(late, searched: true) }
                 })
-            } else if let saved {
-                // The same sheet, and the form it always was: the visit is saved, and what else there is to say goes here.
-                LogVisitView(place: saved.place, editing: saved, fresh: .init(result: result, undo: undo))
-                    .id(saved.id).transition(.opacity)
+            } else if step == .form, let spot {
+                LogVisitView(place: spot, opening: .init(date: date, moment: moment, rating: said, separate: separate, change: start.place == nil && start.unnamed == nil ? other : nil) {
+                    if let u = start.unnamed { UnnamedLogs.shared.remove(u.id) }
+                })
+                .id(spot.id).transition(.opacity)
             } else { page }
         }
         .task { await begin() }
@@ -269,7 +260,7 @@ struct QuickLogView: View {
                     case .ask: if let spot { ask(spot) }
                     case .which: which
                     case .earlier: earlier
-                    case .search: EmptyView()
+                    case .search, .form: EmptyView()
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -398,79 +389,34 @@ struct QuickLogView: View {
         .buttonStyle(.pressable)
     }
 
-    // MARK: How was it?
+    // MARK: Logged there already
 
+    /// Before the form, so nobody fills it in twice by accident.
     @ViewBuilder private func ask(_ spot: Place) -> some View {
         VStack(spacing: 0) {
             PlaceHero(place: spot, title: spot.name, subtitle: spot.kindLine, height: (UIScreen.main.bounds.height < 700 ? 176 : 240) + (typeSize > .xLarge ? 40 : 0)) { EmptyView() }
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(spot.name). \(spot.kindLine)")
-            VStack(alignment: .leading, spacing: 12) {
-                day(spot)
-                if let v = sameDay(spot), !separate, picked == nil, !logged { again(v) } else {
-                    HowWasItSlider(picked: QuickLog.verdictSaves ? picked : nil, said: picked) { r in say(r) }
-                    if !QuickLog.verdictSaves, let picked {
-                        PrimaryButton(title: String(localized: "Log it")) { log(picked) }.transition(.opacity)
-                    }
-                }
-            }
-            .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 16)
+            if let v = sameDay(spot) { again(v).padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 16) }
         }
         .questionPlate(behind: 0)
-        // Only when it was Chili's guess: a place you picked yourself is the right one.
-        if there, start.place == nil, near.contains(where: { $0.id != spot.id }) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Not there?").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
-                rows(near.filter { $0.id != spot.id })
-            }
-        }
         if start.place == nil { findAnother }
     }
 
-    /// The day and the part of it, always written out. Change opens both.
-    private func day(_ spot: Place) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(whenLine).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Button(pickingDate ? "Done" : "Change") { withAnimation(Weight.settle) { pickingDate.toggle() } }
-                    .buttonStyle(.textLink).tapTarget()
-                    .accessibilityLabel(pickingDate ? "Done" : "Change the day")
-            }
-            if pickingDate {
-                DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: [.date])
-                    .datePickerStyle(.graphical).tint(spot.experience.color)
-                    .onChange(of: date) { _, d in
-                        there = there && Calendar.current.isDateInToday(d)
-                        separate = false
-                    }
-                FlowLayout(spacing: 8) {
-                    ForEach(spot.experience.moments, id: \.self) { m in
-                        Button { momentTouched = true; moment = m } label: { TagChip(text: loc(m), selected: moment == m) }.buttonStyle(.pressable)
-                    }
-                }
-            }
+    /// Not this place: the others around you, the ones you may have been to, or the search.
+    private func other(_ r: Rating?) {
+        said = r
+        withAnimation(Weight.fade) {
+            if near.count > 1 { step = .which }
+            else if !there, !earlierSpots.isEmpty { step = .earlier }
+            else { before = .form; step = .search }
         }
-        .padding(.horizontal, 8)
-    }
-
-    /// "Today, afternoon", "Last night, dinner".
-    private var whenLine: String {
-        let m = loc(moment).lowercased(), d = dayWord
-        return m.isEmpty ? d : String(localized: "log.when", defaultValue: "\(d), \(m)", comment: "Today, afternoon: a day, then a time of day")
-    }
-    private var dayWord: String {
-        let cal = Calendar.current
-        // The words are about the day here, never "tonight, dinner".
-        if cal.isDateInToday(date) { return String(localized: "Today") }
-        if cal.isDateInYesterday(date) { return String(localized: "Yesterday") }
-        return WaitingInbox.whenStart(date)
     }
 
     private func sameDay(_ spot: Place) -> Visit? {
         store.visits.first { $0.place.id == spot.id && Calendar.current.isDate($0.visitDate, inSameDayAs: date) }
     }
 
-    /// Logged here that day already: before a verdict, so nobody rates it twice by accident.
+    /// Logged here that day already: add to that one, or start another.
     private func again(_ v: Visit) -> some View {
         let on = v.visitDate.dayWords
         let ask = Calendar.current.isDateInToday(v.visitDate) ? String(localized: "You logged this today. Add to that visit?")
@@ -482,7 +428,7 @@ struct QuickLogView: View {
                 if let u = start.unnamed { UnnamedLogs.shared.remove(u.id) }
                 editing = v
             }
-            Button("Log separately") { withAnimation(Weight.settle) { separate = true } }.buttonStyle(.textLink).frame(minHeight: 44)
+            Button("Log separately") { withAnimation(Weight.settle) { separate = true; step = .form } }.buttonStyle(.textLink).frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8)
@@ -535,8 +481,8 @@ struct QuickLogView: View {
 
     /// Back in Chili a good while later: you may be somewhere else by now. Nothing you picked yourself is touched.
     private func lookAgain() {
-        guard start.place == nil, start.unnamed == nil, !logged, picked == nil, there || step == .which else { return }
-        withAnimation(Weight.fade) { step = .finding; there = false; place = nil; near = []; pickingDate = false; momentTouched = false }
+        guard start.place == nil, start.unnamed == nil, picked == nil, there || step == .which, step != .search, step != .form || !OpenLog.unfinished else { return }
+        withAnimation(Weight.fade) { step = .finding; there = false; place = nil; near = [] }
         Task {
             let found = await PlacesHere.look()
             fix = found.fix
@@ -557,41 +503,12 @@ struct QuickLogView: View {
         place = p
         let kind = (spot ?? p).experience
         date = min(.now, day ?? start.unnamed?.date ?? WhereYouAre.day(now: .now, there: there, evenings: kind != .coffee))
-        if !momentTouched || !kind.moments.contains(moment) { moment = day.flatMap { CalendarWatch.shared.moment(for: p, on: $0) } ?? kind.moment(at: date) }
-        separate = false; picked = nil; before = nil
+        moment = day.flatMap { CalendarWatch.shared.moment(for: p, on: $0) } ?? kind.moment(at: date)
+        separate = false; before = nil
         // Said already, with no signal: a name was all it needed.
-        if let u = start.unnamed, let spot, sameDay(spot) == nil { log(u.rating); return }
-        withAnimation(Weight.fade) { step = .ask }
-    }
-
-    private func say(_ r: Rating) {
-        guard !logged, picked == nil || !QuickLog.verdictSaves else { return }
-        withAnimation(Weight.fade) { picked = r }
-        if QuickLog.verdictSaves { log(r, card: .milliseconds(520)) }
-    }
-
-    /// Saved at the tap, so closing this or leaving Chili right after still counts. The form waits long enough to see which one you tapped.
-    private func log(_ r: Rating, card wait: Duration = .zero) {
-        guard let spot, !logged else { return }
-        logged = true
-        let v = Visit(id: UUID().uuidString.lowercased(), place: spot, visitDate: min(date, .now), moment: moment, rating: r,
-                      vibes: [], answers: [:], note: "", with: [])
-        result = store.undoable(String(localized: "Logged \(spot.name)"), held: true) { store.log(v, rankPosition: nil) }
-        Haptics.verdictSaved()
-        if let u = start.unnamed { UnnamedLogs.shared.remove(u.id) }
-        Headed.forget(spot)
-        // Logged today in another city: you're there, so Home follows you.
-        if Calendar.current.isDateInToday(v.visitDate), store.city.id != spot.cityKey { cityBefore = store.cityID; store.cityID = spot.cityKey }
-        Task { try? await Task.sleep(for: wait); if logged { withAnimation(Weight.fade) { saved = v } } }
-    }
-
-    /// Back to the question, as it was before the verdict.
-    private func undo() {
-        store.undoHeld()
-        if let u = start.unnamed { UnnamedLogs.shared.add(u) }
-        if let cityBefore { store.cityID = cityBefore }
-        saved = nil; result = nil; logged = false; cityBefore = nil
-        withAnimation(Weight.fade) { picked = nil; step = .ask }
+        if let u = start.unnamed { said = u.rating }
+        let again = spot.flatMap(sameDay) != nil
+        withAnimation(Weight.fade) { step = again ? .ask : .form }
     }
 
     private func keepForLater(_ r: Rating) {

@@ -14,12 +14,18 @@ struct LogVisitView: View {
     var joining: Outing? = nil
     /// Opened to split the bill: the whole table's is picked, and in view.
     var splitting = false
-    /// The verdict saved it a moment ago (QuickLogView), and this is the rest of it: nothing here has to be filled in, Undo
-    /// takes the whole visit back, and Done ends on the card to share.
-    struct Fresh { let result: LogResult?; let undo: () -> Void }
-    var fresh: Fresh? = nil
-    /// Undone, or ended on the card: closing it has nothing more to offer.
-    @State private var over = false
+    /// What Log it knows already (QuickLogView): the day and the part of it, and a verdict given with no signal.
+    struct Opening {
+        var date: Date
+        var moment: String
+        var rating: Rating? = nil
+        /// They were asked about the visit that's there already that day, and want another.
+        var separate = false
+        /// The place was Chili's to find, so there's a way to another one. The verdict goes along.
+        var change: ((Rating?) -> Void)? = nil
+        var saved: () -> Void = {}
+    }
+    var opening: Opening? = nil
     @State private var splitShown = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -131,8 +137,6 @@ struct LogVisitView: View {
     @State private var confirmDiscard = false
     /// A dish is still in its field: closing would lose that too.
     @State private var typingDish = false
-    /// Closed with "Keep": saved, and no card to share.
-    @State private var quietly = false
     /// Keeps what's on the form while it isn't saved (FormDraft).
     @State private var keeper = DraftKeeper()
     /// It came back from the last time.
@@ -156,18 +160,6 @@ struct LogVisitView: View {
     }
     private var changed: Bool { baseline.map { $0 != fingerprint } ?? false }
 
-    private var dayWord: String {
-        let cal = Calendar.current
-        if cal.isDateInToday(visitDate) { return String(localized: "Today") }
-        if cal.isDateInYesterday(visitDate) { return String(localized: "Yesterday") }
-        let days = cal.dateComponents([.day], from: cal.startOfDay(for: visitDate), to: cal.startOfDay(for: .now)).day ?? 0
-        if days < 7 { return String(localized: "\(days) days ago") }
-        if days < 14 { return String(localized: "Last week") }
-        if days < 28 { return String(localized: "\(days / 7) weeks ago") }
-        let months = cal.dateComponents([.month], from: visitDate, to: .now).month ?? 0
-        if months <= 1 { return String(localized: "Last month") }
-        return visitDate.formatted(.dateTime.month(.wide).year())
-    }
     private var people: Int { costIsTable ? max(tableSize, seated.count) : 1 }
 
     // MARK: The split
@@ -561,10 +553,11 @@ struct LogVisitView: View {
         NavigationStack { ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: UIScreen.main.bounds.height < 700 ? 16 : 24) {
-                    opening(proxy)
-                    dayAndKind
-                    billFields(proxy)
+                    top(proxy)
                     questionFields(proxy)
+                    billFields(proxy)
+                    notes
+                    occasion
                     closing
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -574,7 +567,7 @@ struct LogVisitView: View {
             }
             .background(Theme.ground)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(fresh != nil ? "Logged" : isEdit ? "Edit visit" : joining != nil ? "Your rating" : "How'd it go?")
+            .navigationTitle(isEdit ? "Edit visit" : joining != nil ? "Your rating" : "Log it")
             .navigationBarTitleDisplayMode(.inline)
             // A solid bar: nothing on the form shows through the title as it scrolls under.
             .toolbarBackground(Theme.ground, for: .navigationBar)
@@ -582,27 +575,11 @@ struct LogVisitView: View {
             .solidTopEdge()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Group {
-                        if fresh != nil { CloseButton { leave() } } else { Button("Cancel") { leave() } }
-                    }
-                        .confirmationDialog(fresh != nil ? "Keep what you added?" : "Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                            // A split that doesn't add up can't be saved yet.
-                            if fresh != nil, splitProblem == nil { Button("Keep") { quietly = true; save() } }
-                            Button(fresh != nil ? "Discard" : "Discard changes", role: .destructive) { keeper.finish(draftKey, saved: false); dismiss() }
+                    Button("Cancel") { leave() }
+                        .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                            Button("Discard changes", role: .destructive) { keeper.finish(draftKey, saved: false); dismiss() }
                             Button("Keep editing", role: .cancel) {}
-                        } message: {
-                            if fresh != nil { Text("Your visit is already saved.") }
                         }
-                }
-                if let fresh {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Undo") {
-                            guard !saving, !over else { return }
-                            over = true
-                            keeper.finish(draftKey, saved: false)
-                            fresh.undo()
-                        }
-                    }
                 }
             }
             .onPreferenceChange(NumberPadUp.self) { up in Task { @MainActor in numberPad = up } }
@@ -656,7 +633,7 @@ struct LogVisitView: View {
                 }
             }
             // A different day isn't the same visit: the question goes, and Log it asks again if it needs to.
-            .onChange(of: visitDate) { _, _ in if sameDay != nil { sameDay = nil }; separate = false }
+            .onChange(of: visitDate) { _, _ in if sameDay != nil { sameDay = nil }; separate = opening.map { $0.separate && Calendar.current.isDate($0.date, inSameDayAs: visitDate) } ?? false }
             .onChange(of: visitDate) { _, d in
                 if !momentTouched { withAnimation(Weight.settle) { moment = spot.experience.moment(at: d) } }
             }
@@ -673,11 +650,7 @@ struct LogVisitView: View {
                 Task { await keeper.now(draftKey, snap); more() }
             }
             .onChange(of: changed || savedVisit != nil, initial: true) { _, open in OpenLog.unfinished = open }
-            .onDisappear {
-                OpenLog.unfinished = false
-                // Closed without Done: it's saved all the same, and the way back is offered on the page behind.
-                if fresh != nil, !over, savedVisit == nil { store.releaseUndo(); PastVisits.shared.logScreenClosed() }
-            }
+            .onDisappear { OpenLog.unfinished = false }
             .task { await refreshShared() }
             #if !APPCLIP
             // Asked now, shown only after the verdict is in.
@@ -685,7 +658,6 @@ struct LogVisitView: View {
             #endif
             .onAppear {
                 late.cancelled = false
-                if fresh != nil { store.holdUndo() }
                 OpenLog.unfinished = changed || savedVisit != nil
                 prefill()
                 // After the form settles (a moment picked from the date and so on), that's the starting point.
@@ -697,13 +669,13 @@ struct LogVisitView: View {
                       matching: videoRoom > 0 ? .any(of: [.images, .videos]) : .images)
         .fullScreenCover(item: $savedVisit) { v in
             MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1), coming: loadingPhotos) {
-                over = true; savedVisit = nil; dismiss()
+                savedVisit = nil; dismiss()
                 PastVisits.shared.logScreenClosed()
             }
         }
         .interactiveDismissDisabled((changed || typingDish) && savedVisit == nil)
         // Pulled down with something on it: the same question as the X.
-        .background { if fresh != nil { PulledDown { if !saving, savedVisit == nil { confirmDiscard = true } } } }
+        .background { PulledDown { if !saving, savedVisit == nil { confirmDiscard = true } } }
         .sessionErrors()
     }
 
@@ -721,7 +693,7 @@ struct LogVisitView: View {
     private func snap() -> (FormDraft, [UIImage])? {
         guard changed || !keeper.typing.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         var d = FormDraft()
-        d.visitID = saveID; d.base = editing; d.shared = FormDraft.stamp(outingNow)
+        d.visitID = saveID; d.base = editing; d.place = editing == nil && joining == nil ? spot : nil; d.shared = FormDraft.stamp(outingNow)
         d.visitDate = visitDate; d.rating = rating; d.rank = rank; d.compared = compared; d.moment = moment; d.momentTouched = momentTouched
         d.vibes = vibes.sorted(); d.kind = kind
         d.answers = Dictionary(zip(spot.experience.questions.map(\.key), answers), uniquingKeysWith: { a, _ in a })
@@ -809,6 +781,10 @@ struct LogVisitView: View {
             visitDate = min(booked, .now)
             moment = CalendarWatch.shared.moment(for: spot, on: booked) ?? spot.experience.moment(at: booked)
         }
+        if editing == nil, joining == nil, let opening {
+            visitDate = min(opening.date, .now); rating = opening.rating
+            separate = opening.separate; momentTouched = true
+        }
         if let v = editing {
             visitDate = v.visitDate
             rating = v.rating
@@ -839,7 +815,7 @@ struct LogVisitView: View {
             if let b = o.bill { loadSplit(b) }
         } else {
             answers = spot.experience.questions.map { _ in "" }
-            moment = spot.experience.defaultMoment
+            moment = opening?.moment ?? spot.experience.defaultMoment
             #if DEBUG
             // Screenshots: `-sameDay` opens on the question, as if you'd logged this place earlier today.
             if Launch.has("-sameDay"), let v = store.visits.first(where: { $0.place.id == spot.id }) ?? store.visits.first {
@@ -1167,15 +1143,6 @@ struct LogVisitView: View {
         Task {
             // The fields that hand theirs over once they've lost the keyboard get their turn.
             try? await Task.sleep(for: .milliseconds(80))
-            // Nothing added since the verdict: there's nothing to save again.
-            if let fresh, let editing, !changed {
-                keeper.finish(draftKey, saved: false)
-                result = fresh.result
-                clipsSaved = true; saving = false
-                if quietly { dismiss(); return }
-                savedVisit = store.visits.first { $0.id == editing.id } ?? editing
-                return
-            }
             let written = await Task.detached(priority: .userInitiated) { picked.compactMap(Photos.save) }.value
             finishSave(files: keptPhotos + written)
         }
@@ -1249,13 +1216,8 @@ struct LogVisitView: View {
             if let kind { store.setExperience(kind, forPlace: place.id); KindRepair.picked(place.id) }
             return store.log(visit, rankPosition: rank, from: editing)
         }
-        if let fresh {
-            // Part of the same log: Undo still takes the whole visit back, and the news is what the verdict made.
-            let now = write()
-            result = fresh.result ?? now
-        } else {
-            result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)"), held: !isEdit, write)
-        }
+        result = store.undoable(isEdit ? String(localized: "Saved your changes to \(spot.name)") : String(localized: "Logged \(spot.name)"), held: !isEdit, write)
+        if !isEdit { Headed.forget(spot); opening?.saved() }
         late.saved(visit.id, store, change: store.newestChange)
         keeper.finish(draftKey, saved: true)
         result?.compared = compared && rank != nil && rating.rawValue >= Rating.solid.rawValue
@@ -1269,13 +1231,11 @@ struct LogVisitView: View {
         // Logged somewhere today in another city: you're there, so Home follows you.
         if !isEdit, Calendar.current.isDateInToday(visitDate), store.city.id != spot.cityKey { store.cityID = spot.cityKey }
         saving = false
-        if isEdit, fresh == nil {
+        if isEdit {
             Haptics.verdictSaved()
             dismiss()
             PastVisits.shared.logScreenClosed()
-        } else {
-            if quietly { Haptics.verdictSaved(); dismiss() } else { savedVisit = visit }
-        }
+        } else { savedVisit = visit }
     }
 
     private var header: some View {
@@ -1284,11 +1244,18 @@ struct LogVisitView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(spot.name).typo(.section)
                 Text(spot.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                Button { choosingKind = true } label: {
-                    Text("Change kind").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
-                        .frame(minHeight: 30)
+                FlowLayout(spacing: 16) {
+                    if let change = opening?.change {
+                        Button { keeper.finish(draftKey, saved: false); change(rating) } label: {
+                            Text("Change place").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 30)
+                        }
+                    }
+                    Button { choosingKind = true } label: {
+                        Text("Change kind").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
+                            .frame(minHeight: 30)
+                    }
+                    .accessibilityLabel("Kind of place: \(loc(spot.experience.single)). Change")
                 }
-                .accessibilityLabel("Kind of place: \(loc(spot.experience.single)). Change")
             }
             .confirmationDialog("What kind of place is it?", isPresented: $choosingKind, titleVisibility: .visible) {
                 ForEach(Experience.allCases, id: \.self) { e in
@@ -1298,68 +1265,66 @@ struct LogVisitView: View {
         }
     }
 
-    /// The visit's there already, just logged or opened to change: the same order for both.
-    private var verdictFirst: Bool { fresh != nil || isEdit }
-
-    /// The top of the form: the place, who came, the verdict. In pieces, because the compiler gives up on the whole form as one.
-    @ViewBuilder private func opening(_ proxy: ScrollViewProxy) -> some View {
-        header.staggerIn(0)
-        if fresh != nil {
-            Text("Saved. Add anything you like, or just tap Done.").font(.system(.body)).foregroundStyle(Ember.ink2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+    /// The top of the form: where and when, how it was, who came, photos. The same order for a new visit, an edit and a friend's.
+    /// In pieces, because the compiler gives up on the whole form as one.
+    @ViewBuilder private func top(_ proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 12) { header; day }.staggerIn(0)
         if restored {
             Text("Picked up where you left off.").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        // The verdict was the last thing you did, so it's still where you left it.
-        if verdictFirst { verdictCard(proxy) }
+        // The one thing it needs, first. The rest is there to add or to skip, and it says so.
+        VStack(alignment: .leading, spacing: 12) {
+            verdictCard(proxy)
+            if !isEdit {
+                Text("Everything below is optional.").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+        }
         if let joining, !changingWho, !joining.names.isEmpty {
             field(String(localized: "Who came")) { alreadyThere(joining) }.staggerIn(1)
         } else {
             field(String(localized: "Who came along?")) { withRow }.staggerIn(1)
         }
-        if verdictFirst { field(String(localized: "Add photos")) { photoRow } } else { verdictCard(proxy) }
+        field(String(localized: "Add photos")) { photoRow }
     }
 
-    /// When, what kind of outing, and the vibe.
-    @ViewBuilder private var dayAndKind: some View {
-        field(String(localized: "When'd you go?")) {
-            // The day is enough; the meal below says when in the day. A proper field, opening a calendar.
-            Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "calendar").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(spot.experience.textColor)
-                        .frame(width: 28)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(dayWord).font(Typo.caption).foregroundStyle(Ember.ink2)
-                        Text(visitDate.dayWords).font(Typo.headline).foregroundStyle(Theme.ink)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.down").scaledFont(13, .bold, cap: 1.35).foregroundStyle(Ember.ink2)
-                        .rotationEffect(.degrees(pickingDate ? 180 : 0))
-                }
-                .padding(12)
-                .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+    /// "Today, evening", "31 December, dinner".
+    private var whenLine: String {
+        let cal = Calendar.current, m = loc(moment).lowercased()
+        let d = cal.isDateInToday(visitDate) ? String(localized: "Today") : cal.isDateInYesterday(visitDate) ? String(localized: "Yesterday") : visitDate.dayWords
+        return m.isEmpty ? d : String(localized: "log.when", defaultValue: "\(d), \(m)", comment: "Today, afternoon: a day, then a time of day")
+    }
+
+    /// The day and the part of it, always written out. Change opens both.
+    @ViewBuilder private var day: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(whenLine).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button(pickingDate ? "Done" : "Change") { withAnimation(Weight.settle) { pickingDate.toggle() } }
+                    .buttonStyle(.textLink).tapTarget()
+                    .accessibilityLabel(pickingDate ? "Done" : "Change the day")
             }
-            .buttonStyle(.pressable)
             if pickingDate {
                 DatePicker("Date", selection: $visitDate, in: ...Date.now, displayedComponents: [.date])
                     .datePickerStyle(.graphical).tint(tint)
                     .padding(8)
                     .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
                     .transition(.opacity)
-                    .onChange(of: visitDate) { _, _ in withAnimation(Weight.settle) { pickingDate = false } }
-            }
-            FlowLayout(spacing: 8) {
-                ForEach(spot.experience.moments, id: \.self) { m in
-                    Button { momentTouched = true; moment = m } label: { TagChip(text: loc(m), color: tint, selected: moment == m) }
-                        .buttonStyle(.pressable)
+                FlowLayout(spacing: 8) {
+                    ForEach(spot.experience.moments, id: \.self) { m in
+                        Button { momentTouched = true; moment = m } label: { TagChip(text: loc(m), color: tint, selected: moment == m) }
+                            .buttonStyle(.pressable)
+                    }
                 }
             }
         }
-        .staggerIn(2)
+    }
+
+    /// What kind of outing it was, and the vibe.
+    @ViewBuilder private var occasion: some View {
         // What kind of outing: every kind of spot asks, so a date night at a bar counts as one too.
-        field(String(localized: "What was it?")) {
+        field(String(localized: "What was the occasion?")) {
             FlowLayout(spacing: 8) {
                 ForEach(VibeWords.occasions(spot.experience), id: \.self) { v in vibeChip(v) }
                 ForEach(vibes.sorted().filter { VibeWords.isOccasion($0) && !VibeWords.occasions(spot.experience).contains($0) }, id: \.self) { v in vibeChip(v) }
@@ -1502,9 +1467,7 @@ struct LogVisitView: View {
         }
     }
 
-    /// Photos, notes, who can see it, and the way to delete it.
-    @ViewBuilder private var closing: some View {
-        if !verdictFirst { field(String(localized: "Add photos")) { photoRow } }
+    private var notes: some View {
         field(String(localized: "Your notes")) {
             TextField("What to order, what to skip, where to sit", text: $note, prompt: Text("What to order, what to skip, where to sit").foregroundStyle(Ember.ink2), axis: .vertical)
                 .lineLimit(3...6)
@@ -1512,6 +1475,10 @@ struct LogVisitView: View {
                 .padding(16)
                 .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
         }
+    }
+
+    /// Who can see it, and the way to delete it.
+    @ViewBuilder private var closing: some View {
         // Only worth asking when friends could see it at all (or it's already yours alone).
         // Not while adding your rating to a friend's shared visit: that one is for the people who came.
         if joining == nil, Session.shared.user?.shareVisits == true || justMe == true {
@@ -1528,7 +1495,7 @@ struct LogVisitView: View {
                 }
             }
         }
-        if isEdit, fresh == nil {
+        if isEdit {
             Button("Delete this visit", role: .destructive) { confirmDelete = true }
                 .font(Typo.body).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 44)
                 // On the button, so the question opens from it (on the whole sheet it floated mid-screen).
@@ -1561,7 +1528,7 @@ struct LogVisitView: View {
             if let sameDay {
                 sameDayStep(sameDay)
             } else {
-                PrimaryButton(title: saving ? String(localized: "Saving…") : (fresh != nil ? String(localized: "Done") : isEdit ? String(localized: "Save changes") : String(localized: "Log it"))) { save() }
+                PrimaryButton(title: saving ? String(localized: "Saving…") : (isEdit ? String(localized: "Save changes") : String(localized: "Log it"))) { save() }
                     .disabled(saving || splitProblem != nil)
             }
         }

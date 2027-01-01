@@ -872,7 +872,7 @@ struct TakeGrid: View {
 
 /// What the full logging card opens on.
 enum FullCard: Identifiable {
-    case joining(Outing), editing(Visit), logging(Place, Date)
+    case joining(Outing), editing(Visit), logging(Place, Date?)
     var id: String {
         switch self { case .joining(let o): "joining-" + o.id; case .editing(let v): "editing-" + v.id; case .logging(let p, _): "logging-" + p.id }
     }

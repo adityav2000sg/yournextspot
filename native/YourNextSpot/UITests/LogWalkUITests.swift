@@ -33,10 +33,9 @@ final class LogWalkUITests: XCTestCase {
     /// Two taps, then a friend, a photo, a dish, 1,225.00 for the table and a note. Ben hears nothing until Done, then once.
     /// He says he was there, and has the photo and his half of the bill. Nobody else has either.
     func testEverythingReachesTheFriendAndNobodyElse() {
-        open(ana); twoTaps("Would go back")
-        until("the verdict saved") { self.visits(self.ana).count == 1 }
+        open(ana); start("Would go back")
         tag(); photo(); dish("Burrata"); bill("1225.00"); note("Sit by the window")
-        XCTAssertEqual(invites(ben).count, 0, "Ben was told before Done")
+        XCTAssertEqual(invites(ben).count, 0, "Ben was told before it was saved"); XCTAssertEqual(visits(ana).count, 0, "It saved by itself")
         finish()
         until("Ben told") { self.invites(self.ben).count == 1 }
         saved(verdict: 4, dish: "Burrata", note: "Sit by the window", total: 1225, with: ben, photos: 1)
@@ -81,7 +80,7 @@ final class LogWalkUITests: XCTestCase {
 
     /// Nobody splitting is never asked. With Ben on the whole table's bill it says you already, and it's on the tab with nothing tapped.
     func testYouPaidWithoutATap() {
-        open(ana); twoTaps("Solid")
+        open(ana); start("Solid")
         bill("1225.00"); XCTAssertFalse(paid.exists, "Asked with nobody on the visit")
         tag(); find(paid); XCTAssertTrue(paid.label.contains("You"), "It starts on: \(paid.label)")
         find(app.buttons["Just mine"]).tapWhenReady(); sleep(1); XCTAssertFalse(paid.exists, "Asked about your own bill")
@@ -99,7 +98,7 @@ final class LogWalkUITests: XCTestCase {
         until("Ben down as paying") { self.outings(self.ana).first?["paidBy"] as? String == "u:" + self.ben.id }
     }
     func testEachPaidOwesNobody() {
-        open(ana); twoTaps("Solid"); tag(); bill("1225.00"); choose("We each paid"); finish()
+        open(ana); start("Solid"); tag(); bill("1225.00"); choose("We each paid"); finish()
         until("the bill") { self.outings(self.ana).first?["bill"] is [String: Any] }; sleep(5)
         XCTAssertNil(outings(ana).first?["paidBy"] as? String, "Somebody's down as paying")
         XCTAssertFalse(text(raw("GET", "/tab", ana).1).contains("612.5"), "It's on the tab")
@@ -117,7 +116,7 @@ final class LogWalkUITests: XCTestCase {
     /// Everything changed at once on a visit that's been saved, one thing at a time on the form: all of it is on the server
     /// and the friend's copy has the new bill, once, with no second invite.
     func testEditingChangesWhatWasTypedAndNothingElse() {
-        open(ana); twoTaps("Solid"); tag(); photo(); dish("Burrata"); bill("1225.00"); finish()
+        open(ana); start("Solid"); tag(); photo(); dish("Burrata"); bill("1225.00"); finish()
         until("Ben told") { self.invites(self.ben).count == 1 }
         saved(verdict: 3, dish: "Burrata", note: "", total: 1225, with: ben, photos: 1)
         join(ben)
@@ -135,7 +134,7 @@ final class LogWalkUITests: XCTestCase {
 
     /// A saved dish opens on one line, and the first tap on Add a dish is the one that counts.
     func testASavedDishDoesNotTakeTheNextTap() {
-        open(ana); twoTaps("Solid"); dish("Burrata"); finish()
+        open(ana); start("Solid"); dish("Burrata"); finish()
         until("the dish saved") { self.answer("dishes").contains("Burrata") }
         again(); logIt(); addToIt()
         let row = app.textFields.matching(NSPredicate(format: "value == 'Burrata'")).firstMatch
@@ -150,7 +149,7 @@ final class LogWalkUITests: XCTestCase {
 
     /// Deleted: gone from the server with its photo, and an invite nobody answered goes with it.
     func testDeletingTakesTheInviteAndThePhoto() {
-        open(ana); twoTaps("Solid"); tag(); photo(); bill("1225.00"); finish()
+        open(ana); start("Solid"); tag(); photo(); bill("1225.00"); finish()
         until("Ben told") { self.invites(self.ben).count == 1 }
         until("the photo up", 60) { self.photos(self.ana).count == 1 }
         logIt(); addToIt()
@@ -166,15 +165,11 @@ final class LogWalkUITests: XCTestCase {
 
     /// Home says it's waiting, and opens it. Saved, or thrown away, it stops saying so.
     func testHomeSaysAVisitIsUnfinished() {
-        open(ana); twoTaps("Solid")
-        XCTAssertFalse(unfinished.exists, "It says so with nothing added")
-        tag(); note("Sit by the window"); shut(); again()
-        XCTAssertTrue(unfinished.waitForExistence(timeout: 15), "Home says nothing about it: \(words())")
-        find(unfinished).tapWhenReady()
-        XCTAssertTrue(app.staticTexts["Picked up where you left off."].waitForExistence(timeout: 10), "It opened without what was added")
+        open(ana); XCTAssertFalse(unfinished.exists, "It says so with nothing begun")
+        start("Solid"); tag(); note("Sit by the window"); shut(); again()
+        pickUp()
         XCTAssertTrue(app.buttons[ben.name].firstMatch.isSelected, "Ben is off it")
-        reach(app.buttons.matching(identifier: "Save changes")).tapWhenReady()
-        XCTAssertTrue(app.navigationBars["Edit visit"].waitForNonExistence(timeout: 20), "It didn't save")
+        finish()
         XCTAssertTrue(unfinished.waitForNonExistence(timeout: 8), "Saved, and Home still says it isn't")
         until("Ben told") { self.invites(self.ben).count == 1 }
         saved(verdict: 3, dish: nil, note: "Sit by the window", total: nil, with: ben, photos: 0)
@@ -224,12 +219,10 @@ final class LogWalkUITests: XCTestCase {
     }
     /// All of it, and closed twice.
     func testClosedTwiceWithEverythingOnIt() {
-        open(ana); twoTaps("Solid"); tag(); photo(); dish("Burrata"); bill("1225.00"); note("Sit by the window")
+        open(ana); start("Solid"); tag(); photo(); dish("Burrata"); bill("1225.00"); note("Sit by the window")
         shut(); XCTAssertEqual(invites(ben).count, 0, "Ben was told before it was saved")
-        again(); logIt(); addToIt(); sleep(2)
-        shut(); again(); logIt(); addToIt()
-        XCTAssertTrue(app.staticTexts["Picked up where you left off."].waitForExistence(timeout: 8), "Gone the second time")
-        reach(app.buttons.matching(identifier: "Save changes")).tapWhenReady()
+        again(); pickUp(); sleep(2)
+        shut(); again(); pickUp(); finish()
         until("Ben told") { self.invites(self.ben).count == 1 }
         saved(verdict: 3, dish: "Burrata", note: "Sit by the window", total: 1225, with: ben, photos: 1)
     }
@@ -240,7 +233,7 @@ final class LogWalkUITests: XCTestCase {
     func testNoSignalAndThenBack() {
         open(ana, on: Self.line); homeKnowsBen()
         signal("off")
-        twoTaps("Would go back"); tag(); photo(); dish("Burrata"); bill("1225.00"); choose(ben.name); note("Sit by the window"); finish()
+        start("Would go back"); tag(); photo(); dish("Burrata"); bill("1225.00"); choose(ben.name); note("Sit by the window"); finish()
         sleep(3); XCTAssertEqual(visits(ana).count, 0, "It wasn't offline")
         signal("on")
         until("Ben told", 90) { self.invites(self.ben).count == 1 }
@@ -252,7 +245,7 @@ final class LogWalkUITests: XCTestCase {
     func testNoSignalClosedAndThenBack() {
         open(ana, on: Self.line); homeKnowsBen()
         signal("off")
-        twoTaps("Would go back"); tag(); photo(); bill("1225.00"); finish()
+        start("Would go back"); tag(); photo(); bill("1225.00"); finish()
         shut(); signal("on"); again()
         until("Ben told", 60) { self.invites(self.ben).count == 1 }
         saved(verdict: 4, dish: nil, note: "", total: 1225, with: ben, photos: 1, wait: 60)
@@ -262,7 +255,7 @@ final class LogWalkUITests: XCTestCase {
     func testAnswersLostIsStillOneOfEach() {
         open(ana, on: Self.line); homeKnowsBen()
         signal("deaf")
-        twoTaps("Would go back"); tag(); photo(); bill("1225.00"); finish()
+        start("Would go back"); tag(); photo(); bill("1225.00"); finish()
         until("the server hearing it", 60) { self.visits(self.ana).count == 1 }; sleep(12)
         signal("on")
         until("Ben told", 90) { self.invites(self.ben).count == 1 }
@@ -272,42 +265,26 @@ final class LogWalkUITests: XCTestCase {
 
     // MARK: Taken back
 
-    /// Undo with a friend and a bill on the form: the visit goes, and Ben never hears of it.
-    func testUndoOnTheFormTellsNobody() {
-        open(ana); twoTaps("Solid"); until("the verdict saved") { self.visits(self.ana).count == 1 }
-        tag(); bill("1225.00")
-        app.buttons["Undo"].firstMatch.tapWhenReady()
-        XCTAssertTrue(app.asksHowItWas(8), "Undo didn't go back to the question")
-        until("the visit gone", 30) { self.visits(self.ana).isEmpty }
-        sleep(5); asksBenNothing()
-    }
-
-    /// Kept, so Ben is told, and then Undo on the page behind: gone from his phone too.
-    func testUndoAfterKeepTakesItBackFromTheFriend() {
-        open(ana); twoTaps("Solid"); tag(); bill("1225.00")
-        app.buttons["Close"].firstMatch.tapWhenReady()
-        XCTAssertTrue(app.staticTexts["Keep what you added?"].waitForExistence(timeout: 6), "It didn't ask")
-        app.buttons["Keep"].firstMatch.tapWhenReady()
-        let undo = app.buttons["Undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 6), "No way back after Keep")
-        usleep(1_500_000); let told = invites(ben).count
-        undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        until("the visit gone", 30) { self.visits(self.ana).isEmpty }
-        until("Ben's invite gone (he had \(told))") { self.invites(self.ben).isEmpty && self.outings(self.ben).isEmpty }
-        sleep(4); XCTAssertEqual(invites(ben).count, 0, "It came back to Ben")
+    /// Cancel with a friend and a bill on the form, and Discard: no visit, and Ben never hears of it.
+    func testDiscardTellsNobody() {
+        open(ana); start("Solid"); tag(); photo(); bill("1225.00"); note("Sit by the window")
+        app.buttons["Cancel"].firstMatch.tapWhenReady()
+        XCTAssertTrue(app.staticTexts["Discard your changes?"].waitForExistence(timeout: 6), "It didn't ask")
+        app.buttons["Discard changes"].firstMatch.tapWhenReady()
+        sleep(8); XCTAssertEqual(visits(ana).count, 0, "It was saved"); XCTAssertFalse(unfinished.exists, "Home still offers it")
         asksBenNothing()
     }
 
-    /// Discard: the verdict stays, what was added goes, and Ben never hears of it.
-    func testDiscardKeepsTheVerdictAndTellsNobody() {
-        open(ana); twoTaps("Solid"); tag(); photo(); bill("1225.00"); note("Sit by the window")
-        app.buttons["Close"].firstMatch.tapWhenReady()
-        XCTAssertTrue(app.staticTexts["Keep what you added?"].waitForExistence(timeout: 6), "It didn't ask")
-        app.buttons["Discard"].firstMatch.tapWhenReady()
-        sleep(8)
-        saved(verdict: 3, dish: nil, note: "", total: nil, with: nil, photos: 0)
-        XCTAssertEqual(outings(ana).count, 0, "It's still shared")
-        asksBenNothing(visitGone: false)
+    /// Saved, so Ben is told, and then Undo on the page behind: gone from his phone too.
+    func testUndoTakesItBackFromTheFriend() {
+        open(ana); start("Solid"); tag(); bill("1225.00"); finish()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 6), "No way back once it's saved")
+        undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        until("the visit gone", 30) { self.visits(self.ana).isEmpty }
+        until("Ben's invite gone") { self.invites(self.ben).isEmpty && self.outings(self.ben).isEmpty }
+        sleep(4); XCTAssertEqual(invites(ben).count, 0, "It came back to Ben")
+        asksBenNothing()
     }
 
     // MARK: - What the server has
@@ -381,11 +358,17 @@ final class LogWalkUITests: XCTestCase {
         XCTAssertTrue(b.waitForExistence(timeout: 20), "Home never came: \(words())"); sleep(1)
         find(b).tapWhenReady()
     }
-    private func twoTaps(_ word: String) {
+    private func start(_ word: String) {
         logIt()
         XCTAssertTrue(app.asksHowItWas(12), "It didn't ask how it was: \(words())"); sleep(1)
         app.say(word)
-        XCTAssertTrue(app.staticTexts["Saved. Add anything you like, or just tap Done."].waitForExistence(timeout: 12), "The verdict didn't save it"); sleep(1)
+        sleep(1)
+    }
+    /// Home's row for the log that was never saved.
+    private func pickUp() {
+        XCTAssertTrue(unfinished.waitForExistence(timeout: 15), "Home says nothing about it: \(words())")
+        find(unfinished).tapWhenReady()
+        XCTAssertTrue(app.staticTexts["Picked up where you left off."].waitForExistence(timeout: 10), "It opened without what was added"); sleep(1)
     }
     private func addToIt() {
         app.buttons["Add to that visit"].firstMatch.tapWhenReady()
@@ -427,21 +410,18 @@ final class LogWalkUITests: XCTestCase {
         enter(total, into: app.textFields["cost"]); doneTyping()
         XCTAssertEqual(Double(app.textFields["cost"].value as? String ?? ""), Double(total), "The field doesn't say what was typed")
     }
-    /// Done on the form, then Done on the card to share, and home.
+    /// Log it on the form, then Done on the card to share, and home.
     private func finish() {
-        reach(app.buttons.matching(identifier: "Done")).tapWhenReady()
+        reach(app.buttons.matching(identifier: "Log it")).tapWhenReady()
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 30), "No card at the end: \(words())"); sleep(3)
         // The form is still counted behind the card, with a Done of its own.
         reach(app.buttons.matching(identifier: "Done")).tapWhenReady(); sleep(2)
     }
     private func closed(_ add: () -> Void, check: () -> Void) {
-        open(ana); twoTaps("Solid"); add(); shut()
+        open(ana); start("Solid"); add(); shut()
         XCTAssertEqual(invites(ben).count, 0, "Ben was told before it was saved")
-        again(); logIt(); addToIt()
-        XCTAssertTrue(app.staticTexts["Picked up where you left off."].waitForExistence(timeout: 8), "What was added is gone")
-        check()
-        reach(app.buttons.matching(identifier: "Save changes")).tapWhenReady()
-        XCTAssertTrue(app.navigationBars["Edit visit"].waitForNonExistence(timeout: 20), "It didn't save"); sleep(4)
+        again(); pickUp()
+        check(); finish(); sleep(4)
     }
     /// A row in the list opens the visit itself.
     private func toVisit() {

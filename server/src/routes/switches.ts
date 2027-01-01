@@ -150,7 +150,7 @@ document.getElementById("again").addEventListener("click",function(){code.hidden
 })()</script>`;
 
 const GROUPS: [string, string[]][] = [
-  ["Features", ["booking", "chats", "chatsClosedIn", "pastPlaces", "follows", "sitePhotos", "siteDishes"]],
+  ["Features", ["booking", "chats", "chatsClosedIn", "pastPlaces", "trips", "pickForMe", "follows", "sitePhotos", "siteDishes"]],
   ["Pro and spending", ["proBanner", "proAskEvery", "askMonthlyUsd"]],
   ["App updates", ["forceStoreUpdate", "minAppVersion"]],
 ];

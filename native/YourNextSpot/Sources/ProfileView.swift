@@ -491,7 +491,7 @@ struct PrivacyPage: View {
                         .tint(Ember.ember)
                 } header: { Text("Your visits") } footer: {
                     Text((me.follows == true ? String(localized: "When it's off, nobody can see where you've been, friends included.") : String(localized: "When it's off, friends can't see where you've been."))
-                         + " " + String(localized: "People on a shared visit with you see your rating there."))
+                         + " " + String(localized: "Everyone on a shared visit sees all of it: photos, what you ordered, ratings, notes and the bill."))
                 }
                 if session.user?.shareVisits ?? true {
                     Section {
@@ -562,9 +562,7 @@ struct PrivacyPage: View {
                       : session.user?.shareVisits != false && session.user?.account == "private" ? "Your photos are backed up to your account. Your followers can see them on your visits."
                       : session.user?.photosShown == true && session.user?.shareVisits != false
                       ? "Your photos are backed up to your account. Friends can see them on your visits."
-                      : session.user?.shareVisits != false && session.user?.account == nil
-                      ? "Your photos are backed up to your account. Only you, and friends on a shared visit with you, can see them."
-                      : "Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
+                      : "Your photos are backed up to your account. Only you, and friends on a shared visit with you, can see them.", systemImage: "lock.fill")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink)
                 Label("We store your photos and videos securely, never sell them or use them for ads, and you can delete them at any time.", systemImage: "checkmark.shield.fill")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink)

@@ -106,6 +106,18 @@ final class SmallFixesUITests: XCTestCase {
         XCTAssertLessThan(abs(row.frame.minX - line.frame.minX), 24, "The names stand in from the page's edge")
     }
 
+    /// One button for how far, what cuisine and what price, and it says what's set.
+    func testOneDoorToTheFilters() {
+        open(["-explore"])
+        let door = app.buttons["explore.filters"]
+        XCTAssertTrue(door.waitForExistence(timeout: 30)); XCTAssertEqual(door.label, "Filters"); sleep(2); shot("find-a-spot"); door.tap()
+        let price = app.buttons["Up to $$"].firstMatch
+        XCTAssertTrue(app.buttons["Show spots"].waitForExistence(timeout: 8)); let show = app.buttons["Show spots"]
+        for _ in 0..<6 where !(price.isHittable && price.frame.maxY < show.frame.minY) { app.swipeUp(velocity: .slow) }
+        price.tap(); show.tap(); sleep(1)
+        XCTAssertEqual(door.label, "Up to $$"); shot("find-a-spot-set")
+    }
+
     /// No switch for a card's finish on Friends: the way to it opens every finish.
     func testNoSwitchForTheFinish() {
         open(["-tab", "friends", "-invited", "10"])

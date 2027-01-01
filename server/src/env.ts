@@ -16,6 +16,8 @@ export const secretLooks = (s: string): "unset" | "short" | "fine" =>
 /** A whole number from 0. Anything else is a slip while typing, so it's as if it wasn't set. */
 export const proAskEvery = (v: string | undefined) => (v && /^\d{1,4}$/.test(v.trim()) ? Number(v) : 1);
 
+// Some of these can be changed while the server runs, on the /switches page (lib/switches.ts): read them from `env` each
+// time, never into a constant.
 export const env = {
   port: Number(process.env.PORT ?? 8080),
   databaseUrl: process.env.DATABASE_URL ?? "",
@@ -130,6 +132,8 @@ export const env = {
   sitePhotosNotIn: (process.env.SITE_PHOTOS_NOT_IN ?? "").toUpperCase().split(",").map((s) => s.trim()).filter((s) => /^[A-Z]{2}$/.test(s)),
   // The Pro card on Home: PRO_BANNER=0 hides it, PRO_BANNER_LINES changes its words (lib/proBanner.ts).
   proBanner: proBannerFrom(process.env.PRO_BANNER, process.env.PRO_BANNER_LINES),
+  /** What the apps are told at /native/switches. A name a phone doesn't know changes nothing there. Set on the switches page. */
+  appSwitches: { booking: true, chats: true, pastPlaces: true, siteDishes: false },
   // Where a new report about a post or a person is emailed (falls back to ADMIN_EMAILS). Needs RESEND_API_KEY.
   reportsEmail: (process.env.REPORTS_EMAIL ?? "").trim(),
   // Where people write to us: the Support, Privacy and Press pages, and the reply address on ban and removal emails.

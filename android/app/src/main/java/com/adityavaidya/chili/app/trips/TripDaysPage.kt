@@ -226,7 +226,7 @@ private fun Meal(trip: BuiltTrip, d: TripDayPlan, m: TripMeal, went: Map<String,
             ), Modifier.weight(1f)) { Box(Modifier.rowPress { pages.push(Route.Place(p)) }) { SpotRow(trip, d, m, s, v, ahead(m, d, off)) } }
             if (swaps && !first) IconCircle("arrow.left.arrow.right", L("Swap %@", s.name), size = 44.dp) { swap(Swapping(d, m)) }
         }
-        val book = tripBooking.takeIf { s.kind != "coffee" }
+        val book = tripBooking.takeIf { com.adityavaidya.chili.app.tables.Tables.isOn && s.kind != "coffee" }
         if (first && v == null && (book != null || swaps)) {
             val buttons = @Composable { mod: Modifier ->
                 // The place's own page, with its table asked for already.

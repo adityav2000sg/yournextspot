@@ -181,6 +181,7 @@ object MineSetup {
         if (i.getBooleanExtra("walk", false)) walkTest = true
         if (i.getBooleanExtra("pastPhotos", false)) PastFinds.seedDemo(ChiliApp.instance)
         i.getIntExtra("appearance", -1).let { if (it >= 0) ChiliApp.instance.getSharedPreferences("chili.defaults", 0).edit().putInt("appearance", it).commit() }
+        i.getStringExtra("off")?.let(com.adityavaidya.chili.core.Switches::test)
         i.getStringExtra("tripAccess")?.let { a -> CalendarReader.testAccess = CalendarReader.Access.entries.firstOrNull { it.name == a } }
         i.getStringExtra("tripCalendar")?.let { c -> CalendarReader.testEvents = { TripMadeUp.events(c) } }
         i.getStringExtra("tripHour")?.toDoubleOrNull()?.let { TripMaker.testHour = it }

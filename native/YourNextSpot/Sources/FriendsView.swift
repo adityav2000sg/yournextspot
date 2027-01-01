@@ -246,7 +246,7 @@ struct FriendsView: View {
         Button("See \(first(f.name))'s profile", systemImage: "person.crop.circle") { path.append(Route.friend(f)) }
         if Chats.isOn { Button("Message \(first(f.name))", systemImage: "bubble.left") { path.append(Route.chat(f)) } }
         if let v = store.friendVisits.filter({ $0.friend.id == f.id }).max(by: { $0.createdAt < $1.createdAt }) {
-            Button("\(first(f.name))'s take on \(v.place.name)", systemImage: "text.bubble") { path.append(FriendTake(visit: v)) }
+            Button("\(first(f.name))'s visit to \(v.place.name)", systemImage: "text.bubble") { path.append(FriendTake(visit: v)) }
         }
         MuteButton(friend: f)
         Button("Report", systemImage: "flag") { reportingFriend = f }

@@ -96,7 +96,7 @@ final class FollowsUITests: XCTestCase {
         XCTAssertTrue(button("Following", leila).waitForExistence(timeout: 10))
         until("the follow") { self.me(self.leila)["followerCount"] as? Int == 1 }
         find(app.staticTexts["Tanjong Beans"].firstMatch).tapWhenReady()
-        XCTAssertTrue(app.staticTexts["Leila's take"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Leila's visit"].waitForExistence(timeout: 10))
         sleep(2); noDay()
         XCTAssertFalse(app.staticTexts["Couldn't load the rest of Leila's visit."].exists)
         shot("a visit, month only")

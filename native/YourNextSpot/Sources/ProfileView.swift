@@ -125,13 +125,23 @@ struct ProfileView: View {
                         page("bell.fill", String(localized: "Notifications"), String(localized: "What Chili tells you, and when")) { NotificationsPage() }
                         page("hand.raised.fill", String(localized: "Privacy"), privacyNote) { PrivacyPage() }
                     }
-                    EmberSection(title: String(localized: "Your data")) {
+                    EmberSection(title: String(localized: "Your account")) {
                         page("square.and.arrow.up.on.square.fill", String(localized: "Export and sync"), String(localized: "Download your spots, or bring your lists")) { DataPage() }
                         #if !APPCLIP
                         if reels.on {
                             page("play.rectangle.fill", String(localized: "Instagram"), reels.connected ? String(localized: "Connected") : String(localized: "Send Reels to @chili.app")) { ReelInboxPage(close: { dismiss() }) }
                         }
                         #endif
+                        if session.user != nil || SignInMethodsPage.demoData {
+                            page("key.fill", String(localized: "Sign-in methods"), signInsNote) { SignInMethodsPage() }
+                        }
+                        if session.user != nil {
+                            page("person.crop.circle.fill", String(localized: "Account"), String(localized: "Sign out or delete your account")) {
+                                AccountPage(deleting: $deleting, close: { dismiss() })
+                            }
+                        }
+                    }
+                    EmberSection(title: String(localized: "Help")) {
                         #if !APPCLIP
                         Button { how = true } label: {
                             EmberRowLabel(icon: "rectangle.stack.fill", title: String(localized: "How Chili works"), subtitle: String(localized: "Eight quick cards"))
@@ -150,14 +160,6 @@ struct ProfileView: View {
                         }
                         if session.user?.admin == true || GrowthAdminView.demoData {
                             page("chart.line.uptrend.xyaxis", "Growth", "Users, retention, sources and crashes") { GrowthAdminView() }
-                        }
-                        if session.user != nil || SignInMethodsPage.demoData {
-                            page("key.fill", String(localized: "Sign-in methods"), signInsNote) { SignInMethodsPage() }
-                        }
-                        if session.user != nil {
-                            page("person.crop.circle.fill", String(localized: "Account"), String(localized: "Sign out or delete your account")) {
-                                AccountPage(deleting: $deleting, close: { dismiss() })
-                            }
                         }
                     }
                     Text("Chili \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")

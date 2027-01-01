@@ -79,7 +79,7 @@ final class AloneUITests: XCTestCase {
     /// What to tap or read clears the bar or the button at the bottom, small iPhone and large.
     func testNothingHidesBehindTheBottom() {
         launch(["-dayOne"])
-        let search = app.buttons["Search any spot"], bar = app.tabBars.firstMatch
+        let search = app.buttons["Find a spot"], bar = app.tabBars.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 20)); sleep(3); shot("home-button")
         XCTAssertTrue(bar.exists); XCTAssertLessThanOrEqual(search.frame.maxY, bar.frame.minY + 1, "Home's button is behind the tab bar")
         reach(text("Nothing yet"), "The empty Hit list doesn't say so"); XCTAssertFalse(text("0 spots").exists); shot("home-hitlist-none")
@@ -99,7 +99,7 @@ final class AloneUITests: XCTestCase {
     /// Surprise me is there for somebody new before anything nearby.
     func testSurpriseComesFirstForSomeoneNew() {
         launch(["-dayOne"])
-        let search = app.buttons["Search any spot"]
+        let search = app.buttons["Search and add"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 20)); sleep(1)
         search.tap()
         let surprise = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick for me'")).firstMatch

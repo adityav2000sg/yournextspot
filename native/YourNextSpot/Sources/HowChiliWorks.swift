@@ -46,7 +46,7 @@ struct HowChiliWorks: View {
             case .board: String(localized: "See which friend has been to the most new places, by month, year or all time.")
             case .ask: String(localized: "In your own words. It only names places somebody rates highly.")
             case .pick: String(localized: "Tap Find a spot on Home for one good place near you, and who's behind it.")
-            case .passport: String(localized: "Every spot, visit and city, and what kind of eater they make you.")
+            case .passport: String(localized: "Every spot, visit and city, what you spent, and what kind of eater they make you.")
             }
         }
     }

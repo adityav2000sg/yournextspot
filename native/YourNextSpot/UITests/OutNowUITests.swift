@@ -22,7 +22,7 @@ final class OutNowUITests: XCTestCase {
         let told = "Tapped \(tapped). " + self.told
         shot("table-logged")
         XCUIDevice.shared.press(.home); app.activate()
-        XCTAssertTrue(app.buttons["Log round 2"].firstMatch.waitForExistence(timeout: 10), "Not saved, or saved twice. Said Logged: \(word), still asking: \(still). \(told)")
+        XCTAssertTrue(app.buttons["Log another visit"].firstMatch.waitForExistence(timeout: 10), "Not saved, or saved twice. Said Logged: \(word), still asking: \(still). \(told)")
         XCTAssertTrue(word, "Saved, but it never said Logged. Still asking: \(still). \(told)")
     }
 

@@ -345,7 +345,7 @@ struct FriendFeedView: View {
                         ChiliToggle(visitId: v.id, fallback: v.social, whose: String(localized: "\(TasteMatch.first(v.friend.name))'s"))
                         ZoomLink(value: Route.friendVisit(v)) { CommentCount(visitId: v.id, fallback: v.social) }
                             .buttonStyle(.circle(.light))
-                            .accessibilityHint("Opens \(TasteMatch.first(v.friend.name))'s take and its comments")
+                            .accessibilityHint("Opens \(TasteMatch.first(v.friend.name))'s visit and its comments")
                     }
                     .lineAbove(i > 0)
                     .swipeRow("feed-\(v.id)", [.iWantToGo(v, store: store)], enabled: !store.visited(v.place))

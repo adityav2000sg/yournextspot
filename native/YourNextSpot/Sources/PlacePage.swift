@@ -215,7 +215,7 @@ struct PlacePage: View {
         .tint(pastHero || onStreet ? Ember.ink : Ember.paper)
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
-                PrimaryButton(title: history.isEmpty ? String(localized: "I've been! Log it") : String(localized: "Log round \(history.count + 1)"), icon: history.isEmpty ? "plus" : nil) { sheet = Launch.has("-fullLog") ? .fullLog : .log }
+                PrimaryButton(title: history.isEmpty ? String(localized: "I've been! Log it") : String(localized: "Log another visit"), icon: history.isEmpty ? "plus" : nil) { sheet = Launch.has("-fullLog") ? .fullLog : .log }
                     // On the button, so the question opens by your thumb and not over the photo.
                     .confirmationDialog(deleting.map(Outing.deleteQuestion) ?? String(localized: "Delete this visit and its photos?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { if let d = deleting { withAnimation { store.undoable(String(localized: "Deleted your visit to \(d.place.name)")) { store.deleteVisit(d) } } } }

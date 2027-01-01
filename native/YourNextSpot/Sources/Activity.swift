@@ -107,23 +107,32 @@ enum FeedDate {
     }
 }
 
+/// A round button at the top of a page, with how much is new behind it.
+struct HeaderIcon: View {
+    let icon: String
+    let count: Int
+    var body: some View {
+        Image(systemName: icon).font(.system(size: 19, weight: .semibold)).foregroundStyle(Ember.ink)
+            .frame(width: 44, height: 44).quiet(Circle()).contentShape(Circle())
+            .overlay(alignment: .topTrailing) {
+                if count > 0 {
+                    Text(count > 99 ? "99+" : "\(count)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+                        .padding(.horizontal, 4).frame(minWidth: 18, minHeight: 18)
+                        .background(Ember.ember, in: Capsule())
+                        .offset(x: 4, y: -4)
+                        .transition(.opacity)
+                }
+            }
+    }
+}
+
 /// The heart at the top of Friends, with a number on it while there's something new.
 struct ActivityButton: View {
     @ObservedObject private var activity = ActivityStore.shared
     var body: some View {
         let n = activity.unseen
         NavigationLink(value: ActivityPage()) {
-            Image(systemName: "heart").font(.system(size: 19, weight: .semibold)).foregroundStyle(Ember.ink)
-                .frame(width: 44, height: 44).quiet(Circle()).contentShape(Circle())
-                .overlay(alignment: .topTrailing) {
-                    if n > 0 {
-                        Text(n > 99 ? "99+" : "\(n)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
-                            .padding(.horizontal, 4).frame(minWidth: 18, minHeight: 18)
-                            .background(Ember.ember, in: Capsule())
-                            .offset(x: 4, y: -4)
-                            .transition(.opacity)
-                    }
-                }
+            HeaderIcon(icon: "heart", count: n)
         }
         .buttonStyle(.circle)
         .animation(Weight.fade, value: n)

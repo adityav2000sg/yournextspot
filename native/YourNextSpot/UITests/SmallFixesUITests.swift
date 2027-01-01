@@ -96,6 +96,16 @@ final class SmallFixesUITests: XCTestCase {
         XCTAssertFalse((field.value as? String ?? "").contains("coffee"), "Return didn't send it")
     }
 
+    /// The first of the month, and nobody has logged: no empty column beside the names, and a line that says why.
+    func testNobodyRankedYet() {
+        open(["-tab", "friends", "-boardEmpty"])
+        let line = app.staticTexts["Nobody is ranked yet this month. Log somewhere new and you're first."].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 20), "Nothing says why there's no order"); sleep(1); shot("nobody-ranked")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Priya' AND NOT identifier BEGINSWITH 'chats'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8)); XCTAssertFalse(row.label.contains("0 "), row.label)
+        XCTAssertLessThan(abs(row.frame.minX - line.frame.minX), 24, "The names stand in from the page's edge")
+    }
+
     /// No switch for a card's finish on Friends: the way to it opens every finish.
     func testNoSwitchForTheFinish() {
         open(["-tab", "friends", "-invited", "10"])

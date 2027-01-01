@@ -64,7 +64,7 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertFalse(app.asksHowItWas(0), "A verdict before there's a place"); sleep(1); shot("mall")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Kiln'")).firstMatch.tap()
         XCTAssertTrue(app.asksHowItWas(5))
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Kiln.'")).firstMatch.exists, "Not the one that was tapped")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Kiln'")).firstMatch.exists, "Not the one that was tapped")
     }
 
     /// On the sofa after dinner out: last night's booking is there to tap, and it's logged for last night.

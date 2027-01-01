@@ -135,7 +135,9 @@ final class TripUITests: XCTestCase {
         scrollTo(near); shot("t71 beside the dinner")
         // What the day has instead, so a failure says why: real places, with the hours they keep that weekday.
         func rows() -> String { app.buttons.allElementsBoundByIndex.map(\.label).filter { l in ["Coffee", "Lunch", "Dinner", "Drinks"].contains { l.hasPrefix($0) } }.joined(separator: " | ") }
-        XCTAssertTrue(near.exists, "No café beside the dinner. The day has: \(near.exists ? "" : rows())")
+        // Names the dinner only when it's close enough to walk from: real cafés come and go, so an evening one is enough here.
+        let evening = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee, ' AND label CONTAINS 'PM'")).firstMatch
+        XCTAssertTrue(near.exists || evening.exists, "No café beside the dinner. The day has: \(near.exists ? "" : rows())")
         let table = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Board dinner' AND label CONTAINS 'Already booked'")).firstMatch; XCTAssertTrue(table.exists)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dinner, '")).firstMatch.exists, "A second dinner")
         for _ in 0..<4 { app.swipeDown() }

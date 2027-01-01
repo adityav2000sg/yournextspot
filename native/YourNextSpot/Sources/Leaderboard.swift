@@ -297,7 +297,7 @@ struct FriendsRanking<Actions: View>: View {
             if r.me { MyFace(size: 48) } else { Avatar(friend: r.friend, size: 48) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([place(r), r.me ? String(localized: "You") : r.friend.name, r.count.map(metric.count), r.line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel([ranked ? place(r) : nil, r.me ? String(localized: "You") : r.friend.name, (ranked ? r.count : nil).map(metric.count), r.line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         if r.me {
             Button { AppRouter.shared.tab = "passport" } label: { label }.buttonStyle(.row).accessibilityHint("Opens your Passport")
         } else {

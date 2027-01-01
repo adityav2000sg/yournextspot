@@ -127,4 +127,19 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(year.waitForExistence(timeout: 5)); year.tap(); sleep(2); look(app, "a year")
         XCTAssertFalse(year.isHittable, "The year didn't open")
     }
+
+    /// Your habits: the number of visits opens that many, and so does an area.
+    func testAHabitOpensItsVisits() {
+        let app = open("-tab", "passport")
+        let row = app.buttons["yourYears"].firstMatch
+        for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(row.waitForExistence(timeout: 8)); row.tap()
+        let habits = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'This year and last year' OR label BEGINSWITH 'Your habits this year'")).firstMatch
+        XCTAssertTrue(app.staticTexts["Your years"].firstMatch.waitForExistence(timeout: 8))
+        for _ in 0..<4 where !(habits.exists && habits.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(habits.waitForExistence(timeout: 5), "No habits on Your years"); habits.tap()
+        let n = app.buttons["habits.visits"].firstMatch
+        XCTAssertTrue(n.waitForExistence(timeout: 10), "The visits aren't a button"); sleep(1); look(app, "habits"); n.tap()
+        XCTAssertTrue(n.waitForNonExistence(timeout: 8), "The visits didn't open"); sleep(2); look(app, "the visits")
+    }
 }

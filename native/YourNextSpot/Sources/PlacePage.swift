@@ -667,7 +667,7 @@ struct PlacePage: View {
                 .modifier(mapsChoice(.address))
                 if let n = areaSpots {
                     Hairline()
-                    NavigationLink(value: Route.spotsIn(SpotsScope(area: place.areaName, areaCity: place.cityKey))) {
+                    NavigationLink(value: Route.spotsIn(SpotsScope(city: place.cityKey, area: place.areaName))) {
                         InfoLine(label: place.areaName ?? "", value: String(localized: "\(n) of your spots"), chevron: true)
                     }
                     .buttonStyle(.row)

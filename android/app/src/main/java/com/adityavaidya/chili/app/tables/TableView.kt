@@ -195,7 +195,7 @@ fun rememberPlaceTable(place: Place, item: ApplePlace?): PlaceTable {
     val t = remember(place.id) { PlaceTable(place) }; t.item = item
     LaunchedEffect(place.id) { if (place.experience != Experience.Coffee) t.look() }
     // Book was tapped on a trip: this place's page opens its table by itself, once.
-    LaunchedEffect(Tables.wanted) { if (Tables.wanted == place.id) { Tables.wanted = null; t.open() } }
+    LaunchedEffect(Tables.wanted) { if (Tables.wanted == place.id) { Tables.wanted = null; if (Tables.isOn) t.open() } }
     TableSheet(t.talk) { t.talk = null }
     return t
 }

@@ -51,6 +51,8 @@ data class PastFind(val sitting: Sitting, /** Best first. Empty when it could be
 }
 
 object PastFinds {
+    /** False, and there's no way in to it: set on the server (Switches). Finds already here wait. */
+    val on: Boolean get() = Switches.pastPlaces
     /** Waiting for an answer: ones with a name to offer first, then the newest. */
     var finds by mutableStateOf(listOf<PastFind>()); private set
     /** Photos being read now, and how many of them are done. */

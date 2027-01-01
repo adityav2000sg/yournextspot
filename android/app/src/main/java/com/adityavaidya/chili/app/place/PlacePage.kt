@@ -153,6 +153,7 @@ object SpotsSetup {
             put("logform") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place, editing = it)) } }
             put("lognew") { v()?.let { com.adityavaidya.chili.app.log.LogFormDoors.open(com.adityavaidya.chili.app.log.LogFormStart(it.place)) } }
             put("visitpage") { v()?.let { com.adityavaidya.chili.app.log.VisitDoors.open(it) } }
+            put("place") { com.adityavaidya.chili.core.Store.visits.firstOrNull { it.place.experience == com.adityavaidya.chili.core.Experience.Restaurant }?.let { com.adityavaidya.chili.kit.nav.AppRouter.open(com.adityavaidya.chili.kit.nav.Route.Place(it.place)) } }
             put("explore") { com.adityavaidya.chili.app.explore.ExploreDoors.open() }
             put("surprise") { com.adityavaidya.chili.app.surprise.SurpriseDoors.open(null) }
             // `--es open showdown-lobby|showdown-swipe|showdown-finals|showdown-done` (plus `showdown-away`: Mei is in Dubai).
@@ -207,6 +208,8 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
     val table = com.adityavaidya.chili.app.tables.rememberPlaceTable(place, item)
     var lookupFailed by remember { mutableStateOf(false) }
     var chooseMaps by remember { mutableStateOf(false) }
+    var booking by remember { mutableStateOf(false) }
+    TableChooser(if (booking) place else null) { booking = false }
     var deleting by remember { mutableStateOf<Visit?>(null) }
     var more by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
@@ -259,7 +262,7 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                         if (MenuStore.menu(place) != null) menuOpen = true else menuSearch(context, place)
                     }
                     if (place.experience != Experience.Coffee) RoundAction("calendar", L("Book"), Modifier.weight(1f)) {
-                        table.open()
+                        if (com.adityavaidya.chili.app.tables.Tables.isOn) table.open() else booking = true
                     }
                     val phone = item?.phone?.filter { it in "+0123456789" }.orEmpty()
                     Box(Modifier.weight(1f)) {

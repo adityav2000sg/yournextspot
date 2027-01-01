@@ -9,7 +9,7 @@ import { pushToUser } from "../lib/push.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { BLOCKED, isObjectionable } from "../lib/wordFilter.js";
 import { firstOf, pushText, yourSpot, type Lang } from "../lib/pushText.js";
-import { chatsClosed, closedClock } from "../lib/chatDoor.js";
+import { chatsClosed, chatsOff, closedClock } from "../lib/chatDoor.js";
 import { dayWords, isDay, stillAhead, leaveCrewChat, pairKey, placeNameOf, removeMessage, waitingFor } from "../lib/chats.js";
 import { validTimeZone } from "../lib/archetype.js";
 
@@ -60,12 +60,14 @@ export const chatsRouter = Router();
  * one, and send a link. What was said stays, for when they're somewhere it's open.
  */
 chatsRouter.use("/chats", requireAuth, async (req, res, next) => {
-  if (!(await chatsClosed(req))) return next();
-  await prisma.user.updateMany({ where: { id: me(req).userId, chatsAt: { not: null } }, data: { chatsAt: null } });
+  const off = chatsOff();
+  if (!off && !(await chatsClosed(req))) return next();
+  // Switched off for everyone for a while, they're still somebody who can get chats: all is as it was once it's back on.
+  if (!off) await prisma.user.updateMany({ where: { id: me(req).userId, chatsAt: { not: null } }, data: { chatsAt: null } });
   if (req.method === "GET" && req.path === "/") return res.set("Cache-Control", "private, no-store").json({ closed: true, receipts: true, chats: [], crews: [], canChat: [] });
   // Leaving is always possible.
   if (req.method === "POST" && /^\/crews\/[^/]+\/leave$/.test(req.path)) return next();
-  res.status(403).json(CLOSED);
+  res.status(403).json(off ? OFF : CLOSED);
 });
 const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
 
@@ -94,6 +96,7 @@ const isTyping = (from: string, to: string) => {
 const NOT_FRIENDS = { error: "You two need to be friends on Chili to chat." };
 const NOT_NOW = { error: "Your account can't send messages right now. Write to Chili support if you think this is a mistake." };
 const CLOSED = { error: "Chats aren't open in your country yet." };
+const OFF = { error: "Chats are off for now. Try again later." };
 const OLD_APP = { error: "They can't get chats yet. Send it as a link for now.", code: "old-app" };
 const GONE = { error: "That message isn't there any more." };
 const NOT_THERE = { error: "That place isn't in your chat any more." };

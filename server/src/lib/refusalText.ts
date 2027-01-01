@@ -11,6 +11,7 @@ import { langFrom, type Lang } from "./pushText.js";
 type Say = Record<Exclude<Lang, "en">, string>;
 
 export const REFUSALS: Record<string, Say> = {
+  "Chats are off for now. Try again later.": { es: "Los chats están desactivados por ahora. Prueba más tarde.", "pt-BR": "Os chats estão desativados por enquanto. Tente mais tarde.", "pt-PT": "Os chats estão desligados por agora. Tenta mais tarde.", pl: "Czaty są na razie wyłączone. Spróbuj później." },
   // What people are saying, and receipts.
   "You've reached today's limit. Please try again tomorrow.": { es: "Has llegado al límite de hoy. Prueba otra vez mañana.", "pt-BR": "Você chegou ao limite de hoje. Tente de novo amanhã.", "pt-PT": "Chegaste ao limite de hoje. Tenta de novo amanhã.", pl: "To już dzisiejszy limit. Spróbuj ponownie jutro." },
   "You've tried too many times. Please wait a few minutes.": { es: "Demasiados intentos. Espera unos minutos.", "pt-BR": "Muitas tentativas. Espere alguns minutos.", "pt-PT": "Demasiadas tentativas. Espera uns minutos.", pl: "Za dużo prób. Odczekaj kilka minut." },

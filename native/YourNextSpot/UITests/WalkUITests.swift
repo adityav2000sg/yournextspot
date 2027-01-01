@@ -70,7 +70,7 @@ final class WalkUITests: XCTestCase {
         relaunch("-localToken", ana.token, "-visits", "-noSignal", "3600")
         openVisit("Tanjong Beans")
         app.buttons["Edit"].firstMatch.tapWhenReady()
-        let note = app.descendants(matching: .any).matching(NSPredicate(format: "value BEGINSWITH 'Go early.'")).firstMatch
+        let note = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS 'Go early.'")).firstMatch
         find(note).tap(); sleep(1)
         note.typeText(" Unsentwords")
         // Where the cursor was, and what the keyboard made of it: that's what has to come back.

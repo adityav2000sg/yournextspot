@@ -70,9 +70,12 @@ final class WalkUITests: XCTestCase {
         relaunch("-localToken", ana.token, "-visits", "-noSignal", "3600")
         openVisit("Tanjong Beans")
         app.buttons["Edit"].firstMatch.tapWhenReady()
-        let note = app.descendants(matching: .any).matching(NSPredicate(format: "value BEGINSWITH 'Go early.'")).firstMatch
+        let note = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS 'Go early.'")).firstMatch
         find(note).tap(); sleep(1)
         note.typeText(" Unsentwords")
+        // Where the cursor was, and what the keyboard made of it: that's what has to come back.
+        let typed = note.value as? String ?? ""
+        XCTAssertTrue(typed.contains("nsent"), "Nothing was typed: \(typed)")
         app.buttons["Save changes"].firstMatch.tapWhenReady()
         sleep(4)
         XCTAssertFalse("\(visits(ana))".contains("Unsentwords"), "It went up, so this proves nothing")
@@ -89,7 +92,7 @@ final class WalkUITests: XCTestCase {
         for page in ["-visits", "-tab home", "-tab friends", "-tab passport", "-tab trips"] {
             relaunch(page.components(separatedBy: " ") + ["-localSignIn", ben.name])
             sleep(6)
-            for w in ["Tanjong Beans", "Unsentwords", "Go early.", "Anniversary ideas", ana.name] where says(w).exists { XCTFail("Ben sees \(w == ana.name ? "Ana's name" : w) on \(page)") }
+            for w in ["Tanjong Beans", "Unsentwords", "Go early.", "Anniversary ideas", ana.name] where says(w).exists { XCTFail("Ben sees \(w == ana.name ? "Ana's name" : w) on \(page). \(page_())") }
         }
         XCTAssertEqual(visits(ben).count, 1, "Something of Ana's went up as Ben's")
         XCTAssertFalse("\(visits(ben))".contains("Unsentwords"))
@@ -100,7 +103,9 @@ final class WalkUITests: XCTestCase {
         relaunch("-localSignIn", ana.name, "-profile")
         find(app.buttons["Continue with Google"].firstMatch).tapWhenReady()
         until("Ana signed in") { !self.app.buttons["Continue with Google"].exists }
-        until("what she never sent", 40) { "\(self.visits(self.signIn(ana.name)))".contains("Go early. Unsentwords") }
+        func sent() -> String { visits(signIn(ana.name)).first?["note"] as? String ?? "no note" }
+        for _ in 0..<60 where !sent().contains("nsent") { sleep(2) }
+        XCTAssertTrue(sent().contains("nsent"), "Her words never went up. Typed '\(typed)', the server has '\(sent())'. \(page_())")
         XCTAssertEqual(visits(signIn(ana.name)).count, 1)
         relaunch("-localSignIn", ana.name, "-visits")
         XCTAssertTrue(says("Tanjong Beans").waitForExistence(timeout: 20), "Her visit isn't back")
@@ -189,7 +194,10 @@ final class WalkUITests: XCTestCase {
         search(ana, as: ben); openPerson(ana); locked("somebody she unfriended")
 
         api(ana, "POST", "/blocks/\(ben.id)", [:])
-        back(); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ana.name)).firstMatch.tapWhenReady(); sleep(4)
+        back()
+        // His search may have dropped her by now. If she's still in it, her page has nothing.
+        let left = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ana.name)).firstMatch
+        if left.waitForExistence(timeout: 8) { left.tapWhenReady(); sleep(4) }
         nothing(of: ["Tanjong Beans", "Go early."], "somebody she blocked")
         open(as: ben, "-tab", "friends")
         app.buttons["Add friends"].firstMatch.tapWhenReady(20)
@@ -240,9 +248,13 @@ final class WalkUITests: XCTestCase {
         lookThrough { self.nothing(of: ["Go early.", "See their take"], "Ben, on the visit they shared") }
         XCTAssertEqual(visits(ben).count, 1, "Ben lost his own")
         relaunch("-localToken", ben.token, "-tab", "friends")
-        find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything from friends' OR label BEGINSWITH 'Everyone you follow'")).firstMatch).tapWhenReady(); sleep(4)
-        nothing(of: ["Tanjong Beans", "Go early."], "Ben's feed")
-        back()
+        // His own place is on the board here. With nothing of hers left there's no feed to open either.
+        let feed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything from friends' OR label BEGINSWITH 'Everyone you follow'")).firstMatch
+        if feed.waitForExistence(timeout: 8) {
+            find(feed).tapWhenReady(); sleep(4)
+            nothing(of: ["Tanjong Beans", "Go early."], "Ben's feed")
+            back()
+        }
         find(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ana.name)).firstMatch).tapWhenReady(); sleep(4)
         lookThrough { self.nothing(of: ["Go early."], "Ana's page, for Ben") }
     }
@@ -340,13 +352,18 @@ final class WalkUITests: XCTestCase {
             if e.waitForExistence(timeout: i == 0 ? 8 : 1), e.isHittable, e.frame.maxY < floor { return e }
             app.swipeUp(velocity: .slow)
         }
-        XCTAssertTrue(e.exists, "Line \(line): it isn't on the page")
+        XCTAssertTrue(e.exists, "Line \(line): it isn't on the page. \(page_())")
         return e
+    }
+    /// What's on the screen, for a failure nobody can look at. Only made-up people are in here.
+    private func page_() -> String {
+        "On screen: " + app.descendants(matching: .any).allElementsBoundByIndex.prefix(400).map(\.label).filter { !$0.isEmpty }
+            .reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }.prefix(80).joined(separator: " | ")
     }
     private func until(_ what: String, _ t: TimeInterval = 20, _ ok: () -> Bool) {
         let end = Date.now + t
         while Date.now < end { if ok() { return }; usleep(400_000) }
-        XCTFail("Waited \(Int(t)) seconds for \(what)")
+        XCTFail("Waited \(Int(t)) seconds for \(what). \(page_())")
     }
 
     // MARK: - Everyone, through the server

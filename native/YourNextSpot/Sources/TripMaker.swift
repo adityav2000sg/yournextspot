@@ -572,7 +572,9 @@ final class TripMaker: ObservableObject {
         var open: [String: String] = [:]
         // A second and a half more for hours that are slow to come: then the trip is there without them.
         if let h = await Self.within(1.5, { [hours] in var all: [String: String] = [:]; for h in hours { all.merge(await h.value) { a, _ in a } }; return all }) { open = h }
-        for i in 0..<3 {
+        // One place a round is found shut, and early in the evening many cafés are: three in a row left no coffee before a
+        // booked dinner, with a fourth open round the corner.
+        for i in 0..<6 {
             // By place, the days of the week it isn't open when they'd be there.
             var wrong: [String: Set<Int>] = [:]
             for d in days { for m in d.meals { if let s = m.spot, let h = open[s.id], Self.shut(h, d.day, m) { wrong[s.id, default: []].insert(d.day.weekday) } } }
@@ -581,7 +583,7 @@ final class TripMaker: ObservableObject {
             let again = TripDays.plan(found, spots: pools, loved: dishes.map(\.dish), wants: wants, now: now, home: home, here: here)
             if again == days { break }
             days = again
-            if i < 2 { for c in order { open.merge(await self.hours(days, in: c, within: 1, but: Set(open.keys))) { a, _ in a } } }
+            if i < 5 { for c in order { open.merge(await self.hours(days, in: c, within: 1, but: Set(open.keys))) { a, _ in a } } }
         }
         // Still shut at that time after all that, and nothing else to put there: left out. Known hours are never ignored.
         for i in days.indices { let day = days[i].day; days[i].meals.removeAll { m in m.spot.flatMap { s in open[s.id].map { Self.shut($0, day, m) } } ?? false } }

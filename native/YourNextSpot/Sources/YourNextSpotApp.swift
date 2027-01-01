@@ -398,6 +398,7 @@ struct RootView: View {
         }
         .onChange(of: phase) { _, p in
             if p == .active {
+                Task { await Switches.load() }
                 trips.endStale()
                 // Cancelled, refunded or renewed while it was away.
                 Task { await Pro.shared.refresh() }

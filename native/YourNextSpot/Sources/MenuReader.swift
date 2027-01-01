@@ -46,7 +46,7 @@ enum MenuReader {
     /// Off since 30 December 2026: on real sites it showed a bakery's shop, another branch's dishes and a calendar as menus.
     /// Off means the way to their menu and no dishes. Your own photo of a menu still works. Before it goes on again, count what it
     /// gets right on real sites it has never seen.
-    static let readsSites = false
+    static var readsSites: Bool { Switches.siteDishes.isOn }
 
     /// `unreachable`: the site didn't answer, which says nothing about its menu.
     enum Answer { case menu(PlaceMenu), none, unreachable }

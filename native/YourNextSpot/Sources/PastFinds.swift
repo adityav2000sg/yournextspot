@@ -31,7 +31,7 @@ struct PastFind: Codable, Identifiable, Hashable {
 final class PastFinds: ObservableObject {
     static let shared = PastFinds()
     /// The one switch for photos from the past: false takes them off every screen.
-    nonisolated static let on = true
+    nonisolated static var on: Bool { Switches.pastPlaces.isOn }
 
     /// Waiting for an answer: ones with a name to offer first, then the newest.
     @Published private(set) var finds: [PastFind] = []

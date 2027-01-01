@@ -188,7 +188,7 @@ final class Chats: ObservableObject {
     /// The one switch for chats: false, and nobody finds a way into one, nothing is asked of the server, and friends' phones
     /// send them a link instead, as in 1.3.5. Off in the UK (Boss, 30 Dec 2026), and until Apple has said which country's
     /// App Store this phone uses. The server keeps the same rule for every chat address (lib/chatDoor.ts); this only decides what's shown.
-    nonisolated static var isOn: Bool { !Launch.has("-noChats") && !ChatCountry.isClosed }
+    nonisolated static var isOn: Bool { !Launch.has("-noChats") && !ChatCountry.isClosed && Switches.chats.isOn }
     static let shared = Chats()
 
     struct Row: Decodable {

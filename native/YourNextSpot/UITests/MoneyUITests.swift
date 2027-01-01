@@ -35,6 +35,8 @@ final class MoneyUITests: XCTestCase {
         app.buttons["money.year"].tap(); shot("money year")
         // A month's bar opens that month.
         let bar = app.buttons.matching(NSPredicate(format: "NOT label ENDSWITH '$0' AND label MATCHES '(January|February|March|April|May|June|July|August|September|October|November|December): .*'")).firstMatch
+        // On the first days of January this year has nothing in it yet: last year does.
+        if !bar.waitForExistence(timeout: 5) { app.buttons["Earlier"].tap() }
         XCTAssertTrue(bar.waitForExistence(timeout: 5)); let name = String(bar.label.prefix { $0 != ":" }); bar.tap()
         XCTAssertTrue(app.buttons["money.month"].isSelected); XCTAssertTrue(title(app).contains(name), "\(title(app)) isn't \(name)")
     }

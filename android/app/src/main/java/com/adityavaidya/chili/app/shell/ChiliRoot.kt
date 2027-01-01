@@ -102,6 +102,7 @@ fun ChiliRoot(startTab: String? = null) {
     androidx.compose.runtime.SideEffect { (context as? android.app.Activity)?.window?.let { w -> androidx.core.view.WindowCompat.getInsetsController(w, root).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark } } }
     val router = remember { Router() }
     CompositionLocalProvider(LocalDark provides dark, LocalReduceMotion provides reduceMotion(context), LocalRouter provides router) {
+        com.adityavaidya.chili.core.Switches.Watch()
         var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false) || AppConfig.demo) }
         Box(Modifier.fillMaxSize().background(Ember.char)) {
             if (!onboarded) {

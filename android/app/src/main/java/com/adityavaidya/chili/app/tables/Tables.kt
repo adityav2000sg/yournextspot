@@ -56,8 +56,8 @@ data class BookedTable(val id: String, val place: Place, val want: TableWant, va
 
 /** Every table to come, on this phone, one list per account. */
 object Tables {
-    /** The one switch for booking: false, and Ask doesn't take bookings and a place's Book button opens the plain list, as in 1.3.5. */
-    const val isOn = true
+    /** The one switch for booking, set on the server (Switches): false, and Ask doesn't take bookings and a place's Book button opens the plain list, as in 1.3.5. */
+    val isOn: Boolean get() = Switches.booking
     /** Soonest first. */
     var all by mutableStateOf<List<BookedTable>>(emptyList()); private set
     /** Their page, WhatsApp or phone was opened for this one, and they haven't said how it went. `asked`: Chili has asked once. */

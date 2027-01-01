@@ -239,7 +239,7 @@ object Chats {
      * send them a link instead. Off in the UK (Boss, 30 Dec 2026), and until the country is known. The server keeps the same
      * rule for every chat address (lib/chatDoor.ts); this only decides what's shown.
      */
-    val isOn: Boolean get() = !ChatCountry.isClosed
+    val isOn: Boolean get() = Switches.chats && !ChatCountry.isClosed
 
     data class Last(val mine: Boolean, val by: String? = null, val kind: String, val text: String? = null, val createdAt: Instant, val placeName: String? = null) {
         companion object { fun of(e: JsonElement?): Last? { val o = e.obj() ?: return null; return Last(o.yes("mine"), o.str("by"), o.str("kind") ?: return null, o.str("text"), o.at("createdAt") ?: return null, o.str("placeName")) } }
@@ -370,7 +370,9 @@ object Chats {
     /** Friends is on screen, or Chili has just come forward. */
     suspend fun load(force: Boolean = false) {
         start()
-        if (!isOn) { stayOut(); return }
+        if (ChatCountry.isClosed) { stayOut(); return }
+        // Switched off for everyone for a while: out of sight, and all still here when it's back on.
+        if (!Switches.chats) { Store.chatsWaiting = 0; return }
         if (prefs.contains(outKey)) { prefs.edit().remove(outKey).apply(); Session.user?.id?.let { back(it) } }
         if (AppConfig.demo) { seedDemo(); return }
         if (Api.token == null || !(force || loadedAt?.let { Instant.now().epochSecond - it.epochSecond > 10 } != false)) return

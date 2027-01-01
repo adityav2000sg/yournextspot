@@ -292,7 +292,7 @@ private fun Source(m: ListImport, parsed: List<ImportCandidate>, opening: Boolea
             Column(Modifier.fillMaxWidth().clip(corner(Corner.card)).emberSurface(corner(Corner.card))) {
                 val idle = reading == null
                 SourceRow("list.number", if (reading == "beli") L("Reading your Beli list…") else "Beli", L("Screenshot Been or Want to try as you scroll. Scores and order come too."), reading == "beli", idle, beli); Line()
-                SourceRow("photo.on.rectangle.angled", L("Your photos"), if (PastFinds.finds.isEmpty()) L("The plate, the menu, the sign outside. Chili works out where it was and asks you.") else L("Some are still waiting for your answer.")) { photos = true }; Line()
+                if (PastFinds.on) { SourceRow("photo.on.rectangle.angled", L("Your photos"), if (PastFinds.finds.isEmpty()) L("The plate, the menu, the sign outside. Chili works out where it was and asks you.") else L("Some are still waiting for your answer.")) { photos = true }; Line() }
                 SourceRow("clock.arrow.circlepath", if (reading == "file") L("Reading your Timeline…") else "Google Maps Timeline", L("In Google Maps, open Settings, then Location, then Export Timeline data. Pick the file."), reading == "file", idle, file); Line()
                 SourceRow("checkmark.seal", "Swarm", L("Ask Foursquare for your data in its privacy settings, then pick the check-ins file."), enabled = idle, action = file); Line()
                 SourceRow("camera.viewfinder", if (reading == "shots") L("Reading your screenshots…") else L("Screenshots"), L("Of a Notes list, a Google or Apple Maps list, an Instagram save."), reading == "shots", idle, shots); Line()

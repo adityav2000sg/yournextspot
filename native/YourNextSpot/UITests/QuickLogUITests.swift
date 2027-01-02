@@ -73,6 +73,7 @@ final class QuickLogUITests: XCTestCase {
         launch(here: "none", ["-pending", "1"])
         logIt()
         XCTAssertTrue(app.staticTexts["Where were you?"].waitForExistence(timeout: 8)); sleep(1); shot("where")
+        XCTAssertTrue(app.staticTexts["On your Hit list"].exists, "Nothing but one place on the page")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Last night'")).firstMatch.tap()
         XCTAssertTrue(app.asksHowItWas(5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Yesterday'")).firstMatch.exists, "Not on the day it was"); shot("where-ask")

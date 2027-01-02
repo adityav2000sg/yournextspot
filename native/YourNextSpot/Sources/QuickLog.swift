@@ -329,6 +329,7 @@ struct QuickLogView: View {
             }
             .modifier(Arrives())
         }
+        if !past { hitList(besides: near.map(\.id)) }
         if start.unnamed == nil, start.stop == nil, fix != nil, near.isEmpty || !net.online || unanswered {
             // No signal: how it was can't wait, its name can.
             VStack(alignment: .leading, spacing: 8) {
@@ -370,7 +371,23 @@ struct QuickLogView: View {
         title(String(localized: "Where were you?"))
         search
         earlierRows(earlierSpots).modifier(Arrives())
-        if let s = start.stop { notOut(s) }
+        if let s = start.stop { notOut(s) } else { hitList(besides: earlierSpots.map(\.place.id)) }
+    }
+
+    /// Where you meant to go, in the city you're in: the next likeliest thing to log after where you are and where you've been.
+    @ViewBuilder private func hitList(besides shown: [String]) -> some View {
+        let wants = Array(store.cityWants.filter { !shown.contains($0.id) }.prefix(4))
+        if !wants.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("On your Hit list").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(wants) { p in
+                        Button { there = false; choose(p, on: nil) } label: { row(p, line: p.kindLine) }.buttonStyle(.row)
+                    }
+                }
+            }
+            .modifier(Arrives())
+        }
     }
 
     private func title(_ t: String) -> some View {

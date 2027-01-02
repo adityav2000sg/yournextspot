@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) if (!com.adityavaidya.chili.app.past.ImportDoor.open(this, intent)) com.adityavaidya.chili.app.chats.ShareIn.open(intent)
         // Debug builds only: `adb shell am start ... --ez demo true --es screen passport` for screenshots.
         if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("calendarPro", false)) com.adityavaidya.chili.app.pro.FreeRules.testCalendar = false
+        if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("leaveAsk", false)) com.adityavaidya.chili.app.nudges.LeaveAsk.testing = true
         if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
             ChiliApp.store.loadDemo()
             startScreen = intent.getStringExtra("screen")

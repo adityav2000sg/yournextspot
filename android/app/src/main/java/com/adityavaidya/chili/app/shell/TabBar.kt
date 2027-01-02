@@ -95,7 +95,7 @@ fun ChiliTabBar(selected: ChiliTab, badge: Int, haze: HazeState, onSelect: (Chil
             Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
                 for (t in ChiliTab.entries) {
                     val on = t == selected
-                    val tint = if (on) Ember.mark else Ember.ink
+                    val tint = if (on) Ember.tab else Ember.ink
                     Column(
                         Modifier.width(each).fillMaxHeight()
                             .selectable(on, interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Tab) {

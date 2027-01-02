@@ -78,6 +78,7 @@ import com.adityavaidya.chili.kit.pressable
 import com.adityavaidya.chili.kit.quiet
 import com.adityavaidya.chili.kit.rowPress
 import com.adityavaidya.chili.kit.sf
+import com.adityavaidya.chili.core.kindLine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -297,6 +298,7 @@ fun QuickLogView(start: QuickLogStart, dismiss: () -> Unit) {
                             Text(p.name, style = Typo.headline, color = Ember.ink)
                             Text(line, style = Typo.secondary, color = Ember.ink2)
                         }
+                        Icon(sf("chevron.right"), null, Modifier.size(13.dp), tint = Ember.ink3)
                     }
                     Hairline()
                 }
@@ -312,7 +314,7 @@ fun QuickLogView(start: QuickLogStart, dismiss: () -> Unit) {
                 Step.Which -> {
                     if (near.isNotEmpty()) {
                         title(L("Which one are you at?"))
-                        Column { near.forEach { p -> row(p, if (Store.wantToGo.any { it.id == p.id }) L("On your Hit list") else loc(p.experience.single)) { there = true; choose(p, null) } } }
+                        Column { near.forEach { p -> row(p, p.kindLine) { there = true; choose(p, null) } } }
                     }
                     findAnother()
                 }

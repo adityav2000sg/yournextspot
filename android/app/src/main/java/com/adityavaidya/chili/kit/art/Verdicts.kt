@@ -219,7 +219,7 @@ private fun Face(rating: Rating, xPx: Float, stepPx: Float, thumbPx: Float, drag
     val on = rating.on
     val x by animateFloatAsState(xPx, if (dragging) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = 0.7f, stiffness = 320f), label = "x")
     val grow by animateFloatAsState(if (dragging) 1.25f else 1f, label = "grow")
-    val bg by androidx.compose.animation.animateColorAsState(rating.color, tween(350), label = "bg")
+    val bg by androidx.compose.animation.animateColorAsState(rating.color, tween(200), label = "bg")
     val hop = remember { Animatable(1f) }
     LaunchedEffect(pulse) { if (pulse > 0) { hop.animateTo(1.06f, tween(100)); hop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 400f)) } }
     Column(Modifier.fillMaxSize().background(bg, corner(cornerRadius)).padding(20.dp)) {
@@ -236,12 +236,9 @@ private fun Face(rating: Rating, xPx: Float, stepPx: Float, thumbPx: Float, drag
         Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             RatingMark(rating, 40.dp, inverted = true)
-            AnimatedContent(rating, transitionSpec = {
-                (slideInVertically(tween(350)) { it } + fadeIn(tween(350))) togetherWith (slideOutVertically(tween(350)) { -it } + fadeOut(tween(350)))
-            }, label = "word") { r ->
-                FitText(r.word, TypoStep.Hero.style, color = on, minScale = 0.35f,
-                    modifier = Modifier.graphicsLayer { scaleX = hop.value; scaleY = hop.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) })
-            }
+            // The new words take the old ones' place at once: fading past each other, the two were read as one.
+            FitText(rating.word, TypoStep.Hero.style, color = on, minScale = 0.35f,
+                modifier = Modifier.graphicsLayer { scaleX = hop.value; scaleY = hop.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) })
         }
         FitText(rating.line, scaled(17f, cap = 1.8f), color = on.copy(alpha = 0.85f), minScale = 0.77f, maxLines = if (density.fontScale >= 1.6f) 2 else 1)
         Spacer(Modifier.weight(1f).heightIn(min = 16.dp))

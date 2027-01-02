@@ -72,7 +72,9 @@ private fun ButtonLabel(title: String, icon: String?, style: androidx.compose.ui
 
 /** The one main action per screen: a flat chili capsule. Off: a quiet wash with pale words. */
 @Composable
-fun EmberButton(title: String, modifier: Modifier = Modifier, icon: String? = null, height: Dp = 52.dp, wide: Boolean = true, enabled: Boolean = true, action: () -> Unit) {
+fun EmberButton(title: String, modifier: Modifier = Modifier, icon: String? = null, height: Dp = 52.dp, wide: Boolean = true, enabled: Boolean = true,
+                /** On its way: the same button, the same size and colour, turning. Never greyed out and back. */
+                working: Boolean = false, action: () -> Unit) {
     val press = rememberPress()
     val pressed by press.collectIsPressedAsState()
     val big = height >= 46.dp
@@ -82,11 +84,12 @@ fun EmberButton(title: String, modifier: Modifier = Modifier, icon: String? = nu
             .then(if (wide) Modifier.fillMaxWidth() else Modifier)
             .defaultMinSize(minHeight = height)
             .then(if (enabled) Modifier.emberFill(Capsule, pressed = pressed) else Modifier.background(Ember.wash, Capsule))
-            .clickable(press, null, enabled = enabled, role = Role.Button, onClick = action)
+            .clickable(press, null, enabled = enabled, role = Role.Button, onClick = { if (!working) action() })
             .padding(horizontal = if (big) 20.dp else 16.dp, vertical = if (wide) 8.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        ButtonLabel(title, icon, scaled(if (big) 17f else 15f, FontWeight.SemiBold, 1.6f), if (enabled) Color.White else Ember.ink3, wide)
+        Box(Modifier.alpha(if (working) 0f else 1f)) { ButtonLabel(title, icon, scaled(if (big) 17f else 15f, FontWeight.SemiBold, 1.6f), if (enabled) Color.White else Ember.ink3, wide) }
+        if (working) Spinner(color = Color.White)
     }
 }
 

@@ -219,7 +219,7 @@ struct FriendVisitView: View {
         }
         .sensoryFeedback(.selection, trigger: opening)
         .task { await load() }
-        .task(id: outingId) { if let id = outingId { _ = await outings.get(id) } }
+        .task(id: outingId) { if let id = outingId { await AskAgain.until { await outings.get(id) != nil } } }
     }
 
     private struct Opening: Identifiable { let index: Int; var id: Int { index } }

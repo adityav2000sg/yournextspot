@@ -1009,7 +1009,7 @@ struct TogetherSection: View {
             }
         }
         .task(id: visit.outingId) {
-            if let id = visit.outingId { _ = await outings.get(id) }
+            if let id = visit.outingId { await AskAgain.until { await outings.get(id) != nil } }
         }
     }
 

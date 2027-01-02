@@ -22,6 +22,19 @@ struct VisitComment: Decodable, Identifiable, Equatable {
     static func == (a: Self, b: Self) -> Bool { a.id == b.id }
 }
 
+/// Asks again when a page's first question got no answer. Opened from a notification with Chili closed, the phone may still be
+/// finding its signal: the page asked once, got nothing, and stayed without its comments and its tab.
+@MainActor
+enum AskAgain {
+    static func until(_ there: () async -> Bool) async {
+        for wait in [0.0, 1.5, 4, 10, 30] {
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            if Task.isCancelled { return }
+            if await there() { return }
+        }
+    }
+}
+
 @MainActor
 final class Reactions: ObservableObject {
     static let shared = Reactions()
@@ -299,7 +312,7 @@ struct VisitConversation: View {
         .animation(Weight.fade, value: list)
         .task(id: visitId) {
             if let f = fallback, reactions.counts[visitId] == nil { reactions.seed(visitId, f) }
-            async let a: Void = reactions.loadComments(visitId)
+            async let a: Void = AskAgain.until { await reactions.loadComments(visitId); return !reactions.failed.contains(visitId) }
             async let b: Void = reactions.loadChiliPeople(visitId)
             _ = await (a, b)
             loaded = true

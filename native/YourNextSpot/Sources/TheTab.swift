@@ -508,7 +508,7 @@ struct BillTabRows: View {
             }
         }
         .clipShape(Corner.shape(Corner.tile)).emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-        .task(id: outing.id) { await tab.load() }
+        .task(id: outing.id) { await AskAgain.until { await tab.load(); return tab.loaded } }
         .proAsk($ask, then: { showing = asked })
         .sheet(item: $showing) { s in
             NavigationStack { TabPersonView(key: s.id).toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { showing = nil } } } }

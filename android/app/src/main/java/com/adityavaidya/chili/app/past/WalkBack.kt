@@ -72,6 +72,8 @@ private class Walk {
     var off by mutableStateOf(setOf<String>()); var picked by mutableStateOf<Rating?>(null)
     /** Put off this time: they come back the next time this is opened. */
     var later by mutableStateOf(setOf<String>()); var last by mutableStateOf<Answer?>(null); var days by mutableIntStateOf(0)
+    /** The visits these answers made, newest answer first, to open once there's nothing left to ask. */
+    var made by mutableStateOf(listOf<String>())
     val finds: List<CalendarFind> get() = CalendarFind.all(CalendarWatch.unlogged)
     val left: List<CalendarFind> get() = finds.filter { it.id !in later }
     fun show(f: CalendarFind) { now = f; off = emptySet(); picked = null; yes = f.bookings.size == 1 && f.latest.rateID in WaitingAnswers.confirmed }
@@ -85,7 +87,7 @@ private class Walk {
             is Answer.Hid -> { l.b.forEach(CalendarWatch::restore); back = l.b.firstOrNull()?.place?.id }
             is Answer.Rated -> {
                 for (id in l.ids) Store.visits.firstOrNull { it.id == id }?.let { back = it.place.id; Store.deleteVisit(it) }
-                l.hid.forEach(CalendarWatch::restore); days -= l.ids.size; CalendarWatch.reconcile()
+                l.hid.forEach(CalendarWatch::restore); days -= l.ids.size; made = made - l.ids.toSet(); CalendarWatch.reconcile()
             }
         }
         finds.firstOrNull { it.id == back }?.let(::show)
@@ -93,8 +95,8 @@ private class Walk {
 }
 
 @Composable
-fun WalkBackView() {
-    val w = remember { Walk() }; val pages = LocalPages.current; val close = LocalDismiss.current; val c = LocalContext.current; val scope = rememberCoroutineScope(); val big = LocalDensity.current.fontScale >= 1.6f
+fun WalkBackView(made: List<String> = emptyList()) {
+    val w = remember { Walk().also { it.made = made; it.days = made.size } }; val pages = LocalPages.current; val close = LocalDismiss.current; val c = LocalContext.current; val scope = rememberCoroutineScope(); val big = LocalDensity.current.fontScale >= 1.6f
     val asked = CalendarReader.asked; val access = remember(asked) { CalendarReader.access }; val refused = !AppConfig.demo && com.adityavaidya.chili.app.pro.FreeRules.calendar && access == CalendarReader.Access.no
     LaunchedEffect(Unit) {
         // Opened before Chili was ever allowed to look: this is where it asks.
@@ -114,7 +116,7 @@ fun WalkBackView() {
             delay(420)
             // Oldest first, so the latest one is what the place's own page leads with.
             val ids = there.reversed().map { CalendarWatch.quickRate(f.place, r, it.at).id }
-            there.forEach(CalendarWatch::finished); gone.forEach(CalendarWatch::hide); w.days += there.size; w.last = Answer.Rated(ids, gone); w.picked = null; w.next()
+            there.forEach(CalendarWatch::finished); gone.forEach(CalendarWatch::hide); w.days += there.size; w.made = ids + w.made; w.last = Answer.Rated(ids, gone); w.picked = null; w.next()
         }
     }
     val now = w.now
@@ -203,8 +205,29 @@ private fun Rest(refused: Boolean, w: Walk, close: () -> Unit) { val c = LocalCo
         EmberButton(L("Open Settings")) { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", c.packageName, null))) }
     } else if (CalendarWatch.scanning && CalendarWatch.searchesLeft > 0) CalendarReading()
     else Column(Modifier.padding(top = 48.dp), Arrangement.spacedBy(24.dp)) {
-        Text(if (w.days > 0) L("%lld days added", w.days) else if (w.later.isEmpty()) L("All caught up") else L("You can finish this later"), style = TypoStep.Hero.style, color = Ember.ink); EmberButton(L("Done")) { close() }
+        Text(if (w.days > 0) L("%lld days added", w.days) else if (w.later.isEmpty()) L("All caught up") else L("You can finish this later"), style = TypoStep.Hero.style, color = Ember.ink)
+        val added = w.made.mapNotNull { id -> Store.visits.firstOrNull { it.id == id } }
+        if (added.isNotEmpty()) Column {
+            Text(L("Open one to add photos, who came or what you had."), Modifier.padding(bottom = 12.dp), style = Typo.body, color = Ember.ink2)
+            added.forEachIndexed { i, v -> if (i > 0) Hairline(); MadeRow(v) }
+        }
+        EmberButton(L("Done")) { close() }
     }
+}
+
+@Composable
+private fun MadeRow(v: Visit) { val pages = LocalPages.current
+    Row(Modifier.fillMaxWidth().rowPress { pages.push(com.adityavaidya.chili.app.log.VisitRoute(v.id)) }.padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        PlaceThumb(v.place, Modifier.size(56.dp), side = 56.dp, cornerRadius = 14f)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(v.place.name, style = TypoStep.Group.style, color = Ember.ink); Text(v.visitDate.dayWords, style = Typo.subheadline, color = Ember.ink2) }
+        EmberChevron()
+    }
+}
+
+/** "Thursday 1 January", and "1 January 2026" once that could be taken for another year's. */
+internal val Instant.dayWords: String get() {
+    val near = DayText.day(this).year == LocalDate.now().year || java.time.Duration.between(this, Instant.now()).abs().toDays() < 180
+    return if (near) DayText.full(this) else DayText.text(this, "dMMMMyyyy")
 }
 
 // MARK: - The calendar being read

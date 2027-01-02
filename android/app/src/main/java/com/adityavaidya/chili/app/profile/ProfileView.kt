@@ -119,15 +119,17 @@ private fun You() {
                 ProfileParts.notifications?.let { n -> row("bell.fill", L("Notifications"), L("What Chili tells you, and when"), "notifications") { SettingsPage(L("Notifications")) { view(n) } } },
                 row("hand.raised.fill", L("Privacy"), privacyNote(u), "privacy") { PrivacyPage() },
             ))
-            EmberSection(L("Your data"), rows = listOfNotNull(
+            EmberSection(L("Your account"), rows = listOfNotNull(
                 row("square.and.arrow.up.on.square.fill", L("Export and sync"), L("Download your spots, or bring your lists"), "data") { DataPage() },
                 ProfileParts.reels?.takeIf { ProfileParts.reelsOn() }?.let { r -> row("play.rectangle.fill", "Instagram", ProfileParts.reelsNote(), "reels") { r() } },
+                ProfileParts.signIns?.let { s -> if (u != null) row("key.fill", L("Sign-in methods"), signInsNote(u), "signins") { s() } else null },
+                if (u != null) row("person.crop.circle.fill", L("Account"), L("Sign out or delete your account"), "account") { AccountPage({ deleting = it }) { close?.invoke() } } else null,
+            ))
+            EmberSection(L("Help"), rows = listOfNotNull(
                 ProfileParts.how?.let { { Box(Modifier.rowPress { how = true }) { EmberRowLabel("rectangle.stack.fill", L("How Chili works"), L("Eight quick cards")) } } },
                 // Google Play's own page for Chili, where the iPhone opens the App Store's.
                 { Box(Modifier.rowPress { Leave.app(c, "market://details?id=" + c.packageName) }) { EmberRowLabel("star.fill", L("Rate Chili"), L("Leave a review on Google Play")) } },
                 row("info.circle.fill", L("About Chili"), null, "about") { AboutPage { close?.invoke() } },
-                ProfileParts.signIns?.let { s -> if (u != null) row("key.fill", L("Sign-in methods"), signInsNote(u), "signins") { s() } else null },
-                if (u != null) row("person.crop.circle.fill", L("Account"), L("Sign out or delete your account"), "account") { AccountPage({ deleting = it }) { close?.invoke() } } else null,
             ))
             Text("Chili " + BuildConfig.VERSION_NAME, Modifier.fillMaxWidth(), style = Typo.footnote, color = Ember.ink2, textAlign = TextAlign.Center)
         }

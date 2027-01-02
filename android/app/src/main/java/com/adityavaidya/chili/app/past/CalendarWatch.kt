@@ -68,8 +68,8 @@ object CalendarWatch {
     /** [id]: the calendar event. [title]: the event's own name, so you can see why it was picked. [sync]: the same booking on any phone: a hash of the calendar's own id for the event and its start. [zone]: the time zone it was written in. [calendar]: the one it's in, by the name you gave it, and its account: "Work (Google)". */
     @Serializable
     data class Booking(val id: String, val place: Place, @Serializable(with = InstantSerializer::class) val date: Instant, val title: String? = null, val sync: String? = null, val zone: String? = null, val calendar: String? = null) {
-        /** Where Chili found it, in words. */
-        val source: String get() = if (id.startsWith("table-")) L("You booked it in Chili") else calendar?.let { L("From your calendar “%@”", it) } ?: L("From your calendar")
+        /** Where Chili found it, in words. One that's simply called Calendar says nothing twice. */
+        val source: String get() = if (id.startsWith("table-")) L("You booked it in Chili") else calendar?.takeIf { !it.equals("Calendar", true) }?.let { L("From your calendar “%@”", it) } ?: L("From your calendar")
         /** The day and time it was there, on this phone's clock. What's shown and logged; [date] is the instant. */
         val at: Instant get() = EventWords.asWritten(date, zone)
         val day: LocalDate get() = at.atZone(ZoneId.systemDefault()).toLocalDate()
@@ -160,7 +160,7 @@ object CalendarWatch {
     /** Every calendar these came from, in one line. Null when none of them says. */
     fun sources(all: List<Booking>): String? {
         val names = all.mapNotNull { it.calendar }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-        return when { names.isEmpty() -> null; names.size == 1 -> L("From your calendar “%@”", names[0]); names.size > 3 -> L("From %lld of your calendars", names.size)
+        return when { names.isEmpty() -> null; names.size == 1 -> if (names[0].equals("Calendar", true)) L("From your calendar") else L("From your calendar “%@”", names[0]); names.size > 3 -> L("From %lld of your calendars", names.size)
             else -> L("From your calendars %@", android.icu.text.ListFormatter.getInstance(Days.locale).format(names.map { "“$it”" })) }
     }
 

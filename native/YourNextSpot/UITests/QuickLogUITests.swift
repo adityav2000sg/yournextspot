@@ -60,7 +60,8 @@ final class QuickLogUITests: XCTestCase {
     func testTwoPlacesOnOneSpot() {
         launch(here: "cicheti,kiln")
         logIt()
-        XCTAssertTrue(app.staticTexts["Which one are you at?"].waitForExistence(timeout: 8), "It guessed")
+        XCTAssertTrue(app.staticTexts["Which place?"].waitForExistence(timeout: 8) && app.staticTexts["Near you now"].waitForExistence(timeout: 8), "It guessed")
+        XCTAssertLessThan(app.buttons["Search for a place"].frame.minY, app.staticTexts["Near you now"].frame.minY, "The search isn't first")
         XCTAssertFalse(app.asksHowItWas(0), "A verdict before there's a place"); sleep(1); shot("mall")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Kiln'")).firstMatch.tap()
         XCTAssertTrue(app.asksHowItWas(5))

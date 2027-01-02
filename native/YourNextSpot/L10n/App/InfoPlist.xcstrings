@@ -112,31 +112,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili finds friends' phones at the same table, for Clink and Showdown, so nobody types a code."
+            "value": "Chili finds friends' phones at the same table, for Clink and Pick with friends, so nobody types a code."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili encuentra los teléfonos de tus amigos en la misma mesa, para Clink y Showdown, sin escribir ningún código."
+            "value": "Chili encuentra los teléfonos de tus amigos en la misma mesa, para Clink y Elegir con amigos, sin escribir ningún código."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili znajduje telefony znajomych przy tym samym stole, do Clink i Showdown, bez wpisywania kodu."
+            "value": "Chili znajduje telefony znajomych przy tym samym stole, do Clink i wspólnego wyboru, bez wpisywania kodu."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Chili encontra os telefones dos amigos na mesma mesa, para o Clink e o Showdown, sem digitar código."
+            "value": "O Chili encontra os telefones dos amigos na mesma mesa, para o Clink e o Escolher com amigos, sem digitar código."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Chili encontra os telefones dos amigos na mesma mesa, para o Clink e o Showdown, sem escrever código."
+            "value": "O Chili encontra os telefones dos amigos na mesma mesa, para o Clink e o Escolher com amigos, sem escrever código."
           }
         }
       }

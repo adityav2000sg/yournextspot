@@ -10,7 +10,8 @@ enum YearFinal {
         if Launch.has("-final") { return true }
         return Facts.calendar.component(.month, from: now) >= 11
     }
-    static var year: Int { Facts.thisYear }
+    /// -finalYear 2026: that year's, for a test in January.
+    static var year: Int { Launch.value("-finalYear").flatMap(Int.init) ?? Facts.thisYear }
     static func title(_ year: Int) -> String { String(localized: "Your \(String(year)) top five") }
 
     /// This year's spots worth a place (Solid or better), each country's best five in your order.

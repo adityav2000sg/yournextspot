@@ -29,7 +29,7 @@ enum NotifyKind: String, CaseIterable, Identifiable {
         case .walkPast: String(localized: "A heads-up when you're steps from a spot you saved.")
         case .favourites: String(localized: "Places you loved, when you're back in their city after a while.")
         case .table: String(localized: "Two hours before a booking in your calendar, when you've been before or a friend left a note.")
-        case .howWasIt: String(localized: "A nudge to rate a spot after you've been: after Directions, a booking in your calendar, or a visit (with Smart nudges on).")
+        case .howWasIt: String(localized: "A nudge to rate a spot after you've been: after Directions, a booking in your calendar, or a visit, if alerts can use your location.")
         case .friends: String(localized: "Requests, yeses, a friend raving about somewhere you haven't been, and spots you both want.")
         case .recap: String(localized: "On the 1st: the place you loved most last month.")
         case .share: String(localized: "Once a week at most: a place you loved, its card ready to send. Never one you kept to yourself.")
@@ -48,7 +48,7 @@ enum FriendAlert: String, CaseIterable, Identifiable {
         case .messages: String(localized: "Messages")
         case .likes: String(localized: "Likes")
         case .comments: String(localized: "Comments")
-        case .showdowns: String(localized: "Showdown invites")
+        case .showdowns: String(localized: "Invites to pick a place together")
         case .lists: String(localized: "Shared lists")
         }
     }
@@ -154,6 +154,7 @@ enum MonthRecap {
         }
         // The year's Hot Takes and top five come round once: they don't wait for a week with room.
         var yearly = hotTakes
+        var opens: [String: String] = december || hotTakes ? [:] : best.map { ["myVisit": $0.id] } ?? [:]
         if hotTakes {
             c.title = String(localized: "Your \(WrappedData.title(year)) are ready")
             c.body = String(localized: "You went to \(yearSpots) spots this year.")
@@ -163,11 +164,13 @@ enum MonthRecap {
             c.title = String(localized: "Time to pick your \(String(year)) top five.")
             c.body = String(localized: "Your best from each country, head to head.")
             yearly = true
+            opens = ["topFive": "1"]
         }
         guard !c.title.isEmpty else { return }
         c.sound = .default
         c.threadIdentifier = "recap"
-        c.userInfo = ["kind": "recap"]
+        opens["kind"] = "recap"
+        c.userInfo = opens
         guard let when = cal.date(bySettingHour: 10, minute: 0, second: 0, of: nextMonth), yearly || NudgeBook.may(.recap, at: when) else { return }
         NudgeBook.add(id, .recap, place: yearly ? nil : best?.place.id, at: when)
         let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)

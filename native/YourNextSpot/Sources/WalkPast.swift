@@ -331,7 +331,7 @@ struct WalkPastSettings: View {
     @ObservedObject private var walk = WalkPast.shared
     var body: some View {
         Section {
-            Toggle("Smart nudges", isOn: Binding(get: { walk.enabled }, set: { walk.setEnabled($0) }))
+            Toggle("Use my location for alerts", isOn: Binding(get: { walk.enabled }, set: { walk.setEnabled($0) }))
                 .tint(Ember.ember)
             if walk.needsSettings {
                 Button("Allow location “Always” in Settings") {

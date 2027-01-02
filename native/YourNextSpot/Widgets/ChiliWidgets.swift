@@ -87,7 +87,7 @@ struct ShowdownLiveActivity: Widget {
                     .frame(width: 48, height: 48).background(Self.emberDisc, in: Circle())
                     .shadow(color: OutStyle.ember.opacity(0.6), radius: 10)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(ctx.state.winner == nil ? "Chili Showdown · \(ctx.state.players) playing" : "The group chose")
+                    Text(ctx.state.winner == nil ? "Pick with friends · \(ctx.state.players) playing" : "The group chose")
                         .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
                     Text(ctx.state.winner ?? ctx.state.stage).font(WEmber.display(21))
                         .foregroundStyle(.white).lineLimit(1)
@@ -113,7 +113,7 @@ struct ShowdownLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(ctx.state.winner == nil ? "Showdown" : "Winner").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                        Text(ctx.state.winner == nil ? "Pick with friends" : "Winner").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
                         Text(ctx.state.winner ?? ctx.state.stage).font(WEmber.display(18)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

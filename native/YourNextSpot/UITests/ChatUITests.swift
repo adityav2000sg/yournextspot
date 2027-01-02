@@ -234,6 +234,10 @@ final class ChatUITests: ChatCase {   // CHILI_API: the last ones want a server
             return all.contains { $0["commentText"] as? String == "Something nasty" }
         }
         XCTAssertTrue(says("Thanks. We'll look at it").waitForExistence(timeout: 6)); shot("reported")
+        until("the message gone from her screen") { !it.exists }
+        app.terminate(); open(ana, "-chat", ben.id)
+        XCTAssertTrue(app.descendants(matching: .any)["chat.box"].waitForExistence(timeout: 20)); sleep(3)
+        XCTAssertFalse(it.exists, "What she reported came back")
     }
 
     /// A long chat: something said far back is found by its words and gone to.

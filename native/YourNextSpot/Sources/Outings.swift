@@ -706,13 +706,12 @@ struct OutingInviteSheet: View {
                 #if !APPCLIP
                 if let v = store.visits.first(where: { $0.outingId == o.id }) {
                     Button("Open the visit") {
-                        dismiss()
                         // Its page opens over the app, so this has to be gone first.
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(700))
+                        NextSheet.once {
                             AppRouter.shared.ownVisitToOpen = v.id
                             Trips.shared.showPlace = v.place
                         }
+                        dismiss()
                     }
                     .buttonStyle(QuietButtonStyle())
                 }

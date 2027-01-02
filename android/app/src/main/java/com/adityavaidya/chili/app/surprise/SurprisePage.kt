@@ -148,7 +148,7 @@ fun SurprisePage(
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp)) {
                 // The picture, to the very top of the screen. Room at the top for the clock and the X.
                 val shown by animateFloatAsState(if (named || !through) 1f else 0f, tween(300), label = "named")
-                Box(Modifier.padding(horizontal = (-Theme.margin).dp).requiredWidth(this@BoxWithConstraints.maxWidth).height(hero).graphicsLayer { alpha = shown }
+                Box(Modifier.requiredWidth(this@BoxWithConstraints.maxWidth).height(hero).graphicsLayer { alpha = shown }
                     .pressable(feel = Feel.Medium, shrink = false, action = onOpen).semantics { contentDescription = place.name }) {
                     PlaceHero(place, place.name, place.kindLine, Modifier.fillMaxSize(), height = hero, topInset = top + 52.dp)
                     if (!street) Box(Modifier.fillMaxWidth().height(top + 60.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent))))

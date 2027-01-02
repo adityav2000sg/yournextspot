@@ -36,8 +36,9 @@ enum Ember {
     /// The chili red for what isn't a button: the day that stands out, a count, a note that something's wrong.
     /// A true red at night, never a light one: lightened red turns pink, and there's no pink in Chili (Boss, 2 Jan 2027).
     static let mark = d(u(0xFF4438), u(0xA3172B))
-    /// The tab you're on. Its glass lightens whatever colour it's given, and a red comes out salmon at night: cream there, in its own pill.
-    static let tab = d(u(inkD), u(0xA3172B))
+    /// The tab you're on. Its glass lightens whatever it's given, so this is deeper than the red that shows (about FE443D).
+    /// Lighter reds came out salmon. With Increase Contrast: cream.
+    static let tab = d(u(0xE5261F), u(0xA3172B), hcDark: u(inkD))
     static let saffronText = d(u(0xFF4438), u(0xA3172B))
     static let emberHi = c(0xF0503A)
     /// The accent for small marks, ticks and switches: the same chili as `yes`, lifted at night so it reads on char.

@@ -20,6 +20,11 @@ object DayText {
     fun dayMonth(i: Instant) = text(i, "dMMMM")
     /** "Sunday 14 December" */
     fun full(i: Instant) = text(i, "EEEEdMMMM")
+    /** "Thursday 1 January", and "1 January 2026" once that could be taken for another year's. */
+    fun dayWords(i: Instant): String {
+        val near = day(i).year == LocalDate.now().year || kotlin.math.abs(java.time.Duration.between(i, Instant.now()).seconds) < 180L * 86_400
+        return if (near) full(i) else text(i, "dMMMMyyyy")
+    }
     /** "19:30", as the phone is set. */
     fun time(i: Instant): String = android.text.format.DateFormat.getTimeFormat(com.adityavaidya.chili.ChiliApp.instance).format(java.util.Date.from(i))
     fun hour(i: Instant) = i.atZone(ZoneId.systemDefault()).hour

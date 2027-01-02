@@ -31,10 +31,10 @@ import kotlinx.serialization.json.*
 import com.adityavaidya.chili.app.friends.*
 import androidx.compose.ui.layout.onSizeChanged
 
-// Shared visits (Outings.swift, Reveal.swift): the invite, everyone's verdicts turned over together, and the faces on a visit.
+// Shared visits (Outings.swift): the invite, everyone's verdicts side by side, and the faces on a visit.
 
-/** One person's verdict on a shared visit. `isIn`: they've rated it, and you'll see it once you have. */
-class TableTake(val friend: Friend, val name: String, val rating: Rating?, val isMe: Boolean = false, val isIn: Boolean = false) {
+/** One person's verdict on a shared visit. */
+class TableTake(val friend: Friend, val name: String, val rating: Rating?, val isMe: Boolean = false) {
     companion object {
         /** "You both said Would go back." / "You rated it differently." Nothing until you and somebody else have rated. */
         fun agreement(all: List<TableTake>): String? {
@@ -50,28 +50,27 @@ class TableTake(val friend: Friend, val name: String, val rating: Rating?, val i
 val Outing.takes: List<TableTake> get() {
     val me = Session.user; val mine = Store.visits.firstOrNull { it.outingId == id }?.rating
     return listOf(TableTake(Friend(me?.id ?: "me", me?.displayName ?: L("You"), me?.avatarVersion), L("You"), mine, isMe = true)) +
-        people.filter { it.id != me?.id }.map { TableTake(it.friend, it.first, if (it.joined) it.rating else null, isIn = it.rated == true) } +
+        people.filter { it.id != me?.id }.map { TableTake(it.friend, it.first, if (it.joined) it.rating else null) } +
         guestNames.map { TableTake(Friend("contact-$it", it), it, ratingOfGuest(it)) }
 }
 /** Whose share it is, by first name. */
 fun Outing.seat(s: Outing.Share): String = s.userId?.let { id -> people.firstOrNull { it.id == id }?.first } ?: s.name?.let(::seatName) ?: L("Someone")
 
-/** The table's verdicts side by side. `shown` is false for the moment before they turn over together. */
+/** The table's verdicts side by side. */
 @Composable
-fun TakeGrid(takes: List<TableTake>, modifier: Modifier = Modifier, shown: Boolean = true) {
+fun TakeGrid(takes: List<TableTake>, modifier: Modifier = Modifier) {
     val across = if (LocalDensity.current.fontScale >= 1.6f) 1 else 2
-    val turned by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, Weight.settle(), label = "turn")
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         takes.chunked(across).forEach { row -> Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
             row.forEach { t ->
                 val tint = t.rating?.color; val quiet = Ember.ink.copy(alpha = 0.05f)
-                Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 138.dp).background(if (tint == null) quiet else lerp(quiet, tint.copy(alpha = 0.13f), turned), corner(Corner.tile)).padding(16.dp)
+                Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 138.dp).background(tint?.copy(alpha = 0.13f) ?: quiet, corner(Corner.tile)).padding(16.dp)
                     .clearAndSetSemantics { contentDescription = t.name + ": " + (t.rating?.word ?: L("not rated yet")) }, Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Avatar(t.friend, 26.dp); Text(t.name, style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink) }
                     Spacer(Modifier.weight(1f))
                     val r = t.rating
-                    if (r != null) { RatingMark(r, 30.dp, modifier = Modifier.alpha(turned)); Text(r.word, Modifier.alpha(turned), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink, maxLines = 2) }
-                    else Text(if (t.isMe) L("You haven't rated it") else if (t.isIn) L("Rated it. Add yours to see.") else L("Hasn't rated it yet"), Modifier.alpha(turned), style = Typo.subheadline, color = Ember.ink2)
+                    if (r != null) { RatingMark(r, 30.dp); Text(r.word, style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink, maxLines = 2) }
+                    else Text(if (t.isMe) L("You haven't rated it") else L("Hasn't rated it yet"), style = Typo.subheadline, color = Ember.ink2)
                 }
             }
             repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
@@ -103,6 +102,7 @@ fun OutingInviteSheet(outingId: String?, onDismiss: () -> Unit) = SheetFor(outin
     val close = LocalDismiss.current; val c = LocalContext.current; val scope = rememberCoroutineScope()
     var got by remember(id) { mutableStateOf<Outing?>(null) }; var loaded by remember(id) { mutableStateOf(false) }
     var saidYes by remember(id) { mutableStateOf(false) }; var picked by remember(id) { mutableStateOf<Rating?>(null) }
+    var owed by remember(id) { mutableStateOf<String?>(null) }
     LaunchedEffect(id) { got = OutingStore.get(id); loaded = true }
     val large = LocalDensity.current.fontScale >= 1.6f
     SheetBar(L("Added by a friend"), close)
@@ -113,6 +113,8 @@ fun OutingInviteSheet(outingId: String?, onDismiss: () -> Unit) = SheetFor(outin
         else Column(Modifier.padding(Theme.margin.dp).semantics { contentDescription = L("Loading") }, Arrangement.spacedBy(16.dp)) { Box(Modifier.fillMaxWidth().height(260.dp).background(Ember.wash, corner(Corner.hero))); PlaceholderLines(3) }
         return@SheetFor
     }
+    // A server from before 2 January sends the bill only with the yes.
+    LaunchedEffect(saidYes || o.accepted) { if (o.invited && (saidYes || o.accepted)) OutingStore.afterYes(id)?.let { owed = owedLine(it) } }
     val asking = !(!o.invited && picked == null) && !(saidYes || o.accepted)
     val answers: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         QuietButton(L("Wasn't me"), Modifier.weight(1f)) { Store.scope.launch { OutingStore.decline(o.id) }; close() }
@@ -121,7 +123,7 @@ fun OutingInviteSheet(outingId: String?, onDismiss: () -> Unit) = SheetFor(outin
     } }
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = 32.dp).then(if (large && asking) Modifier else Modifier.navigationBarsPadding()), Arrangement.spacedBy(24.dp)) {
         val moment = o.moment?.let(::loc)?.takeIf { it.isNotEmpty() }
-        PlaceHero(o.place.place, o.place.name, listOfNotNull(DayText.full(o.visitDate), moment).joinToString(", "), Modifier.clip(corner(Corner.hero)), if (large) 180.dp else 260.dp) { if (o.faces.isNotEmpty()) PeopleFaces(o.faces, 36.dp) }
+        PlaceHero(o.place.place, o.place.name, listOfNotNull(DayText.dayWords(o.visitDate), moment).joinToString(", "), Modifier.clip(corner(Corner.hero)), if (large) 180.dp else 260.dp) { if (o.faces.isNotEmpty()) PeopleFaces(o.faces, 36.dp) }
         AnimatedContent(if (!o.invited && picked == null) 0 else if (saidYes || o.accepted) 2 else 1, transitionSpec = { fadeIn(Weight.settle()) togetherWith fadeOut(Weight.settle()) using SizeTransform(clip = false) { _, _ -> Weight.settle() } }, label = "ask") { step ->
             when (step) {
                 0 -> Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp)) {
@@ -135,16 +137,14 @@ fun OutingInviteSheet(outingId: String?, onDismiss: () -> Unit) = SheetFor(outin
                         Text(if (o.names.size > 1) L("%@ added you, with %@.", o.inviterName, Outing.list(o.names.filter { it != o.inviterName })) else L("%@ added you.", o.inviterName), style = Typo.body, color = Ember.ink2)
                     }
                     if (!large) answers()
+                    Everything(o, owed)
                 }
                 else -> Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(L("How was it?"), style = TypoStep.Title.style, color = Ember.ink)
-                            val said = o.youSaid; val rated = o.alreadyRated
-                            val line = if (said != null) L("You said %@ on the web. Tap it to keep it, or change your mind.", said.word)
-                                // That it's in, never what it says: nobody is swayed before they've said their own.
-                                else if (rated.size == 1) L("%@'s rating is in. Add yours to see it.", rated[0]) else if (rated.isNotEmpty()) L("%@ have rated it. Add yours to see what they said.", Outing.list(rated)) else null
-                            if (line != null) Text(line, style = Typo.body, color = Ember.ink2)
+                            val said = o.youSaid
+                            if (said != null) Text(L("You said %@ on the web. Tap it to keep it, or change your mind.", said.word), style = Typo.body, color = Ember.ink2)
                         }
                         VerdictButtons(picked, said = o.youSaid) { r ->
                             picked = r; Haptics.verdictSaved(c)
@@ -155,7 +155,8 @@ fun OutingInviteSheet(outingId: String?, onDismiss: () -> Unit) = SheetFor(outin
                         QuietButton(L("Add photos, dishes and the bill"), enabled = picked == null) { AppRouter.fullCard = AppRouter.FullCard(outingId = o.id); close() }
                         Box(Modifier.pressable(enabled = picked == null) { close() }.fillMaxWidth().heightIn(min = 48.dp), Alignment.Center) { Text(L("Later"), style = Typo.headline, color = Ember.ink2) }
                     }
-                    Text(L("Everyone who was there sees the day, the bill and your rating. What you had and your notes stay yours, and your photos follow your Privacy settings."), style = Typo.caption, color = Ember.ink2)
+                    Text(L("Everyone on this visit sees all of it: ratings, photos, what you ordered, notes and the bill."), style = Typo.caption, color = Ember.ink2)
+                    Everything(o, owed)
                 }
             }
         }
@@ -163,37 +164,26 @@ fun OutingInviteSheet(outingId: String?, onDismiss: () -> Unit) = SheetFor(outin
     if (large && asking) Box(Modifier.background(Theme.ground).padding(horizontal = Theme.margin.dp, vertical = 12.dp).navigationBarsPadding()) { answers() }
 }
 
-// MARK: - The reveal: everyone's verdict turns over together, once yours is in. Shown once, by itself. It asks for nothing.
-
-object Reveal {
-    private val shown = HashSet<String>()
-    /** The visit as it is now that yours is in. Nothing when nobody else has rated it: there's nothing to turn over. */
-    fun offer(o: Outing) {
-        val takes = o.takes
-        if (o.id in shown || takes.none { it.isMe && it.rating != null } || takes.none { !it.isMe && it.rating != null }) return
-        shown.add(o.id)
-        // Whatever you rated it from closes first, and the full form has its own moment after a log: ten minutes, for whoever stays there to share it.
-        Store.scope.launch { repeat(1200) { delay(500); if (SomethingOpen.byItself { AppRouter.reveal = o.id }) return@launch } }
-    }
+/** "Priya paid the bill. Your part is S$45.00." */
+private fun owedLine(o: Outing): String? {
+    val bill = o.bill ?: return null; val part = o.yourShare?.takeIf { it > 0 } ?: return null
+    val mine = Money.exact(bill.currency, part, o.place.country ?: ""); val by = o.paidBy
+    if (by == null || by == TabKey.me) return L("Your part of the bill is %@.", mine)
+    val who = o.people.firstOrNull { TabKey.of(it.id, null) == by }?.first ?: o.guestNames.firstOrNull { TabKey.of(null, it) == by }
+    return if (who != null) L("%@ paid the bill. Your part is %@.", who, mine) else L("Your part of the bill is %@.", mine)
 }
 
+/** Everything the others have added, as soon as they have, answered or not (Boss, 1 Jan 2027): your part of the bill, what each of them thought and had, and the photos. */
 @Composable
-fun RevealSheet(outingId: String?, onDismiss: () -> Unit) = SheetFor(outingId, onDismiss, Detent.Snug) { id ->
-    val o = OutingStore.byId[id]; val still = LocalReduceMotion.current; val c = LocalContext.current; val view = LocalView.current
-    var shown by remember(id) { mutableStateOf(false) }
-    LaunchedEffect(id) {
-        // Long enough to see whose cards they are.
-        if (!still) delay(700)
-        shown = true; Haptics.play(c, Feel.Medium)
-        o?.let { TableTake.agreement(it.takes) }?.let { @Suppress("DEPRECATION") view.announceForAccessibility(it) }
-    }
-    SheetBar(o?.place?.name ?: "")
-    if (o != null) SnugColumn(Modifier.padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = 24.dp)) {
-        val takes = o.takes
-        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text(if (o.names.size > 3) L("You and %lld others", o.names.size) else L("You and %@", Outing.list(o.names)), Modifier.semantics { heading() }, style = TypoStep.Title.style, color = Ember.ink)
-            TakeGrid(takes, shown = shown)
-            TableTake.agreement(takes)?.let { Text(it, Modifier.alpha(androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, Weight.settle(), label = "line").value), style = Typo.headline, color = Ember.ink) }
+private fun Everything(o: Outing, owed: String?) {
+    (owed ?: owedLine(o))?.let { Text(it, style = Typo.headline, color = Ember.ink) }
+    val said = o.people.filter { it.joined && (it.rating != null || it.had != null || it.wrote != null) }
+    if (said.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { said.forEach { m ->
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = m.saidAloud }, Arrangement.spacedBy(12.dp), Alignment.Top) {
+            Avatar(m.friend, 40.dp)
+            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(m.first, style = Typo.headline, color = Ember.ink); MemberSaid(m) }
+            m.rating?.let { RatingMark(it, 26.dp) }
         }
-    }
+    } }
+    TablePhotos(o)
 }

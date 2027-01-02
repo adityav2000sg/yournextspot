@@ -36,8 +36,8 @@ import com.adityavaidya.chili.app.money.*
 @Composable
 fun TogetherSection(visit: Visit, modifier: Modifier = Modifier) {
     val o = visit.outingId?.let { OutingStore.byId[it] }
-    val pages = com.adityavaidya.chili.kit.nav.LocalPages.current; var opening by remember { mutableStateOf<Int?>(null) }; var reporting by remember { mutableStateOf<Outing.Media?>(null) }
-    LaunchedEffect(visit.outingId) { visit.outingId?.let { OutingStore.get(it) } }
+    val pages = com.adityavaidya.chili.kit.nav.LocalPages.current
+    LaunchedEffect(visit.outingId) { visit.outingId?.let { AskAgain.until { OutingStore.get(it) != null } } }
     fun theirs(m: Outing.Member, o: Outing) = m.visitId?.let { FriendVisit(it, m.friend, o.place.place, o.visitDate, o.visitDate, m.rating ?: Rating.Solid, "") }
     // Everyone else has deleted theirs: nobody to show, so no heading over nothing.
     AnimatedVisibility(o != null && (o.people.isNotEmpty() || o.guestNames.isNotEmpty() || !o.media.isNullOrEmpty() || o.bill != null), modifier, enter = fadeIn(Weight.fade()) + expandVertically(Weight.settle())) {
@@ -51,38 +51,53 @@ fun TogetherSection(visit: Visit, modifier: Modifier = Modifier) {
                         // The name opens the person, the verdict what they said about it.
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Row(Modifier.weight(1f).rowPress { pages.push(Route.Person(Store.friends.firstOrNull { it.id == m.id } ?: m.friend)) }.padding(start = 16.dp, top = 12.dp, bottom = 12.dp).semantics(mergeDescendants = true) {
-                                contentDescription = if (m.joined) m.first else L("%@ hasn't rated it yet", m.first) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                                contentDescription = if (m.joined) listOfNotNull(m.first, m.had?.let { L("Had %@", it) }, m.wrote).joinToString(". ") else L("%@ hasn't rated it yet", m.first) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                                 Avatar(m.friend, 40.dp)
-                                Column(Modifier.weight(1f).clearAndSetSemantics { }, Arrangement.spacedBy(4.dp)) { Text(m.first, style = Typo.headline, color = Ember.ink); Text(r?.word ?: L("Hasn't rated it yet"), style = Typo.subheadline, color = Ember.ink2) }
+                                Column(Modifier.weight(1f).clearAndSetSemantics { }, Arrangement.spacedBy(4.dp)) { Text(m.first, style = Typo.headline, color = Ember.ink); if (r != null) MemberSaid(m) else Text(L("Hasn't rated it yet"), style = Typo.subheadline, color = Ember.ink2) }
                             }
-                            if (open) Row(Modifier.pressable { theirs(m, o)?.let { pages.push(Route.TheirVisit(it)) } }.heightIn(min = 64.dp).padding(horizontal = 16.dp).clearAndSetSemantics { contentDescription = L("%@: %@. See their take", m.first, r?.word ?: L("rated")) },
+                            if (open) Row(Modifier.pressable { theirs(m, o)?.let { pages.push(Route.TheirVisit(it)) } }.heightIn(min = 64.dp).padding(horizontal = 16.dp).clearAndSetSemantics { contentDescription = L("%@: %@. See their visit", m.first, r?.word ?: L("rated")) },
                                 Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { if (r != null) RatingMark(r, 26.dp); EmberChevron() }
                         }
-                        if (i < o.people.size - 1) Hairline(Modifier.padding(start = 16.dp))
+                        if (i < o.people.size - 1) Hairline(Modifier.padding(horizontal = 16.dp))
                     }
-                    o.guestNames.forEachIndexed { i, g -> if (o.people.isNotEmpty() || i > 0) Hairline(Modifier.padding(start = 16.dp)); GuestRow(g, o, visit) }
+                    o.guestNames.forEachIndexed { i, g -> if (o.people.isNotEmpty() || i > 0) Hairline(Modifier.padding(horizontal = 16.dp)); GuestRow(g, o, visit) }
                 }
             }
-            val all = o.media ?: emptyList(); val items = remember(all) { mediaItems(all) }
-            if (items.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(L("Everyone's photos"), style = TypoStep.Group.style, color = Ember.ink)
-                Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) { items.forEachIndexed { i, item ->
-                    val m = all.first { it.id == item.id }; val mine = m.mine == true; val film = item.kind == MediaItem.Kind.Video
-                    val who = if (mine) L("You") else o.people.firstOrNull { it.id == m.userId }?.first ?: ""
-                    val said = if (mine) (if (film) L("Your video") else L("Your photo")) else if (who.isEmpty()) L("Photo") else if (film) L("%@'s video", who) else L("%@'s photo", who)
-                    HoldMenu(if (mine) emptyList() else listOf(MenuItem(L("Report"), "flag") { reporting = m })) {
-                        Column(Modifier.pressable(feel = Feel.Selection) { opening = i }.clearAndSetSemantics { contentDescription = said }, Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.size(120.dp, 150.dp).clip(corner(Corner.small))) { MediaPicture(item, maxSide = 600); if (film) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { PlayMark(26.dp) } }
-                            Text(who, style = Typo.footnote.copy(fontWeight = FontWeight.Medium), color = Ember.ink2)
-                        }
-                    }
-                } }
-            }
+            TablePhotos(o)
             if (o.bill != null) OutingBillCard(o)
         }
     }
-    MediaViewer(remember(o?.media) { mediaItems(o?.media ?: emptyList()) }, opening) { opening = null }
-    val report = { reason: String -> val m = reporting; if (m != null && o != null) o.people.firstOrNull { it.id == m.userId }?.let { theirs(it, o) }?.let { v -> Store.scope.launch { Store.report(v, null, reason) } }; Unit }
+}
+
+/** What one person on a shared visit thought, had and wrote. */
+@Composable
+fun MemberSaid(m: Outing.Member) {
+    m.rating?.let { Text(it.word, style = Typo.subheadline, color = Ember.ink2) }
+    m.had?.let { Text(L("Had %@", it), style = Typo.subheadline, color = Ember.ink2, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+    m.wrote?.let { Text("\u201C$it\u201D", style = Typo.subheadline, color = Ember.ink, maxLines = 4, overflow = TextOverflow.Ellipsis) }
+}
+
+/** Everyone's photos from a shared visit, in one row: yours and theirs. */
+@Composable
+fun TablePhotos(o: Outing) {
+    var opening by remember { mutableStateOf<Int?>(null) }; var reporting by remember { mutableStateOf<Outing.Media?>(null) }
+    val all = o.media ?: emptyList(); val items = remember(all) { mediaItems(all) }
+    if (items.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(L("Everyone's photos"), style = TypoStep.Group.style, color = Ember.ink)
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) { items.forEachIndexed { i, item ->
+            val m = all.first { it.id == item.id }; val mine = m.mine == true; val film = item.kind == MediaItem.Kind.Video
+            val who = if (mine) L("You") else o.people.firstOrNull { it.id == m.userId }?.first ?: ""
+            val said = if (mine) (if (film) L("Your video") else L("Your photo")) else if (who.isEmpty()) L("Photo") else if (film) L("%@'s video", who) else L("%@'s photo", who)
+            HoldMenu(if (mine) emptyList() else listOf(MenuItem(L("Report"), "flag") { reporting = m })) {
+                Column(Modifier.pressable(feel = Feel.Selection) { opening = i }.clearAndSetSemantics { contentDescription = said }, Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(120.dp, 150.dp).clip(corner(Corner.small))) { MediaPicture(item, maxSide = 600); if (film) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { PlayMark(26.dp) } }
+                    Text(who, style = Typo.footnote.copy(fontWeight = FontWeight.Medium), color = Ember.ink2)
+                }
+            }
+        } }
+    }
+    MediaViewer(items, opening) { opening = null }
+    val report = { reason: String -> val m = reporting; if (m != null) o.people.firstOrNull { it.id == m.userId }?.let { who -> who.visitId?.let { FriendVisit(it, who.friend, o.place.place, o.visitDate, o.visitDate, who.rating ?: Rating.Solid, "") } }?.let { v -> Store.scope.launch { Store.report(v, null, reason) } }; Unit }
     Choice(reporting != null, { reporting = null }, L("Report this photo?"), null, listOf(DialogButton(L("Shows me without my permission")) { report(ReportReason.showsMe) }, DialogButton(L("Report"), ButtonKind.Destructive) { report("inappropriate") }))
 }
 
@@ -138,7 +153,7 @@ fun OutingBillCard(outing: Outing, modifier: Modifier = Modifier) {
     val country = o.place.country ?: ""; val me = Session.user?.id; val large = LocalDensity.current.fontScale >= 1.6f
     val rows = (o.shares ?: emptyList()).map { s -> val mine = s.userId != null && (s.userId == me || (AppConfig.demo && s.userId == "me")); Triple(if (mine) L("You") else o.seat(s), s.amount, TabKey.of(s.userId, s.name)) }
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-        val total = Money.exact(bill.currency, bill.total, country) + ", " + when (bill.mode) { OutingBill.Mode.Even -> L("split evenly"); OutingBill.Mode.Percent -> L("split by %"); OutingBill.Mode.Amount -> L("split by amount") }
+        val total = Money.exact(bill.currency, bill.total, country) + if (rows.size == 1) "" else ", " + when (bill.mode) { OutingBill.Mode.Even -> L("split evenly"); OutingBill.Mode.Percent -> L("split by share"); OutingBill.Mode.Amount -> L("split by amount") }
         if (large) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(L("The bill"), style = TypoStep.Group.style, color = Ember.ink); Text(total, style = Typo.subheadline, color = Ember.ink2) }
         else Row { Text(L("The bill"), Modifier.weight(1f).alignByBaseline(), style = TypoStep.Group.style, color = Ember.ink); Text(total, Modifier.alignByBaseline(), style = Typo.subheadline, color = Ember.ink2) }
         Column(Modifier.fillMaxWidth().emberSurface(corner(Corner.tile))) {
@@ -155,7 +170,7 @@ fun OutingBillCard(outing: Outing, modifier: Modifier = Modifier) {
                     }
                     if (tick) PaidTick(o, key, name)
                 }
-                if (i < rows.size - 1) Hairline(Modifier.padding(start = 16.dp))
+                if (i < rows.size - 1) Hairline(Modifier.padding(horizontal = 16.dp))
             }
         }
         if (rows.size > 1) BillTabRows(o)
@@ -204,7 +219,7 @@ fun GuestLinksSection(visit: Visit, modifier: Modifier = Modifier) {
         Text(L("Not in your friends yet"), style = Typo.headline, color = Ember.ink)
         Text(L("Send them a link to add their own rating. They'll see your visit when they open it."), style = Typo.subheadline, color = Ember.ink2)
         Column(Modifier.fillMaxWidth().emberSurface(corner(Corner.tile))) { guests.forEachIndexed { i, g ->
-            if (i > 0) Hairline(Modifier.padding(start = 16.dp))
+            if (i > 0) Hairline(Modifier.padding(horizontal = 16.dp))
             val who: @Composable RowScope.() -> Unit = { GuestFace(g); Text(g, Modifier.weight(1f), style = Typo.headline, color = Ember.ink) }
             FirstThatFits(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 { Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { who(); GuestLinkButton(visit.id, g, visit.place.name) } },

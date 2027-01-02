@@ -59,7 +59,6 @@ object FriendsSetup {
         com.adityavaidya.chili.app.place.PlaceDoors.send = { com.adityavaidya.chili.app.chats.ChatStage.sending = it }
         FriendsParts.all.add(FriendsPart({ TabStore.people.isNotEmpty() }, { TabStore.load() }) { com.adityavaidya.chili.app.money.TabRow() })
         FriendsParts.all.add(0, FriendsPart({ com.adityavaidya.chili.app.past.PastLinks.open.isNotEmpty() }, { com.adityavaidya.chili.app.past.PastLinks.load(true) }) { com.adityavaidya.chili.app.past.PastVisitsRow() })
-        OutingStore.reveal = com.adityavaidya.chili.app.outings.Reveal::offer
         Links.followsDrop = Follows::drop
         Links.followsLoadRequests = { Follows.loadRequests() }
         Links.friendGone = { Leaderboards.drop(it); Chats.drop(it); Social.drop(it) }
@@ -79,7 +78,6 @@ object FriendsSetup {
 fun FriendsView() {
     val stack = LocalPages.current; val scope = rememberCoroutineScope()
     var profile by remember { mutableStateOf(false) }; var adding by remember { mutableStateOf(false) }; var crew by remember { mutableStateOf(false) }
-    var coding by remember { mutableStateOf(false) }; var code by remember { mutableStateOf("") }
     val ask = remember { FriendQuestions() }
     val friends = Store.friends; val signedIn = Session.signedIn || AppConfig.demo
     val followsMore = Follows.on && (Session.user?.followingCount ?: 0) > friends.size
@@ -102,11 +100,11 @@ fun FriendsView() {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top, bottom = 120.dp)) {
                 Row(margin.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     FitText(L("Friends"), TypoStep.Large.style, Modifier.weight(1f).semantics { heading() }, Ember.ink, 0.6f)
-                    if (signedIn) { ActivityButton(); IconCircle("plus", L("Add friends"), size = 44.dp, ember = true) { adding = true } }
+                    if (signedIn) {
+                        if (Chats.isOn && (friends.isNotEmpty() || Chats.crews.isNotEmpty())) com.adityavaidya.chili.app.chats.ChatsButton()
+                        ActivityButton(); IconCircle("plus", L("Add friends"), size = 44.dp, ember = true) { adding = true } }
                 }
                 if (!signedIn) { FriendsEmpty(L("Add your friends"), L("Sign in to swap spots with friends."), margin.padding(top = 24.dp), button = L("Sign in")) { profile = true }; return@Column }
-                // Chats first: one row, always in the same place. What's said is behind it, not on people's own rows.
-                if (Chats.isOn && (friends.isNotEmpty() || Chats.crews.isNotEmpty())) com.adityavaidya.chili.app.chats.ChatsRow(margin.padding(top = 12.dp))
                 UsernameCard(margin.padding(top = 24.dp))
                 if (Store.incoming.isNotEmpty() || Store.outgoing.isNotEmpty() || Follows.asking.isNotEmpty()) RequestsCard(margin.padding(top = 24.dp)) { stack.push(Route.Person(it)) }
                 when {
@@ -121,23 +119,23 @@ fun FriendsView() {
                         FriendsEmpty(L("Know someone already?"), L("Send them your invite link and swap spots."), margin.padding(top = 32.dp), TypoStep.Section, L("Send your invite"), "square.and.arrow.up", invite)
                         if (followsMore) Box(margin.padding(top = 32.dp)) { FeedRow() }
                         CrewsSection(margin.padding(top = 32.dp)) { crew = true }
-                        ClinkEntry(margin.padding(top = 24.dp)) { Clinking.open = true }
                     }
                     else -> {
+                        // Once, and where it's seen: under Crews it was two screens down.
+                        TellMatchesQuestion(margin.padding(top = 12.dp))
                         // Everyone once, ranked, with what they did last.
                         FriendsRanking(ask, margin.padding(top = 12.dp)) { f ->
                             val first = FirstName.of(f.name)
                             buildList {
                                 add(MenuItem(L("See %@'s profile", first), "person.crop.circle") { stack.push(Route.Person(f)) })
                                 if (Chats.isOn) add(MenuItem(L("Message %@", first), "bubble.left") { stack.push(Route.Chat(f)) })
-                                Store.friendVisits.filter { it.friend.id == f.id }.maxByOrNull { it.createdAt }?.let { v -> add(MenuItem(L("%@'s take on %@", first, v.place.name), "text.bubble") { stack.push(Route.TheirVisit(v)) }) }
+                                Store.friendVisits.filter { it.friend.id == f.id }.maxByOrNull { it.createdAt }?.let { v -> add(MenuItem(L("%@'s visit to %@", first, v.place.name), "text.bubble") { stack.push(Route.TheirVisit(v)) }) }
                                 add(muteItem(f))
                                 add(MenuItem(L("Report"), "flag") { ask.reporting = f })
                                 add(MenuItem(if (Follows.on) L("Unfollow") else L("Remove friend"), "person.badge.minus", destructive = true) { ask.removing = f })
                                 add(MenuItem(L("Block"), "hand.raised", destructive = true) { ask.blocking = f })
                             }
                         }
-                        ClinkEntry(margin.padding(top = 24.dp)) { Clinking.open = true }
                         val feed = Store.friendVisits.isNotEmpty() || followsMore; val rows = FriendsParts.all.filter { it.shows() }
                         Column(margin.padding(top = 12.dp)) {
                             // Past visits to link, and your tab: only while there's something in them.
@@ -148,8 +146,7 @@ fun FriendsView() {
                         BothWantSection(Modifier.padding(top = 32.dp))
                     }
                 }
-                InviteLadderCard(margin.padding(top = 24.dp))
-                Slots.showdownEntry?.let { Box(margin.padding(top = 24.dp)) { it { coding = true } } }
+                // Everything that brings in somebody new (codes, contacts, phones together, what an invite earns) is behind the plus.
             }
         }
         // Nothing scrolls under the clock.
@@ -157,11 +154,8 @@ fun FriendsView() {
     }
     Slots.profile?.let { p -> Sheet(profile, { profile = false }) { p() } }
     CrewCreateSheet(crew, { crew = false }) { stack.push(Route.Crew(it)) }
-    AddFriendsSheet(adding) { adding = false }
+    AddFriendsSheet(adding || AddFriends.open) { adding = false; AddFriends.open = false }
     ClinkCover()
-    Alert(coding, { coding = false }, L("Join a Showdown"), L("Type the code from whoever started it."), listOf(DialogButton(L("Cancel"), ButtonKind.Cancel) { code = "" }, DialogButton(L("Join")) { val c = code; code = ""; if (c.isNotEmpty()) Slots.showdownJoin?.invoke(c) })) {
-        BoxField(code, { code = it }, L("Game code"), caps = KeyboardCapitalization.Characters, correct = false)
-    }
 }
 
 /** Rows on Friends that come and go: past visits to link, and your tab. Each brings its own. */

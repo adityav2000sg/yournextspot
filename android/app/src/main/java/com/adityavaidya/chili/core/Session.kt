@@ -54,6 +54,10 @@ data class MeUser(
     val followingCount: Int? = null,
     val shareCompany: Boolean? = null,
     val shareSpend: Boolean? = null,
+    /** "Tell friends when you both want to try a place?" Null: not asked yet, so lists stay private. */
+    val tellMatches: Boolean? = null,
+    /** The server has that setting. Null from an older one: then nobody is asked. */
+    val asksMatches: Boolean? = null,
     /** On friends' leaderboards (counts only). Null: treated as on. */
     val leaderboards: Boolean? = null,
     /** The server's AI extras are on. Off unless it says so. */
@@ -257,7 +261,7 @@ object Session {
 
     suspend fun update(displayName: String? = null, shareVisits: Boolean? = null, publicList: Boolean? = null,
                        publicProfile: Boolean? = null, shareCompany: Boolean? = null, shareSpend: Boolean? = null,
-                       leaderboards: Boolean? = null, account: String? = null) {
+                       leaderboards: Boolean? = null, account: String? = null, tellMatches: Boolean? = null) {
         // Show the switch moved straight away; the server's answer settles it.
         val before = user
         user?.let { u0 ->
@@ -267,12 +271,13 @@ object Session {
             if (shareSpend != null) u = u.copy(shareSpend = shareSpend)
             if (leaderboards != null) u = u.copy(leaderboards = leaderboards)
             if (account != null) u = u.copy(account = account)
+            if (tellMatches != null) u = u.copy(tellMatches = tellMatches)
             save(u)
         }
         val body = buildMap<String, Any?> {
             put("displayName", displayName); put("shareVisits", shareVisits); put("publicList", publicList)
             put("publicProfile", publicProfile); put("shareCompany", shareCompany); put("shareSpend", shareSpend)
-            put("leaderboards", leaderboards); put("account", account)
+            put("leaderboards", leaderboards); put("account", account); put("tellMatches", tellMatches)
         }.filterValues { it != null }
         val json = kotlinx.serialization.json.buildJsonObject {
             for ((k, v) in body) when (v) {

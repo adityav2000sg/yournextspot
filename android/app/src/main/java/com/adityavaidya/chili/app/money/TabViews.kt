@@ -95,6 +95,8 @@ fun TabPersonView(key: String, bar: @Composable () -> Unit = { PageBar(TabStore.
     var link by remember { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }; var undo by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { if (!TabStore.loaded) TabStore.load(); if (TabStore.person(key)?.totals?.any { it.amount > 0 } == true) link = TabStore.link(key) }
     LaunchedEffect(undo) { if (undo != null) { delay(8000); undo = null } }
+    // Your word alone isn't the end of it when they're on Chili: the page says so, and so does the message with Undo.
+    val undoWords = p?.takeIf { it.youOwe && it.claimed }?.let { L("Waiting for %@ to agree", it.first) }
     fun settle(p: TabPerson) { busy = true; scope.launch { val b = TabStore.settle(p.key); busy = false; if (b != null) { Haptics.verdictSaved(c); undo = b } } }
     Box(Modifier.fillMaxSize()) {
         ListPage("", bar = bar, top = 16.dp) {
@@ -117,18 +119,18 @@ fun TabPersonView(key: String, bar: @Composable () -> Unit = { PageBar(TabStore.
             } }
             if (done.isNotEmpty()) item { Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(12.dp)) { EmberTitle(L("Settled")); TabBills(done, p.first) } }
         }
-        TickedOff(undo, Modifier.align(Alignment.BottomCenter)) { b -> undo = null; scope.launch { if (!TabStore.undo(b)) undo = b } }
+        TickedOff(undo, Modifier.align(Alignment.BottomCenter), undoWords) { b -> undo = null; scope.launch { if (!TabStore.undo(b)) undo = b } }
     }
     TabProblem()
 }
 
-/** "Ticked off", with Undo, for a few seconds. */
+/** "Marked as paid", with Undo, for a few seconds. */
 @Composable
-private fun TickedOff(batch: String?, modifier: Modifier, undo: (String) -> Unit) {
+private fun TickedOff(batch: String?, modifier: Modifier, words: String? = null, undo: (String) -> Unit) {
     var last by remember { mutableStateOf(batch) }; if (batch != null) last = batch
     AnimatedVisibility(batch != null, modifier.navigationBarsPadding().padding(horizontal = Theme.margin.dp).padding(bottom = 8.dp), enter = fadeIn(Weight.fade()), exit = fadeOut(Weight.fade())) {
         Row(Modifier.fillMaxWidth().iosShadow(Color.Black.copy(alpha = 0.18f), 14.dp, 4.dp, shape = Capsule).background(Theme.card, Capsule).padding(start = 20.dp, end = 12.dp).heightIn(min = 52.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(L("Ticked off"), style = Typo.subheadline, color = Ember.ink); TextLink(L("Undo"), chevron = false) { last?.let(undo) }
+            Text(words ?: L("Marked as paid"), Modifier.weight(1f), style = Typo.subheadline, color = Ember.ink); TextLink(L("Undo"), chevron = false) { last?.let(undo) }
         }
     }
 }
@@ -139,7 +141,7 @@ private fun TabBills(bills: List<TabPerson.Bill>, first: String, modifier: Modif
     val mixed = bills.any { it.amount > 0 } && bills.any { it.amount < 0 }
     Column(modifier.fillMaxWidth().plate(corner(Corner.card))) { bills.forEachIndexed { i, b ->
         Row(Modifier.fillMaxWidth().padding(16.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f).alignByBaseline(), Arrangement.spacedBy(4.dp)) { Text(b.place, style = Typo.body, color = Ember.ink); val day = DayText.dayMonth(b.visitDate); Text(if (b.youPaid) L("%@, you paid", day) else L("%@, %@ paid", day, first), style = Typo.subheadline, color = Ember.ink2) }
+            Column(Modifier.weight(1f).alignByBaseline(), Arrangement.spacedBy(4.dp)) { Text(b.place, style = Typo.body, color = Ember.ink); val day = DayText.dayMonth(b.visitDate); Text(if (b.back == true) (if (b.youPaid) L("%@, %@ paid too much", day, first) else L("%@, you paid too much", day)) else if (b.youPaid) L("%@, you paid", day) else L("%@, %@ paid", day, first), style = Typo.subheadline, color = Ember.ink2) }
             Text(if (mixed) b.words else b.plain, Modifier.alignByBaseline(), style = Typo.headline, color = if (b.settled) Ember.ink2 else Ember.ink, maxLines = 1)
         }
         if (i < bills.size - 1) Hairline(Modifier.padding(start = 16.dp))
@@ -161,7 +163,7 @@ fun BillTabRows(outing: Outing) {
     // The one it's between: whoever paid, or the only one who still owes you.
     val other = if (by == null) null else if (by != TabKey.me) by.takeIf { seats.any { it.first == TabKey.me } } else seats.map { it.first }.filter { it != by && it !in (outing.paid ?: emptyList()) }.singleOrNull()
     var showing by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(outing.id) { TabStore.load() }
+    LaunchedEffect(outing.id) { AskAgain.until { TabStore.load(); TabStore.loaded } }
     Column(Modifier.fillMaxWidth().emberSurface(corner(Corner.tile))) {
         TapMenu(seats.map { (k, n) -> MenuItem(n, checked = k == by) { Store.scope.launch { TabStore.payer(k, outing.id) } } }, L("Who paid?"), Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -176,7 +178,10 @@ fun BillTabRows(outing: Outing) {
             Row(Modifier.rowPress { showing = p.key }.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 // Who owes whom, over everything between you: under one bill, a bare amount read as that bill's.
                 val t = p.totals.singleOrNull()
-                if (t != null) Text(if (t.amount > 0) L("%@ owes you %@", p.first, t.words) else L("You owe %@ %@", p.first, t.words), Modifier.weight(1f), style = Typo.body.copy(fontFeatureSettings = "tnum"), color = Ember.ink)
+                if (t != null) Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+                    Text(if (t.amount > 0) L("%@ owes you %@", p.first, t.words) else L("You owe %@ %@", p.first, t.words), style = Typo.body.copy(fontFeatureSettings = "tnum"), color = Ember.ink)
+                    Text(L("All your bills together"), style = Typo.subheadline, color = Ember.ink2)
+                }
                 else { Text(L("Your tab with %@", p.first), Modifier.weight(1f), style = Typo.body, color = Ember.ink); if (p.totals.isEmpty()) Text(L("Settled up"), style = Typo.headline, color = Ember.ink, maxLines = 1) }
                 EmberChevron()
             }

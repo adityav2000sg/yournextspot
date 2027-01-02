@@ -80,7 +80,7 @@ final class GoingProUITests: XCTestCase {
         defer { store.clearTransactions() }
         app.launchArguments = ["-demo", "-onboarded", "YES", "-profile", "-paywall"] + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init); app.launch()
         let buy = app.buttons["Try a month free"]
-        XCTAssertTrue(buy.waitForExistence(timeout: 25)); sleep(1); look("offer"); buy.tap()
+        XCTAssertTrue(buy.waitForExistence(timeout: 25), "No offer. On screen: \(app.buttons.allElementsBoundByIndex.prefix(25).map(\.label))"); sleep(1); look("offer"); buy.tap()
         XCTAssertTrue(go.waitForExistence(timeout: 40), "Bought, and nothing happened"); sleep(1); go.tap()
         XCTAssertTrue(app.staticTexts["Choose your app icon"].waitForExistence(timeout: 8)); look("welcome")
         app.buttons["Next: your card"].tap()

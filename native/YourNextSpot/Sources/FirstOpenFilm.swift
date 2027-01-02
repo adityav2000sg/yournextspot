@@ -374,7 +374,7 @@ struct FirstOpenFilm: View {
                     .position(x: at.midX, y: at.midY)
                     .opacity(landed)
                     if t < 0.3 {
-                        ZStack { Self.lobby; Image("LaunchMark") }.opacity(pow(1 - t / 0.3, 2))
+                        ZStack { Self.lobby; Image("LaunchC") }.opacity(pow(1 - t / 0.3, 2))
                     }
                 }
             }

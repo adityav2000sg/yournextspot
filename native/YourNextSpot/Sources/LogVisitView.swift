@@ -129,6 +129,7 @@ struct LogVisitView: View {
     @State private var costIsTable = false
     @State private var pickingDate = false
     @State private var tableSize = 2
+    @State private var wasOnlyYou = false
     @State private var costSymbol: String?
     /// The table's total as a receipt had it, once one was scanned: "Just mine" then starts from your part of the bill.
     @State private var receiptTable: String?
@@ -240,7 +241,11 @@ struct LogVisitView: View {
     private func canLeave(_ p: BillSplitEditor.Person) -> Bool { seated.contains { $0.id == p.id } }
 
     /// The fewest the split can go down to.
-    private var fewest: Int { min(20, max(2, seated.count - putIn.filter(canLeave).count)) }
+    private var fewest: Int {
+        let leaving = putIn.filter(canLeave).count
+        // Down to only you when that's how the bill was, or who you just put in can go again.
+        return min(20, people, max(wasOnlyYou || leaving > 0 ? 1 : 2, seated.count - leaving))
+    }
 
     private func putInBill(_ p: BillSplitEditor.Person) {
         let here = Set(onVisit.map(\.id))
@@ -513,7 +518,8 @@ struct LogVisitView: View {
     private func loadSplit(_ b: OutingBill) {
         costIsTable = true
         notInBill = []; putIn = []
-        tableSize = max(2, b.parts.count)
+        // A friend taken off the split can leave only you in it: that isn't a split between two.
+        tableSize = max(1, b.parts.count); wasOnlyYou = b.parts.count == 1
         splitMode = b.mode
         var values: [String: String] = [:]
         var extra = 0
@@ -1398,7 +1404,7 @@ struct LogVisitView: View {
             }
             if costIsTable {
                 Stepper(value: Binding(get: { people }, set: { if $0 > people { addToSplit() } else if $0 < people { takeFromSplit() } }), in: fewest...20) {
-                    Text("Split between \(people) people").font(Typo.body)
+                    Text(people == 1 ? "Only you in the split" : "Split between \(people) people").font(Typo.body)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 8)
                 .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
@@ -1428,6 +1434,10 @@ struct LogVisitView: View {
             if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
                 Text(spot.experience.questions[i].label).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2).padding(.top, 4)
                 CostField(text: $answers[i], country: spot.country, tint: tint, onCurrency: { costSymbol = $0 })
+                // Opened with no signal: only your own part is on this phone, and that isn't the whole bill.
+                if joining == nil, let id = editing?.outingId, OutingStore.shared.byId[id] == nil {
+                    Text("How this bill is split hasn't loaded yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                }
                 if costIsTable {
                     // Evenly, by % or by amount: a row per person, and whether it adds up. Your share is what you paid.
                     BillSplitEditor(people: splitPeople, currency: billSymbol,

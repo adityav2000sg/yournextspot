@@ -114612,6 +114612,35 @@
         }
       }
     },
+    "Good places to start near you": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buenos sitios para empezar cerca de ti"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bons lugares para começar perto de você"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bons sítios para começar perto de ti"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dobre miejsca na początek w twojej okolicy"
+          }
+        }
+      }
+    },
     "One you already love.": {
       "extractionState": "manual",
       "localizations": {
@@ -151103,147 +151132,495 @@
         }
       }
     },
-    "When you go out": {
+    "The bill stays on your tab until it's settled.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuándo sales"
+            "value": "La cuenta sigue pendiente hasta que se salde."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando você sai"
+            "value": "A conta continua pendente até ser acertada."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quando sais"
+            "value": "A conta fica pendente até ser acertada."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kiedy wychodzisz"
+            "value": "Rachunek zostaje do rozliczenia, dopóki nie będzie uregulowany."
           }
         }
       }
     },
-    "Tap a bar to see those visits.": {
+    "How this bill is split hasn't loaded yet.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca una barra para ver esas visitas."
+            "value": "Aún no se ha cargado cómo se divide esta cuenta."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toque em uma barra para ver essas visitas."
+            "value": "A divisão desta conta ainda não carregou."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca numa barra para ver essas visitas."
+            "value": "A divisão desta conta ainda não carregou."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stuknij słupek, aby zobaczyć te wizyty."
+            "value": "Podział tego rachunku jeszcze się nie wczytał."
           }
         }
       }
     },
-    "Shows those visits": {
+    "%@, %@ paid too much": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra esas visitas"
+            "value": "%1$@, %2$@ pagó de más"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra essas visitas"
+            "value": "%1$@, %2$@ pagou a mais"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra essas visitas"
+            "value": "%1$@, %2$@ pagou a mais"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pokazuje te wizyty"
+            "value": "%1$@, nadpłata: %2$@"
           }
         }
       }
     },
-    "The last six months": {
+    "%@, you paid too much": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los últimos seis meses"
+            "value": "%@, pagaste de más"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os últimos seis meses"
+            "value": "%@, você pagou a mais"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os últimos seis meses"
+            "value": "%@, pagaste a mais"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ostatnie sześć miesięcy"
+            "value": "%@, nadpłata po twojej stronie"
           }
         }
       }
     },
-    "More than once": {
+    "Open one to add photos, who came or what you had.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Más de una vez"
+            "value": "Abre una para añadir fotos, quién vino o lo que tomaste."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mais de uma vez"
+            "value": "Abra uma para adicionar fotos, quem foi ou o que você pediu."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mais de uma vez"
+            "value": "Abre uma para juntar fotos, quem foi ou o que pediste."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Więcej niż raz"
+            "value": "Otwórz którąś, aby dodać zdjęcia, kto był i co było zamówione."
+          }
+        }
+      }
+    },
+    "All your bills together": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas vuestras cuentas juntas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas as contas de vocês juntas"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas as vossas contas juntas"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wszystkie wasze rachunki razem"
+          }
+        }
+      }
+    },
+    "Only you in the split": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo tú en la cuenta"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só você na conta"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só tu na conta"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko ty w podziale"
+          }
+        }
+      }
+    },
+    "Waiting for %@ to agree": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta que %@ lo confirme"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta %@ confirmar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta %@ confirmar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czekamy na potwierdzenie: %@"
+          }
+        }
+      }
+    },
+    "See how it works": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mira cómo funciona"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veja como funciona"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vê como funciona"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz, jak to działa"
+          }
+        }
+      }
+    },
+    "Tap a friend to get places that suit you both.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca a un amigo para ver sitios que os gusten a los dos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em um amigo para ver lugares que combinam com vocês dois."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca num amigo para veres sítios que agradem aos dois."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dotknij znajomego, aby zobaczyć miejsca dla was obojga."
+          }
+        }
+      }
+    },
+    "See all %lld areas": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver las %lld zonas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver todas as %lld áreas"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver as %lld zonas"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz wszystkie okolice (%lld)"
+          }
+        }
+      }
+    },
+    "Margherita pizza, pad thai": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Margherita pizza, pad thai"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Margherita pizza, pad thai"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Margherita pizza, pad thai"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Margherita pizza, pad thai"
+          }
+        }
+      }
+    },
+    "After 3 visits on the same day of the week": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tras 3 visitas el mismo día de la semana"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de 3 visitas no mesmo dia da semana"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de 3 visitas no mesmo dia da semana"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po 3 wizytach w ten sam dzień tygodnia"
+          }
+        }
+      }
+    },
+    "From their latest visits": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De sus últimas visitas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das visitas mais recentes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das visitas mais recentes"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z ostatnich wizyt"
+          }
+        }
+      }
+    },
+    "Your favourite was the %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que destacaste: %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu destaque: %@."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu destaque: %@."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twój hit: %@."
+          }
+        }
+      }
+    },
+    "Your friends can read this.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus amigos pueden leer esto."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus amigos podem ler isto."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os teus amigos podem ler isto."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoi znajomi mogą to przeczytać."
+          }
+        }
+      }
+    },
+    "Tap a verdict to see those visits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca un veredicto para ver esas visitas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em um veredito para ver essas visitas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca num veredito para ver essas visitas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij werdykt, aby zobaczyć te wizyty."
           }
         }
       }
@@ -151277,60 +151654,263 @@
         }
       }
     },
-    "See your days, times and months": {
+    "Best match": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ver tus días, horas y meses"
+            "value": "La mejor opción para ti"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ver seus dias, horários e meses"
+            "value": "Melhor opção para você"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ver os teus dias, horas e meses"
+            "value": "A melhor opção para ti"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zobacz swoje dni, pory i miesiące"
+            "value": "Najlepsze dopasowanie"
           }
         }
       }
     },
-    "Tap a verdict to see those visits.": {
+    "The last six months": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca un veredicto para ver esas visitas."
+            "value": "Los últimos seis meses"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toque em um veredito para ver essas visitas."
+            "value": "Os últimos seis meses"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toca num veredito para ver essas visitas."
+            "value": "Os últimos seis meses"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stuknij werdykt, aby zobaczyć te wizyty."
+            "value": "Ostatnie sześć miesięcy"
+          }
+        }
+      }
+    },
+    "Of %lld places you've both been, %lld got the same verdict and %lld a close one": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De %1$lld sitios en común, %2$lld tienen el mismo veredicto y %3$lld uno parecido"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De %1$lld lugares em comum, %2$lld têm o mesmo veredito e %3$lld um parecido"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De %1$lld sítios em comum, %2$lld têm o mesmo veredito e %3$lld um parecido"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wspólne miejsca: %1$lld. Ten sam werdykt: %2$lld, zbliżony: %3$lld"
+          }
+        }
+      }
+    },
+    "The day you go out most": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El día que más sales"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O dia em que você mais sai"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O dia em que mais sais"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dzień, w którym najczęściej wychodzisz"
+          }
+        }
+      }
+    },
+    "Tap the star on a dish to make it a favourite.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca la estrella de un plato para marcarlo como favorito."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque na estrela de um prato para marcá-lo como favorito."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca na estrela de um prato para o marcar como favorito."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij gwiazdkę przy daniu, aby dodać je do ulubionych."
+          }
+        }
+      }
+    },
+    "Your followers can read this.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus seguidores pueden leer esto."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus seguidores podem ler isto."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os teus seguidores podem ler isto."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoi obserwujący mogą to przeczytać."
+          }
+        }
+      }
+    },
+    "Add friends to past visits": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade amigos a visitas pasadas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicione amigos a visitas passadas"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adiciona amigos a visitas passadas"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj znajomych do dawnych wizyt"
+          }
+        }
+      }
+    },
+    "Marked as paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcado como pagado"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcado como pago"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcado como pago"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oznaczono jako zapłacone"
+          }
+        }
+      }
+    },
+    "See by country and kind": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver por país y tipo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver por país e tipo"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver por país e tipo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz wg kraju i rodzaju"
           }
         }
       }
@@ -151442,296 +152022,6 @@
         }
       }
     },
-    "Your favourite": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu favorito"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seu favorito"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O teu favorito"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ulubione"
-          }
-        }
-      }
-    },
-    "Your favourites": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus favoritos"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seus favoritos"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os teus favoritos"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoje ulubione"
-          }
-        }
-      }
-    },
-    "Favourite": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favorito"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favorito"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favorito"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ulubione"
-          }
-        }
-      }
-    },
-    "Favourite dish": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plato favorito"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prato favorito"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prato favorito"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ulubione danie"
-          }
-        }
-      }
-    },
-    "Tap the star on a dish to make it a favourite.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca la estrella de un plato para marcarlo como favorito."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toque na estrela de um prato para marcá-lo como favorito."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca na estrela de um prato para o marcar como favorito."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stuknij gwiazdkę przy daniu, aby dodać je do ulubionych."
-          }
-        }
-      }
-    },
-    "Your favourites are in your Passport, under What you order. Friends see them on your visit.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus favoritos están en tu Pasaporte, en Lo que pides. Tus amigos los ven en tu visita."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seus favoritos estão no seu Passaporte, em O que você pede. Seus amigos os veem na sua visita."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os teus favoritos estão no teu Passaporte, em O que pedes. Os teus amigos veem-nos na tua visita."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoje ulubione są w Paszporcie, w sekcji Co zamawiasz. Znajomi widzą je przy twojej wizycie."
-          }
-        }
-      }
-    },
-    "Your favourites are in your Passport, under What you order.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus favoritos están en tu Pasaporte, en Lo que pides."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seus favoritos estão no seu Passaporte, em O que você pede."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os teus favoritos estão no teu Passaporte, em O que pedes."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoje ulubione są w Paszporcie, w sekcji Co zamawiasz."
-          }
-        }
-      }
-    },
-    "%@ is a favourite. It's in your Passport, under What you order, and friends see it on your visit.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favorito: %@. Está en tu Pasaporte, en Lo que pides, y tus amigos lo ven en tu visita."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favorito: %@. Está no seu Passaporte, em O que você pede, e seus amigos veem na sua visita."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favorito: %@. Está no teu Passaporte, em O que pedes, e os teus amigos veem-no na tua visita."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ulubione: %@. Jest w Paszporcie, w sekcji Co zamawiasz, a znajomi widzą to przy twojej wizycie."
-          }
-        }
-      }
-    },
-    "%@ is a favourite. It's in your Passport, under What you order.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favorito: %@. Está en tu Pasaporte, en Lo que pides."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favorito: %@. Está no seu Passaporte, em O que você pede."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favorito: %@. Está no teu Passaporte, em O que pedes."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ulubione: %@. Jest w Paszporcie, w sekcji Co zamawiasz."
-          }
-        }
-      }
-    },
-    "%@ won't be suggested again. Your next picks take this into account.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No volveremos a sugerir %@. Lo tendremos en cuenta en las próximas sugerencias."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não vamos mais sugerir %@. Suas próximas sugestões levam isso em conta."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não voltaremos a sugerir %@. As próximas sugestões têm isto em conta."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie zaproponujemy już: %@. Uwzględnimy to w kolejnych propozycjach."
-          }
-        }
-      }
-    },
     "Only you can read this.": {
       "extractionState": "manual",
       "localizations": {
@@ -151790,93 +152080,6 @@
         }
       }
     },
-    "Everyone can read this.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todo el mundo puede leer esto."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos podem ler isto."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos podem ler isto."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wszyscy mogą to przeczytać."
-          }
-        }
-      }
-    },
-    "Your followers can read this.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus seguidores pueden leer esto."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seus seguidores podem ler isto."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os teus seguidores podem ler isto."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoi obserwujący mogą to przeczytać."
-          }
-        }
-      }
-    },
-    "Your friends can read this.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus amigos pueden leer esto."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seus amigos podem ler isto."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os teus amigos podem ler isto."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoi znajomi mogą to przeczytać."
-          }
-        }
-      }
-    },
     "You can filter your spots by the occasion and the vibe later.": {
       "extractionState": "manual",
       "localizations": {
@@ -151906,640 +152109,89 @@
         }
       }
     },
-    "Your favourite was the %@.": {
+    "Shows those visits": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lo que destacaste: %@."
+            "value": "Muestra esas visitas"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seu destaque: %@."
+            "value": "Mostra essas visitas"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O teu destaque: %@."
+            "value": "Mostra essas visitas"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Twój hit: %@."
+            "value": "Pokazuje te wizyty"
           }
         }
       }
     },
-    "Keep every restaurant, café and bar you've been to, and find good ones to go to next.": {
+    "Everyone can read this.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarda todos los restaurantes, cafés y bares donde has estado y encuentra otros buenos a los que ir."
+            "value": "Todo el mundo puede leer esto."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarde todos os restaurantes, cafés e bares onde você já foi e encontre outros bons para ir."
+            "value": "Todos podem ler isto."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarda todos os restaurantes, cafés e bares onde já foste e encontra outros bons para ir."
+            "value": "Todos podem ler isto."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zachowaj wszystkie restauracje, kawiarnie i bary, w których byłeś, i znajdź kolejne dobre miejsca."
+            "value": "Wszyscy mogą to przeczytać."
           }
         }
       }
     },
-    "This card is on your Passport. It changes as you log more places.": {
+    "%@ is a favourite. It's in your Passport, under What you order.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esta tarjeta está en tu Pasaporte. Cambia a medida que registras más sitios."
+            "value": "Favorito: %@. Está en tu Pasaporte, en Lo que pides."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este cartão fica no seu Passaporte. Ele muda conforme você registra mais lugares."
+            "value": "Favorito: %@. Está no seu Passaporte, em O que você pede."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este cartão está no teu Passaporte. Muda à medida que registas mais locais."
+            "value": "Favorito: %@. Está no teu Passaporte, em O que pedes."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ta karta jest w Twoim Paszporcie. Zmienia się, gdy dodajesz kolejne miejsca."
-          }
-        }
-      }
-    },
-    "Make an account so they're safe if you change phones, and so friends can find you.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Crea una cuenta para no perderlos si cambias de móvil y para que tus amigos te encuentren."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Crie uma conta para não perdê-los se trocar de celular e para seus amigos encontrarem você."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cria uma conta para não os perderes se mudares de telemóvel e para os teus amigos te encontrarem."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Załóż konto, aby nie stracić ich po zmianie telefonu i aby znajomi mogli cię znaleźć."
-          }
-        }
-      }
-    },
-    "How you rate": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cómo puntúas"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Como você avalia"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Como avalias"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jak oceniasz"
-          }
-        }
-      }
-    },
-    "The day you go out most": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El día que más sales"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O dia em que você mais sai"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O dia em que mais sais"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dzień, w którym najczęściej wychodzisz"
-          }
-        }
-      }
-    },
-    "After 3 visits on the same day of the week": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tras 3 visitas el mismo día de la semana"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Depois de 3 visitas no mesmo dia da semana"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Depois de 3 visitas no mesmo dia da semana"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Po 3 wizytach w ten sam dzień tygodnia"
-          }
-        }
-      }
-    },
-    "After 5 spots": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tras 5 sitios"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Depois de 5 lugares"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Depois de 5 locais"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Po 5 miejscach"
-          }
-        }
-      }
-    },
-    "Log a restaurant, a café and a bar, and your suggestions start to match what you like.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registra un restaurante, un café y un bar, y las sugerencias empezarán a ajustarse a lo que te gusta."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registre um restaurante, um café e um bar, e as sugestões começam a combinar com o que você gosta."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Regista um restaurante, um café e um bar, e as sugestões começam a combinar com o que gostas."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dodaj restaurację, kawiarnię i bar, a propozycje zaczną pasować do tego, co lubisz."
-          }
-        }
-      }
-    },
-    "See your Passport": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver tu Pasaporte"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver seu Passaporte"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver o teu Passaporte"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobacz swój Paszport"
-          }
-        }
-      }
-    },
-    "It has your map, your cities and what you order. At 5 spots it also shows how you rate. You have %lld.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiene tu mapa, tus ciudades y lo que pides. Con 5 sitios también muestra cómo puntúas. Llevas %lld."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tem seu mapa, suas cidades e o que você pede. Com 5 lugares, também mostra como você avalia. Você tem %lld."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tem o teu mapa, as tuas cidades e o que pedes. Com 5 locais, também mostra como avalias. Tens %lld."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Znajdziesz tam mapę, miasta i to, co zamawiasz. Przy 5 miejscach pokaże też, jak oceniasz. Masz %lld."
-          }
-        }
-      }
-    },
-    "Opens your other visits like this": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre tus otras visitas como esta"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre suas outras visitas como esta"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre as tuas outras visitas como esta"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otwiera inne takie wizyty"
-          }
-        }
-      }
-    },
-    "See how it works": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mira cómo funciona"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Veja como funciona"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vê como funciona"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobacz, jak to działa"
-          }
-        }
-      }
-    },
-    "Marked as paid": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Marcado como pagado"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Marcado como pago"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Marcado como pago"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oznaczono jako zapłacone"
-          }
-        }
-      }
-    },
-    "Margherita pizza, pad thai": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Margherita pizza, pad thai"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Margherita pizza, pad thai"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Margherita pizza, pad thai"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Margherita pizza, pad thai"
-          }
-        }
-      }
-    },
-    "Tap one to log a visit for today. You can change the day later.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca una para registrar una visita de hoy. Puedes cambiar el día después."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toque em uma para registrar uma visita de hoje. Você pode mudar o dia depois."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca numa para registar uma visita de hoje. Podes mudar o dia depois."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dotknij jednej, aby zapisać dzisiejszą wizytę. Dzień możesz zmienić później."
-          }
-        }
-      }
-    },
-    "Add friends to past visits": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añade amigos a visitas pasadas"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adicione amigos a visitas passadas"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adiciona amigos a visitas passadas"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dodaj znajomych do dawnych wizyt"
-          }
-        }
-      }
-    },
-    "See all your spending": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver todo lo que gastas"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver todos os seus gastos"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver todos os teus gastos"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobacz wszystkie wydatki"
-          }
-        }
-      }
-    },
-    "Tap a friend to get places that suit you both.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca a un amigo para ver sitios que os gusten a los dos."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toque em um amigo para ver lugares que combinam com vocês dois."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca num amigo para veres sítios que agradem aos dois."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dotknij znajomego, aby zobaczyć miejsca dla was obojga."
-          }
-        }
-      }
-    },
-    "split by share": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "dividida por partes"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "dividida por partes"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "dividido por partes"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "podział według udziałów"
-          }
-        }
-      }
-    },
-    "See by country and kind": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver por país y tipo"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver por país e tipo"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver por país e tipo"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobacz wg kraju i rodzaju"
-          }
-        }
-      }
-    },
-    "See all %lld areas": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver las %lld zonas"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver todas as %lld áreas"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver as %lld zonas"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zobacz wszystkie okolice (%lld)"
+            "value": "Ulubione: %@. Jest w Paszporcie, w sekcji Co zamawiasz."
           }
         }
       }
@@ -152573,64 +152225,6 @@
         }
       }
     },
-    "Best match": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La mejor opción para ti"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Melhor opção para você"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A melhor opção para ti"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najlepsze dopasowanie"
-          }
-        }
-      }
-    },
-    "From their latest visits": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De sus últimas visitas"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das visitas mais recentes"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das visitas mais recentes"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Z ostatnich wizyt"
-          }
-        }
-      }
-    },
     "You go to %@ the most": {
       "extractionState": "manual",
       "localizations": {
@@ -152660,31 +152254,263 @@
         }
       }
     },
-    "Of %lld places you've both been, %lld got the same verdict and %lld a close one": {
+    "%@ won't be suggested again. Your next picks take this into account.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "De %1$lld sitios en común, %2$lld tienen el mismo veredicto y %3$lld uno parecido"
+            "value": "No volveremos a sugerir %@. Lo tendremos en cuenta en las próximas sugerencias."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "De %1$lld lugares em comum, %2$lld têm o mesmo veredito e %3$lld um parecido"
+            "value": "Não vamos mais sugerir %@. Suas próximas sugestões levam isso em conta."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "De %1$lld sítios em comum, %2$lld têm o mesmo veredito e %3$lld um parecido"
+            "value": "Não voltaremos a sugerir %@. As próximas sugestões têm isto em conta."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wspólne miejsca: %1$lld. Ten sam werdykt: %2$lld, zbliżony: %3$lld"
+            "value": "Nie zaproponujemy już: %@. Uwzględnimy to w kolejnych propozycjach."
+          }
+        }
+      }
+    },
+    "Keep every restaurant, café and bar you've been to, and find good ones to go to next.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda todos los restaurantes, cafés y bares donde has estado y encuentra otros buenos a los que ir."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarde todos os restaurantes, cafés e bares onde você já foi e encontre outros bons para ir."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda todos os restaurantes, cafés e bares onde já foste e encontra outros bons para ir."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zachowaj wszystkie restauracje, kawiarnie i bary, w których byłeś, i znajdź kolejne dobre miejsca."
+          }
+        }
+      }
+    },
+    "Tap a bar to see those visits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca una barra para ver esas visitas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em uma barra para ver essas visitas."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca numa barra para ver essas visitas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij słupek, aby zobaczyć te wizyty."
+          }
+        }
+      }
+    },
+    "Your favourites are in your Passport, under What you order.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus favoritos están en tu Pasaporte, en Lo que pides."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus favoritos estão no seu Passaporte, em O que você pede."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os teus favoritos estão no teu Passaporte, em O que pedes."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje ulubione są w Paszporcie, w sekcji Co zamawiasz."
+          }
+        }
+      }
+    },
+    "Favourite dish": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plato favorito"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prato favorito"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prato favorito"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ulubione danie"
+          }
+        }
+      }
+    },
+    "Your favourite": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu favorito"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu favorito"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu favorito"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ulubione"
+          }
+        }
+      }
+    },
+    "Your favourites": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus favoritos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus favoritos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os teus favoritos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje ulubione"
+          }
+        }
+      }
+    },
+    "More than once": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más de una vez"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais de uma vez"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais de uma vez"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Więcej niż raz"
+          }
+        }
+      }
+    },
+    "Opens your other visits like this": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre tus otras visitas como esta"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre suas outras visitas como esta"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre as tuas outras visitas como esta"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwiera inne takie wizyty"
           }
         }
       }
@@ -152714,6 +152540,441 @@
           "stringUnit": {
             "state": "translated",
             "value": "Otwiera wizytę, podczas której to zamówiono"
+          }
+        }
+      }
+    },
+    "Log a restaurant, a café and a bar, and your suggestions start to match what you like.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra un restaurante, un café y un bar, y las sugerencias empezarán a ajustarse a lo que te gusta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registre um restaurante, um café e um bar, e as sugestões começam a combinar com o que você gosta."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regista um restaurante, um café e um bar, e as sugestões começam a combinar com o que gostas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj restaurację, kawiarnię i bar, a propozycje zaczną pasować do tego, co lubisz."
+          }
+        }
+      }
+    },
+    "Your favourites are in your Passport, under What you order. Friends see them on your visit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus favoritos están en tu Pasaporte, en Lo que pides. Tus amigos los ven en tu visita."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus favoritos estão no seu Passaporte, em O que você pede. Seus amigos os veem na sua visita."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os teus favoritos estão no teu Passaporte, em O que pedes. Os teus amigos veem-nos na tua visita."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje ulubione są w Paszporcie, w sekcji Co zamawiasz. Znajomi widzą je przy twojej wizycie."
+          }
+        }
+      }
+    },
+    "See all your spending": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver todo lo que gastas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver todos os seus gastos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver todos os teus gastos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz wszystkie wydatki"
+          }
+        }
+      }
+    },
+    "See your Passport": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver tu Pasaporte"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver seu Passaporte"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver o teu Passaporte"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz swój Paszport"
+          }
+        }
+      }
+    },
+    "Make an account so they're safe if you change phones, and so friends can find you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea una cuenta para no perderlos si cambias de móvil y para que tus amigos te encuentren."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crie uma conta para não perdê-los se trocar de celular e para seus amigos encontrarem você."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cria uma conta para não os perderes se mudares de telemóvel e para os teus amigos te encontrarem."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Załóż konto, aby nie stracić ich po zmianie telefonu i aby znajomi mogli cię znaleźć."
+          }
+        }
+      }
+    },
+    "Tap one to log a visit for today. You can change the day later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca una para registrar una visita de hoy. Puedes cambiar el día después."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em uma para registrar uma visita de hoje. Você pode mudar o dia depois."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca numa para registar uma visita de hoje. Podes mudar o dia depois."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dotknij jednej, aby zapisać dzisiejszą wizytę. Dzień możesz zmienić później."
+          }
+        }
+      }
+    },
+    "After 5 spots": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tras 5 sitios"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de 5 lugares"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de 5 locais"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po 5 miejscach"
+          }
+        }
+      }
+    },
+    "See your days, times and months": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver tus días, horas y meses"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver seus dias, horários e meses"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver os teus dias, horas e meses"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz swoje dni, pory i miesiące"
+          }
+        }
+      }
+    },
+    "It has your map, your cities and what you order. At 5 spots it also shows how you rate. You have %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiene tu mapa, tus ciudades y lo que pides. Con 5 sitios también muestra cómo puntúas. Llevas %lld."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tem seu mapa, suas cidades e o que você pede. Com 5 lugares, também mostra como você avalia. Você tem %lld."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tem o teu mapa, as tuas cidades e o que pedes. Com 5 locais, também mostra como avalias. Tens %lld."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajdziesz tam mapę, miasta i to, co zamawiasz. Przy 5 miejscach pokaże też, jak oceniasz. Masz %lld."
+          }
+        }
+      }
+    },
+    "How you rate": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo puntúas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como você avalia"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como avalias"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jak oceniasz"
+          }
+        }
+      }
+    },
+    "This card is on your Passport. It changes as you log more places.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta tarjeta está en tu Pasaporte. Cambia a medida que registras más sitios."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este cartão fica no seu Passaporte. Ele muda conforme você registra mais lugares."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este cartão está no teu Passaporte. Muda à medida que registas mais locais."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta karta jest w Twoim Paszporcie. Zmienia się, gdy dodajesz kolejne miejsca."
+          }
+        }
+      }
+    },
+    "When you go out": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuándo sales"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando você sai"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando sais"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiedy wychodzisz"
+          }
+        }
+      }
+    },
+    "split by share": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dividida por partes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dividida por partes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dividido por partes"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "podział według udziałów"
+          }
+        }
+      }
+    },
+    "Favourite": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorito"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorito"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorito"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ulubione"
+          }
+        }
+      }
+    },
+    "%@ is a favourite. It's in your Passport, under What you order, and friends see it on your visit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorito: %@. Está en tu Pasaporte, en Lo que pides, y tus amigos lo ven en tu visita."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorito: %@. Está no seu Passaporte, em O que você pede, e seus amigos veem na sua visita."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorito: %@. Está no teu Passaporte, em O que pedes, e os teus amigos veem-no na tua visita."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ulubione: %@. Jest w Paszporcie, w sekcji Co zamawiasz, a znajomi widzą to przy twojej wizycie."
           }
         }
       }

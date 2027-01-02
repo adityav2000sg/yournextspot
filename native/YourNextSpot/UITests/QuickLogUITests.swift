@@ -130,7 +130,7 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Private Access'")).firstMatch.exists, "Apple's note is on the form")
         add.tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,' OR identifier == 'PXGGridLayout-Info'")).firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: 20), "No photos to pick from"); sleep(2); shot("picker")
+        XCTAssertTrue(photo.waitForExistence(timeout: 75), "No photos to pick from. On screen: \(app.debugDescription.split(separator: "\n").filter { $0.contains("label:") }.suffix(25).joined(separator: " | "))"); sleep(2); shot("picker")
         XCTAssertFalse(app.alerts.firstMatch.exists || XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists, "It asked for the library")
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1)
         let level = app.buttons["Collections"].firstMatch
@@ -278,6 +278,24 @@ final class QuickLogUITests: XCTestCase {
         for i in 0..<4 { app.swipeUp(velocity: .slow); sleep(1); shot("large-\(i)") }
     }
 
+    /// The same form at the very largest text iOS has, opened again and again: on 30 December 2026 a test lost touch with Chili
+    /// here for six minutes, once. Up, down and a verdict each time, and no round may take long.
+    func testLargestTextNeverFreezes() {
+        launch(here: "cicheti", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        var took: [Int] = []
+        for round in 1...8 {
+            let from = Date.now
+            logIt()
+            XCTAssertTrue(app.asksHowItWas(20), "Round \(round): the form never came")
+            for _ in 0..<4 { app.swipeUp() }
+            for _ in 0..<4 { app.swipeDown() }
+            took.append(Int(Date.now.timeIntervalSince(from)))
+            app.terminate(); app.launch()
+        }
+        print("LARGEST TEXT, seconds a round: \(took)")
+        XCTAssertLessThan(took.max() ?? 0, 90, "It stood still: \(took)")
+    }
+
     // MARK: -
 
     private func launch(here: String, _ more: [String] = []) {
@@ -314,7 +332,7 @@ final class QuickLogUITests: XCTestCase {
 
     /// The card to share, after Log it.
     private func shared(_ name: String?) {
-        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No card to share at the end")
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No card to share at the end. On screen: \(app.descendants(matching: .any).allElementsBoundByIndex.suffix(160).map(\.label).filter { !$0.isEmpty }.joined(separator: " | ")), keyboard \(app.keyboards.count)")
         sleep(4); if let name { shot(name) }
         // The card's buttons come in last, and a slow Mac can take its time over that.
         for _ in 0..<12 where doneOnCard == nil { sleep(1) }

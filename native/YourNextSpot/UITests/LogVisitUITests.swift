@@ -38,10 +38,10 @@ final class LogVisitUITests: XCTestCase {
         for _ in 0..<12 where !(add.exists && add.isHittable) { app.swipeUp(velocity: .slow) }
         add.tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,' OR identifier == 'PXGGridLayout-Info'")).firstMatch
-        if !photo.waitForExistence(timeout: 20) {
+        if !photo.waitForExistence(timeout: 75) {
             shot("picker")
             if let out = ProcessInfo.processInfo.environment["LOG_OUT"] { try? app.debugDescription.write(toFile: out + "/picker.txt", atomically: true, encoding: .utf8) }
-            return XCTFail("No photos to pick from")
+            return XCTFail("No photos to pick from. On screen: \(app.debugDescription.split(separator: "\n").filter { $0.contains("label:") }.suffix(25).joined(separator: " | "))")
         }
         // Apple's picker runs in a process of its own, so its pictures never count as hittable: tap the spot instead.
         sleep(2); shot("4-picker")

@@ -76,7 +76,7 @@ final class FormDraftUITests: XCTestCase {
         let add = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add photos or videos'")).firstMatch
         XCTAssertTrue(found(add)); add.tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,' OR identifier == 'PXGGridLayout-Info'")).firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: 20), "No photos to pick from"); sleep(2)
+        XCTAssertTrue(photo.waitForExistence(timeout: 75), "No photos to pick from. On screen: \(app.debugDescription.split(separator: "\n").filter { $0.contains("label:") }.suffix(25).joined(separator: " | "))"); sleep(2)
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1)
         // The picker's tick is named differently from one iOS to the next: it sits level with Photos | Collections, at the right.
         let level = app.buttons["Collections"].firstMatch

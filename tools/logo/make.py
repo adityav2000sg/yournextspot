@@ -62,11 +62,17 @@ if what == 'app':
     # The same icons, small, for the picker in Settings: icon sets can't be loaded as pictures.
     for p in glob.glob(os.path.join(ROOT, A, 'AppIcon*.appiconset/*.png')):
         k = os.path.basename(p)[:-4]; Image.open(p).convert('RGB').resize((408, 408), Image.LANCZOS).save(os.path.join(ROOT, A, f'Look-{k}.imageset/look.jpg'), quality=92, subsampling=0)
+    # And without the C, for the What's new film, which moves the C on its own.
+    for k in ('Night', 'Ember', 'Honey', 'Volt', 'Emerald', 'Titanium'):
+        g = os.path.join(os.path.dirname(os.path.abspath(__file__)), f'ground-{k}.png')
+        save(Image.open(g).convert('RGB').resize((264, 264), Image.LANCZOS), f'{A}Ground-AppIcon-{k}.imageset/ground.jpg')
     for p in sorted(glob.glob(os.path.join(ROOT, R, 'Messages/Assets.xcassets/*/*.png'))):
         w, h = Image.open(p).size; save(on(flat(w, h), 680), os.path.relpath(p, ROOT))
     for s in (1, 2, 3):
-        n = 88*s; im = on(flat(n)).convert('RGBA'); m = Image.new('L', (n*8, n*8)); ImageDraw.Draw(m).rounded_rectangle((0, 0, n*8-1, n*8-1), n*8*.225, fill=255)
-        im.putalpha(m.resize((n, n), Image.BOX)); save(im, f'{A}LaunchMark.imageset/mark@{s}x.png')
+        # iOS's launch screen can't know which icon was chosen, so it has only the C they all share, where the icon's own C
+        # will be (OpeningIcon in AppIcons.swift).
+        n = 88*s; f = [n/1024, 0, 0, n/1024, 0, 0]; c = alpha(affine_transform(unary_union(mark.mark(600)), f), n, n, 8)
+        save(ink(c, WINE), f'{A}LaunchC.imageset/c@{s}x.png'); save(ink(c, CREAM), f'{A}LaunchC.imageset/c-dark@{s}x.png')
         save(ink(both(24*s, 30), (0, 0, 0)), f'{A}ChiliGlyph.imageset/chili@{s}x.png')
     save(ink(both(550, 18), (255, 255, 255)), A+'ChiliMark.imageset/ChiliMark.png')
     save(ink(both(312, 22), (0, 0, 0)), A+'CardGlyph.imageset/mark.png')

@@ -94,6 +94,8 @@ struct ChatView: View {
             .task { if let at, !openedAt { openedAt = true; await open(at: at) } }
             .modifier(GoesWithTheAccount())
             .onChange(of: waiting.count) { _, _ in toEnd() }
+            // Blocked here or on their profile, opened from here: nobody is left in the chat with them.
+            .onChange(of: !isCrew && store.blocked.contains { $0.id == friend.id }) { _, gone in if gone { dismiss() } }
             .onChange(of: room?.messages.last?.id) { old, _ in
                 guard let m = room?.messages.last else { return }
                 if !going, old == nil || atEnd || following { toEnd(gliding: old != nil) } else if !m.mine { below += 1 }
@@ -306,7 +308,7 @@ struct ChatView: View {
                 }
             }
             .confirmationDialog("Block \(person.name)? You'll stop being friends and won't see each other's visits.", isPresented: $blocking, titleVisibility: .visible) {
-                Button("Block", role: .destructive) { Task { await store.block(person); dismiss() } }
+                Button("Block", role: .destructive) { Task { await store.block(person) } }
             }
         }
     }

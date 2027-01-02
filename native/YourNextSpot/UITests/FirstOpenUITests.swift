@@ -99,7 +99,7 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertTrue(gone(log), "The pin didn't open a page")
         goBack()
 
-        XCTAssertTrue(log.waitForExistence(timeout: 8))
+        XCTAssertTrue(log.waitForExistence(timeout: 8), "Home didn't come back from \(name). On screen: \(app.buttons.allElementsBoundByIndex.prefix(25).map(\.label))")
         app.tabBars.buttons["Passport"].tap()
         XCTAssertTrue(app.tabBars.buttons["Passport"].isSelected)
         app.tabBars.buttons["Home"].tap()
@@ -200,7 +200,7 @@ final class FirstOpenUITests: XCTestCase {
         sleep(1)
         XCTAssertEqual(title(), "Your Passport shows everywhere you've been.")
         app.buttons["how.leave"].tap()
-        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "Start logging didn't lead anywhere")
+        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "Start logging didn't lead anywhere. On screen: \(app.buttons.allElementsBoundByIndex.prefix(20).map(\.label))")
     }
 
     /// Sent by a friend: their button is still the first one, and Done on the cards comes back to it.

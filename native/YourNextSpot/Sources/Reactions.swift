@@ -22,6 +22,19 @@ struct VisitComment: Decodable, Identifiable, Equatable {
     static func == (a: Self, b: Self) -> Bool { a.id == b.id }
 }
 
+/// Asks again when a page's first question got no answer. Opened from a notification with Chili closed, the phone may still be
+/// finding its signal: the page asked once, got nothing, and stayed without its comments and its tab.
+@MainActor
+enum AskAgain {
+    static func until(_ there: () async -> Bool) async {
+        for wait in [0.0, 1.5, 4, 10, 30] {
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            if Task.isCancelled { return }
+            if await there() { return }
+        }
+    }
+}
+
 @MainActor
 final class Reactions: ObservableObject {
     static let shared = Reactions()
@@ -34,6 +47,9 @@ final class Reactions: ObservableObject {
     @Published private(set) var failed: Set<String> = []
     /// Your own visits' server ids, by client key: comments and pushes name the server's id.
     @Published private(set) var serverIds: [String: String] = UserDefaults.standard.dictionary(forKey: "visit.serverIds") as? [String: String] ?? [:]
+    /// Visits opened from "… commented": there's a comment to come, so the page says so while it's on its way.
+    @Published private(set) var expected: Set<String> = []
+    func expectComments(_ visitId: String) { expected.insert(visitId) }
     private var busy: Set<String> = []
 
     private var demo: Bool { AppConfig.demo }
@@ -59,7 +75,7 @@ final class Reactions: ObservableObject {
     func clientKey(forServerId id: String) -> String? { serverIds.first { $0.value == id }?.key }
 
     func reset() {
-        counts = [:]; comments = [:]; chiliPeople = [:]; failed = []; serverIds = [:]
+        counts = [:]; comments = [:]; chiliPeople = [:]; failed = []; expected = []; serverIds = [:]
         UserDefaults.standard.removeObject(forKey: "visit.serverIds")
     }
 
@@ -276,12 +292,14 @@ struct VisitConversation: View {
     private var list: [VisitComment] { reactions.comments[visitId] ?? [] }
     private var social: VisitSocial { reactions.social(visitId, fallback: fallback) }
     private var people: [Friend] { reactions.chiliPeople[visitId] ?? [] }
+    /// A notification said there's a comment, and it isn't here yet. Your own visit said nothing at all about it meanwhile.
+    private var awaited: Bool { own && list.isEmpty && reactions.expected.contains(visitId) && (!loaded || reactions.failed.contains(visitId)) }
 
     var body: some View {
         // A stack, not a Group: with nothing in it yet a Group isn't there at all, so its task never ran and the comments on
         // your own visits were never asked for.
         VStack(alignment: .leading, spacing: 0) {
-            if !own || !list.isEmpty || social.chilis > 0 {
+            if !own || !list.isEmpty || social.chilis > 0 || awaited {
                 VStack(alignment: .leading, spacing: 12) {
                     chiliLine
                     Text("Comments").typo(.group).foregroundStyle(Ember.ink)
@@ -289,6 +307,8 @@ struct VisitConversation: View {
                         .padding(.top, 12)
                     if reactions.failed.contains(visitId) && list.isEmpty {
                         LoadFailedRow(title: String(localized: "Couldn't load the comments.")) { await reactions.loadComments(visitId) }
+                    } else if awaited {
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 44).accessibilityLabel("Comments")
                     } else {
                         card
                     }
@@ -299,7 +319,7 @@ struct VisitConversation: View {
         .animation(Weight.fade, value: list)
         .task(id: visitId) {
             if let f = fallback, reactions.counts[visitId] == nil { reactions.seed(visitId, f) }
-            async let a: Void = reactions.loadComments(visitId)
+            async let a: Void = AskAgain.until { await reactions.loadComments(visitId); return !reactions.failed.contains(visitId) }
             async let b: Void = reactions.loadChiliPeople(visitId)
             _ = await (a, b)
             loaded = true

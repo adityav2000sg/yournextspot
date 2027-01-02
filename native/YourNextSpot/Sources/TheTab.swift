@@ -25,6 +25,8 @@ struct TabPerson: Decodable, Identifiable, Hashable {
         /// + they owe you. `left` is what's still to pay of it.
         let amount: Double; let left: Double
         let youPaid: Bool; let claimed: Bool; let settled: Bool
+        /// The bill went down after it was paid back: the difference goes the other way.
+        var back: Bool? = nil
         var id: String { outingId }
         var words: String { (amount < 0 ? "−" : "") + plain }
         var plain: String { Money.exact(currency, abs(settled ? amount : left), country: country ?? "") }
@@ -346,7 +348,7 @@ struct TabPersonView: View {
         .navigationTitle(tab.person(key)?.first ?? "").navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom) {
-            if let b = undo { UndoToast(text: String(localized: "Marked as paid")) { undo = nil; Task { if !(await tab.undo(b)) { undo = b } } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
+            if let b = undo { UndoToast(text: undoWords ?? String(localized: "Marked as paid")) { undo = nil; Task { if !(await tab.undo(b)) { undo = b } } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
         }
         .animation(Weight.fade, value: undo)
         .task(id: undo) { if undo != nil { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { undo = nil } } }
@@ -383,7 +385,8 @@ struct TabPersonView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(b.place).font(.system(.body)).foregroundStyle(Ember.ink)
                         let day = b.visitDate.formatted(.dateTime.day().month(.wide))
-                        Text(b.youPaid ? "\(day), you paid" : "\(day), \(tab.person(key)?.first ?? "") paid").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        let first = tab.person(key)?.first ?? ""
+                        Text(b.back == true ? (b.youPaid ? "\(day), \(first) paid too much" : "\(day), you paid too much") : b.youPaid ? "\(day), you paid" : "\(day), \(first) paid").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
@@ -413,6 +416,12 @@ struct TabPersonView: View {
             }
         }
         .disabled(busy)
+    }
+
+    /// Your word alone isn't the end of it when they're on Chili: the page says so, and so does the message with Undo.
+    private var undoWords: String? {
+        guard let p = tab.person(key), p.youOwe, p.claimed else { return nil }
+        return String(localized: "Waiting for \(p.first) to agree")
     }
 
     private func settle(_ p: TabPerson) {
@@ -505,7 +514,7 @@ struct BillTabRows: View {
             }
         }
         .clipShape(Corner.shape(Corner.tile)).emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-        .task(id: outing.id) { await tab.load() }
+        .task(id: outing.id) { await AskAgain.until { await tab.load(); return tab.loaded } }
         .proAsk($ask, then: { showing = asked })
         .sheet(item: $showing) { s in
             NavigationStack { TabPersonView(key: s.id).toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { showing = nil } } } }

@@ -74,6 +74,26 @@ final class LeaveAskUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForNonExistence(timeout: 8), "The card stayed after Not now")
     }
 
+    /// What sits over the card's Done when it can't be tapped: everything whose frame holds the middle of the button, in the
+    /// app and on the iPhone's own layer. Prints, then fails only if the tap does nothing.
+    func testWhatCoversDone() {
+        logToCard("kiln")
+        ties()
+        sleep(8)
+        let all = app.buttons.matching(identifier: "Done").allElementsBoundByIndex
+        print("DONE-BUTTONS " + all.map { "\($0.frame) hittable \($0.isHittable)" }.joined(separator: "; ") + " screen \(app.frame)")
+        guard let done = all.last else { return XCTFail("No Done at all") }
+        let mid = CGPoint(x: done.frame.midX, y: done.frame.midY)
+        for (name, root) in [("app", app!), ("springboard", XCUIApplication(bundleIdentifier: "com.apple.springboard"))] {
+            for e in root.descendants(matching: .any).allElementsBoundByIndex where e.frame.contains(mid) && e.frame.height < 400 {
+                print("OVER-DONE \(name) type \(e.elementType.rawValue) id '\(e.identifier)' label '\(e.label.prefix(60))' frame \(e.frame) hittable \(e.isHittable)")
+            }
+        }
+        print("WINDOWS " + app.windows.allElementsBoundByIndex.map { "\($0.frame)" }.joined(separator: "; "))
+        done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(text("Want Chili to ask how it was").waitForExistence(timeout: 8), "A tap on the middle of Done did nothing")
+    }
+
     /// Yes closes it and goes on the same way. (In the demo iOS is asked for nothing.)
     func testYesGoesOn() {
         logToCard("odette")

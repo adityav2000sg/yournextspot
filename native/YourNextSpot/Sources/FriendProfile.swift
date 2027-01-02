@@ -245,16 +245,24 @@ final class FriendProfiles: ObservableObject {
         } catch { return false }
     }
 
+    /// How many of the two answers `meet` waits for are in.
+    private var met: [String: Int] = [:]
     /// The server has just said you're friends: their latest spot and their page, asked for before anything on screen says so,
     /// so their row comes in whole. It never holds up the answer for longer than a moment.
     func meet(_ f: Friend) async {
         guard API.token != nil, !AppConfig.demo else { return }
-        let before = fetchedAt[f.id]
+        met[f.id] = 0
         Task {
             if Follows.on { _ = await loadPage(f, learn: false) } else { await load(f, force: true) }
+            met[f.id, default: 0] += 1
             await TypeArt.warm(loaded[f.id]?.type?.card)
         }
-        for _ in 0..<20 where fetchedAt[f.id] == before { try? await Task.sleep(for: .milliseconds(25)) }
+        // Their number in the list, which is the board's to say.
+        Task {
+            await Leaderboards.shared.load(BoardPeriod(rawValue: UserDefaults.standard.string(forKey: "leaderboard.period") ?? "") ?? .month, force: true)
+            met[f.id, default: 0] += 1
+        }
+        for _ in 0..<20 where met[f.id, default: 0] < 2 { try? await Task.sleep(for: .milliseconds(25)) }
     }
 
     /// Something about your friends changed on the server: whatever is on screen is asked for again, the rest when it's opened.

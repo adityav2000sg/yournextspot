@@ -13,6 +13,9 @@ struct ProBanner: View {
     @ObservedObject private var session = Session.shared
     @Environment(\.dynamicTypeSize) private var size
     @State private var picking = false
+    /// It was on sale here the last time: its card has its place from the first frame, and nothing under it moves when the
+    /// App Store answers.
+    @AppStorage("pro.onSaleHere") private var was = false
 
     private var setting: ProBannerSetting {
         #if DEBUG
@@ -36,7 +39,9 @@ struct ProBanner: View {
     var body: some View {
         // Never quite nothing: once it's bought the card goes, but the cover on it still has the moment to play. (TidyStack
         // leaves no gap for it.)
-        ZStack { if pro.canBuy, !pro.active, setting.on { card } else { Color.clear.frame(height: 0) } }
+        ZStack { if pro.canBuy || was, !pro.active, setting.on { card } else { Color.clear.frame(height: 0) } }
+            .onChange(of: pro.canBuy, initial: true) { _, can in if can { was = true } }
+            .onChange(of: pro.loading) { _, on in if !on, !pro.canBuy { was = false } }
             .fullScreenCover(isPresented: $picking) { ChiliProView(from: .home) }
     }
 

@@ -152,7 +152,7 @@ struct HomeView: View {
                     AwayCard(onSearch: { showSearch = true }).padding(.horizontal, Theme.margin).gapAbove(24)
 
                     HomeActions(onLog: { router.logNearest() }, onWhere: { withoutSlide { showNow = true } })
-                        .padding(.horizontal, Theme.margin).staggerIn(1).gapAbove(24)
+                        .padding(.horizontal, Theme.margin).gapAbove(24)   // there from the first frame: what Home is for doesn't arrive late
 
                     #if !APPCLIP
                     ProBanner().padding(.horizontal, Theme.margin).gapAbove(24)

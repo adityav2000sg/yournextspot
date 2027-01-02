@@ -20,30 +20,48 @@ final class LeaveAskUITests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
-    /// Logs Cicheti and stops on its finished card.
-    private func logToCard() {
-        launch(["-place", "cicheti", "-log", "-leaveAsk"])
+    private func row(_ start: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+    }
+
+    /// Logs a place and stops on its finished card. A different place in each test: a second visit the same day is asked about first.
+    private func logToCard(_ place: String) {
+        launch(["-place", place, "-log", "-leaveAsk"])
         XCTAssertTrue(app.asksHowItWas(25), "The form never came")
         app.say("Would go back")
         app.saveLog()
-        let done = app.buttons["Done"]
-        for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["It's a tie"].tap(); sleep(1) }
+        ties()
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No finished card")
         sleep(4)
     }
 
     private var doneOnCard: XCUIElement? { app.buttons.matching(identifier: "Done").allElementsBoundByIndex.last(where: \.isHittable) }
 
+    /// Ranking it against the others comes before the card, and can come over it.
+    private func ties() {
+        for _ in 0..<6 {
+            sleep(2)
+            guard app.staticTexts["Which one wins?"].exists else { return }
+            app.buttons["It's a tie"].firstMatch.tap()
+        }
+    }
+
     private func tapDone() {
+        ties()
         for _ in 0..<12 where doneOnCard == nil { sleep(1) }
-        guard let done = doneOnCard else { return XCTFail("No Done on the card") }
+        guard let done = doneOnCard else {
+            let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            let seen = app.buttons.matching(identifier: "Done").allElementsBoundByIndex.map { "\($0.frame) \($0.isHittable)" }.joined(separator: "; ")
+            let words = app.staticTexts.allElementsBoundByIndex.prefix(14).map(\.label).joined(separator: " | ")
+            return XCTFail("No Done on the card. Done buttons: \(seen). Alerts: \(app.alerts.count + board.alerts.count). On screen: \(words)")
+        }
         done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
     /// The card doesn't ask for alerts as well; Done brings the one screen, everything on it is in reach, and "Not now" goes on
     /// to where Done always went.
     func testDoneAsksOnceAndNotNowGoesOn() {
-        logToCard()
+        logToCard("cicheti")
         XCTAssertFalse(app.staticTexts["Hear what friends think"].exists, "The card asks for alerts too: that's two asks")
         tapDone()
         XCTAssertTrue(text("Want Chili to ask how it was").waitForExistence(timeout: 8), "Done didn't bring the screen")
@@ -62,7 +80,7 @@ final class LeaveAskUITests: XCTestCase {
 
     /// Yes closes it and goes on the same way. (In the demo iOS is asked for nothing.)
     func testYesGoesOn() {
-        logToCard()
+        logToCard("odette")
         tapDone()
         let yes = app.buttons["leaveAskYes"]
         XCTAssertTrue(yes.waitForExistence(timeout: 8), "Done didn't bring the screen"); sleep(1)
@@ -76,12 +94,12 @@ final class LeaveAskUITests: XCTestCase {
         launch(["-stop", "cicheti,odette"])
         XCTAssertTrue(app.staticTexts["Which one was it?"].waitForExistence(timeout: 25), "It didn't ask which place"); sleep(1)
         XCTAssertFalse(app.asksHowItWas(1), "It picked a place by itself")
-        for name in ["Cicheti", "Odette"] { XCTAssertTrue(text(name).exists, "\(name) isn't offered") }
+        for name in ["Cicheti", "Odette"] { XCTAssertTrue(row(name).exists, "\(name) isn't offered") }
         XCTAssertTrue(app.buttons["notOut"].exists && text("Chili won't ask at this spot again").exists, "No way to say the alert was wrong")
         XCTAssertTrue(text("Find another place").exists, "No search for a place that isn't listed")
-        text("Odette").tap()
+        row("Odette").tap()
         XCTAssertTrue(app.asksHowItWas(8), "Picking a place didn't open its form")
-        XCTAssertTrue(text("Odette").exists, "The form is for another place")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Odette'")).firstMatch.exists, "The form is for another place")
     }
 
     /// "I wasn't at any of them" closes it and nothing is logged.

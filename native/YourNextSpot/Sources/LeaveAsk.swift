@@ -61,9 +61,12 @@ struct LeaveAskView: View {
             VStack(spacing: 8) {
                 PrimaryButton(title: String(localized: "Yes, ask me")) { yes() }
                     .accessibilityIdentifier("leaveAskYes")
-                TextLink(title: String(localized: "Not now"), chevron: false) { dismiss() }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .accessibilityIdentifier("leaveAskNo")
+                // The whole 44 points take the tap, not only the words.
+                Button { dismiss() } label: {
+                    Text("Not now").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.textLink)
+                .accessibilityIdentifier("leaveAskNo")
             }
             .disabled(busy)
             .padding(.horizontal, Theme.margin).padding(.bottom, 8)

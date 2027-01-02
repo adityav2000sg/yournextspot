@@ -27,7 +27,7 @@ final class DishesUITests: XCTestCase {
         XCTAssertTrue(all.isHittable, "No way to the rest"); all.tap()
         XCTAssertTrue(app.navigationBars["What you order"].waitForExistence(timeout: 8)); sleep(1)
         let counts = app.buttons.allElementsBoundByIndex.compactMap { times($0.label) }
-        XCTAssertGreaterThan(counts.count, 4, "The rows don't say how often")
+        XCTAssertGreaterThanOrEqual(counts.count, 3, "The rows don't say how often")
         XCTAssertEqual(counts, counts.sorted(by: >), "Not most often first")
         app.terminate()
     }

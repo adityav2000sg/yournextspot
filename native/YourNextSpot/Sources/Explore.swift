@@ -854,7 +854,7 @@ struct ExploreView: View {
     @State private var surprising = false
     /// The free pick this page has just counted, while nothing has been done with it.
     @State private var passing: Place?
-    /// The top pick whose name has been on the screen: until then it hasn't been given, and doesn't count.
+    /// The top pick whose picture has been on the screen: until then, or until you ask for another, it doesn't count.
     @State private var seen: String?
     @EnvironmentObject private var sd: Showdown
     @State private var opened: Place?
@@ -943,11 +943,8 @@ struct ExploreView: View {
             guard let top, !m.loading, top.vouched, seen == top.id else { return }
             try? await Task.sleep(for: .milliseconds(1200))
             // Today's again, with none left: that one place shows, but it doesn't open the rest.
-            guard !Task.isCancelled, !surprising, m.counted != m.look, pro.canPick else { return }
-            m.counted = m.look
-            let before = picks.used
-            pro.usedPick(top.place)
-            passing = picks.used > before ? top.place : nil
+            guard !Task.isCancelled else { return }
+            count(top)
         }
         .onChange(of: m.framing) { _, _ in frame() }
         // The spots are in: close enough to tell them apart, not all of them under one dot.
@@ -985,7 +982,7 @@ struct ExploreView: View {
             }
         }
         .sheet(isPresented: $filtering) {
-            ExploreFilters(m: m).presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
+            ExploreFilters(m: m).presentationDetents(UIScreen.main.bounds.height < 700 ? [.large] : [.medium, .large]).presentationBackground(Theme.ground)
         }
         .sheet(item: $adding) { a in
             AddPlaceSheet(start: a) { p in
@@ -1097,10 +1094,11 @@ struct ExploreView: View {
         .overlay(alignment: .bottom) { Hairline() }
     }
 
-    /// One door to how far, what cuisine and what price. Once something is set, it says what.
+    /// One door to who's coming, how far, what cuisine and what price. Once something is set, it says what.
     private var filterChip: some View {
         let price = m.maxPrice.map { $0 == 1 ? String(localized: "Budget") : String(localized: "Up to \(ExploreFilters.prices[$0 - 1])") }
-        let set = [m.cuisine.map(loc), price].compactMap(\.self), on = !set.isEmpty
+        let with = m.withFriends.isEmpty ? nil : String(localized: "With \(Outing.list(m.withFriends.map { FirstName.of($0.name) }))")
+        let set = [with, m.cuisine.map(loc), price].compactMap(\.self), on = !set.isEmpty
         return Button { taps += 1; filtering = true } label: {
             HStack(spacing: 8) {
                 Image(systemName: "line.3.horizontal.decrease").font(.system(.caption, weight: .bold))
@@ -1331,6 +1329,15 @@ struct ExploreView: View {
     }
 
     private struct PickSeen: Equatable { let id: String?; let look: Int; let seen: Bool }
+    /// This look's pick has been given.
+    private func count(_ top: ExploreSpot) {
+        guard top.vouched, !surprising, m.counted != m.look, pro.canPick else { return }
+        m.counted = m.look
+        let before = picks.used
+        pro.usedPick(top.place)
+        passing = picks.used > before ? top.place : nil
+    }
+
     private func pickSeen(_ top: ExploreSpot?) -> PickSeen { PickSeen(id: m.loading ? nil : top?.id, look: m.look, seen: seen == top?.id) }
     /// Pick for me, out of what this page says it's showing, whether you chose it or it opened that way: "Restaurants,
     /// within 1.5 km" never gives a bar across town.
@@ -1361,7 +1368,6 @@ struct ExploreView: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("results.top")
                         ways(locked: locked).padding(.top, 16)
-                        if !store.friends.isEmpty { withFriends.padding(.top, 16) }
                         if let n = m.note {
                             Text(n).font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 16)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -1371,7 +1377,7 @@ struct ExploreView: View {
                                            bottom: bottom,
                                            onSeen: { if $0 { seen = top.id } else if seen == top.id { seen = nil } },
                                            onOpen: { open(top.place) },
-                                           onAnother: { taps += 1; passing = nil; m.note = nil; m.another(after: top, in: list) },
+                                           onAnother: { taps += 1; count(top); passing = nil; m.note = nil; m.another(after: top, in: list) },
                                            onNotForMe: { why in taps += 1; m.notForMe(top, because: why, in: list) })
                                 .padding(.top, 16)
                                 // Not the bare id: its row in the list has that, and the list kept showing the old card for it.
@@ -1412,6 +1418,8 @@ struct ExploreView: View {
                     .padding(.horizontal, Theme.margin)
                 }
                 .scrollIndicators(.hidden)
+                // Another area, kind or filter is another list: from its top, not from the middle of where the last one was.
+                .onChange(of: m.loading) { _, on in if on { proxy.scrollTo("results.top", anchor: .top) } }
                 // Bought from the row: up to the pick that takes its place.
                 .onChange(of: pro.active) { _, on in if on { Task { try? await Task.sleep(for: .milliseconds(500)); withAnimation(Weight.fade) { proxy.scrollTo("results.top", anchor: .top) } } } }
                 .onChange(of: selected) { _, id in
@@ -1452,34 +1460,14 @@ struct ExploreView: View {
         }
     }
 
-    /// Tap who's coming: their spots and tastes go into the picks.
-    private var withFriends: some View {
-        let sharing = store.friends.filter { FriendProfiles.shared.summary($0, store: store).sharing }
-        return VStack(alignment: .leading, spacing: 8) {
-            if !sharing.isEmpty {
-                Text(m.withFriends.isEmpty ? String(localized: "Who's coming?") : m.groupLine(.picking)).typo(.group).foregroundStyle(Ember.ink)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 8) {
-                        ForEach(sharing) { f in
-                            FriendPickFace(friend: f, on: m.withFriends.contains { $0.id == f.id }, size: 46) { taps += 1; m.toggle(f) }
-                        }
-                    }
-                    // The faces sit in the middle of wider columns: drawn in by that much, so the first starts on the margin.
-                    .padding(.leading, Theme.margin - 6).padding(.trailing, Theme.margin)   // design-ok: as above
-                }
-                .padding(.horizontal, -Theme.margin)
-            }
-        }
-    }
-
     private var empty: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(net.online ? "Nothing here yet. Try a wider area or another kind." : "You're offline, and picks need a signal.")
                 .typo(.group).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
-                if m.openNow || m.hitListOnly || m.friendsOnly || m.maxPrice != nil || m.cuisine != nil {
+                if m.openNow || m.hitListOnly || m.friendsOnly || m.maxPrice != nil || m.cuisine != nil || !m.withFriends.isEmpty {
                     GlassButton(title: String(localized: "Clear filters"), icon: "line.3.horizontal.decrease") {
-                        taps += 1; m.openNow = false; m.hitListOnly = false; m.friendsOnly = false; m.maxPrice = nil; m.setCuisine(nil)
+                        taps += 1; m.openNow = false; m.hitListOnly = false; m.friendsOnly = false; m.maxPrice = nil; m.withFriends.forEach(m.toggle); m.setCuisine(nil)
                     }
                 } else if m.radius < 40_000 {
                     GlassButton(title: String(localized: "Wider area"), icon: "arrow.up.left.and.arrow.down.right") { taps += 1; m.widen() }
@@ -1520,7 +1508,7 @@ struct ExploreTopPick: View {
     @Binding var article: WebPage?
     /// Each tap on refresh is one full turn of its arrow.
     @Binding var turns: Int
-    /// Where the screen ends, and told whether the photo with its name is above that.
+    /// Where the screen ends, and told whether the picture and the line under it are above that.
     var bottom: CGFloat = .infinity
     var onSeen: (Bool) -> Void = { _ in }
     var onOpen: () -> Void
@@ -1534,7 +1522,15 @@ struct ExploreTopPick: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                Text("Top pick").kicker()
+                Button(action: onOpen) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Best match").kicker()
+                        Text(place.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityHint("Opens the spot's page")
                 Spacer(minLength: 8)
                 Button { turns += 1; onAnother() } label: {
                     Image(systemName: "arrow.clockwise").scaledFont(16, .bold, cap: 1.3).foregroundStyle(Ember.ink)
@@ -1554,13 +1550,14 @@ struct ExploreTopPick: View {
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 12) {
                     SpotHero(place: place, item: spot.item, size: CGSize(width: 900, height: 560))
-                        .frame(height: 200)
+                        .environment(\.noName, true)
+                        .frame(height: 160)
                         .frame(maxWidth: .infinity)
                         .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                        .onGeometryChange(for: Bool.self) { [bottom] in $0.frame(in: .global).maxY <= bottom + 1 } action: { onSeen($0) }
                     Text(ExploreRow.meta(spot, origin: origin)).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: Bool.self) { [bottom] in $0.frame(in: .global).maxY <= bottom + 1 } action: { onSeen($0) }
             }
             .buttonStyle(.pressable)
             .accessibilityHint("Opens the spot's page")
@@ -1569,7 +1566,7 @@ struct ExploreTopPick: View {
                 Label(ExploreVouch.says(String(localized: "You"), mine), systemImage: mine.symbol).font(Typo.caption).foregroundStyle(Ember.ink2)
             }
             HStack(spacing: 12) {
-                EmberButton(title: String(localized: "Go"), icon: "arrow.triangle.turn.up.right.diamond.fill", height: 44) {
+                EmberButton(title: String(localized: "Directions"), height: 44) {
                     let m = spot.item ?? { let i = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate)); i.name = place.name; return i }()
                     m.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
                 }

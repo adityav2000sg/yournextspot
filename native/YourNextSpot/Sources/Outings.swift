@@ -1050,10 +1050,10 @@ struct TogetherSection: View {
                     .accessibilityLabel("\(m.first): \(m.rating?.word ?? String(localized: "rated")). See their visit")
                   }
                 }
-                if i < o.people.count - 1 { Hairline().padding(.leading, 16) }
+                if i < o.people.count - 1 { Hairline().padding(.horizontal, 16) }
             }
             ForEach(o.guestNames, id: \.self) { g in
-                if !o.people.isEmpty || g != o.guestNames.first { Hairline().padding(.leading, 16) }
+                if !o.people.isEmpty || g != o.guestNames.first { Hairline().padding(.horizontal, 16) }
                 // The mark goes first, then the button moves underneath: the name and what's said about it are never squeezed.
                 ViewThatFits(in: .horizontal) {
                     guestRow(g, o, mark: true)
@@ -1213,7 +1213,7 @@ struct OutingBillCard: View {
                 Text("The bill").typo(.group).foregroundStyle(Ember.ink)
                 if !typeSize.isAccessibilitySize { Spacer() }
                 Text(Money.exact(bill.currency, bill.total, country: o.place.country ?? "") + ", " + (bill.mode == .even ? String(localized: "split evenly")
-                     : bill.mode == .percent ? String(localized: "split by %") : String(localized: "split by amount")))
+                     : bill.mode == .percent ? String(localized: "split by share") : String(localized: "split by amount")))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }
             VStack(spacing: 0) {
@@ -1237,7 +1237,7 @@ struct OutingBillCard: View {
                         #endif
                     }
                     .padding(.horizontal, 16).padding(.vertical, o.paidBy == nil || o.paidBy == r.2 || r.1 <= 0 ? 12 : Self.state(o, r.2) == nil ? 4 : 8).frame(minHeight: 48)
-                    if i < rows.count - 1 { Hairline().padding(.leading, 16) }
+                    if i < rows.count - 1 { Hairline().padding(.horizontal, 16) }
                 }
             }
             .emberSurface(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
@@ -1349,10 +1349,10 @@ struct BillSplitEditor: View {
                     }
                     .padding(.horizontal, 16).padding(.vertical, typeSize.isAccessibilitySize ? 12 : 0)
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                    if i < people.count - 1 { Hairline().padding(.leading, 16) }
+                    if i < people.count - 1 { Hairline().padding(.horizontal, 16) }
                 }
                 if people.count < 20 {
-                    Hairline().padding(.leading, 16)
+                    Hairline().padding(.horizontal, 16)
                     Button { taps += 1; withAnimation(Weight.settle) { onAdd() } } label: {
                         Label("Add someone", systemImage: "plus")
                             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
@@ -1504,7 +1504,7 @@ struct GuestLinkButton: View {
             .frame(maxWidth: wide ? .infinity : nil)
         }
         .menuStyle(.button)
-        .buttonStyle(CreamButtonStyle(height: 44))
+        .buttonStyle(QuietButtonStyle(height: 44))
         .lineLimit(1).fixedSize(horizontal: !wide, vertical: true)   // the name gives way, never the button
         .accessibilityHint("Sends \(name) a link to add their own rating")
     }
@@ -1534,7 +1534,7 @@ struct GuestLinksSection: View {
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 0) {
                     ForEach(Array(guests.enumerated()), id: \.offset) { i, g in
-                        if i > 0 { Hairline().padding(.leading, 16) }
+                        if i > 0 { Hairline().padding(.horizontal, 16) }
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 12) {
                                 who(g)

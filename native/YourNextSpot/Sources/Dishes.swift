@@ -164,7 +164,7 @@ struct DishListEditor: View {
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                     KeepTypingField(placeholder: "", text: $draft, emptied: emptied, tint: UIColor(tint), onReturn: { if add($0) { next += 1 } }, onEnd: { add($0) })
-                        .accessibilityLabel(hint)
+                        .accessibilityLabel("Add a dish")   // the examples in the hint don't say what it's for
                 }
                 .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 if !draft.trimmingCharacters(in: .whitespaces).isEmpty {

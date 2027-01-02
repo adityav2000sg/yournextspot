@@ -56,7 +56,8 @@ struct MySpotsView: View {
     init(mode: Mode = .spots, order: Order = .recent, kind: Experience? = nil, scope: SpotsScope? = nil, cuisine: String? = nil) {
         _mode = State(initialValue: mode); _order = State(initialValue: order); _kind = State(initialValue: kind)
         var f = SpotFilter()
-        f.city = scope?.city; f.area = scope?.area; f.areaCity = scope?.areaCity; f.with = scope?.with ?? []; f.onlyYear = scope?.year; f.onlyMonth = scope?.month; f.onlyDays = scope?.days ?? []; f.onlyTime = scope?.time; f.ratings = scope?.ratings ?? []
+        f.city = scope?.city; f.area = scope?.area; f.areaCity = scope?.areaCity; f.with = scope?.with ?? []; f.onlyYear = scope?.year; f.onlyMonth = scope?.month; f.onlyDays = scope?.days ?? []; f.onlyTime = scope?.time; f.ratings = scope?.ratings ?? []; f.vibes = scope?.vibes ?? []
+        _group = State(initialValue: scope?.byArea == true ? .area : .none)
         if let cuisine { f.cuisines = [cuisine] }
         _filter = State(initialValue: f)
         openedWith = f.kinds
@@ -1064,4 +1065,8 @@ struct SpotsScope: Hashable {
     /// Its place in Facts.timeNames.
     var time: Int? = nil
     var ratings: Set<Rating> = []
+    /// A word you gave them: "Date night", "Loud".
+    var vibes: Set<String> = []
+    /// A section for each area.
+    var byArea = false
 }

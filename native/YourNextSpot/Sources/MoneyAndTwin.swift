@@ -134,11 +134,11 @@ struct MoneyEntryCard: View {
             VStack(alignment: .leading, spacing: 16) {
                 EmberTitle(title: String(localized: "Money"))
                 HStack(alignment: .center, spacing: 16) {
-                    Text((approx ? "≈ " : "") + Money.format(sym, total)).typo(.poster).foregroundStyle(Ember.ember)
+                    Text((approx ? "≈ " : "") + Money.format(sym, total)).typo(.hero).foregroundStyle(Ember.ember)
                         .lineLimit(1).minimumScaleFactor(0.4)
                     VStack(alignment: .leading, spacing: 4) {
                         if year != now { Text("in \(String(year))") } else { Text(total <= 0 ? "nothing yet" : all != nil && yearCodes.count > 1 ? "this year, \(yearCodes.count) currencies" : "this year") }
-                        if each > 0 { Text("\(Money.format(sym, each)) a go") }
+                        if each > 0, spends.count > 1 { Text("\(Money.format(sym, each)) a go") }
                     }
                     .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize()
                 }
@@ -155,16 +155,15 @@ struct MoneyEntryCard: View {
                     }
                 }
                 .frame(height: 110, alignment: .bottom)
-                HStack(alignment: .firstTextBaseline) {
-                    if months[peak] > 0 {
-                        Text("You spent the most in \(cal.standaloneMonthSymbols[peak]): \(Money.format(sym, months[peak])).")
-                            .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
-                    }
-                    Spacer(minLength: 8)
-                    NavigationLink(value: Route.money) {
-                        LinkLabel(title: String(localized: "See all"))
-                    }
-                    .buttonStyle(.textLink).accessibilityIdentifier("money.all")
+                // One month is the whole year's number again.
+                if months.filter({ $0 > 0 }).count > 1 {
+                    Text("You spent the most in \(cal.standaloneMonthSymbols[peak]): \(Money.format(sym, months[peak])).")
+                        .scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(spacing: 0) {
+                    Hairline()
+                    NavigationLink(value: Route.money) { PlainRowLabel(title: String(localized: "See all your spending")) }
+                        .buttonStyle(.row).accessibilityIdentifier("money.all")
                 }
             }
             .task { await fx.load() }

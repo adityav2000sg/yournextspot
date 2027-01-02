@@ -71,8 +71,6 @@ struct PassportView: View {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }.padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
                         EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 24 : 32)
-                        // What the bills came to, near the top: at the foot of the page nobody found it.
-                        if filter == nil { MoneyEntryCard().padding(.horizontal, Theme.margin).gapAbove(32) }
                         #if !APPCLIP
                         // Hot Takes, the top five, the video, last year and before Chili: one row for all of it.
                         if filter == nil { YourYearsRow().padding(.horizontal, Theme.margin).gapAbove(24) }
@@ -80,6 +78,8 @@ struct PassportView: View {
                         Group {
                             // Three spots don't make anyone a kind of person yet.
                             if d.spots >= 5 { EmberCritic(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+                            // What the bills came to, right after what you thought of them: at the foot of the page nobody found it.
+                            if filter == nil { MoneyEntryCard().padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             // Dots with nothing to say about them wait at the foot, with what brings them.
                             if d.peak != nil || (d.days.max() ?? 0) > 2 { EmberHunger(d: d, filter: filter).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             let had = dishes.flatMap { $0.key == dataKey ? $0.list : nil }

@@ -8,7 +8,8 @@ import SwiftUI
 @MainActor
 final class NextUp: ObservableObject {
     static let shared = NextUp()
-    enum Step: String, CaseIterable { case howWasIt, lists, signIn, friend, calendar, diet, phone }
+    /// A friend comes early: the people who had some were the ones who came back to log on a second day.
+    enum Step: String, CaseIterable { case howWasIt, signIn, friend, lists, diet, phone }
 
     @Published private(set) var closed: Set<String>
     /// Nothing more today: you just closed or finished one.
@@ -33,7 +34,7 @@ final class NextUp: ObservableObject {
         box.set(restUntil, forKey: "nextUp.rest")
     }
 
-    func current(store: Store, session: Session, calendar: CalendarWatch, diet: Dietary, skipping: Step? = nil) -> Step? {
+    func current(store: Store, session: Session, diet: Dietary, skipping: Step? = nil) -> Step? {
         #if DEBUG
         if let s = Launch.value("-nextUp").flatMap(Step.init(rawValue:)) { return s }
         #endif
@@ -46,7 +47,6 @@ final class NextUp: ObservableObject {
             case .signIn: return !session.signedIn
             case .lists: return store.visits.count + store.wantToGo.count < 8 && RateQueue.shared.places.isEmpty
             case .friend: return session.signedIn && store.friends.isEmpty
-            case .calendar: return calendar.canAsk
             // Anyone who has been here a while has had this question already.
             case .diet: return diet.needs.isEmpty && store.visits.count < 15
             case .phone: return session.signedIn && PhoneCheck.available && session.user?.phoneVerified != true
@@ -59,7 +59,6 @@ struct NextUpCard: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @ObservedObject private var next = NextUp.shared
-    @ObservedObject private var calendar = CalendarWatch.shared
     @ObservedObject private var diet = Dietary.shared
     var onImport: () -> Void
     var onSignIn: () -> Void
@@ -70,7 +69,7 @@ struct NextUpCard: View {
     enum Sheet: String, Identifiable { case friend, diet, phone; var id: String { rawValue } }
 
     var body: some View {
-        if let s = next.current(store: store, session: session, calendar: calendar, diet: diet, skipping: listsAsked ? .lists : nil) {
+        if let s = next.current(store: store, session: session, diet: diet, skipping: listsAsked ? .lists : nil) {
             let (icon, title, sub) = words(s)
             HStack(spacing: 0) {
                 Button { act(s) } label: {
@@ -115,7 +114,6 @@ struct NextUpCard: View {
         case .signIn: ("person.crop.circle.fill", String(localized: "Keep your spots safe"), String(localized: "Sign in and they're on any phone you pick up next."))
         case .lists: ("list.bullet", String(localized: "Bring in your list"), String(localized: "Notes, Google or Apple Maps, or a screenshot."))
         case .friend: ("person.badge.plus", String(localized: "Add a friend"), String(localized: "See their spots and settle where to go."))
-        case .calendar: ("calendar", String(localized: "Find your bookings"), String(localized: "From your calendar, on this phone only."))
         case .diet: ("leaf", String(localized: "Anything you don't eat?"), String(localized: "Picks lean your way."))
         case .phone: ("phone.fill", String(localized: "Let friends find you"), String(localized: "Confirm your number so friends see you in their contacts"))
         }
@@ -129,7 +127,6 @@ struct NextUpCard: View {
         case .signIn: onSignIn()
         case .lists: onImport()
         case .friend: sheet = .friend
-        case .calendar: Task { await calendar.connect(store: store); next.rest() }
         case .diet: sheet = .diet
         case .phone: sheet = .phone
         }
@@ -141,13 +138,12 @@ struct NextOrFirstThree: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @ObservedObject private var next = NextUp.shared
-    @ObservedObject private var calendar = CalendarWatch.shared
     @ObservedObject private var diet = Dietary.shared
     var onImport: () -> Void
     var onSignIn: () -> Void
     var onSearch: (Experience) -> Void
     var body: some View {
-        if next.current(store: store, session: session, calendar: calendar, diet: diet) != nil {
+        if next.current(store: store, session: session, diet: diet) != nil {
             NextUpCard(onImport: onImport, onSignIn: onSignIn)
         } else {
             FirstThreeCard(onSearch: onSearch)

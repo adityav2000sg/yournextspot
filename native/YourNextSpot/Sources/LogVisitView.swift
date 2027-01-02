@@ -1251,18 +1251,20 @@ struct LogVisitView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(spot.name).typo(.section)
                 Text(spot.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                FlowLayout(spacing: 16) {
+                FlowLayout(spacing: 8) {
                     if let change = opening?.change {
                         Button { keeper.finish(draftKey, saved: false); change(rating) } label: {
-                            Text("Change place").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 30)
+                            SmallPill(title: String(localized: "Change place"), icon: "pencil")
                         }
+                        .buttonStyle(.pressable)
                     }
                     Button { choosingKind = true } label: {
-                        Text("Change kind").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
-                            .frame(minHeight: 30)
+                        SmallPill(title: String(localized: "Change kind"), icon: "pencil")
                     }
+                    .buttonStyle(.pressable)
                     .accessibilityLabel("Kind of place: \(loc(spot.experience.single)). Change")
                 }
+                .padding(.top, 4)
             }
             .confirmationDialog("What kind of place is it?", isPresented: $choosingKind, titleVisibility: .visible) {
                 ForEach(Experience.allCases, id: \.self) { e in
@@ -1308,8 +1310,10 @@ struct LogVisitView: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(whenLine).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Button(pickingDate ? "Done" : "Change") { withAnimation(Weight.settle) { pickingDate.toggle() } }
-                    .buttonStyle(.textLink).tapTarget()
+                Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
+                    if pickingDate { SmallPill(title: String(localized: "Done")) } else { SmallPill(title: String(localized: "Change"), icon: "pencil") }
+                }
+                    .buttonStyle(.pressable)
                     .accessibilityLabel(pickingDate ? "Done" : "Change the day")
             }
             if pickingDate {
@@ -1625,9 +1629,8 @@ struct LogVisitView: View {
             Text(Outing.list(o.names)).font(Typo.headline).foregroundStyle(Theme.ink)
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            Button("Change") { withAnimation(Weight.settle) { changingWho = true } }
-                .buttonStyle(.textLink)
-                .frame(minHeight: 44)
+            Button { withAnimation(Weight.settle) { changingWho = true } } label: { SmallPill(title: String(localized: "Change"), icon: "pencil") }
+                .buttonStyle(.pressable)
         }
     }
 
@@ -2091,8 +2094,8 @@ enum VibeWords {
         let neutral = e.vibes.filter { !occ.contains($0) && !praise.contains($0) }
         let good = e.vibes.filter { praise.contains($0) }
         switch rating {
-        // No verdict yet: only the words that fit any night.
-        case nil: return neutral
+        // No verdict yet: the good words, as most visits are. A bad score swaps them.
+        case nil: return good + neutral
         case .meh, .never: return gripes(e) + neutral
         case .solid:
             let mild = good.filter { ["Great value", "Good food", "Great coffee", "Great service"].contains($0) }

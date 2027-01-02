@@ -443,7 +443,7 @@ struct PastVisitsRow: View {
     var body: some View {
         let n = past.open.count
         Button { past.presented = true } label: {
-            PlainRowLabel(title: String(localized: "Link past visits"),
+            PlainRowLabel(title: String(localized: "Add friends to past visits"),
                           subtitle: n == 1 ? String(localized: "One time you were out together") : String(localized: "\(n) times you were out together"))
         }
         .buttonStyle(.row)

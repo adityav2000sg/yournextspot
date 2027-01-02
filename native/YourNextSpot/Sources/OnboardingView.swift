@@ -369,11 +369,11 @@ private struct HookStep: View {
     private var ways: some View {
         VStack(spacing: 8) {
             if invite == nil {
-                EmberButton(title: String(localized: "Take a look"), height: 52) { look(true) }.accessibilityIdentifier("hook.look")
+                EmberButton(title: String(localized: "See how it works"), height: 52) { look(true) }.accessibilityIdentifier("hook.look")
                 second(startTitle, "hook.start") { begin() }
             } else {
                 EmberButton(title: startTitle, height: 52) { begin() }.accessibilityIdentifier("hook.start")
-                second(String(localized: "Take a look"), "hook.look") { look(true) }
+                second(String(localized: "See how it works"), "hook.look") { look(true) }
             }
         }
     }
@@ -706,7 +706,7 @@ private struct NameStep: View {
     }
 
     private func whereabouts(_ p: Place) -> String {
-        var parts = [p.areaName ?? p.area, p.city].filter { !$0.isEmpty }
+        var parts = [PlaceSearch.mall(of: p.id) ?? p.areaName ?? p.area, p.city].filter { !$0.isEmpty }
         if parts.count == 2, parts[0] == parts[1] { parts.removeLast() }
         return parts.isEmpty ? loc(p.experience.single) : parts.joined(separator: ", ")
     }

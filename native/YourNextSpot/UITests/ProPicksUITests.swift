@@ -135,7 +135,7 @@ final class ProPicksUITests: XCTestCase {
         XCTAssertTrue(another.waitForExistence(timeout: 25), "Restore didn't go on to the pick")
     }
 
-    /// Find a spot's top pick counts once its photo and name are on the screen: on a small iPhone they start below it.
+    /// Find a spot's top pick counts once its picture is on the screen: on a small iPhone they start below it.
     private func showTopPick() {
         let next = app.buttons["Another pick"]
         for _ in 0..<5 where next.exists && next.frame.minY + 270 > app.frame.maxY {

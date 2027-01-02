@@ -46,6 +46,13 @@ extension MenuDish {
         let n = price.formatted(.number.precision(.fractionLength(price == price.rounded() ? 0 : max(2, Currency.digits(code: code)))))
         return more == true ? String(localized: "from \(n)") : n
     }
+
+    /// The same with its currency, where the price stands away from the menu. A menu that doesn't say which gets the bare number.
+    func priced(_ m: PlaceMenu, in country: String) -> String {
+        guard let price, let c = m.currency else { return shown(m.code(in: country)) }
+        let n = Money.paid(Currency.symbols[c] ?? c, price)
+        return more == true ? String(localized: "from \(n)") : n
+    }
 }
 
 extension MenuIndex {
@@ -75,7 +82,7 @@ struct MenuDishRow: View {
     let name: String
     var note = ""
     var price = ""
-    /// It opens every place you've had it.
+    /// It opens every place you've had it, or the friend's visit it was on.
     var opens = false
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
@@ -96,9 +103,11 @@ struct MenuDishRow: View {
 // MARK: - What was had here
 
 /// A dish friends had here, and who.
-struct FriendDish: Identifiable, Hashable {
+struct FriendDish: Identifiable {
     var name: String
     var who: [String]
+    /// The first friend's visit it was on, to open.
+    let visit: FriendVisit
     var id: String { MenuReading.key(name) }
     var line: String { who.count == 1 ? String(localized: "\(who[0]) had this") : String(localized: "\(Outing.list(who)) have had this") }
 }
@@ -119,7 +128,7 @@ enum FriendDishes {
             }
             let who = FirstName.of(v.friend.name)
             for n in kept[v.id] ?? [] {
-                if let i = out.firstIndex(where: { MenuReading.exact($0.name) == MenuReading.exact(n) }) { if !out[i].who.contains(who) { out[i].who.append(who) } } else { out.append(FriendDish(name: n, who: [who])) }
+                if let i = out.firstIndex(where: { MenuReading.exact($0.name) == MenuReading.exact(n) }) { if !out[i].who.contains(who) { out[i].who.append(who) } } else { out.append(FriendDish(name: n, who: [who], visit: v)) }
             }
         }
         return out.enumerated().sorted { ($1.element.who.count, $0.offset) < ($0.element.who.count, $1.offset) }.map(\.element)

@@ -122,6 +122,7 @@ struct ChatsView: View {
                     if let at = r?.last.createdAt { Text(Self.when(at)).font(.system(.footnote)).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize() }
                     if new > 0 { UnreadCount(new) }
                 }
+                EmberChevron()
             }
         }
         .buttonStyle(.row)

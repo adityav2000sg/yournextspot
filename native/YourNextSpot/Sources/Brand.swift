@@ -163,8 +163,8 @@ struct RatingSlider: View {
             // Stronger at every level: a light tick at "Never again", a solid thump at "Obsessed".
             .sensoryFeedback(trigger: rating) { _, r in r.flatMap(Self.thump) }
         }
-        // Lower on a short phone, or its two ends fade out behind the button under the page. Bigger text needs the room.
-        .frame(height: typeSize.isAccessibilitySize ? 400 : UIScreen.main.bounds.height < 700 && typeSize <= .large ? 220 : 250)
+        // No taller than its words need, so nothing looks missing before you've said. Bigger text needs the room.
+        .frame(height: typeSize.isAccessibilitySize ? 400 : typeSize <= .large ? 220 : 250)
         // VoiceOver can't drag the card: it's one adjustable control instead (swipe up or down for the next verdict).
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Verdict")
@@ -183,19 +183,33 @@ struct RatingSlider: View {
 
     /// Before you've said: the question, and the five answers where the slider will stop.
     private func asking(step: CGFloat, thumb: CGFloat) -> some View {
-        // Big enough to tap; the first and last sit on the card's own edges.
-        let mark: CGFloat = 44, between = step + (thumb - mark) / 4
+        // Big enough to tap.
+        // Drawn in a little where there's room, so "Obsessed" keeps clear of the card's edge.
+        let mark: CGFloat = 44, inset: CGFloat = step > 70 ? 6 : 0, between = step + (thumb - mark) / 4 - inset / 2
         return VStack(alignment: .leading, spacing: 0) {
             Text("So, how was it?").typo(.title).lineLimit(2).minimumScaleFactor(0.7)
             Text("Tap one, or slide.").scaledFont(17, cap: 1.8).foregroundStyle(Ember.ink2).padding(.top, 4)
             Spacer(minLength: 16)
             ZStack(alignment: .leading) {
                 Capsule().fill(Ember.ink.opacity(0.14)).frame(height: 6).padding(.horizontal, 8)
-                ForEach(Rating.allCases) { r in RatingMark(rating: r, size: mark).offset(x: CGFloat(r.rawValue - 1) * between) }
+                ForEach(Rating.allCases) { r in RatingMark(rating: r, size: mark).offset(x: inset + CGFloat(r.rawValue - 1) * between) }
             }
             .frame(height: mark)
-            HStack { Text("Never again"); Spacer(); Text("Obsessed") }
-                .scaledFont(13, .medium, cap: 1.8).foregroundStyle(Ember.ink2).padding(.top, 8)
+            if typeSize > .xLarge {
+                HStack { Text("Never again"); Spacer(); Text("Obsessed") }
+                    .scaledFont(13, .medium, cap: 1.8).foregroundStyle(Ember.ink2).padding(.top, 8)
+            } else {
+                // Each one's name under it, in the middle: nobody should have to guess what an arrow means.
+                ZStack(alignment: .leading) {
+                    ForEach(Rating.allCases) { r in
+                        Text(r.short).scaledFont(13, .medium, cap: 1.2).foregroundStyle(Ember.ink2)
+                            .fixedSize()
+                            .frame(width: between, alignment: .center)
+                            .offset(x: inset + CGFloat(r.rawValue - 1) * between + (mark - between) / 2)
+                    }
+                }
+                .padding(.top, 8)
+            }
         }
         .foregroundStyle(Ember.ink)
         .padding(20)

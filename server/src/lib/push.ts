@@ -135,7 +135,7 @@ export type Alert = { title: string; body: string };
 
 /** The Showdown invite, in the app's voice. Opens the game when tapped. */
 export function showdownInviteAlert(fromName: string | null | undefined): Alert {
-  return { title: `${firstName(fromName)} started a Showdown. Join?`, body: "Swipe on the spots and the group lands on a winner. About two minutes." };
+  return { title: `${firstName(fromName)} wants to pick a place with you`, body: "Swipe on the spots and the group lands on a winner. About two minutes." };
 }
 
 /**

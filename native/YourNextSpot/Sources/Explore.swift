@@ -1418,6 +1418,8 @@ struct ExploreView: View {
                     .padding(.horizontal, Theme.margin)
                 }
                 .scrollIndicators(.hidden)
+                // Another area, kind or filter is another list: from its top, not from the middle of where the last one was.
+                .onChange(of: m.loading) { _, on in if on { proxy.scrollTo("results.top", anchor: .top) } }
                 // Bought from the row: up to the pick that takes its place.
                 .onChange(of: pro.active) { _, on in if on { Task { try? await Task.sleep(for: .milliseconds(500)); withAnimation(Weight.fade) { proxy.scrollTo("results.top", anchor: .top) } } } }
                 .onChange(of: selected) { _, id in

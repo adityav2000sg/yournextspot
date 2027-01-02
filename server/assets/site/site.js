@@ -29,7 +29,7 @@ class Demo {
   constructor(scr, cap) {
     this.el = scr; this.cap = cap; this.shots = [...scr.children]; this.t = []; this.at = 0;
     const v = this.film = scr.querySelector("video");
-    if (v) { v.muted = true; this.lines = v.dataset.say.split(";").map((l) => { const n = l.indexOf("|"); return [+l.slice(0, n), l.slice(n + 1)]; }); v.addEventListener("timeupdate", () => this.say(this.lines.findLast(([s]) => v.currentTime >= s)?.[1])); v.addEventListener("ended", () => this.go(1400, () => this.end())); }
+    if (v) { v.muted = true; if (still) v.poster = v.poster.replace("-first", ""); this.lines = v.dataset.say.split(";").map((l) => { const n = l.indexOf("|"); return [+l.slice(0, n), l.slice(n + 1)]; }); v.addEventListener("timeupdate", () => this.say(this.lines.findLast(([s]) => v.currentTime >= s)?.[1])); v.addEventListener("ended", () => this.go(1400, () => this.end())); }
     this.show(still ? this.shots.length - 1 : 0);
   }
   say(text) { if (!text || !this.el.classList.contains("on") || this.cap.dataset.now === text) return; this.cap.dataset.now = text; this.cap.classList.add("off"); clearTimeout(this.cap.t); this.cap.t = setTimeout(() => { this.cap.textContent = text; this.cap.classList.remove("off"); }, this.cap.textContent ? 200 : 0); }

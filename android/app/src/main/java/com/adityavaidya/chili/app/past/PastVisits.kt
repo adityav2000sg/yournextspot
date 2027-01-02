@@ -153,7 +153,7 @@ fun ColumnScope.PastVisitsSheet() {
     }
     Box(Modifier.fillMaxWidth().bottomGround().navigationBarsPadding().padding(horizontal = Theme.margin.dp, vertical = 12.dp)) {
         if (done) EmberButton(L("Done"), icon = "checkmark") { close?.invoke() }
-        else EmberButton(L("Link all"), icon = "link", enabled = PastLinks.loaded) { val n = PastLinks.linkAll(); if (n > 0) { Haptics.verdictSaved(c); Store.banner = if (n == 1) L("Linked. They'll see it too.") else L("Linked %lld visits. They'll see them too.", n) }; close?.invoke() }
+        else EmberButton(if (rows.size == 1) L("Link this visit") else L("Link all"), icon = "link", enabled = PastLinks.loaded) { val n = PastLinks.linkAll(); if (n > 0) { Haptics.verdictSaved(c); Store.banner = if (n == 1) L("Linked. They'll see it too.") else L("Linked %lld visits. They'll see them too.", n) }; close?.invoke() }
     }
 }
 

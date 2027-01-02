@@ -52,9 +52,9 @@ private enum class How { search, rate, logged, friends, board, ask, pick, passpo
     }
     val line: String get() = when (this) {
         search -> L("Every restaurant, café and bar, in every city. Search a name, a city or a dish."); rate -> L("From Never again to Obsessed. Have a go, and Chili learns what you like.")
-        logged -> L("Who came, what you spent, your photos. Add as much or as little as you like."); friends -> L("Find them by name or username. Once you're connected, their places show up here.")
+        logged -> L("Who came, your photos, what you had and the bill are on one page. Only how it was is needed."); friends -> L("Find them by name or username. Once you're connected, their places show up here.")
         board -> L("See which friend has been to the most new places, by month, year or all time."); ask -> L("In your own words. It only names places somebody rates highly.")
-        pick -> L("Tap Recommend on Home for one good place near you, and who's behind it."); passport -> L("Every spot, visit and city, and what kind of eater they make you.")
+        pick -> L("Tap Find a spot on Home for one good place near you, and who's behind it."); passport -> L("Every spot, visit and city, what you spent, and what kind of eater they make you.")
     }
 }
 

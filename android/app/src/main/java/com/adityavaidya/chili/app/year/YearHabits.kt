@@ -22,6 +22,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import com.adityavaidya.chili.app.friends.countLabel
 import com.adityavaidya.chili.app.pro.*
+import com.adityavaidya.chili.app.spots.SpotsScope
+import com.adityavaidya.chili.app.spots.VisitsOf
 import com.adityavaidya.chili.core.*
 import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.art.*
@@ -80,7 +82,8 @@ fun YearHabitsView() {
                 }
                 // Every year with something in it. One year needs no choosing.
                 if (Pro.works && ys.size > 1) Row(Modifier.bleed(Theme.margin.dp).horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp), Arrangement.spacedBy(8.dp)) { ys.forEach { y -> Chip("$y", selected = y == year) { month = null; year = y } } }
-                Numbers(d, last)
+                // The visits it counts, for the year or the month picked.
+                Numbers(d, last, if (d.now.visits == 0) null else ({ pages.push(VisitsOf(SpotsScope(year = d.year, month = month))) }))
             }
         }
         if (!Pro.works) {
@@ -96,8 +99,10 @@ fun YearHabitsView() {
         val areas = d.now.areas.ifEmpty { d.before.areas }.take(5)
         if (areas.isNotEmpty()) item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TitleLine(L("Areas")); val a = areas.first()
-            MapTile(a.visits.points, a.name, line = under(a, d.before.areas)) { Text("${d.now.areas.of(a.name)}", style = TypoStep.Large.style.copy(fontFeatureSettings = "tnum"), color = Ember.paper) }
-            if (areas.size > 1) Pairs(areas.drop(1)) { b, m -> MapTile(b.visits.points, b.name, m, listOfNotNull(L("%lld visits", d.now.areas.of(b.name)), if (d.before.visits > 0) "$last: ${d.before.areas.of(b.name)}" else null).joinToString(", "), TypoStep.Section, 112.dp, narrow = true) }
+            // A tile opens the visits it counts. With none this year (last year's are shown), there's nothing to open.
+            @Composable fun opens(c: HabitSpan.Count): Modifier = c.visits.firstOrNull()?.place?.areaName?.takeIf { d.now.areas.of(c.name) > 0 }?.let { n -> Modifier.pressable { pages.push(VisitsOf(SpotsScope(city = c.city, area = n, year = d.year, month = month))) } } ?: Modifier
+            MapTile(a.visits.points, a.name, opens(a), line = under(a, d.before.areas)) { Text("${d.now.areas.of(a.name)}", style = TypoStep.Large.style.copy(fontFeatureSettings = "tnum"), color = Ember.paper) }
+            if (areas.size > 1) Pairs(areas.drop(1)) { b, m -> MapTile(b.visits.points, b.name, m.then(opens(b)), listOfNotNull(L("%lld visits", d.now.areas.of(b.name)), if (d.before.visits > 0) "$last: ${d.before.areas.of(b.name)}" else null).joinToString(", "), TypoStep.Section, 112.dp, narrow = true) }
         } }
         val cuisines = d.now.cuisines.ifEmpty { d.before.cuisines }.take(5)
         if (cuisines.isNotEmpty()) item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -134,15 +139,15 @@ fun YearHabitsView() {
 
 /** Every number at one size on one line: the biggest at which the longest of them still fits, else one above the other. */
 @Composable
-private fun Numbers(d: HabitCompare, last: String) {
-    class Fact(val title: String, val now: String, val before: String)
-    val facts = listOfNotNull(Fact(countLabel(L("%lld visits", d.now.visits)), "${d.now.visits}", "${d.before.visits}"), Fact(countLabel(L("%lld new spots", d.now.newSpots)), "${d.now.newSpots}", "${d.before.newSpots}"),
+private fun Numbers(d: HabitCompare, last: String, visits: (() -> Unit)?) {
+    class Fact(val title: String, val now: String, val before: String, val open: (() -> Unit)? = null)
+    val facts = listOfNotNull(Fact(countLabel(L("%lld visits", d.now.visits)), "${d.now.visits}", "${d.before.visits}", visits), Fact(countLabel(L("%lld new spots", d.now.newSpots)), "${d.now.newSpots}", "${d.before.newSpots}"),
         d.costs?.takeIf { Pro.works }?.let { c -> Fact(if (c.approx) L("spent, about") else L("spent"), c.format(d.now.spend), c.format(d.before.spend)) })
     val m = rememberTextMeasurer(); val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val each = with(density) { ((maxWidth - 16.dp * (facts.size - 1)) / facts.size).toPx() }; val styles = listOf(TypoStep.Large.style, TypoStep.Title.style, TypoStep.Section.style); val body = Typo.body; val small = Typo.subheadline
         val fits = styles.firstOrNull { s -> facts.all { f -> m.measure(f.now, s, softWrap = false).size.width <= each && m.measure(f.title, body, softWrap = false).size.width <= each && (d.alone || m.measure("$last: ${f.before}", small, softWrap = false).size.width <= each) } }
-        @Composable fun one(f: Fact, s: TextStyle, mod: Modifier) = Column(mod.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
+        @Composable fun one(f: Fact, s: TextStyle, mod: Modifier) = Column(mod.then(f.open?.let { o -> Modifier.pressable { o() } } ?: Modifier).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
             Text(f.now, style = s, color = Ember.ink); Text(f.title, style = body, color = Ember.ink2); if (!d.alone) Text("$last: ${f.before}", style = small, color = Ember.ink2)
         }
         if (fits != null) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { facts.forEach { one(it, fits, Modifier.weight(1f)) } }

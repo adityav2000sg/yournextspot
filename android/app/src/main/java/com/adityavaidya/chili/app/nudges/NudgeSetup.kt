@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.adityavaidya.chili.app.home.NextUp
 import com.adityavaidya.chili.app.past.CalendarWatch
+import com.adityavaidya.chili.app.past.dayWords
 import com.adityavaidya.chili.app.profile.ProfileParts
 import com.adityavaidya.chili.app.profile.SettingsSection
 import com.adityavaidya.chili.core.*
@@ -59,10 +60,12 @@ object NudgeSetup {
     private suspend fun calendarFinds(b: List<CalendarWatch.Booking>) {
         val first = b.firstOrNull() ?: return
         if (!NudgeBook.may(NotifyKind.howWasIt) || !defaults.getBoolean("onboarded", false)) return
-        Trips.ask()
+        // With Chili open they're on the page already, and the question about notifications has its own moment, after a log.
+        val now = android.app.ActivityManager.RunningAppProcessInfo().also { android.app.ActivityManager.getMyMemoryState(it) }
+        if (now.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return
         val title = if (b.size == 1) L("You went to %@", first.place.name) else L("%lld spots from your calendar", b.size)
         val second = b[minOf(1, b.size - 1)].place.name
-        val body = if (b.size == 1) L("On %@. How was it? Add it to your map.", DayText.full(first.at))
+        val body = if (b.size == 1) L("On %@. How was it? Add it to your map.", first.at.dayWords)
             else if (b.size > 2) L("%@ and %@ and more are waiting to go on your map.", first.place.name, second)
             else L("%@ and %@ are waiting to go on your map.", first.place.name, second)
         // One booking: tapping opens its log screen on the booking's date, and it can be rated from the note. Several: the calendar list.

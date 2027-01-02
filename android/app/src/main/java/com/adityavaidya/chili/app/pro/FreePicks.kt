@@ -27,8 +27,6 @@ import java.time.LocalDate
 // while you're offline, and the same place again the same day is the same pick. Kept on the phone, through signing out.
 
 const val freePicks = 3
-/** The offer, once, straight after setup. False here switches it off everywhere. */
-const val offersAfterSetup = true
 
 /** Another pick can be shown. With no plan to buy, nothing locks: picks go on counting, and the lock starts once there are prices. */
 val Pro.canPick: Boolean get() = works || PickCount.used < freePicks || PickCount.off || !canBuy

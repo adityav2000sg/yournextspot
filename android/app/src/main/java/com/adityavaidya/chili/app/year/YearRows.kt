@@ -55,6 +55,7 @@ fun YourYearsRow(modifier: Modifier) {
 fun YourYearsView() {
     val visits = Store.visits; val years = remember(visits) { YourYears.years(visits) }; val pages = LocalPages.current
     var recap by remember { mutableStateOf(false) }; var video by remember { mutableStateOf(false) }
+    val film = remember(visits) { years.firstOrNull { y -> visits.count { it.year == y } >= 5 && YearVideo.available(y) } }
     HideTabBar()
     Column(Modifier.fillMaxSize().background(Theme.ground)) {
         PageBar("")
@@ -62,7 +63,7 @@ fun YourYearsView() {
             Text(L("Your years"), Modifier.semantics { heading() }, style = TypoStep.Large.style, color = Ember.ink)
             years.firstOrNull()?.let { YearTile(it, 240.dp, TypoStep.Poster, Modifier.fillMaxWidth()) }
             Column {
-                @Composable fun row(title: String, line: String, badge: (@Composable () -> Unit)? = null, open: () -> Unit) = Box(Modifier.rowPress { open() }) { PlainRowLabel(title, line, badge) }
+                @Composable fun row(title: String, line: String?, badge: (@Composable () -> Unit)? = null, open: () -> Unit) = Box(Modifier.rowPress { open() }) { PlainRowLabel(title, line, badge) }
                 if (HotTakesSeason.on && YourYears.recapReady) { row(HotTakesSeason.title(HotTakesSeason.year), L("A look back at everywhere you went this year.")) { recap = true }; Hairline() }
                 else if (HotTakesSeason.teaser && visits.size >= 3) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.spacedBy(4.dp)) {
@@ -73,8 +74,10 @@ fun YourYearsView() {
                 }
                 // The year's top five, when countries' bests are level and waiting for a winner.
                 YearFinalRow(Modifier)
-                if (YearVideo.available() && visits.size >= 5) { row(L("My year on the map"), L("A 15-second video of every city, for Reels, TikTok and Stories")) { video = true }; Hairline() }
-                if (YourYears.toCompare) { row(L("This year and last year"), L("What changed in how you eat and drink"), if (!Pro.works) { { ProPill() } } else null) { pages.push(Route.YearHabits) }; Hairline() }
+                // The newest year with enough in it: in January that's still last year's.
+                if (film != null) { row(if (film == Facts.thisYear) L("My year on the map") else L("%@ on the map", "$film"), L("A 15-second video of every city, for Reels, TikTok and Stories")) { video = true }; Hairline() }
+                val both = visits.any { it.year < Facts.thisYear }
+                if (YourYears.toCompare) { row(if (both) L("This year and last year") else L("Your habits this year"), if (both) L("What changed in how you eat and drink") else null, if (!Pro.works) { { ProPill() } } else null) { pages.push(Route.YearHabits) }; Hairline() }
                 if (HotTakesShelf.available) { row(L("More Hot Takes"), L("Any year, and every city you know well"), if (!FreeRules.open) { { ProPill() } } else null) { pages.push(Route.HotTakes) }; Hairline() }
                 row(L("Your past"), L("Places you went to before Chili")) { pages.push(Route.YourPast) }
             }
@@ -85,7 +88,7 @@ fun YourYearsView() {
         }
     }
     WrappedCover(if (recap) remember { WrappedData.make(HotTakesSeason.year) } else null) { recap = false }
-    YearVideoSheet(video, Facts.thisYear) { video = false }
+    YearVideoSheet(video, film ?: Facts.thisYear) { video = false }
 }
 
 /** A year, over the place you put first in it. Tapped: every visit of that year. */

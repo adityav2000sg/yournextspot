@@ -323,8 +323,9 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
                     if (f.costIsTable) Stepper(L("Split between %lld people", f.people), f.people, f.fewest, 20,
                         { f.addToSplit() }, { f.takeFromSplit() })
                     ReceiptButton(spot.country, f.people, f.costIsTable, tint = e.textColor) { r ->
-                        // Fill in what you had only if you haven't typed it yourself.
-                        if (r.items.isNotEmpty() && f.dishes.isEmpty()) f.dishes = r.items.map { OrderItem(name = it) }
+                        // Beside what's there: with one dish typed, the bill's were left out while the form said "Added 2 items".
+                        val (all, new) = f.dishes.adding(r.items, if (r.items.isEmpty()) emptyList() else f.billDishes)
+                        if (r.items.isNotEmpty()) { f.dishes = all; f.billDishes = new }
                         // In the currency's own decimals: a third of ¥1,000 is ¥333.
                         val unit = if (Currency.digits(r.currency, spot.country) == 0) 1.0 else 100.0
                         val yours = Math.round(r.yourCost * unit) / unit
@@ -339,6 +340,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
                             else { f.chooseSplitMode(OutingBill.Mode.Amount); f.splitWhole = t; f.editShare("me", String.format(Locale.US, if (unit == 1.0) "%.0f" else "%.2f", yours)) }
                         }
                         f.totalChanged(f.tableTotal?.second)
+                        new.size
                     }
                     // What it cost sits with the bill and the receipt, not further down the page.
                     val i = f.costRow

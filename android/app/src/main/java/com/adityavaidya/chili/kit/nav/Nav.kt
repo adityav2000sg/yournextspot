@@ -43,6 +43,7 @@ import com.adityavaidya.chili.core.Friend
 import com.adityavaidya.chili.core.FriendVisit
 import com.adityavaidya.chili.kit.Ember
 import com.adityavaidya.chili.kit.IconCircle
+import com.adityavaidya.chili.kit.LocalDark
 import com.adityavaidya.chili.kit.L
 import com.adityavaidya.chili.kit.LocalReduceMotion
 import com.adityavaidya.chili.kit.Theme

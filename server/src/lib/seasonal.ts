@@ -54,7 +54,7 @@ export function newYearAlert(l: Lang, year: number, best: Loved, timeZone?: stri
   // One person is named. More than one, or nobody: no name.
   const who = best.who.length === 1 ? firstOf(best.who[0], l) : null, dish = best.dish, y = year - 1, p = best.place;
   const t: Record<Lang, Alert> = {
-    en: { title: `Your favourite of ${y} was ${p}`, body: `You went in ${when}${who ? ` with ${who}` : ""}${dish ? ` and starred the ${dish}` : ""}. Happy New Year.` },
+    en: { title: `Your favourite of ${y} was ${p}`, body: `You went in ${when}${who ? ` with ${who}` : ""}${dish ? ` and your favourite was the ${dish}` : ""}. Happy New Year.` },
     es: { title: `Tu favorito de ${y}: ${p}`, body: `Fuiste en ${when}${who ? ` con ${who}` : ""}.${dish ? ` Lo que destacaste: ${dish}.` : ""} Feliz año nuevo.` },
     "pt-BR": { title: `Seu favorito de ${y}: ${p}`, body: `Você foi em ${when}${who ? ` com ${who}` : ""}.${dish ? ` Seu destaque: ${dish}.` : ""} Feliz ano novo.` },
     "pt-PT": { title: `O teu favorito de ${y}: ${p}`, body: `Foste em ${when}${who ? ` com ${who}` : ""}.${dish ? ` O teu destaque: ${dish}.` : ""} Feliz ano novo.` },

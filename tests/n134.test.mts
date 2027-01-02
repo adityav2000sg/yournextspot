@@ -38,7 +38,7 @@ test("New Year names last year's favourite place, and says nothing to people wit
   assert.equal(favourite([...four, kinoya])?.place, "Kinoya", "their own ranking settles it between two they're obsessed with");
   assert.equal(favourite([...four, kinoya, v("Kinoya", 2, "2026-08-01")])?.place, "A", "gone off it since");
   assert.deepEqual(newYearAlert("en", 2027, kinoya, "Asia/Dubai"), {
-    title: "Your favourite of 2026 was Kinoya", body: "You went in March with Sara and starred the spicy miso. Happy New Year.",
+    title: "Your favourite of 2026 was Kinoya", body: "You went in March with Sara and your favourite was the spicy miso. Happy New Year.",
   });
   assert.equal(newYearAlert("en", 2027, v("A", 5, "2026-02-01", { who: ["Sara", "Omar"] })).body, "You went in February. Happy New Year.");
   assert.equal(newYearAlert("es", 2027, kinoya).body, "Fuiste en marzo con Sara. Lo que destacaste: spicy miso. Feliz año nuevo.");

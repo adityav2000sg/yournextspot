@@ -12,7 +12,7 @@ export const CARD_2: Record<string, CardColour> = {
   street: { name: "Chili", bg: [37, 3, 10], fg: [255, 243, 236], label: [229, 168, 156] },
   cocktail: { name: "Negroni", bg: [22, 9, 3], fg: [255, 244, 238], label: [223, 165, 133] },
   gem: { name: "Emerald", bg: [2, 18, 11], fg: [240, 248, 240], label: [147, 198, 166] },
-  night: { name: "Neon Noir", bg: [6, 3, 3], fg: [255, 242, 238], label: [207, 122, 121] },
+  night: { name: "Neon Noir", bg: [6, 3, 3], fg: [255, 242, 238], label: [201, 164, 140] },
   ritual: { name: "Crema", bg: [16, 9, 5], fg: [251, 239, 226], label: [205, 172, 140] },
   connoisseur: { name: "Black Gold", bg: [8, 7, 6], fg: [246, 234, 208], label: [184, 164, 120] },
   globetrotter: { name: "Sunset", bg: [26, 5, 4], fg: [255, 243, 234], label: [226, 172, 152] },

@@ -10,6 +10,7 @@ enum PushRoutes {
         switch kind {
         case "chili", "comment":
             guard let id = info["visitId"], !id.isEmpty else { router.tab = "friends"; return true }
+            if kind == "comment" { Reactions.shared.expectComments(id) }
             // Someone you follow who isn't a friend: this phone doesn't keep their visits, so the push says whose it is.
             if Follows.on, let owner = info["ownerId"], !owner.isEmpty, owner != Session.shared.user?.id {
                 router.tab = "friends"

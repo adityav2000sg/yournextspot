@@ -326,18 +326,16 @@ final class FirstOpenUITests: XCTestCase {
         comeBack()
         XCTAssertTrue(app.staticTexts["Keep your 3 spots."].waitForExistence(timeout: 12), "Not back on the last screen")
         app.buttons["later"].waitThenTap()
-        // Killed on the offer itself: setup is done, and it doesn't come back.
-        XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "No offer after setup")
-        comeBack()
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 12), "Home never came")
-        XCTAssertFalse(app.buttons["Restore"].waitForExistence(timeout: 4), "The offer came back")
+        XCTAssertFalse(app.buttons["Restore"].waitForExistence(timeout: 4), "Pro came up before a second day of logging")
         XCTAssertTrue(app.buttons.matching(identifier: "pin").firstMatch.waitForExistence(timeout: 10))
         XCTAssertEqual(onTheMap(), 3)
-        // Finished: the next open is Home, not setup.
+        // Finished: the next open is Home, not setup, and three places in one evening don't bring Pro up.
         XCUIDevice.shared.press(.home)
         sleep(2)
         comeBack()
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 12), "Setup came back after it was finished")
+        XCTAssertFalse(app.buttons["pro.promo.go"].waitForExistence(timeout: 10), "Pro came up before a second day of logging")
     }
 
     // MARK: Steps
@@ -389,30 +387,13 @@ final class FirstOpenUITests: XCTestCase {
         }
         app.buttons["seeMap"].waitThenTap(15)
         app.buttons[signedIn ? "Show me my map" : "later"].waitThenTap()
-        if offered { closeOffer() }
+        if offered { straightHome() }
     }
 
-    /// The one look at Chili Pro after setup: Close is there from the start, and Home is behind it.
-    private func closeOffer() {
-        XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 12), "No offer after setup")
-        let x = app.buttons["Close"].firstMatch
-        XCTAssertTrue(x.exists, "No way to close the offer")
-        look("offer after setup")
-        x.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 10), "Home never came after the offer")
-    }
-
-    /// Bought from the offer after setup: the welcome, and Home once it's closed.
-    func testBuyingRightAfterSetup() {
-        app.launch()
-        finishSetup(["% Arabica"], offered: false)
-        app.buttons["Try a month free"].waitThenTap()
-        XCTAssertTrue(app.buttons["goingPro.go"].waitForExistence(timeout: 40), "Bought, and nothing happened")
-        look("bought after setup"); sleep(1)
-        app.buttons["goingPro.go"].tap()
-        XCTAssertTrue(app.staticTexts["Choose your app icon"].waitForExistence(timeout: 10))
-        app.buttons["Close"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 10))
+    /// Nothing between setup and Home: Pro waits for a second day of logging.
+    private func straightHome() {
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 12), "Home never came after setup")
+        XCTAssertFalse(app.buttons["Restore"].exists, "Pro came up after setup")
     }
 
     /// Here because of a friend's link: no offer.

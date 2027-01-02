@@ -122,18 +122,6 @@ final class ProBuyUITests: XCTestCase {
         reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch, "Snap the receipt").tap()
         pay("receipt"); XCTAssertTrue(says("Crab spaghettini").waitForExistence(timeout: 10), "The receipt wasn't read after paying")
     }
-    func testSecondTabThenPro() {
-        open(["-tab", "friends"] + new); reach(app.buttons["tab.row"], "The tab").tap()
-        func row(_ n: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", n)).firstMatch }
-        reach(row("Priya"), "Priya").tap(); reach(app.buttons["tab.settle"], "Settle").tap(); sleep(1); app.navigationBars.buttons.firstMatch.tap(); sleep(1)
-        reach(row("Arjun"), "Arjun").tap(); pay("tab")
-        XCTAssertTrue(app.descendants(matching: .any)["tab.person"].waitForExistence(timeout: 10), "Arjun's tab didn't open after paying")
-    }
-    func testTripTabThenPro() {
-        open(["-tab", "trips", "-tripsMade", "one", "-tripTab"] + new); reach(app.descendants(matching: .any)["trips.next"], "The trip").tap()
-        reach(app.buttons["trip.settle"], "Settle the trip").tap(); pay("trip tab")
-        XCTAssertTrue(app.staticTexts["trip.payments"].waitForExistence(timeout: 10), "The trip didn't settle after paying")
-    }
     func testHotTakesThenPro() {
         open(["-tab", "passport", "-hotTakesShelf"] + new)
         reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Pro'")).firstMatch, "Another year").tap(); pay("hot takes")

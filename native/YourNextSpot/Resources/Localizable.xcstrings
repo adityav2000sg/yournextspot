@@ -120449,64 +120449,6 @@
         }
       }
     },
-    "Split bills with all your friends": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Divide cuentas con todos tus amigos"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Divida contas com todos os amigos"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Divide contas com todos os amigos"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dziel rachunki ze wszystkimi"
-          }
-        }
-      }
-    },
-    "A tab with one friend is free.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La cuenta con una persona es gratis."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A conta com uma pessoa é grátis."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A conta com uma pessoa é grátis."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rozliczenie z jedną osobą jest za darmo."
-          }
-        }
-      }
-    },
     "Add a place by hand": {
       "extractionState": "manual",
       "localizations": {
@@ -121864,35 +121806,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jeden filtr naraz jest za darmo. Z Pro łączysz, ile chcesz."
-          }
-        }
-      }
-    },
-    "One for every friend, and a whole trip settles in as few payments as possible.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una para cada amistad, y un viaje entero se salda con los menos pagos posibles."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma para cada amizade, e uma viagem inteira se acerta com o mínimo de pagamentos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma para cada amizade, e uma viagem inteira acerta-se com o mínimo de pagamentos."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Osobne z każdym, a cały wyjazd rozliczysz jak najmniejszą liczbą przelewów."
           }
         }
       }
@@ -124238,35 +124151,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twój rok w grudniu jest za darmo."
-          }
-        }
-      }
-    },
-    "Yours with %@ stays free. With Pro there's one for every friend, and a whole trip settles in as few payments as possible.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La tuya con %@ sigue siendo gratis. Con Pro hay una para cada amistad, y un viaje entero se salda con los menos pagos posibles."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A sua com %@ continua grátis. Com o Pro há uma para cada amizade, e uma viagem inteira se acerta com o mínimo de pagamentos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A tua com %@ continua grátis. Com o Pro há uma para cada amizade, e uma viagem inteira acerta-se com o mínimo de pagamentos."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rozliczenie z osobą %@ zostaje darmowe. Z Pro masz je z każdym, a cały wyjazd rozliczysz jak najmniejszą liczbą przelewów."
           }
         }
       }
@@ -130612,35 +130496,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twoja przeszłość dalej niż rok wstecz"
-          }
-        }
-      }
-    },
-    "A tab with every friend, and whole trips settled": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una cuenta con cada amigo y viajes enteros saldados"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma conta com cada amigo e viagens inteiras acertadas"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma conta com cada amigo e viagens inteiras acertadas"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rozliczenia z każdym znajomym i całych wyjazdów"
           }
         }
       }

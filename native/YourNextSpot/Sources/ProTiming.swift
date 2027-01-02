@@ -2,7 +2,8 @@ import Foundation
 
 // MARK: - What Chili asks for when it opens: Pro, or a rating on the App Store
 //
-// Every opening, taking turns (Boss, 29 December 2026: no daily limit). The server can thin it out for everyone
+// Every opening, taking turns (Boss, 29 December 2026: no daily limit), but Pro only once they've logged on two different
+// days (Boss, 2 January 2027). The server can thin it out for everyone
 // (`proAskEvery` on /me), so it never takes a new version to calm it down. Pure: scripts/pro-timing-test.swift.
 
 enum ProTiming {
@@ -12,15 +13,20 @@ enum ProTiming {
 
     /// Nobody is asked for anything before they've logged this many places.
     static let places = 3
+    /// Pro doesn't come up by itself before they've logged on this many different days.
+    static let days = 2
+    /// The days somebody logged on, from when each visit was put in, not when it happened: three old dinners added in one
+    /// evening are one day.
+    static func days(_ logged: [Date], calendar c: Calendar = .current) -> Int { Set(logged.map { c.startOfDay(for: $0) }).count }
     /// Away for less than this, it's still the same visit.
     static let away: TimeInterval = 5 * 60
 
     /// Whose turn this opening is, if anyone's. `every`: 1 is every opening, 5 every fifth, 0 none. Apple allows three rating
     /// requests a year, so when the rating isn't due its turn goes to Pro. With Pro there's only the rating.
-    static func turn(_ s: Seen, places n: Int, sells: Bool, ratingDue: Bool, every: Int) -> Turn? {
+    static func turn(_ s: Seen, places n: Int, days: Int, sells: Bool, ratingDue: Bool, every: Int) -> Turn? {
         guard n >= places, every > 0, s.openings % every == 0 else { return nil }
         if ratingDue, s.rating || !sells { return .rate }
-        return sells ? .offer : nil
+        return sells && days >= Self.days ? .offer : nil
     }
     /// After an opening that could have asked. `did`: what it asked for, if it was its turn.
     static func next(_ s: Seen, did: Turn?) -> Seen {

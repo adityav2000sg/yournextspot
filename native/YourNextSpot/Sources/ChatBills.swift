@@ -35,14 +35,13 @@ enum ChatBills {
 struct ChatTabLine: View {
     let friend: Friend
     @ObservedObject private var tab = TabStore.shared
-    @State private var ask: ProAsk?
     @State private var showing = false
     private var key: String { "u:" + friend.id }
 
     var body: some View {
         if let p = tab.person(key), let t = p.totals.first {
             let first = FirstName.of(friend.name)
-            Button { if tab.opens(key) { showing = true } else { ask = .tab(tab.freeName) } } label: {
+            Button { showing = true } label: {
                 HStack(spacing: 8) {
                     Text(p.totals.count > 1 ? "Your tab with \(first)" : t.amount > 0 ? "\(first) owes you \(t.words)" : "You owe \(first) \(t.words)")
                         .font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink)
@@ -56,7 +55,6 @@ struct ChatTabLine: View {
             .buttonStyle(.row).accessibilityIdentifier("chat.tab")
             .background(Theme.ground)
             .overlay(alignment: .bottom) { Hairline() }
-            .proAsk($ask, then: { showing = true })
             .sheet(isPresented: $showing) {
                 NavigationStack { TabPersonView(key: key).toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { showing = false } } } }
                     .presentationBackground(Theme.ground)

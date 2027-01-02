@@ -65,14 +65,15 @@ final class FreeLimitsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Paid back"].exists)
         reach(app.buttons["bill.tab"], "Your tab with Arjun").tap()
         XCTAssertTrue(app.descendants(matching: .any)["tab.person"].waitForExistence(timeout: 8)); sleep(1); shot("tab from the bill")
-        XCTAssertFalse(asked.exists, "The first friend's tab is free")
+        XCTAssertFalse(asked.exists, "A friend's tab asked for Pro")
         app.buttons["Close"].firstMatch.tap()
     }
-    /// The first friend opens and stays open; the second asks. Settling one comes with Undo.
-    func testOneFriendsTabIsFree() {
+    /// Everybody's tab opens, after one is settled too, with no Pro label anywhere. Settling comes with Undo.
+    func testEveryTabIsFree() {
         go(["-tab", "friends"])
         reach(app.buttons["tab.row"], "The tab").tap()
         XCTAssertTrue(app.descendants(matching: .any)["tab.sum"].waitForExistence(timeout: 8)); sleep(1); shot("tab everyone")
+        XCTAssertFalse(app.descendants(matching: .any)["Chili Pro"].exists, "A Pro label on the tab")
         func row(_ n: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", n)).firstMatch }
         // Looking uses nothing up, and a swipe back that stops halfway leaves the page as it was.
         reach(row("Arjun"), "Arjun").tap()
@@ -83,28 +84,23 @@ final class FreeLimitsUITests: XCTestCase {
         if person.exists { app.navigationBars.buttons.firstMatch.tap() }
         sleep(1)
         reach(row("Priya"), "Priya").tap()
-        XCTAssertTrue(person.waitForExistence(timeout: 8)); XCTAssertFalse(asked.exists, "Looking at one used up the free one"); sleep(1); shot("tab Priya")
+        XCTAssertTrue(person.waitForExistence(timeout: 8)); XCTAssertFalse(asked.exists, "Priya's tab asked for Pro"); sleep(1); shot("tab Priya")
         reach(app.buttons["tab.settle"], "Priya has paid").tap()
         XCTAssertTrue(app.staticTexts["You and Priya are all square."].waitForExistence(timeout: 6) || app.descendants(matching: .any)["tab.person"].label.contains("all square")); sleep(1); shot("tab square")
         app.buttons["Undo"].firstMatch.tap(); XCTAssertTrue(app.buttons["tab.settle"].waitForExistence(timeout: 6), "Undo did nothing")
         app.navigationBars.buttons.firstMatch.tap(); sleep(1)
         reach(row("Arjun"), "Arjun").tap()
-        theAsk("A tab with one friend is free.", "tab second friend")
-        app.buttons["Close"].firstMatch.tap(); sleep(1)
-        reach(row("Priya"), "Priya").tap(); XCTAssertTrue(app.descendants(matching: .any)["tab.person"].waitForExistence(timeout: 8), "The free one closed")
+        XCTAssertTrue(person.waitForExistence(timeout: 8), "A second friend's tab didn't open"); XCTAssertFalse(asked.exists, "The second friend's tab asked for Pro")
     }
 
-    /// A whole trip at once is Pro's: it asks somebody new, and with Pro it's one page with who pays whom.
+    /// A whole trip at once, free too: one page with who pays whom.
     func testATripSettlesAtOnce() {
-        for pro in [false, true] {
-            go(["-tab", "trips", "-tripsMade", "one", "-tripTab"] + (pro ? ["-pro"] : []))
-            let trip = app.descendants(matching: .any)["trips.next"]; reach(trip, "The trip").tap()
-            reach(app.buttons["trip.settle"], "Settle the trip").tap()
-            if !pro { theAsk("A tab with one friend is free.", "trip ask"); app.terminate(); continue }
-            XCTAssertTrue(app.staticTexts["trip.payments"].waitForExistence(timeout: 8)); sleep(1); shot("trip settled")
-            reach(app.buttons["trip.settled"], "Everyone has paid").tap()
-            XCTAssertTrue(app.staticTexts["Everyone is settled up."].waitForExistence(timeout: 6))
-        }
+        go(["-tab", "trips", "-tripsMade", "one", "-tripTab"])
+        let trip = app.descendants(matching: .any)["trips.next"]; reach(trip, "The trip").tap()
+        reach(app.buttons["trip.settle"], "Settle the trip").tap()
+        XCTAssertTrue(app.staticTexts["trip.payments"].waitForExistence(timeout: 8)); sleep(1); shot("trip settled")
+        reach(app.buttons["trip.settled"], "Everyone has paid").tap()
+        XCTAssertTrue(app.staticTexts["Everyone is settled up."].waitForExistence(timeout: 6))
     }
 
     // MARK: Filters, lists, Hot Takes, your past

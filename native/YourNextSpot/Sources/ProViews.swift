@@ -60,7 +60,7 @@ private struct FinishPlate: View {
     }
 }
 
-/// The offer. Opened by tapping something Pro, and by itself right after setup (see RootView) and now and then (see ProNudge).
+/// The offer. Opened by tapping something Pro, and by itself when Chili opens (see ProNudge).
 struct ChiliProView: View {
     /// Straight after buying: put on the finish or the icon they were looking at.
     var onBought: () -> Void = {}
@@ -208,7 +208,6 @@ struct ChiliProView: View {
         case .list: String(localized: "As many lists as you like")
         case .filter: String(localized: "Filters that work together")
         case .past: String(localized: "Your past, further back than a year")
-        case .tab: String(localized: "A tab with every friend, and whole trips settled")
         case .hottakes: String(localized: "Hot Takes any time of the year")
         case .calendar: String(localized: "Your calendar, for past visits and trips")
         default: nil

@@ -42,11 +42,6 @@ struct ProAsk: Identifiable, Equatable {
                 : String(localized: "Chili finds the restaurants, cafés and bars you booked, and asks how they were. Your calendar stays on your phone."),
               free: trip ? String(localized: "Picking the dates yourself is free.") : String(localized: "Adding a place by hand is free."), other: other, from: .calendar)
     }
-    static func tab(_ first: String?) -> ProAsk {
-        .init(id: "tab", photo: "oyster", up: 60, big: String(localized: "Split bills with all your friends"), line: first.map { String(localized: "Yours with \($0) stays free. With Pro there's one for every friend, and a whole trip settles in as few payments as possible.") }
-                ?? String(localized: "One for every friend, and a whole trip settles in as few payments as possible."),
-              free: String(localized: "A tab with one friend is free."), from: .tab)
-    }
 }
 
 extension View {
@@ -166,7 +161,6 @@ struct ProAsk: Identifiable, Equatable {
     static func hotTakes(_ what: String) -> ProAsk { ProAsk() }
     static func past(_ where_: String?) -> ProAsk { ProAsk() }
     static func calendar(trip: Bool, other: String? = nil) -> ProAsk { ProAsk() }
-    static func tab(_ first: String?) -> ProAsk { ProAsk() }
 }
 extension View {
     func proAsk(_ ask: Binding<ProAsk?>, other: @escaping () -> Void = {}, then: @escaping () -> Void = {}) -> some View { self }

@@ -10,9 +10,6 @@ import SwiftUI
 
 extension Pro {
     nonisolated static let freePicks = 3
-    /// The offer, once, straight after setup. False here switches it off everywhere.
-    nonisolated static let offersAfterSetup = true
-
     /// Another pick can be shown. With no plan to buy (the App Store returned none, or hasn't answered), nothing locks:
     /// picks go on counting, and the lock starts once there are prices.
     var canPick: Bool { works || PickCount.shared.used < Self.freePicks || PickCount.off || !canBuy }

@@ -36,6 +36,23 @@ final class AloneUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Log a visit"].waitForExistence(timeout: 10) || text("The Tippling Club").waitForExistence(timeout: 5)); sleep(1); shot("day-one-place")
     }
 
+    /// No list names Gurugram: the city beside it answers, and each row says which city and how far.
+    func testACityBesideABigOne() {
+        launch(["-dayOne", "-besideCity"])
+        XCTAssertTrue(text("Log your first place").waitForExistence(timeout: 20))
+        XCTAssertTrue(id("first.pick.0").waitForExistence(timeout: 60), "Nothing near Gurugram")
+        reach(id("first.pick.0"), "The first one can't be tapped"); shot("day-one-beside")
+        XCTAssertTrue(text("Good places to start near you").exists)
+        XCTAssertFalse(text("Good places to start in").exists)
+        for i in 0..<3 {
+            reach(id("first.pick.\(i)"), "Not one of each kind")
+            let l = id("first.pick.\(i)").label
+            print("BESIDE \(l)")
+            XCTAssertTrue(l.contains("New Delhi") && (l.contains(" km") || l.contains(" mi")), "Doesn't say where: \(l)")
+        }
+        shot("day-one-beside-end")
+    }
+
     /// Friends with nobody on it: a line that asks for a first log, the invitation, and nothing made up.
     func testFriendsBeforeYouHaveAny() {
         launch(["-dayOne", "-tab", "friends"])

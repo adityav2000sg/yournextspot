@@ -56,7 +56,8 @@ struct MySpotsView: View {
     init(mode: Mode = .spots, order: Order = .recent, kind: Experience? = nil, scope: SpotsScope? = nil, cuisine: String? = nil) {
         _mode = State(initialValue: mode); _order = State(initialValue: order); _kind = State(initialValue: kind)
         var f = SpotFilter()
-        f.city = scope?.city; f.area = scope?.area; f.areaCity = scope?.areaCity; f.with = scope?.with ?? []; f.onlyYear = scope?.year; f.onlyMonth = scope?.month; f.onlyDays = scope?.days ?? []
+        f.city = scope?.city; f.area = scope?.area; f.areaCity = scope?.areaCity; f.with = scope?.with ?? []; f.onlyYear = scope?.year; f.onlyMonth = scope?.month; f.onlyDays = scope?.days ?? []; f.onlyTime = scope?.time; f.ratings = scope?.ratings ?? []; f.vibes = scope?.vibes ?? []
+        _group = State(initialValue: scope?.byArea == true ? .area : .none)
         if let cuisine { f.cuisines = [cuisine] }
         _filter = State(initialValue: f)
         openedWith = f.kinds
@@ -730,6 +731,8 @@ struct SpotFilter: Equatable {
     var onlyMonth: Int? = nil
     /// Days of the week, 0 for Monday, opened from Passport's busiest day.
     var onlyDays: Set<Int> = []
+    /// A time of day, its place in Facts.timeNames.
+    var onlyTime: Int? = nil
     var vibes: Set<String> = []
     var with: Set<String> = []
     var beenBack = false
@@ -748,7 +751,7 @@ struct SpotFilter: Equatable {
         switch k {
         case .verdict: !ratings.isEmpty
         case .place: city != nil || area != nil || !areas.isEmpty
-        case .when: when != .all || onlyYear != nil || onlyMonth != nil || !onlyDays.isEmpty
+        case .when: when != .all || onlyYear != nil || onlyMonth != nil || !onlyDays.isEmpty || onlyTime != nil
         case .vibes: !vibes.isEmpty
         case .with: !with.isEmpty
         case .beenBack: beenBack
@@ -762,7 +765,7 @@ struct SpotFilter: Equatable {
         switch k {
         case .verdict: ratings = []
         case .place: city = nil; area = nil; areaCity = nil; areas = []
-        case .when: when = .all; onlyYear = nil; onlyMonth = nil; onlyDays = []
+        case .when: when = .all; onlyYear = nil; onlyMonth = nil; onlyDays = []; onlyTime = nil
         case .vibes: vibes = []
         case .with: with = []
         case .beenBack: beenBack = false
@@ -787,6 +790,7 @@ struct SpotFilter: Equatable {
         if let onlyYear, v.year != onlyYear { return false }
         if let onlyMonth, v.month != onlyMonth { return false }
         if !onlyDays.isEmpty, !onlyDays.contains(v.weekday) { return false }
+        if let onlyTime, Facts.time(v) != onlyTime { return false }
         if when != .all {
             let unit: Calendar.Component = when == .week ? .weekOfYear : when == .month ? .month : .year
             if !Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: unit) { return false }
@@ -802,7 +806,7 @@ struct SpotFilter: Equatable {
         return true
     }
 
-    enum Chip: Hashable { case rating(Rating), city, area, when, onlyYear, onlyMonth, onlyDays, vibe(String), with(String), beenBack, photos, cuisine(String), areaPick(String), price(String), notes }
+    enum Chip: Hashable { case rating(Rating), city, area, when, onlyYear, onlyMonth, onlyDays, onlyTime, vibe(String), with(String), beenBack, photos, cuisine(String), areaPick(String), price(String), notes }
     struct Shown: Identifiable { let id: Chip; let label: String }
 
     var chips: [Shown] {
@@ -812,6 +816,7 @@ struct SpotFilter: Equatable {
         if let onlyMonth { out.append(Shown(id: .onlyMonth, label: Calendar.current.standaloneMonthSymbols[onlyMonth - 1])) }
         if let onlyYear { out.append(Shown(id: .onlyYear, label: String(onlyYear))) }
         if !onlyDays.isEmpty { out.append(Shown(id: .onlyDays, label: onlyDays.sorted().map(Facts.dayName).formatted(.list(type: .and)))) }
+        if let onlyTime { out.append(Shown(id: .onlyTime, label: Facts.timeNames[onlyTime])) }
         if when != .all { out.append(Shown(id: .when, label: when.title)) }
         out += vibes.sorted().map { Shown(id: .vibe($0), label: loc($0)) }
         out += with.sorted().map { Shown(id: .with($0), label: String(localized: "With \($0)")) }
@@ -833,6 +838,7 @@ struct SpotFilter: Equatable {
         case .onlyYear: onlyYear = nil
         case .onlyMonth: onlyMonth = nil
         case .onlyDays: onlyDays = []
+        case .onlyTime: onlyTime = nil
         case .vibe(let v): vibes.remove(v)
         case .with(let w): with.remove(w)
         case .beenBack: beenBack = false
@@ -1056,4 +1062,11 @@ struct SpotsScope: Hashable {
     var month: Int? = nil
     /// 0 is Monday.
     var days: Set<Int> = []
+    /// Its place in Facts.timeNames.
+    var time: Int? = nil
+    var ratings: Set<Rating> = []
+    /// A word you gave them: "Date night", "Loud".
+    var vibes: Set<String> = []
+    /// A section for each area.
+    var byArea = false
 }

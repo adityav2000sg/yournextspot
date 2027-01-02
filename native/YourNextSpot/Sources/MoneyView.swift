@@ -355,6 +355,7 @@ struct MoneyView: View {
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Text(much).font(.system(.body, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink).lineLimit(1).fixedSize()
+                EmberChevron()
             }
             .padding(.vertical, 12).frame(minHeight: 60).contentShape(Rectangle())
         }

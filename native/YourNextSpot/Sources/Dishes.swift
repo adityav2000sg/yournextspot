@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - What you ordered, dish by dish: a name, how many, and whether it was a standout.
+// MARK: - What you ordered, dish by dish: a name, how many, and whether it's a favourite.
 // Stored as answers["dishes"] (JSON [{name, qty, star?}]; "star" only when true), with answers["order"] kept as a readable line for older builds
 // and the export: "Iced latte ×1, Chorizo, eggs and avo ×1".
 
@@ -19,7 +19,7 @@ struct OrderItem: Codable, Hashable, Identifiable {
     var id = UUID()
     var name: String
     var qty: Int = 1
-    /// A standout dish: the one you'd tell people to order. Shown with a star under "What you order" on Passport.
+    /// A favourite: its own part of "What you order" on Passport, first on the place's page, and marked on the visit, for friends too.
     var star = false
     private enum CodingKeys: String, CodingKey { case name, qty, star }
     init(name: String, qty: Int = 1, star: Bool = false) { self.name = name; self.qty = qty; self.star = star }
@@ -90,6 +90,8 @@ struct DishListEditor: View {
     @Binding var items: [OrderItem]
     var placeholder: String
     var tint: Color = Ember.ember
+    /// Friends can open this visit, so they see its favourites.
+    var friendsSee = false
     /// A dish went in and the field is ready for the next: the page keeps it in view.
     var onNext: () -> Void = {}
     /// Each letter of a dish that isn't on the list yet.
@@ -101,22 +103,30 @@ struct DishListEditor: View {
     @State private var next = 0
     @FocusState private var focus: UUID?
 
-    /// How many times you've starred a dish: after three you know what it's for.
-    @AppStorage("dishes.starred") private var starred = 0
-    /// Decided when the form opens, so the line never goes from under your finger.
-    @State private var explain = false
+
+    /// What the star is for, and once it's on, where that dish turns up ("I would never know how that would contribute to
+    /// my passport", Boss, 2 Jan 2027).
+    private var starLine: String {
+        let stars = items.filter { $0.star && !$0.name.isEmpty }.map(\.name)
+        if stars.isEmpty { return String(localized: "Tap the star on a dish to make it a favourite.") }
+        if stars.count > 1 {
+            return friendsSee ? String(localized: "Your favourites are in your Passport, under What you order. Friends see them on your visit.")
+                : String(localized: "Your favourites are in your Passport, under What you order.")
+        }
+        return friendsSee ? String(localized: "\(stars[0]) is a favourite. It's in your Passport, under What you order, and friends see it on your visit.")
+            : String(localized: "\(stars[0]) is a favourite. It's in your Passport, under What you order.")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             rows
-            if explain, !items.isEmpty {
-                Text("Tap the star next to a dish you'd tell a friend to order.")
+            if !items.isEmpty {
+                Text(starLine)
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                    .transition(.opacity)
+                    .transition(.opacity).accessibilityIdentifier("dish.star")
             }
         }
         .animation(Weight.fade, value: items.isEmpty)
-        .onAppear { explain = starred < 3 }
     }
 
     private var rows: some View {
@@ -154,7 +164,7 @@ struct DishListEditor: View {
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                     KeepTypingField(placeholder: "", text: $draft, emptied: emptied, tint: UIColor(tint), onReturn: { if add($0) { next += 1 } }, onEnd: { add($0) })
-                        .accessibilityLabel(hint)
+                        .accessibilityLabel("Add a dish")   // the examples in the hint don't say what it's for
                 }
                 .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 if !draft.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -172,12 +182,11 @@ struct DishListEditor: View {
         .onChange(of: draft) { _, d in onTyping(d) }
     }
 
-    /// Marks a dish as a standout: an outline star when off, filled ember when on.
+    /// Marks a dish as a favourite: an outline star when off, filled ember when on.
     private func starToggle(_ item: Binding<OrderItem>) -> some View {
         let on = item.wrappedValue.star
         return Button {
             withAnimation(Weight.fade) { item.wrappedValue.star.toggle() }
-            if item.wrappedValue.star { starred += 1 }
         } label: {
             ZStack {
                 Image(systemName: "star").scaledFont(17, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).opacity(on ? 0 : 1)
@@ -186,7 +195,7 @@ struct DishListEditor: View {
             .frame(width: 36, height: 36).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Standout dish")
+        .accessibilityLabel("Favourite dish")
         .accessibilityValue(on ? "On" : "Off")
         .accessibilityAddTraits(on ? .isSelected : [])
         .sensoryFeedback(.selection, trigger: on)

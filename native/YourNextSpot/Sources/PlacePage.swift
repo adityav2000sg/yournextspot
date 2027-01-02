@@ -406,6 +406,7 @@ struct PlacePage: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     RatingMark(rating: v.rating, size: 28)
+                    EmberChevron()
                 }
                 if !v.note.isEmpty {
                     Text("\u{201C}\(v.note)\u{201D}").font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
@@ -436,6 +437,7 @@ struct PlacePage: View {
                                 Text(FirstName.of(f.friend.name)).font(.system(.body)).foregroundStyle(Ember.ink).frame(maxWidth: .infinity, alignment: .leading).words()
                                 Text(f.rating.word).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                 RatingMark(rating: f.rating, size: 20)
+                                EmberChevron()
                             }
                             .padding(.vertical, 12).frame(minHeight: 52).contentShape(Rectangle())
                         }
@@ -450,7 +452,7 @@ struct PlacePage: View {
 
     // MARK: What to eat
 
-    /// What you've had, your standout first, with today's price beside it when the menu says.
+    /// What you've had, your favourite first, with today's price beside it when the menu says.
     @ViewBuilder private var hadSection: some View {
         let had = HadDish.of(history)
         if !had.isEmpty {
@@ -461,7 +463,7 @@ struct PlacePage: View {
                     ForEach(Array(shown.enumerated()), id: \.offset) { i, d in
                         if i > 0 { Hairline() }
                         NavigationLink(value: Route.dish(BestDish.key(d.name))) {
-                            MenuDishRow(name: d.name, note: d.line, price: index?.find(d.name)?.shown(code) ?? "", opens: true)
+                            MenuDishRow(name: d.name, note: d.line, price: index?.find(d.name).flatMap { d in m.map { d.priced($0, in: place.country) } } ?? "", opens: true)
                         }
                         .buttonStyle(.row).accessibilityIdentifier("place.dish")
                     }
@@ -485,7 +487,10 @@ struct PlacePage: View {
                     ForEach(Array(tips.enumerated()), id: \.offset) { i, f in
                         if i > 0 { Hairline() }
                         let d = index?.find(f.name)
-                        MenuDishRow(name: d?.name ?? f.name, note: f.line, price: d?.shown(code) ?? "")
+                        ZoomLink(value: Route.friendVisit(f.visit)) {
+                            MenuDishRow(name: d?.name ?? f.name, note: f.line, price: d.flatMap { d in m.map { d.priced($0, in: place.country) } } ?? "", opens: true)
+                        }
+                        .buttonStyle(.row).accessibilityHint("Opens the visit they had it on")
                     }
                 }
                 .padding(.bottom, 32)
@@ -509,7 +514,7 @@ struct PlacePage: View {
                             }
                         }
                     }
-                    Button("See all \(m.dishes.count)") { sheet = .menu }.buttonStyle(.quiet).padding(.top, 8)
+                    Button("See all \(m.dishes.count) dishes") { sheet = .menu }.buttonStyle(.quiet).padding(.top, 8)
                 } else if m.asks {
                     MenuBranches(place: place, menu: m).padding(.top, 8)
                 } else {
@@ -703,12 +708,11 @@ struct PlacePage: View {
         if !facts.isEmpty {
             VStack(alignment: .leading, spacing: Theme.inside) {
                 EmberTitle(title: String(localized: "Good to know"))
-                FlowLayout(spacing: 8) {
+                // Plain words: a pill is something you tap.
+                FlowLayout(spacing: 16) {
                     ForEach(Array(facts.enumerated()), id: \.element) { i, f in
                         Label(loc(f.text), systemImage: f.icon)
                             .scaledFont(15, .medium, cap: 1.8).foregroundStyle(Ember.ink)
-                            .padding(.horizontal, 12).frame(minHeight: 34)
-                            .quiet(Capsule())
                             .staggerIn(i, step: 0.04)
                     }
                 }
@@ -888,32 +892,28 @@ struct VisitRow<Actions: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
-            ZoomLink(value: Route.visit(visit.id)) {
-                HStack(spacing: 12) {
-                    picture
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(visit.dayAndMeal).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                            if hasPicture { RatingMark(rating: visit.rating, size: 16) }
-                        }
-                        if !line.isEmpty { Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+        ZoomLink(value: Route.visit(visit.id)) {
+            HStack(spacing: 12) {
+                picture
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(visit.dayAndMeal).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        if hasPicture { RatingMark(rating: visit.rating, size: 16) }
                     }
-                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .words()
+                    if !line.isEmpty { Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                 }
-                .padding(.vertical, 12).contentShape(Rectangle())
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .words()
+                EmberChevron()
             }
-            .buttonStyle(.row)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel([visit.rating.word, visit.dayAndMeal, line].filter { !$0.isEmpty }.joined(separator: ", "))
-            .accessibilityHint("Opens this visit")
-            Menu { MenuItems { actions } } label: {
-                Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ink2).frame(width: 34, height: 34).tapTarget()
-            }
-            .accessibilityLabel("Visit options")
+            .padding(.vertical, 12).contentShape(Rectangle())
         }
+        .buttonStyle(.row)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel([visit.rating.word, visit.dayAndMeal, line].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityHint("Opens this visit")
+        .accessibilityIdentifier("place.visit")
         .contextMenu { MenuItems { actions } }
     }
 

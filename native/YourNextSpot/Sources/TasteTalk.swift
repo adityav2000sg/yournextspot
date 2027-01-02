@@ -16,10 +16,14 @@ struct TasteTalk {
         case kinds(best: String, same: Int, of: Int, worst: String, worstSame: Int, worstOf: Int)
         /// Somewhere they keep going back to and you hardly go.
         case regular(name: String, theirs: Int, mine: Int)
+
+        var isHarder: Bool { if case .harder = self { true } else { false } }
     }
 
     let rows: [Row]
     var same: Int { rows.filter { $0.mine == $0.theirs }.count }
+    /// One verdict apart.
+    var close: Int { rows.indices.filter { gap($0) == 1 }.count }
     /// Both Obsessed; without any, the places you'd both go back to.
     var bothObsessed: Bool { rows.contains { $0.mine == 5 && $0.theirs == 5 } }
     var loved: [Int] { rows.indices.filter { bothObsessed ? rows[$0].mine == 5 && rows[$0].theirs == 5 : rows[$0].mine >= 4 && rows[$0].theirs >= 4 } }

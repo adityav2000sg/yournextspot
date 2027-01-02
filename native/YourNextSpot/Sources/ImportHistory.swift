@@ -1487,35 +1487,3 @@ struct QuickRateView: View {
         withAnimation(Weight.settle) { queue.remove(p); doneCount += 1 }
     }
 }
-
-/// Home, "Make it yours": bring your history in. Newer accounts get this as a step in "Get set up"
-/// instead, and it waits while there are imported spots still to rate.
-struct ImportSuggestion: View {
-    @ObservedObject private var queue = RateQueue.shared
-    @EnvironmentObject var store: Store
-    var onImport: () -> Void
-
-    @MainActor static func shows(store: Store, queue: RateQueue) -> Bool {
-        queue.places.isEmpty && store.visits.count + store.wantToGo.count >= 5
-    }
-
-    var body: some View {
-        if Self.shows(store: store, queue: queue) {
-            Button(action: onImport) {
-                HStack(spacing: 12) {
-                    Image(systemName: "square.and.arrow.down.on.square").scaledFont(16, .semibold, cap: 1.35).foregroundStyle(Theme.onPrimary)
-                        .frame(width: 38, height: 38).emberFill(Circle())
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Bring in your old visits").font(Typo.headline).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
-                        Text("Paste a Notes list, or screenshot your Google or Apple Maps lists").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3)
-                }
-                .padding(12)
-                .glass(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
-            }
-            .buttonStyle(.pressable)
-        }
-    }
-}

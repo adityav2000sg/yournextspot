@@ -369,11 +369,11 @@ private struct HookStep: View {
     private var ways: some View {
         VStack(spacing: 8) {
             if invite == nil {
-                EmberButton(title: String(localized: "Take a look"), height: 52) { look(true) }.accessibilityIdentifier("hook.look")
+                EmberButton(title: String(localized: "See how it works"), height: 52) { look(true) }.accessibilityIdentifier("hook.look")
                 second(startTitle, "hook.start") { begin() }
             } else {
                 EmberButton(title: startTitle, height: 52) { begin() }.accessibilityIdentifier("hook.start")
-                second(String(localized: "Take a look"), "hook.look") { look(true) }
+                second(String(localized: "See how it works"), "hook.look") { look(true) }
             }
         }
     }
@@ -413,7 +413,7 @@ private struct HookStep: View {
                     .accessibilityIdentifier("hook.line")
                     .accessibilityAddTraits(.isHeader)
                     // What Chili is, for somebody who has never heard of it. Short: the globe lives in the room it leaves.
-                    Text("Every restaurant, café and bar you've been to, and what you thought of each.")
+                    Text("Keep every restaurant, café and bar you've been to, and find good ones to go to next.")
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 .opacity(words ? 1 : 0)
@@ -927,7 +927,7 @@ private struct RevealStep: View {
                     }
                     .padding(.horizontal, 4)
                     .opacity(words ? 1 : 0).offset(y: words || still ? 0 : 14)
-                    Text(places.count < 3 ? "An early read. Every spot you add sharpens it." : "From \(places.count) spots. Every one you add sharpens it.")
+                    Text("This card is on your Passport. It changes as you log more places.")
                         .font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
                         .opacity(rest ? 1 : 0)
@@ -1071,7 +1071,7 @@ private struct SaveStep: View {
                     Text(count > 0 ? "Keep your \(count) spots." : "Keep your spots.")
                         .typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Backed up, back on any phone you pick up next, and ready to swap with friends.")
+                    Text("Make an account so they're safe if you change phones, and so friends can find you.")
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: 8) {
                         if settling {

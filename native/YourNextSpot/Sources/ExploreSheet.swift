@@ -14,6 +14,7 @@ struct ExploreSheet<Header: View, Content: View>: View {
     @GestureState private var held = false
 
     /// How much of the screen the middle height takes.
+    /// No more than this: on a small iPhone Apple's mark leaves the map when less of it shows, and Apple requires the mark.
     static var middle: CGFloat { 0.6 }
     private let settle = Weight.settle
 
@@ -100,10 +101,33 @@ struct ExploreFilters: View {
         return mine + usual.filter { u in !mine.contains { $0.caseInsensitiveCompare(u) == .orderedSame } }
     }
 
+    /// Tap who's coming: their spots and tastes go into the picks.
+    @ViewBuilder private var coming: some View {
+        let sharing = store.friends.filter { FriendProfiles.shared.summary($0, store: store).sharing }
+        if !sharing.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                EmberTitle(title: String(localized: "Who's coming?"))
+                Text(m.withFriends.isEmpty ? String(localized: "Tap a friend to get places that suit you both.") : m.groupLine(.picking))
+                    .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 8) {
+                        ForEach(sharing) { f in
+                            FriendPickFace(friend: f, on: m.withFriends.contains { $0.id == f.id }, size: 46) { m.toggle(f) }
+                        }
+                    }
+                    // The faces sit in the middle of wider columns: drawn in by that much, so the first starts on the margin.
+                    .padding(.leading, Theme.margin - 6).padding(.trailing, Theme.margin)   // design-ok: as above
+                }
+                .padding(.horizontal, -Theme.margin)
+            }
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    coming
                     VStack(alignment: .leading, spacing: 8) {
                         EmberTitle(title: String(localized: "How far"), count: Self.label(metres))
                         Slider(value: $stop, in: 0...Double(Self.stops.count - 1), step: 1) { editing in if !editing { m.setRadius(metres) } }

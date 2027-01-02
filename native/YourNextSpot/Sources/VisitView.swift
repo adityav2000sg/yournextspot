@@ -456,6 +456,9 @@ struct VisitDetailView: View {
                 SpotHero(place: visit.place, size: CGSize(width: 900, height: 680), detail: visit.place.kindLine, topInset: typeSize.isAccessibilitySize ? 130 : 100, credited: true, hasPhoto: $heroPhoto)
                     .frame(height: heroHeight).frame(maxWidth: .infinity).clipped()
                     // The street map takes no taps of its own, so the whole picture has to be named as the button.
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "chevron.right").scaledFont(13, .bold, cap: 1.35).foregroundStyle(onStreet ? Ember.ink3 : Ember.paper).padding(.horizontal, 20).padding(.vertical, 24).accessibilityHidden(true)
+                    }
                     .contentShape(Rectangle())
             }
             .buttonStyle(HeavyPressStyle(shrink: false))
@@ -502,26 +505,38 @@ struct VisitDetailView: View {
         }
     }
 
+    /// Opens every visit you gave that verdict.
     private var verdict: some View {
-        HStack(spacing: 8) {
-            RatingMark(rating: visit.rating, size: 18)
-            Text(visit.rating.word).font(.system(.subheadline, weight: .semibold))
+        NavigationLink(value: Route.visitsOf(SpotsScope(ratings: [visit.rating]))) {
+            HStack(spacing: 8) {
+                RatingMark(rating: visit.rating, size: 18)
+                Text(visit.rating.word).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                EmberChevron()
+            }
+            .padding(.horizontal, 12).frame(minHeight: 44)
+            .quiet(Capsule())
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .quiet(Capsule())
+        .buttonStyle(.pressable)
+        .accessibilityHint("Opens your other visits like this")
+        .accessibilityIdentifier("visit.verdict")
     }
 
     private var day: some View {
         Text(visit.dayAndMeal).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
     }
 
-    /// What it was and how it felt, in one run of chips.
+    /// What it was and how it felt. Each opens your visits with the same word, which is what you gave it for.
     private var chips: some View {
         FlowLayout(spacing: 8) {
             ForEach(occasions + vibes, id: \.self) { w in
-                Text(loc(w)).font(.system(.subheadline, weight: .medium))
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .quiet(Capsule())
+                NavigationLink(value: Route.visitsOf(SpotsScope(vibes: [w]))) {
+                    HStack(spacing: 8) { Text(loc(w)).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink); EmberChevron() }
+                        .padding(.horizontal, 12).frame(minHeight: 44)
+                        .quiet(Capsule())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityHint("Opens your other visits like this")
+                .accessibilityIdentifier("visit.word")
             }
         }
     }
@@ -596,6 +611,7 @@ struct VisitDishes: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(d.name).font(.system(.body)).foregroundStyle(Ember.ink)
+                if d.star { StarredLine(mine: yours) }
                 if let mine, mine.times > 1 || !yours {
                     Text(yours ? mine.reason : String(localized: "You've had this too")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }

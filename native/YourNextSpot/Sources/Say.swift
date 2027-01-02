@@ -39,7 +39,7 @@ enum Say {
         let verdict: String
         fileprivate var line: String {
             let been = who.map { String(localized: "You were there in \(when) with \($0).") } ?? String(localized: "You were there in \(when).")
-            return been + " " + (dish.map { String(localized: "You starred the \($0).") } ?? String(localized: "You said \(verdict)."))
+            return been + " " + (dish.map { String(localized: "Your favourite was the \($0).") } ?? String(localized: "You said \(verdict)."))
         }
     }
 
@@ -155,7 +155,7 @@ enum Say {
     /// Somewhere you loved this week, its card ready to send.
     static func share(_ name: String, day: String, verdict: String, dish: String?) -> Line {
         Line(title: String(localized: "\(name), \(day)"),
-             body: say(String(localized: "You said \(verdict)."), dish.map { String(localized: "You starred the \($0).") },
+             body: say(String(localized: "You said \(verdict)."), dish.map { String(localized: "Your favourite was the \($0).") },
                        String(localized: "The card is ready to send.")))
     }
 

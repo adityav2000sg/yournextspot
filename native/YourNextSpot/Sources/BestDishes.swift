@@ -123,14 +123,14 @@ struct EmberDishes: View {
     var filter: Experience? = nil
     /// Too soon to say what you usually order.
     var early = false
-    static let shown = 5
+    static let shown = 3
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             EmberTitle(title: early ? String(localized: "What you've had") : String(localized: "What you order")).padding(.bottom, 8)
             DishRows(dishes: Array(dishes.prefix(Self.shown)), filter: filter, lead: !early && (dishes.first?.times ?? 0) > 1)
             if dishes.count > Self.shown {
-                NavigationLink(value: Route.dishes(filter)) { LinkLabel(title: String(localized: "See all \(dishes.count)")) }
-                    .buttonStyle(.textLink)
+                Hairline()
+                NavigationLink(value: Route.dishes(filter)) { PlainRowLabel(title: String(localized: "See all \(dishes.count) dishes")) }.buttonStyle(.row)
             }
         }
     }
@@ -141,12 +141,14 @@ struct DishRows: View {
     let dishes: [BestDish]
     var filter: Experience? = nil
     var lead = false
+    /// Off in a list that's only favourites.
+    var stars = true
     var body: some View {
         LazyVStack(spacing: 0) {
             ForEach(Array(dishes.enumerated()), id: \.element.id) { i, d in
                 if i > 0 { Hairline() }
                 // By value, like every page from here: a place opened from a page pushed without one lands underneath it.
-                NavigationLink(value: filter.map { Route.dishIn(d.id, $0) } ?? Route.dish(d.id)) { DishRow(dish: d, large: lead && i == 0) }
+                NavigationLink(value: filter.map { Route.dishIn(d.id, $0) } ?? Route.dish(d.id)) { DishRow(dish: d, large: lead && i == 0, stars: stars) }
                     .buttonStyle(.row)
             }
         }
@@ -157,13 +159,14 @@ struct DishRows: View {
 struct DishRow: View {
     let dish: BestDish
     var large = false
+    var stars = true
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 if large { FullName(dish.name, step: .title).foregroundStyle(Ember.ink) }
                 else { Text(dish.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true) }
                 Text(dish.reason).font(.system(large ? .body : .subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                if dish.starred { StarredLine() }
+                if dish.starred, stars { StarredLine() }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -178,11 +181,51 @@ struct DishRow: View {
 
 /// The star with its meaning beside it, never on its own.
 struct StarredLine: View {
+    /// Not one of a friend's.
+    var mine = true
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "star.fill").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ember).accessibilityHidden(true)
-            Text("You starred it").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            Text(mine ? "Your favourite" : "Favourite")
+                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// A place and the dishes you've had once, there.
+struct OncePlace: Identifiable {
+    let id: String
+    let place: Place
+    var dishes: [String]
+
+    /// In the order the list has the dishes: the place with the first of them first.
+    static func make(_ all: [BestDish]) -> [OncePlace] {
+        var out: [OncePlace] = [], at: [String: Int] = [:]
+        for d in all where d.times < 2 {
+            guard let s = d.spots.first else { continue }
+            let i = at[s.id] ?? out.count
+            if i == out.count { at[s.id] = i; out.append(OncePlace(id: s.id, place: s.place, dishes: [])) }
+            out[i].dishes.append(d.name)
+        }
+        return out
+    }
+}
+
+/// The place's picture and name, and what you had there.
+private struct OnceRow: View {
+    let once: OncePlace
+    var body: some View {
+        HStack(spacing: 16) {
+            PlaceThumb(place: once.place, size: CGSize(width: 112, height: 112), corner: 14).frame(width: 56, height: 56).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(once.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
+                Text(once.dishes.joined(separator: ", ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            EmberChevron()
+        }
+        .padding(.vertical, 12).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -215,10 +258,27 @@ struct DishesView: View {
                 if shown.isEmpty {
                     Text(query.isEmpty ? "Nothing yet. Add what you had when you log a visit." : "Nothing called \"\(query)\".")
                         .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                } else if !query.isEmpty {
+                    DishRows(dishes: shown, filter: filter)
                 } else {
-                    Text("What you have most comes first. Between two you've had as often, the one you starred.")
-                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
-                    DishRows(dishes: shown, filter: filter, lead: query.isEmpty && (shown.first?.times ?? 0) > 1)
+                    // What you've had again is the list. The rest, each had once, goes under the place it was at: 37 dishes
+                    // one under another were "just a massive list" (Boss, 1 Jan 2027).
+                    let again = all.filter { $0.times > 1 }, loved = all.filter { $0.times < 2 && $0.starred }, rest = all.filter { $0.times < 2 && !$0.starred }, once = OncePlace.make(rest)
+                    if !again.isEmpty {
+                        EmberTitle(title: String(localized: "More than once"), count: "\(again.count)").padding(.bottom, 4)
+                        DishRows(dishes: again, filter: filter, lead: true)
+                    }
+                    if !loved.isEmpty {
+                        EmberTitle(title: String(localized: "Your favourites"), count: "\(loved.count)").padding(.top, again.isEmpty ? 0 : 32).padding(.bottom, 4)
+                        DishRows(dishes: loved, filter: filter, stars: false)
+                    }
+                    if !once.isEmpty {
+                        EmberTitle(title: String(localized: "Had once"), count: "\(rest.count)").padding(.top, again.isEmpty && loved.isEmpty ? 0 : 32).padding(.bottom, 4)
+                        ForEach(Array(once.enumerated()), id: \.element.id) { i, p in
+                            if i > 0 { Hairline() }
+                            NavigationLink(value: Route.place(p.place)) { OnceRow(once: p) }.buttonStyle(.row)
+                        }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

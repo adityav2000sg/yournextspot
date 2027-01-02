@@ -176,6 +176,31 @@ enum Facts {
         return d
     }
 
+    /// The places you've been to more than once on your busiest day, three at most.
+    static func usual(_ vs: [Visit], on peak: Peak) -> [Ranked] {
+        Array(spots(vs.filter { peak.weekdays.contains($0.weekday) }).filter { $0.visits > 1 }.sorted { $0.visits > $1.visits }.prefix(3))
+    }
+
+    // MARK: Times of day
+
+    static let timeNames = [String(localized: "Breakfast"), String(localized: "Lunch"), String(localized: "Afternoon"), String(localized: "Dinner"), String(localized: "Late")]
+    /// Which of those a visit was, by the moment it was saved with.
+    static func time(_ v: Visit) -> Int? {
+        switch v.moment.lowercased() {
+        case "breakfast", "brunch", "early morning", "morning": 0
+        case "lunch", "midday": 1
+        case "afternoon": 2
+        case "dinner", "evening": 3
+        case "late night": 4
+        default: nil
+        }
+    }
+    static func times(_ vs: [Visit]) -> [Int] {
+        var n = Array(repeating: 0, count: timeNames.count)
+        for v in vs { if let t = time(v) { n[t] += 1 } }
+        return n
+    }
+
     // MARK: Months
 
     struct Month: Hashable, Comparable {
@@ -191,6 +216,14 @@ enum Facts {
     /// The month you tried the most places for the first time.
     static func newestMonth(_ vs: [Visit]) -> (month: Month, spots: Int)? {
         busiestMonth(YearGoal.firsts(vs)).map { ($0.month, $0.visits) }
+    }
+    /// Visits in each of the last months, this one last, the empty ones too.
+    static func lastMonths(_ vs: [Visit], _ count: Int, now: Date = .now) -> [(month: Month, visits: Int)] {
+        let c = calendar.dateComponents([.year, .month], from: now), last = (c.year ?? 2027) * 12 + (c.month ?? 1) - 1
+        return ((last - count + 1)...last).map { m in
+            let month = Month(year: m / 12, month: m % 12 + 1)
+            return (month, vs.count { $0.year == month.year && $0.month == month.month })
+        }
     }
     /// Visits in each month of these, January first.
     static func months(_ vs: [Visit]) -> [Int] {

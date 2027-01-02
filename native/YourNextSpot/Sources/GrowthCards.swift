@@ -23,7 +23,7 @@ struct FirstThreeCard: View {
                     }
                     .accessibilityLabel("Close")
                 }
-                Text("Log one restaurant, one café and one bar, and Chili starts to know your taste.")
+                Text("Log a restaurant, a café and a bar, and your suggestions start to match what you like.")
                     .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 ForEach(Experience.allCases) { e in
                     let ok = done(e)

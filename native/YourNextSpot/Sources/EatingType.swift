@@ -97,20 +97,8 @@ struct EatingTypeView: View {
 
     // MARK: When
 
-    private static let slots = [String(localized: "Breakfast"), String(localized: "Lunch"), String(localized: "Afternoon"), String(localized: "Dinner"), String(localized: "Late")]
-    private static func slot(_ moment: String) -> Int? {
-        switch moment.lowercased() {
-        case "breakfast", "brunch", "early morning", "morning": 0
-        case "lunch", "midday": 1
-        case "afternoon": 2
-        case "dinner", "evening": 3
-        case "late night": 4
-        default: nil
-        }
-    }
-
     @ViewBuilder private var when: some View {
-        let bySlot = Self.slots.indices.map { i in visits.filter { Self.slot($0.moment) == i }.count }
+        let bySlot = Facts.times(visits)
         if bySlot.contains(where: { $0 > 0 }) {
             let cal = Facts.calendar
             // Monday first.
@@ -120,7 +108,7 @@ struct EatingTypeView: View {
                     let peak = Facts.peak(visits), most = bySlot.max() ?? 0
                     CountBars(counts: days, names: days.indices.map { cal.shortStandaloneWeekdaySymbols[($0 + 1) % 7] }, label: String(localized: "Visits by day"),
                               full: days.indices.map { cal.standaloneWeekdaySymbols[($0 + 1) % 7] }, on: { peak?.weekdays.contains($0) == true }, height: 120)
-                    CountBars(counts: bySlot, names: Self.slots, label: String(localized: "Visits by time of day"), on: { bySlot[$0] == most }, height: 120)
+                    CountBars(counts: bySlot, names: Facts.timeNames, label: String(localized: "Visits by time of day"), on: { bySlot[$0] == most }, height: 120)
                 }
             }
         }

@@ -332,7 +332,7 @@ final class QuickLogUITests: XCTestCase {
 
     /// The card to share, after Log it.
     private func shared(_ name: String?) {
-        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No card to share at the end")
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No card to share at the end. On screen: \(app.descendants(matching: .any).allElementsBoundByIndex.suffix(160).map(\.label).filter { !$0.isEmpty }.joined(separator: " | ")), keyboard \(app.keyboards.count)")
         sleep(4); if let name { shot(name) }
         // The card's buttons come in last, and a slow Mac can take its time over that.
         for _ in 0..<12 where doneOnCard == nil { sleep(1) }

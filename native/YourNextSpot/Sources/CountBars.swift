@@ -27,25 +27,41 @@ struct CountBars: View {
     var full: [String]? = nil
     var on: (Int) -> Bool = { _ in false }
     var height: CGFloat = 150
+    /// What each bar opens. Without it the whole chart is one picture.
+    var open: ((Int) -> Route)? = nil
     @State private var grown = false
 
     var body: some View {
         let top = max(1, counts.max() ?? 1)
         HStack(alignment: .bottom, spacing: 8) {
             ForEach(counts.indices, id: \.self) { i in
-                VStack(spacing: 8) {
-                    Text(verbatim: "\(counts[i])").typo(.group).monospacedDigit().foregroundStyle(counts[i] == 0 ? Ember.ink2 : Ember.ink).fixedSize()
-                    CountBar(n: grown ? counts[i] : 0, top: top, tint: on(i) ? Ember.yes : CountBar.quiet, height: height)
-                    Text(names[i]).scaledFont(13, on(i) ? .semibold : .regular, cap: 1.25).foregroundStyle(on(i) ? Ember.ink : Ember.ink2).lineLimit(1).fixedSize()
-                }
-                .frame(maxWidth: .infinity)
+                if let open, counts[i] > 0 {
+                    NavigationLink(value: open(i)) { bar(i, top) }.buttonStyle(.pressable)
+                        .accessibilityLabel("\((full ?? names)[i]), \(counts[i])").accessibilityHint("Shows those visits")
+                } else { bar(i, top) }
             }
         }
         .frame(minHeight: height + 60, alignment: .bottom)   // the same while the bars grow
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .onAppear { withAnimation(Weight.settle) { grown = true } }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue(counts.indices.map { "\((full ?? names)[$0]), \(counts[$0])" }.joined(separator: "; "))
+        .modifier(OnePicture(label: open == nil ? label : nil, value: counts.indices.map { "\((full ?? names)[$0]), \(counts[$0])" }.joined(separator: "; ")))
+    }
+
+    private func bar(_ i: Int, _ top: Int) -> some View {
+        VStack(spacing: 8) {
+            Text(verbatim: "\(counts[i])").typo(.group).monospacedDigit().foregroundStyle(counts[i] == 0 ? Ember.ink2 : Ember.ink).fixedSize()
+            CountBar(n: grown ? counts[i] : 0, top: top, tint: on(i) ? Ember.yes : CountBar.quiet, height: height)
+            Text(names[i]).scaledFont(13, on(i) ? .semibold : .regular, cap: 1.25).foregroundStyle(on(i) ? Ember.ink : Ember.ink2).lineLimit(1).fixedSize()
+        }
+        .frame(maxWidth: .infinity).contentShape(Rectangle())
+    }
+
+    /// One element for VoiceOver when nothing in the chart opens.
+    private struct OnePicture: ViewModifier {
+        let label: String?, value: String
+        func body(content: Content) -> some View {
+            if let label { content.accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityValue(value) }
+            else { content.accessibilityElement(children: .contain) }
+        }
     }
 }

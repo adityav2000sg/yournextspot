@@ -394,7 +394,7 @@ struct FriendFeedView: View {
             do {
                 // The cursor is the server's own: it can't be read here, only passed back.
                 let r: R = try await API.call("GET", "/feed", query: ["following": "1"].merging(!fresh ? cursor.map { ["before": $0] } ?? [:] : [:]) { $1 })
-                let new = r.items.items.filter { $0.sealed != true }.map(\.friendVisit)
+                let new = r.items.items.map(\.friendVisit)
                 older = fresh ? new : older + new
                 cursor = r.nextBefore
                 done = r.nextBefore == nil
@@ -407,7 +407,7 @@ struct FriendFeedView: View {
         do {
             let r: R = try await API.call("GET", "/feed", query: from.map { ["before": $0] } ?? [:])
             let new = r.items.items.map(\.friendVisit)
-            older += r.items.items.filter { $0.sealed != true }.map(\.friendVisit)
+            older += r.items.items.map(\.friendVisit)
             // Null is the end. Never a "Show more" with nothing behind it.
             done = new.isEmpty || r.nextBefore == nil || r.nextBefore == from
             cursor = r.nextBefore ?? cursor

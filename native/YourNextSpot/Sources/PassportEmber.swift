@@ -305,11 +305,14 @@ struct EmberHeroNumbers: View {
         VStack(alignment: .leading, spacing: 16) {
             ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter))) {
                 // Side by side the number is exactly as tall as the words; when they don't fit beside it, it stands on its own line.
-                ViewThatFits(in: .horizontal) {
-                    BlockNumber(value: spots, words: words) { opinions.fixedSize() }
-                    VStack(alignment: .leading, spacing: 8) { number; opinions }
+                HStack(spacing: 8) {
+                    ViewThatFits(in: .horizontal) {
+                        BlockNumber(value: spots, words: words) { opinions.fixedSize() }
+                        VStack(alignment: .leading, spacing: 8) { number; opinions }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    EmberChevron()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
@@ -321,7 +324,7 @@ struct EmberHeroNumbers: View {
                 // The cities page counts every kind of place.
                 NavigationLink(value: filter == nil ? Route.coverage : .spotsIn(SpotsScope(kind: filter))) { fact(d.cityCount, String(localized: "\(d.cityCount) cities")).padding(.leading, 16) }
                 Rectangle().fill(Ember.line).frame(width: 1, height: 40)
-                NavigationLink(value: Route.spotsIn(SpotsScope(kind: filter))) { fact(d.areas, String(localized: "\(d.areas) areas")).padding(.leading, 16) }
+                NavigationLink(value: Route.spotsIn(SpotsScope(kind: filter, byArea: true))) { fact(d.areas, String(localized: "\(d.areas) areas")).padding(.leading, 16) }
             }
             .buttonStyle(.pressable)
         }
@@ -331,7 +334,7 @@ struct EmberHeroNumbers: View {
         let label = counted.trimmingCharacters(in: CharacterSet.letters.inverted)
         return VStack(alignment: .leading, spacing: 0) {
             Text("\(n)").typo(.title).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
-            Text(label).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
+            HStack(spacing: 4) { Text(label).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2); EmberChevron() }
         }
         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
@@ -347,32 +350,41 @@ struct EmberCritic: View {
         let top = d.topRating
         let maxC = max(1, d.critic.max() ?? 1), total = d.critic.reduce(0, +)
         let word = top.word.lowercased()
+        // Two level at the top are both named.
+        let level = Rating.allCases.filter { d.critic[$0.rawValue - 1] == maxC }
         VStack(alignment: .leading, spacing: 0) {
             // Two of five is no kind of person: it takes half of them.
-            Text(d.critic[top.rawValue - 1] * 2 < total ? "Your verdicts so far" : top == .obsessed ? "You're an \(word) kind of person." : "You're a \(word) kind of person.")
+            Text(level.count > 1 || d.critic[top.rawValue - 1] * 2 < total ? "Your verdicts so far" : top == .obsessed ? "You're an \(word) kind of person." : "You're a \(word) kind of person.")
                 .typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text("\(d.critic[top.rawValue - 1]) of your \(total) verdicts were \(top.word).")
-                .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+            if level.count < 3 {
+                Text("\(maxC * level.count) of your \(total) verdicts were \(Outing.list(level.map(\.word))).")
+                    .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+            }
+            Text("Tap a verdict to see those visits.")
+                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             HStack(alignment: .bottom, spacing: 12) {
                 ForEach(Rating.allCases) { r in
                     let c = d.critic[r.rawValue - 1]
-                    VStack(spacing: 8) {
+                    let bar = VStack(spacing: 8) {
                         Text("\(c)").typo(.section).foregroundStyle(c == 0 ? Ember.ink2 : Ember.ink).monospacedDigit()
                         VerdictBar(rating: r, empty: c == 0)
                             .frame(height: c == 0 || !grown ? 4 : max(16, CGFloat(c) / CGFloat(maxC) * Self.tall))
                             .animation(Weight.settle.delay(0.1 + Double(r.rawValue) * 0.05), value: grown)
-                        Text(r.short).scaledFont(13, r == top ? .semibold : .regular, cap: 1.25)
-                            .foregroundStyle(r == top ? Ember.ink : Ember.ink2).lineLimit(1).fixedSize()
+                        Text(r.short).scaledFont(13, level.contains(r) ? .semibold : .regular, cap: 1.25)
+                            .foregroundStyle(level.contains(r) ? Ember.ink : Ember.ink2).lineLimit(1).fixedSize()
+                        // The arrow every row that opens has: the bars once looked like a picture (Boss, 1 Jan 2027).
+                        Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.25).foregroundStyle(Ember.ink2).opacity(c == 0 ? 0 : 1).accessibilityHidden(true)
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity).contentShape(Rectangle())
+                    if c == 0 { bar.accessibilityElement(children: .ignore).accessibilityLabel("\(r.word), \(c)") }
+                    else {
+                        NavigationLink(value: Route.visitsOf(SpotsScope(kind: filter, ratings: [r]))) { bar }.buttonStyle(.pressable)
+                            .accessibilityLabel("\(r.word), \(c)").accessibilityHint("Shows those visits").accessibilityIdentifier("passport.verdict.\(r.rawValue)")
+                    }
                 }
             }
             .padding(.top, 24).padding(.bottom, 16)
-            // One element for the chart: each verdict and how many.
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Your verdicts")
-            .accessibilityValue(Rating.allCases.map { "\($0.word), \(d.critic[$0.rawValue - 1])" }.joined(separator: "; "))
             Hairline()
             ZoomLink(value: Route.verdicts(filter)) { PlainRowLabel(title: String(localized: "See all your verdicts")) }.buttonStyle(.row)
         }
@@ -395,24 +407,27 @@ struct EmberHunger: View {
     private var order: [Int] { let s = (Calendar.current.firstWeekday + 5) % 7; return (0..<7).map { (s + $0) % 7 } }
     var body: some View {
         let order = order, cal = Calendar.current, total = d.days.reduce(0, +)
-        VStack(alignment: .leading, spacing: 24) {
-            if let p = d.peak {
-                NavigationLink(value: Route.visitsOf(SpotsScope(kind: filter, days: Set(p.weekdays)))) {
-                    HStack(spacing: 16) {
+        // All of it opens the page behind it, with the times and months too; the row says so, as under the verdicts.
+        NavigationLink(value: Route.goingOut(filter)) {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 24) {
+                    if let p = d.peak {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("You go out most on \(p.often)").typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                            Text("You go out most on \(p.often)").typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                             Text("\(p.visits) of your \(total) visits").font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                         }
-                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                        EmberChevron()
-                    }
-                    .padding(.vertical, 12).contentShape(Rectangle()).padding(.vertical, -12)
+                        .multilineTextAlignment(.leading)
+                    } else { EmberTitle(title: String(localized: "Visits by day")) }
+                    CountBars(counts: order.map { d.days[$0] }, names: order.map { cal.shortStandaloneWeekdaySymbols[($0 + 1) % 7] }, label: String(localized: "Visits by day"),
+                              full: order.map { cal.standaloneWeekdaySymbols[($0 + 1) % 7] }, on: { d.peak?.weekdays.contains(order[$0]) == true })
                 }
-                .buttonStyle(.pressable).accessibilityIdentifier("passport.busiest")
-            } else { EmberTitle(title: String(localized: "Visits by day")) }
-            CountBars(counts: order.map { d.days[$0] }, names: order.map { cal.shortStandaloneWeekdaySymbols[($0 + 1) % 7] }, label: String(localized: "Visits by day"),
-                      full: order.map { cal.standaloneWeekdaySymbols[($0 + 1) % 7] }, on: { d.peak?.weekdays.contains(order[$0]) == true })
+                .padding(.bottom, 16)
+                Hairline()
+                PlainRowLabel(title: String(localized: "See your days, times and months"))
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.pressable).accessibilityIdentifier("passport.busiest")
     }
 }
 
@@ -470,9 +485,9 @@ struct EmberCities: View {
                     .task { await store.loadIndex(for: r.city) }
                 }
                 ZoomLink(value: Route.coverage) {
-                    LinkLabel(title: String(localized: "By country, and by kind"))
+                    PlainRowLabel(title: String(localized: "See by country and kind"))
                 }
-                .buttonStyle(.textLink).frame(maxWidth: .infinity, alignment: .leading)
+                .buttonStyle(.row)
             }
         }
     }
@@ -578,8 +593,8 @@ struct EmberAreas: View {
         let stamps = store.stamps(filter)
         let ranked = Self.rank(stamps)
         VStack(alignment: .leading, spacing: 16) {
-            // Home is somewhere you keep going back to, more than anywhere else.
-            Poster(line: (ranked.first?.n ?? 0) >= 3 && (ranked.count < 2 || ranked[1].n < ranked[0].n) ? String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home.")
+            // Named once it's somewhere you keep going back to, more than anywhere else.
+            Poster(line: (ranked.first?.n ?? 0) >= 3 && (ranked.count < 2 || ranked[1].n < ranked[0].n) ? String(localized: "You go to \(ranked.first?.stamp.area ?? "") the most")
                    : ranked.count == 1 ? String(localized: "\(ranked[0].stamp.area) is on your map.") : String(localized: "\(ranked.count) areas on your map."))
             VStack(spacing: 0) {
                 ForEach(ranked.prefix(Self.shown), id: \.stamp.id) { a in
@@ -589,7 +604,7 @@ struct EmberAreas: View {
                     .buttonStyle(.row).accessibilityIdentifier("area.row")
                 }
                 if ranked.count > Self.shown {
-                    TextLink(title: String(localized: "All \(ranked.count) areas")) { showAll = true }.frame(maxWidth: .infinity, alignment: .leading)
+                    Button { showAll = true } label: { PlainRowLabel(title: String(localized: "See all \(ranked.count) areas")) }.buttonStyle(.row)
                 }
             }
         }

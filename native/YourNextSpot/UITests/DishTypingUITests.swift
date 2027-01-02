@@ -40,6 +40,19 @@ final class DishTypingUITests: XCTestCase {
         sleep(2); shot("burst"); let got = rows(); print("DISHES burst:", got)
         XCTAssertEqual(got.map { $0.lowercased() }, dishes.map { $0.lowercased() }); inView("burst")
     }
+    /// The star says what it's for, and once it's on, where that dish turns up. The notes say who reads them.
+    func testTheStarSaysWhatItDoes() {
+        field(); app.typeText("Burrata\n"); sleep(1)
+        let line = app.staticTexts["dish.star"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5)); XCTAssertEqual(line.label, "Tap the star on a dish to make it a favourite.")
+        let star = app.buttons["Favourite dish"].firstMatch
+        for _ in 0..<4 where !star.isHittable { app.swipeDown(velocity: .slow) }
+        star.tap(); sleep(1); shot("starred")
+        XCTAssertTrue(line.label.hasPrefix("Burrata is a favourite. It's in your Passport, under What you order"), line.label)
+        let who = app.staticTexts["log.notes.who"].firstMatch
+        for _ in 0..<8 where !(who.exists && who.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(who.label.hasSuffix("can read this."), who.label); shot("who reads the notes")
+    }
     /// Straight from typing to Log it, no Return: the last dish and your own word for the vibe are on the visit.
     func testStillTypingWhenYouLogIt() {
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 20))

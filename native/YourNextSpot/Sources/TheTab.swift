@@ -348,7 +348,7 @@ struct TabPersonView: View {
         .navigationTitle(tab.person(key)?.first ?? "").navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom) {
-            if let b = undo { UndoToast(text: undoWords ?? String(localized: "Ticked off")) { undo = nil; Task { if !(await tab.undo(b)) { undo = b } } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
+            if let b = undo { UndoToast(text: undoWords ?? String(localized: "Marked as paid")) { undo = nil; Task { if !(await tab.undo(b)) { undo = b } } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
         }
         .animation(Weight.fade, value: undo)
         .task(id: undo) { if undo != nil { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { undo = nil } } }
@@ -637,7 +637,7 @@ struct TripTabView: View {
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { dismiss() } } }
         .safeAreaInset(edge: .bottom) {
-            if let b = undo { UndoToast(text: String(localized: "Ticked off")) { undo = nil; Task { if await TabStore.shared.undo(b) { await load() } else { undo = b } } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
+            if let b = undo { UndoToast(text: String(localized: "Marked as paid")) { undo = nil; Task { if await TabStore.shared.undo(b) { await load() } else { undo = b } } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
         }
         .task { await load() }
         .modifier(TabProblem())

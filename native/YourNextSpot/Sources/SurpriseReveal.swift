@@ -750,7 +750,7 @@ struct SurpriseReveal: View {
             Spacer()
             if !skipped.isEmpty {
                 Button { skipped = []; start(length: 0.6) } label: {
-                    Label("Go round again", systemImage: "arrow.clockwise").font(Typo.headline).foregroundStyle(Self.cream)
+                    Label("Another pick", systemImage: "arrow.clockwise").font(Typo.headline).foregroundStyle(Self.cream)
                         .frame(maxWidth: .infinity, minHeight: 50).background(Color.white.opacity(0.1), in: Capsule())
                 }
                 .buttonStyle(HeavyPressStyle())

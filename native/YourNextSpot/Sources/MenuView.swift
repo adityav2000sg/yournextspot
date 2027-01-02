@@ -46,6 +46,13 @@ extension MenuDish {
         let n = price.formatted(.number.precision(.fractionLength(price == price.rounded() ? 0 : max(2, Currency.digits(code: code)))))
         return more == true ? String(localized: "from \(n)") : n
     }
+
+    /// The same with its currency, where the price stands away from the menu. A menu that doesn't say which gets the bare number.
+    func priced(_ m: PlaceMenu, in country: String) -> String {
+        guard let price, let c = m.currency else { return shown(m.code(in: country)) }
+        let n = Money.paid(Currency.symbols[c] ?? c, price)
+        return more == true ? String(localized: "from \(n)") : n
+    }
 }
 
 extension MenuIndex {
@@ -75,7 +82,7 @@ struct MenuDishRow: View {
     let name: String
     var note = ""
     var price = ""
-    /// It opens every place you've had it.
+    /// It opens every place you've had it, or the friend's visit it was on.
     var opens = false
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
@@ -96,9 +103,11 @@ struct MenuDishRow: View {
 // MARK: - What was had here
 
 /// A dish friends had here, and who.
-struct FriendDish: Identifiable, Hashable {
+struct FriendDish: Identifiable {
     var name: String
     var who: [String]
+    /// The first friend's visit it was on, to open.
+    let visit: FriendVisit
     var id: String { MenuReading.key(name) }
     var line: String { who.count == 1 ? String(localized: "\(who[0]) had this") : String(localized: "\(Outing.list(who)) have had this") }
 }
@@ -111,15 +120,15 @@ enum FriendDishes {
     /// who found it meh isn't recommending anything. Asked for once each while Chili is open.
     static func at(_ place: Place, visits: [FriendVisit]) async -> [FriendDish] {
         var out: [FriendDish] = []
-        for v in FriendVisit.latest(visits.filter { $0.place.id == place.id }).filter({ $0.sealed != true && $0.rating.rawValue >= Rating.solid.rawValue }).prefix(4) {
+        for v in FriendVisit.latest(visits.filter { $0.place.id == place.id }).filter({ $0.rating.rawValue >= Rating.solid.rawValue }).prefix(4) {
             guard !Task.isCancelled else { return [] }
             if kept[v.id] == nil {
                 if AppConfig.demo { kept[v.id] = FriendVisitView.demo(v).dishes?.map(\.name) ?? [] }
-                else if let d = try? await API.call("GET", "/friends/\(v.friend.id)/visits/\(v.id)", as: FriendVisitDetail.self) { kept[v.id] = d.visit.sealed == true ? [] : (d.visit.dishes ?? []).map(\.name) }
+                else if let d = try? await API.call("GET", "/friends/\(v.friend.id)/visits/\(v.id)", as: FriendVisitDetail.self) { kept[v.id] = (d.visit.dishes ?? []).map(\.name) }
             }
             let who = FirstName.of(v.friend.name)
             for n in kept[v.id] ?? [] {
-                if let i = out.firstIndex(where: { MenuReading.exact($0.name) == MenuReading.exact(n) }) { if !out[i].who.contains(who) { out[i].who.append(who) } } else { out.append(FriendDish(name: n, who: [who])) }
+                if let i = out.firstIndex(where: { MenuReading.exact($0.name) == MenuReading.exact(n) }) { if !out[i].who.contains(who) { out[i].who.append(who) } } else { out.append(FriendDish(name: n, who: [who], visit: v)) }
             }
         }
         return out.enumerated().sorted { ($1.element.who.count, $0.offset) < ($0.element.who.count, $1.offset) }.map(\.element)
@@ -136,14 +145,14 @@ struct HadDish: Identifiable, Hashable {
     var id: String { MenuReading.key(name) }
     var line: String {
         switch (star, times > 1) {
-        case (true, true): String(localized: "Your standout. Had it \(times) times.")
-        case (true, false): String(localized: "Your standout")
+        case (true, true): String(localized: "Your favourite. Had it \(times) times.")
+        case (true, false): String(localized: "Your favourite")
         case (false, true): String(localized: "Had it \(times) times")
         case (false, false): ""
         }
     }
 
-    /// Standouts first, then what you keep ordering, then the latest.
+    /// Favourites first, then what you keep ordering, then the latest.
     static func of(_ history: [Visit]) -> [HadDish] {
         var out: [HadDish] = []
         for v in history {

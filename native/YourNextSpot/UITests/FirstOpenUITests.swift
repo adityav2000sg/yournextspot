@@ -60,16 +60,16 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["How was it?"].exists, "A tap asked for a verdict")
     }
 
-    /// The "…" on a visit card opens its menu.
+    /// Holding a visit on a place's page opens its menu.
     func testVisitMenuOpens() {
         app.launchArguments = ["-demo", "-place"]
         app.launch()
-        let more = app.buttons["Visit options"].firstMatch
+        let more = app.buttons["place.visit"].firstMatch
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 12))
         for _ in 0..<8 where !(more.exists && more.frame.maxY < app.frame.height - 130) { app.swipeUp(velocity: .slow) }
         sleep(1)
         let shown = app.buttons.count
-        more.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        more.press(forDuration: 1.2)
         sleep(1)
         XCTAssertNotEqual(app.buttons.count, shown, "The menu didn't open: \(more.frame)")
     }

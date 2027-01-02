@@ -148,6 +148,18 @@ fun HideTabBar() {
     DisposableEffect(e) { e.hidesTabBar = true; onDispose { } }
 }
 
+/** The clock and battery in white while `on`: a page whose top is a photo or a dark colour, in the light look (`toolbarColorScheme(.dark)`). Only while it's the page in front. */
+@Composable
+fun WhiteClock(on: Boolean) {
+    val dark = LocalDark.current; val e = LocalEntry.current; val front = LocalPages.current.entries.lastOrNull { !it.leaving } === e; val view = androidx.compose.ui.platform.LocalView.current
+    var c: android.content.Context? = androidx.compose.ui.platform.LocalContext.current; while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+    val w = (c as? android.app.Activity)?.window
+    if (w != null && !dark && on && front) DisposableEffect(w) {
+        val bars = androidx.core.view.WindowCompat.getInsetsController(w, view); bars.isAppearanceLightStatusBars = false
+        onDispose { bars.isAppearanceLightStatusBars = true }
+    }
+}
+
 /** UIKit's push: fast away, then a long settle, no bounce. */
 private fun <T> slide(): FiniteAnimationSpec<T> = Weight.swiftSpring(0.42f, 1f)
 

@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Tram
 import androidx.compose.material.icons.filled.WineBar
 import androidx.compose.material.icons.outlined.BookmarkRemove
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.rounded.Circle
@@ -246,6 +247,7 @@ object Sf {
         "wineglass.fill" to Icons.Filled.WineBar,
         "bookmark" to Icons.Outlined.BookmarkBorder,
         "bookmark.fill" to Icons.Filled.Bookmark,
+        "bubble.left.and.bubble.right" to Icons.Outlined.Forum,
         "bubble.left" to Icons.Outlined.ChatBubbleOutline,
         "bubble.left.fill" to Icons.Filled.ChatBubble,
         "calendar" to Icons.Rounded.CalendarToday,

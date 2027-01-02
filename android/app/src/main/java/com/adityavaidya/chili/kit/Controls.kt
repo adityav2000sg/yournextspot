@@ -151,6 +151,7 @@ fun TextLink(title: String, modifier: Modifier = Modifier, chevron: Boolean = tr
             .weightedPress(press, Feel.Secondary, shrink = false, darken = false)
             .alpha(if (pressed) 0.6f else 1f)
             .clickable(press, null, role = Role.Button, onClick = action),
+        contentAlignment = Alignment.CenterStart,
     ) {
         if (chevron) LinkLabel(title)
         else Text(title, style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.link, textAlign = TextAlign.Center)

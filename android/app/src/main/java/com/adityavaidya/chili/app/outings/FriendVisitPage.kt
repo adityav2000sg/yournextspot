@@ -101,6 +101,7 @@ fun FriendVisitView(visit: FriendVisit, inSheet: Boolean = false) {
     val top = if (inSheet) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val scrolled by remember { derivedStateOf { scroll.value > with(density) { (if (media.isEmpty()) 200 else 240).dp.toPx() } } }
     val onStreet = media.isEmpty() && hasOwnPhoto(visit.place).not() && visit.place.hasStreet
+    if (!inSheet) WhiteClock(!scrolled && !onStreet)
     val quietHero = media.isEmpty() && !hasOwnPhoto(visit.place)
 
     val socialButtons: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

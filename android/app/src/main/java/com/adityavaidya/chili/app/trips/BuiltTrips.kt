@@ -417,7 +417,7 @@ object TripDiary {
     fun forget() = prefs.edit().remove(NO).apply()
     /** Opening Trips, a trip, or coming back from Settings. */
     suspend fun look() {
-        access = CalendarReader.access
+        access = CalendarReader.tripAccess
         if (access != CalendarReader.Access.yes) { read = null; find(); return }
         val events = CalendarReader.tripEvents()
         read = TripCalendar.read(events, ZoneId.systemDefault(), BuiltTrips.all.flatMap { it.cities }); find()

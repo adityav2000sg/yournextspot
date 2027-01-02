@@ -142,7 +142,7 @@ fun TripDaysView(opened: BuiltTrip) {
                 else if (trip.isOver) Text(L("Been to any of these? Tap one to log it."), style = Typo.body, color = Ember.ink2)
             }
             if (!off) Box(margin) { TripParts.tabRow(trip) }
-            if (!off && !trip.isOver) { Box(margin) { TripNewsCard(trip) }; Box(margin) { TripConnectCard() } }
+            if (!off && !trip.isOver) { Box(margin) { TripNewsCard(trip) }; if (TripDiary.access != com.adityavaidya.chili.app.year.CalendarReader.Access.pro) Box(margin) { TripConnectCard() } }
             if (off && !trip.isOver) EmberButton(L("Bring it back"), margin) { BuiltTrips.restore(trip.id) }
             if (trip.days.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 GlassButton(if (hours) L("Show as a list") else L("Show as a calendar"), margin, icon = if (hours) "list.bullet" else "calendar", wide = true) {

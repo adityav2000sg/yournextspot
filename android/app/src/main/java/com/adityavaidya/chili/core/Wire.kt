@@ -283,6 +283,9 @@ object Money {
         return join(symbol, grouped(fmt("%.${d}f", v)))
     }
 
+    /** "260.00 AED" but "$260.00": a currency's letters go behind the figure, also beside a field. */
+    fun after(symbol: String): Boolean = symbol.length == 3 && symbol.all { it.isLetter() && it.isUpperCase() }
+
     /** What one visit cost, as its own page says it: 425.50 is never 426, and 45 stays 45. */
     fun paid(symbol: String, v: Double): String = if (v == v.swRounded()) format(symbol, v) else exact(symbol, v)
 
@@ -314,6 +317,15 @@ object Money {
 }
 
 // MARK: - What you ordered
+
+/**
+ * The dishes with a bill's added: what's there stays, a dish that's there already isn't doubled, and an earlier photo's own dishes
+ * make way for the new one, unless they were changed or starred since. Says which came from this bill.
+ */
+fun List<OrderItem>.adding(bill: List<OrderItem>, instead: List<OrderItem>): Pair<List<OrderItem>, List<OrderItem>> {
+    val kept = filter { it !in instead }; val had = kept.map { FriendTyping.fold(it.name.trim()) }.toSet(); val new = bill.filter { FriendTyping.fold(it.name.trim()) !in had }
+    return (kept + new) to new
+}
 
 /** One dish: a name, how many, and whether it was a standout. Stored as answers["dishes"] (JSON [{name, qty, star?}]). */
 data class OrderItem(val name: String, val qty: Int = 1, val star: Boolean = false, val id: String = java.util.UUID.randomUUID().toString()) {

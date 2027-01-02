@@ -43,6 +43,7 @@ import com.adityavaidya.chili.core.Friend
 import com.adityavaidya.chili.core.FriendVisit
 import com.adityavaidya.chili.kit.Ember
 import com.adityavaidya.chili.kit.IconCircle
+import com.adityavaidya.chili.kit.LocalDark
 import com.adityavaidya.chili.kit.L
 import com.adityavaidya.chili.kit.LocalReduceMotion
 import com.adityavaidya.chili.kit.Theme
@@ -146,6 +147,18 @@ private val LocalEntry = staticCompositionLocalOf<PageEntry?> { null }
 fun HideTabBar() {
     val e = LocalEntry.current ?: return
     DisposableEffect(e) { e.hidesTabBar = true; onDispose { } }
+}
+
+/** The clock and battery in white while `on`: a page whose top is a photo or a dark colour, in the light look (`toolbarColorScheme(.dark)`). Only while it's the page in front. */
+@Composable
+fun WhiteClock(on: Boolean) {
+    val dark = LocalDark.current; val e = LocalEntry.current; val front = LocalPages.current.entries.lastOrNull { !it.leaving } === e; val view = androidx.compose.ui.platform.LocalView.current
+    var c: android.content.Context? = androidx.compose.ui.platform.LocalContext.current; while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+    val w = (c as? android.app.Activity)?.window
+    if (w != null && !dark && on && front) DisposableEffect(w) {
+        val bars = androidx.core.view.WindowCompat.getInsetsController(w, view); bars.isAppearanceLightStatusBars = false
+        onDispose { bars.isAppearanceLightStatusBars = true }
+    }
 }
 
 /** UIKit's push: fast away, then a long settle, no bounce. */

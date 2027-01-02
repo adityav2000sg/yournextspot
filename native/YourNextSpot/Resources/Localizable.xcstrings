@@ -115732,6 +115732,35 @@
         }
       }
     },
+    "Good places to start near you": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buenos sitios para empezar cerca de ti"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bons lugares para começar perto de você"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bons sítios para começar perto de ti"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dobre miejsca na początek w twojej okolicy"
+          }
+        }
+      }
+    },
     "One you already love.": {
       "extractionState": "manual",
       "localizations": {

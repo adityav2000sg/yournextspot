@@ -48,6 +48,7 @@ import { REASONS, weight } from "../lib/reportReasons.js";
 import { exportVisit, visitsCsv } from "../lib/export.js";
 import { cleanInviteCode, findInviter, firstNameOf } from "../lib/inviteLookup.js";
 import { nowFriends } from "../lib/waitingNames.js";
+import { tellAdded } from "../lib/addedTo.js";
 import { joinOuting, claimLink, claimedNames, keepName, leaveOuting, correctKind, spreadShared } from "./outings.js";
 import { cleanUsername, usernameProblem } from "../lib/usernames.js";
 import { usernameTaken } from "../lib/usernameRequests.js";
@@ -134,7 +135,7 @@ const LIMITS_FROM = new Date("2027-01-05T00:00:00Z");
 function serializeMe(user: {
   memberNo?: number; dietary?: string[];
   id: string; email: string; displayName: string | null; inviteCode: string | null; friendCode?: string | null; shareVisits: boolean; publicList?: boolean;
-  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionUntil?: Date | null; giftSeenAt?: Date | null; tripCountry?: string | null; tripChanges?: number; cardFinish?: string | null; account?: string | null;
+  leaderboards?: boolean; publicProfile?: boolean; founder?: boolean; username?: string | null; usernameLockedAt?: Date | null; proUntil?: Date | null; editionUntil?: Date | null; giftSeenAt?: Date | null; tripCountry?: string | null; tripChanges?: number; cardFinish?: string | null; account?: string | null; tellMatches?: boolean | null;
   sharePhotos?: boolean; shareCompany?: boolean; shareSpend?: boolean; homeCity: string | null; avatarAt?: Date | null; createdAt: Date;
 }) {
   return {
@@ -158,6 +159,10 @@ function serializeMe(user: {
     publicProfile: user.publicProfile ?? false,
     // "public" or "private", the Instagram way (lib/follows.ts). Null: not chosen, so friends only, as before.
     account: asAccount(user.account),
+    // You and a friend hear when you both want to try a place, if you both said yes. Null: ask once.
+    tellMatches: user.tellMatches ?? null,
+    // An app can't tell null from an older server that says nothing, so this says the setting is here.
+    asksMatches: true,
     follows: env.follows,
     // Setup ends with sending your three places to friends (lib/three.ts).
     shareThree: env.shareThree,
@@ -456,6 +461,7 @@ nativeRouter.patch("/me", requireAuth, async (req, res) => {
     publicProfile: z.boolean().optional(),
     // Apps with following: chosen on a screen that says who will see what.
     account: z.enum(["public", "private"]).optional(),
+    tellMatches: z.boolean().optional(),
     homeCity: z.string().trim().max(80).nullable().optional(),
     dietary: z.array(z.enum(DIETARY)).max(DIETARY.length).optional(),
     username: z.string().trim().max(40).optional(),
@@ -737,11 +743,13 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
   });
   // Shared visits: an id joins (or links a visit you'd logged yourself), null leaves, left out keeps what it was.
   const was = before?.outingId ?? null;
+  let added: string | null = null;
   // A "just me" visit can't be shared: it leaves the table it was at.
   const wants = visit.justMe ? null : rest.outingId === undefined || (changed && before && !changed.includes("outingId")) ? was : rest.outingId;
   if (was && wants !== was) await leaveOuting(userId, was);
   if (wants && wants !== was) {
-    if (await joinOuting(userId, wants, visit)) visit = await prisma.visitEntry.findUniqueOrThrow({ where: { id: visit.id } });
+    added = await joinOuting(userId, wants, visit);
+    if (added) visit = await prisma.visitEntry.findUniqueOrThrow({ where: { id: visit.id } });
   } else if (wants && wants === was) {
     // Already in it: a change to the place, the day or the time of day reaches everyone's record.
     const o = await prisma.outing.findUnique({ where: { id: wants }, select: { creatorId: true, place: true, visitDate: true, moment: true } });
@@ -753,6 +761,7 @@ nativeRouter.put("/visits/:clientKey", requireAuth, async (req, res) => {
   }
   if (!wants && was) visit = await prisma.visitEntry.update({ where: { id: visit.id }, data: { outingId: null } });
   res.json({ visit: serializeVisit(visit) });
+  if (added) void tellAdded(added, userId).catch((e) => console.warn("Added to a visit, not told:", (e as Error).message));
   void creditTakes(visit).catch((e) => console.warn("Because of you not noted:", (e as Error).message));
 });
 

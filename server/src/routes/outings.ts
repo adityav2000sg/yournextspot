@@ -66,7 +66,7 @@ function sameBill(a: Bill, b: Bill): boolean {
   return flat(a) === flat(b);
 }
 
-async function friendIdsOf(userId: string): Promise<Set<string>> {
+export async function friendIdsOf(userId: string): Promise<Set<string>> {
   const rows = await prisma.friendship.findMany({
     where: { status: "accepted", OR: [{ requesterId: userId }, { addresseeId: userId }] },
     select: { requesterId: true, addresseeId: true },

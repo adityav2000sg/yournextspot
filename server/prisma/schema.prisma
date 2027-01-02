@@ -98,6 +98,9 @@ model User {
   // Accounts like Instagram's (lib/follows.ts): "public" (anyone on Chili sees your visits and can follow you) or
   // "private" (you say yes to each follower). Null: they haven't chosen, so only friends see anything, as before.
   account                String?
+  // "Tell friends when you both want to try a place?" Null: not asked yet. Only when both friends
+  // said true are lists nobody was given, and the hit list, compared, and only for places they both saved.
+  tellMatches            Boolean?
   // "Sign out everywhere": every sign-in issued before this stops working.
   tokensValidAfter       DateTime?
   homeCity               String?
@@ -132,6 +135,8 @@ model User {
   // Whose tab is theirs for good without Pro: the first friend's they opened (lib/tab.ts key).
   tabFree                String?
   tabLinks               TabLink[]
+  tabsSent               TabSent[] @relation("tabFrom")
+  tabsGot                TabSent[] @relation("tabTo")
   // Their ranking's order: kind -> place keys, best first (the app works out each country's from it). Null: never sent.
   rankings               Json?
   proSubscriptions       ProSubscription[]
@@ -815,6 +820,8 @@ model OutingMember {
   acceptedAt     DateTime?
   // Their own visit, once they've joined.
   visitClientKey String?
+  // Their rating came in and the others were told, once (lib/addedTo.ts). Null: no news (an old visit linked, or from before this).
+  toldAt         DateTime?
   // The last bill their app sent. Apps before 1.3.6 send it again with every edit, however old it is by then.
   sentBill       Json?
   createdAt      DateTime     @default(now())
@@ -822,6 +829,7 @@ model OutingMember {
 
   @@id([outingId, userId])
   @@index([userId, status])
+  @@index([toldAt])
 }
 
 /// Someone's share of one bill, paid back (or, `claimed`, they say so and whoever paid hasn't agreed yet). Chili moves no
@@ -846,6 +854,18 @@ model TabMark {
 }
 
 /// "Send Arjun the tab": a web page with what's between the two of them, for someone who may not have Chili.
+/// "Send Priya the tab", to a friend whose Chili can show it: when it last went, because it's once a week at most.
+model TabSent {
+  from   User     @relation("tabFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  fromId String
+  to     User     @relation("tabTo", fields: [toId], references: [id], onDelete: Cascade)
+  toId   String
+  sentAt DateTime
+
+  @@id([fromId, toId])
+  @@index([toId])
+}
+
 model TabLink {
   token      String    @id
   owner      User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)

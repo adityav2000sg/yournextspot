@@ -13,7 +13,7 @@ import { firstOf, pushText, type Lang } from "../lib/pushText.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { fewestPayments, isKey, nameKey, shareKey, showMoney, userKey, type Key } from "../lib/tab.js";
 import { between, billsOf, type TabBill } from "../lib/tabData.js";
-import { dropIfEmpty } from "./outings.js";
+import { dropIfEmpty, friendIdsOf } from "./outings.js";
 import { APP_STORE_ID, brandPage, esc, storeLink } from "./pages.js";
 
 /**
@@ -32,6 +32,7 @@ const linkTries = slidingWindow(40, 24 * 3_600_000, "tab.links");
 const pageMisses = slidingWindow(60, 3_600_000, "tab.pageMisses");
 const pageClaims = slidingWindow(20, 3_600_000, "tab.pageClaims");
 const LINK_MS = 90 * 86_400_000;
+const WEEK_MS = 7 * 86_400_000;
 
 type Total = { currency: string; country: string | null; cents: number; amount: number };
 /** What's open between two people, one sum for each kind of money. */
@@ -81,10 +82,58 @@ tabRouter.get("/tab", requireAuth, async (req, res) => {
   const [bills, blocked, user] = await Promise.all([billsOf(id), blockedIds(id), prisma.user.findUnique({ where: { id }, select: { tabFree: true } })]);
   const keys = new Set(bills.flatMap((b) => b.debts.flatMap((d) => (d.payer === mine ? [d.debtor] : d.debtor === mine ? [d.payer] : []))));
   const people = [...keys].filter((k) => !(k.startsWith("u:") && blocked.has(k.slice(2)))).map((k) => person(bills, mine, k));
+  const tell = await tellable(id, people.flatMap((p) => (p.userId && p.totals.some((t) => t.cents > 0) && !p.claimed ? [p.userId] : [])), bills, blocked);
   const size = (p: (typeof people)[number]) => Math.max(0, ...p.totals.map((t) => Math.abs(t.cents)));
   people.sort((a, b) => size(b) - size(a) || (a.name ?? "").localeCompare(b.name ?? ""));
-  res.json({ people, free: await freeKey(id, user?.tabFree ?? null) });
+  res.json({ people: people.map((p) => ({ ...p, ...(p.userId && tell.has(p.userId) ? { tell: tell.get(p.userId) } : {}) })), free: await freeKey(id, user?.tabFree ?? null) });
   void sweep(id).catch((e) => console.warn("Tab not swept:", (e as Error).message));
+});
+
+/** What they owe you on the bills they can open themselves: their tab adds up to this, whatever yours says. */
+const theySee = (bills: TabBill[], mine: Key, them: Key) => totalsOf(bills.filter((b) => b.sees.has(them)), mine, them).filter((t) => t.cents > 0);
+
+/**
+ * Who can be sent the tab inside Chili, and when that last happened. A friend with something to see on their own tab, and a
+ * phone that gets alerts about it. Everyone else is sent the link, which always reaches them.
+ */
+async function tellable(id: string, ids: string[], bills: TabBill[], blocked: Set<string>): Promise<Map<string, { sentAt: Date | null }>> {
+  const owing = ids.filter((x) => !blocked.has(x) && theySee(bills, userKey(id), userKey(x)).length);
+  if (!owing.length) return new Map();
+  const [friends, phones, mutes, sent] = await Promise.all([
+    friendIdsOf(id),
+    // `friendNewsSince`: 1.3.6 or later, which is when the app got a tab to open.
+    prisma.pushToken.findMany({ where: { userId: { in: owing }, friends: true, friendNewsSince: { not: null }, NOT: { offKinds: { has: "tab" } } }, select: { userId: true } }),
+    prisma.friendMute.findMany({ where: { mutedId: id, userId: { in: owing } }, select: { userId: true } }),
+    prisma.tabSent.findMany({ where: { fromId: id, toId: { in: owing } } }),
+  ]);
+  const reach = new Set(phones.map((p) => p.userId)), no = new Set(mutes.map((m) => m.userId)), at = new Map(sent.map((s) => [s.toId, s.sentAt]));
+  return new Map(owing.filter((x) => friends.has(x) && reach.has(x) && !no.has(x)).map((x) => {
+    const last = at.get(x);
+    return [x, { sentAt: last && Date.now() - last.getTime() < WEEK_MS ? last : null }];
+  }));
+}
+
+/** "Send Priya the tab" to a friend on Chili: an alert that opens hers, once a week at most. `sentAt` is when it went, also if that was before. */
+tabRouter.post("/tab/tell", requireAuth, async (req, res) => {
+  const body = z.object({ with: key }).safeParse(req.body);
+  if (!body.success || !body.data.with.startsWith("u:")) return res.status(400).json({ error: "Whose tab?" });
+  const id = me(req), mine = userKey(id), them = body.data.with, toId = them.slice(2);
+  const [bills, blocked] = await Promise.all([billsOf(id), blockedIds(id)]);
+  const p = person(bills, mine, them);
+  if (!p.totals.some((t) => t.cents > 0) || p.claimed) return res.status(404).json({ error: p.claimed ? "They say they've paid." : "You're all square." });
+  const can = (await tellable(id, [toId], bills, blocked)).get(toId);
+  if (!can) return res.status(409).json({ error: "Send them the link instead." });
+  if (can.sentAt) return res.json({ sentAt: can.sentAt, sent: false });
+  const sentAt = new Date(), pair = { fromId: id, toId };
+  // Two taps, or two phones: one of them sends it.
+  const again = await prisma.tabSent.updateMany({ where: { ...pair, sentAt: { lte: new Date(sentAt.getTime() - WEEK_MS) } }, data: { sentAt } });
+  const first = again.count ? again : await prisma.tabSent.createMany({ data: [{ ...pair, sentAt }], skipDuplicates: true });
+  if (!first.count) return res.json({ sentAt: (await prisma.tabSent.findUnique({ where: { fromId_toId: pair } }))?.sentAt ?? sentAt, sent: false });
+  await prisma.activityNote.create({ data: { userId: toId, kind: "tab", byId: id } });
+  res.json({ sentAt, sent: true });
+  const from = await prisma.user.findUnique({ where: { id }, select: { displayName: true } });
+  const amount = theySee(bills, mine, them).map((t) => showMoney(t.currency, t.cents, t.country)).join(", ");
+  await pushToUser(toId, (l: Lang) => pushText.tabSent(firstOf(from?.displayName, l), amount, l), { thread: "tab", kind: "tab", collapseId: `tab-sent-${id}`, data: { tab: "1", with: id }, from: id });
 });
 
 /** A visit everyone deleted was only kept for its bill (stillOwed): it goes once that's settled. */

@@ -60,6 +60,7 @@ p{text-wrap:pretty}.lead{font:600 var(--t4)/1.3 Mid,sans-serif;letter-spacing:-.
 .show{padding:var(--gap) var(--pad);display:grid;grid-template-columns:1.1fr 1fr;gap:40px 6vw;align-items:center;color:var(--cream)}.show .phone{margin:0 auto 84px}
 .friends{background:var(--burgundy)}.ask{background:var(--black)}
 .tabs{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px;max-width:34em}
+.friends .tabs:not(:has(:nth-child(5))){max-width:42em}
 .tabs button{border:2px solid rgba(255,245,234,.28);border-radius:10px;padding:12px 18px;min-height:52px;text-align:left;font:600 17px/1.2 Label,sans-serif;transition:background .2s,color .2s,border-color .2s}
 .tabs button:hover{border-color:var(--cream)}.tabs [aria-pressed=true]{background:var(--cream);color:var(--burgundy);border-color:var(--cream)}.ask .tabs [aria-pressed=true]{color:var(--black)}
 .tabtext{display:grid;margin-top:20px;max-width:28em}.tabtext p{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .3s}.tabtext .on{opacity:1;visibility:visible}

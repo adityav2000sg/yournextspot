@@ -10,6 +10,7 @@ struct HomeHero: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
     @ObservedObject private var where_ = Whereabouts.shared
+    @ObservedObject private var router = AppRouter.shared
     @Environment(\.scenePhase) private var phase
     /// The status bar's height: the map runs up under it, the controls sit below it.
     var top: CGFloat
@@ -65,8 +66,9 @@ struct HomeHero: View {
         }
         ForEach(visited) { p in
             // A few spots: a size larger, with their names. Once there are many, the map would be all names.
-            Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) { StandingPin(face: .been(p.experience), size: Self.width(fitted)) }
-                .annotationTitles(fitted ? .automatic : .hidden)
+            let new = p.id == router.justLogged
+            Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) { StandingPin(face: .been(p.experience), size: Self.width(fitted || new)) }
+                .annotationTitles(new ? .visible : fitted ? .automatic : .hidden)
         }
         ForEach(crowds) { b in
             Annotation("", coordinate: b.centre, anchor: .bottom) { StandingPin(face: .count(b.places.count)) }.annotationTitles(.hidden)
@@ -128,7 +130,9 @@ struct HomeHero: View {
         let open = CGSize(width: g.size.width, height: g.size.height - 12)
         // In this city: the streets around you, with the nearest of your spots, never all of the city at once.
         let me: CLLocationCoordinate2D? = where_.nearby == true ? where_.here : nil
-        let rect: MKMapRect = me.map { PinFrame.around($0, few.map(\.coordinate), in: open, clear: clear) } ?? (fitted ? PinFrame.rect(few.map(\.coordinate), in: open, clear: clear)
+        // The place you've just logged, in the middle of its own streets: it was one of a "2" somewhere on the map.
+        let new: Place? = router.justLogged.flatMap { id in visited.first { $0.id == id && $0.cityKey == city.id } }
+        let rect: MKMapRect = new.map { PinFrame.rect([$0.coordinate], in: open, clear: clear) } ?? me.map { PinFrame.around($0, few.map(\.coordinate), in: open, clear: clear) } ?? (fitted ? PinFrame.rect(few.map(\.coordinate), in: open, clear: clear)
             : Self.many(few.map(\.coordinate), region, open, clear))
         let across: Double = rect.width / Double(max(1, g.size.width)), down: Double = rect.height / Double(max(1, g.size.height))
         let others: [Place] = (visited + wants).filter { !starIDs.contains($0.id) }
@@ -153,9 +157,9 @@ struct HomeHero: View {
                 // Another kind picked, or a spot logged: the camera may not move, but the pins do.
                 .onChange(of: bunches.map(\.id)) { place(bunches, proxy, g.size) }
                 // The size is part of it: the first pass can come before there is one.
-                .onChange(of: seen(few, city.id, fitted, g.size.width, top), initial: true) {
+                .onChange(of: (new?.id ?? "") + seen(few, city.id, fitted, g.size.width, top), initial: true) {
                     guard g.size.width > 0 else { return }
-                    camera = .rect(rect)
+                    if new != nil { withAnimation(.smooth(duration: 0.7)) { camera = .rect(rect) } } else { camera = .rect(rect) }
                 }
                 // The name waits for the map to get there.
                 .onChange(of: aim(rect), initial: true) { named.aim(where_.looked && g.size.width > 0 ? rect : nil, city: city.id) }
@@ -258,6 +262,8 @@ struct HomeHero: View {
         // Spots that came from another phone, or with a first sign-in: Home goes to where you are, as it does on opening.
         .onChange(of: store.visits.count + store.wantToGo.count) { Task { await Whereabouts.shared.update(store: store, arrived: true) } }
         .onChange(of: phase) { _, p in if p == .active { Task { await locate() } } }
+        // Seen where it is: the next time, the map is the map again.
+        .onDisappear { router.justLogged = nil }
         .onChange(of: store.city.id) { kind = nil }
     }
 }

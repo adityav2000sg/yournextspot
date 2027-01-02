@@ -31,6 +31,22 @@ final class SmallFixesUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'showdown'")).firstMatch.exists)
     }
 
+    /// The whole table's bill with no total: Log it asks, and either way is a tap.
+    func testABillWithNoTotalIsAskedAbout() {
+        open(["-place", "cicheti", "-log"])
+        let save = app.buttons["Log it"], v = app.descendants(matching: .any)["Verdict"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 25)); XCTAssertTrue(v.waitForExistence(timeout: 5))
+        v.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.76)).tap(); sleep(1)
+        let table = app.buttons["Whole table"].firstMatch
+        for _ in 0..<10 where !(table.exists && table.isHittable) { app.swipeUp(velocity: .slow) }
+        table.tap(); sleep(1); save.tap()
+        XCTAssertTrue(app.buttons["Add the total"].waitForExistence(timeout: 5), "Saved without a word")
+        app.buttons["Add the total"].tap(); sleep(1)
+        XCTAssertTrue(app.textFields["cost"].isHittable, "Not taken to the total")
+        save.tap(); let without = app.buttons["Log it without the bill"]; XCTAssertTrue(without.waitForExistence(timeout: 5)); without.tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 15), "Not logged")
+    }
+
     /// The menu that comes when you hold a visit on a place's page.
     func testAVisitsMenu() {
         open(["-place"])

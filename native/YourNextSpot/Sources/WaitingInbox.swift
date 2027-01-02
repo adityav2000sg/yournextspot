@@ -189,9 +189,11 @@ enum WaitingInbox {
     }
 
     /// "last night", "tonight", "yesterday", "on Sunday", "on 3 Dec": for the middle of a sentence.
-    static func when(_ d: Date) -> String {
+    /// `moment`: the part of the day it was logged under, which goes before the clock. A late lunch at 17:30 was "Afternoon" on the
+    /// visit and "tonight" here.
+    static func when(_ d: Date, moment: String? = nil) -> String {
         let cal = Calendar.current
-        let evening = cal.component(.hour, from: d) >= 17
+        let evening = moment.flatMap { $0.isEmpty ? nil : ["Dinner", "Evening", "Late night"].contains($0) } ?? (cal.component(.hour, from: d) >= 17)
         if cal.isDateInToday(d) { return evening ? String(localized: "tonight") : String(localized: "today") }
         if cal.isDateInYesterday(d) { return evening ? String(localized: "last night") : String(localized: "yesterday") }
         return String(localized: "on \(dayName(d))")
@@ -203,9 +205,9 @@ enum WaitingInbox {
     }
 
     /// The same, to start a line: "Last night", "Sunday", "3 Dec".
-    static func whenStart(_ d: Date) -> String {
+    static func whenStart(_ d: Date, moment: String? = nil) -> String {
         let cal = Calendar.current
-        let s = cal.isDateInToday(d) || cal.isDateInYesterday(d) ? when(d) : dayName(d)
+        let s = cal.isDateInToday(d) || cal.isDateInYesterday(d) ? when(d, moment: moment) : dayName(d)
         return s.prefix(1).uppercased() + s.dropFirst()
     }
 
@@ -473,9 +475,9 @@ struct WaitingRow: View {
             if stage == .ask { return String(localized: "Were you there \(WaitingInbox.when(d))?") }
             return bookings.isEmpty ? WaitingInbox.whenStart(d) : String(localized: "\(WaitingInbox.whenStart(d)), from your calendar")
         case .invite(let o):
-            if stage == .ask { return String(localized: "\(o.inviterName) added you") + ", " + WaitingInbox.when(o.visitDate) }
+            if stage == .ask { return String(localized: "\(o.inviterName) added you") + ", " + WaitingInbox.when(o.visitDate, moment: o.moment) }
             // Who came is settled the moment you say yes, so it's stated and never asked.
-            return o.names.isEmpty ? WaitingInbox.whenStart(o.visitDate) : String(localized: "With \(Outing.list(o.names))")
+            return o.names.isEmpty ? WaitingInbox.whenStart(o.visitDate, moment: o.moment) : String(localized: "With \(Outing.list(o.names))")
         case .friend(let f):
             return f.mutualFriends.flatMap { $0 > 0 ? String(localized: "\($0) friends in common") : nil } ?? String(localized: "Wants to be friends")
         case .who(let q): return String(localized: "The name you typed at \(q.place), \(WaitingInbox.when(q.visitDate))")

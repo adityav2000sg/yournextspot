@@ -119,6 +119,9 @@ struct LogVisitView: View {
     /// Set once the clips belong to a saved visit, so closing the sheet doesn't clear them away.
     @State private var clipsSaved = false
     @State private var savedVisit: Visit? = nil
+    /// Log it was tapped with the whole table's bill and no total: asked about, and the way back to it.
+    @State private var askTotal = false
+    @State private var toTotal = 0
     /// Already logged here that day: the question in place of Log it, and whether you chose to log it separately.
     @State private var sameDay: Visit?
     @State private var separate = false
@@ -566,7 +569,8 @@ struct LogVisitView: View {
                     questionFields(proxy)
                     billFields(proxy)
                     notes
-                    occasion
+                    // A comparison with nothing to ask takes no room, so the gap is the same with it and without.
+                    TidyStack(spacing: UIScreen.main.bounds.height < 700 ? 16 : 24) { occasion; ranking }
                     closing
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1127,7 +1131,7 @@ struct LogVisitView: View {
         }
     }
 
-    private func save() {
+    private func save(noBill: Bool = false) {
         guard !saving else { return }
         guard rating != nil else {
             asked += 1
@@ -1141,6 +1145,7 @@ struct LogVisitView: View {
         if costIsTable {
             for (id, name) in splitNames.sorted(by: { $0.key.localizedStandardCompare($1.key) == .orderedDescending }) { nameInSplit(id, name) }
         }
+        if totalMissing, !noBill { askTotal = true; return }
         // Already logged here that day: ask first (once), in place of the button.
         if !separate, sameDay == nil, let match = sameDayVisit { sameDay = match; return }
         // A friend picked by name (from Contacts or typed) is tagged as that friend, not saved as a stranger.
@@ -1240,6 +1245,9 @@ struct LogVisitView: View {
         if !newlyTagged.isEmpty { PastVisits.shared.offerAfterTagging(newlyTagged) }
         // Logged somewhere today in another city: you're there, so Home follows you.
         if !isEdit, Calendar.current.isDateInToday(visitDate), store.city.id != spot.cityKey { store.cityID = spot.cityKey }
+        #if !APPCLIP
+        if !isEdit { AppRouter.shared.justLogged = spot.id }
+        #endif
         saving = false
         if isEdit {
             Haptics.verdictSaved()
@@ -1433,7 +1441,7 @@ struct LogVisitView: View {
             // What it cost sits with the bill and the receipt, not further down the page.
             if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
                 Text(spot.experience.questions[i].label).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2).padding(.top, 4)
-                CostField(text: $answers[i], country: spot.country, tint: tint, onCurrency: { costSymbol = $0 })
+                CostField(text: $answers[i], country: spot.country, tint: tint, onCurrency: { costSymbol = $0 }).id("cost")
                 // Opened with no signal: only your own part is on this phone, and that isn't the whole bill.
                 if joining == nil, let id = editing?.outingId, OutingStore.shared.byId[id] == nil {
                     Text("How this bill is split hasn't loaded yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
@@ -1458,6 +1466,7 @@ struct LogVisitView: View {
             }
         }
         .id("bill").task { await showSplit(proxy) }
+        .onChange(of: toTotal) { _, _ in withAnimation(Weight.settle) { proxy.scrollTo("cost", anchor: .center) } }
     }
 
     /// What you had, and the rest this kind of place asks.
@@ -1563,6 +1572,11 @@ struct LogVisitView: View {
             } else {
                 PrimaryButton(title: saving ? String(localized: "Saving…") : (isEdit ? String(localized: "Save changes") : String(localized: "Log it"))) { save() }
                     .disabled(saving || splitProblem != nil)
+                    .confirmationDialog("The bill has no total", isPresented: $askTotal, titleVisibility: .visible) {
+                        Button("Add the total") { toTotal += 1 }
+                        Button("Log it without the bill") { justMine(); save(noBill: true) }
+                        Button("Cancel", role: .cancel) {}
+                    } message: { Text("It's split between \(people), but nobody will see it without what the table paid.") }
             }
         }
         .animation(Weight.settle, value: splitProblem)
@@ -1592,15 +1606,22 @@ struct LogVisitView: View {
     }
 
     private var scoreCard: some View {
-        // A comparison with nothing to ask takes no room, so the gap under the card is the same before and after.
-        TidyStack(spacing: 20) {
-            RatingSlider(rating: $rating)
-            // Where it stands follows from the verdict, so it waits for one.
-            if let rating {
-                RankCompare(place: spot, verdict: rating, editing: editing?.id, date: visitDate, moment: moment, rank: $rank, compared: $compared).id(spot.experience)
-                    .transition(.opacity)
-            }
+        RatingSlider(rating: $rating)
+    }
+
+    /// "Which one wins?", last of what you can add: under the verdict it came in as you reached for who came, and pushed the
+    /// form down. Where it stands follows from the verdict, so it waits for one.
+    @ViewBuilder private var ranking: some View {
+        if let rating {
+            RankCompare(place: spot, verdict: rating, editing: editing?.id, date: visitDate, moment: moment, rank: $rank, compared: $compared).id(spot.experience)
+                .transition(.opacity)
         }
+    }
+
+    /// The whole table's bill, split with somebody, and no total: it was saved without the split and without a word, and
+    /// the friend heard of no bill.
+    private var totalMissing: Bool {
+        !isEdit && joining == nil && costIsTable && splitMode == .even && people > 1 && (tableTotal?.value ?? 0) <= 0
     }
 
     /// The people on the shared visit this form belongs to, whether or not they're your friends too.

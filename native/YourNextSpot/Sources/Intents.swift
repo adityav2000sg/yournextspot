@@ -121,6 +121,8 @@ final class AppRouter: ObservableObject {
     @Published var tab: String?
     /// The 1 December notification: open Hot Takes itself.
     @Published var openRecap = false
+    /// Logged a moment ago: Home's map shows it, until you've left Home.
+    @Published var justLogged: String?
     /// The 1 November notification: pick the year's top five.
     @Published var openTopFive = false
     @Published var openTab = false

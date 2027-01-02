@@ -241,6 +241,21 @@ struct PlaceHero<Lead: View>: View {
 }
 
 
+/// A small button on a line of words: "Not yet", "Change". The shape says it can be tapped.
+struct SmallPill: View {
+    let title: String
+    var icon: String? = nil
+    var body: some View {
+        HStack(spacing: 4) {
+            if let icon { Image(systemName: icon).scaledFont(13, .semibold, cap: 1.35).accessibilityHidden(true) }
+            Text(title).font(.system(.subheadline, weight: .semibold))
+        }
+        .foregroundStyle(Ember.ink)
+        .padding(.horizontal, 12).frame(minHeight: 32).background(Ember.ink.opacity(0.08), in: Capsule())
+        .tapTarget()
+    }
+}
+
 /// "How was it?" on the left, a way out ("I wasn't there") on the right.
 struct QuestionLine: View {
     var question = String(localized: "How was it?")
@@ -252,9 +267,7 @@ struct QuestionLine: View {
             Text(question).font(Typo.headline).foregroundStyle(Ember.ink)
             Spacer(minLength: 0)
             Button(action: action) {
-                Text(decline).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
-                    .padding(.horizontal, 12).frame(minHeight: 32).background(Ember.ink.opacity(0.08), in: Capsule())
-                    .tapTarget()
+                SmallPill(title: decline)
             }
             .buttonStyle(.pressable)
             .opacity(hidden ? 0 : 1)

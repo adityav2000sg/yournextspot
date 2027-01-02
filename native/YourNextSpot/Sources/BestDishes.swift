@@ -130,7 +130,7 @@ struct EmberDishes: View {
             DishRows(dishes: Array(dishes.prefix(Self.shown)), filter: filter, lead: !early && (dishes.first?.times ?? 0) > 1)
             if dishes.count > Self.shown {
                 Hairline()
-                NavigationLink(value: Route.dishes(filter)) { PlainRowLabel(title: String(localized: "See all \(dishes.count)")) }.buttonStyle(.row)
+                NavigationLink(value: Route.dishes(filter)) { PlainRowLabel(title: String(localized: "See all \(dishes.count) dishes")) }.buttonStyle(.row)
             }
         }
     }

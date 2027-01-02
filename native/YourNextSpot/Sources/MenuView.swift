@@ -46,6 +46,13 @@ extension MenuDish {
         let n = price.formatted(.number.precision(.fractionLength(price == price.rounded() ? 0 : max(2, Currency.digits(code: code)))))
         return more == true ? String(localized: "from \(n)") : n
     }
+
+    /// The same with its currency, where the price stands away from the menu. A menu that doesn't say which gets the bare number.
+    func priced(_ m: PlaceMenu, in country: String) -> String {
+        guard let price, let c = m.currency else { return shown(m.code(in: country)) }
+        let n = Money.paid(Currency.symbols[c] ?? c, price)
+        return more == true ? String(localized: "from \(n)") : n
+    }
 }
 
 extension MenuIndex {

@@ -110,7 +110,8 @@ class LogForm(
     /** The table's total as a receipt had it, once one was scanned: "Just mine" then starts from your part of the bill. */
     var receiptTable by mutableStateOf<String?>(null)
     var baseline by mutableStateOf<String?>(null)
-    var typingDish by mutableStateOf(false)
+    var typedDish by mutableStateOf("")
+    val typingDish: Boolean get() = typedDish.isNotBlank()
     var quietly = false
     var restored by mutableStateOf(false)
     /** The kind you corrected it to, or null for the place's own. */
@@ -496,14 +497,14 @@ class LogForm(
 
     /** What's on the form, or null when there's nothing to lose. */
     fun snap(): FormDraft? {
-        if (!changed) return null
+        if (!changed && !typingDish) return null
         val keys = spot.experience.questions.map { it.key }
         return FormDraft(
-            visitID = saveID, base = editing, shared = FormDraft.stamp(outingNow),
+            visitID = saveID, base = editing, place = if (editing == null && joining == null) spot else null, shared = FormDraft.stamp(outingNow),
             visitDate = visitDate, rating = rating, rank = rank, compared = compared, moment = moment, momentTouched = momentTouched,
             vibes = vibes.sorted(), kind = kind,
             answers = keys.zip(answers).groupBy({ it.first }, { it.second }).mapValues { it.value.first() },
-            dishes = dishes.map(FormDraft.Dish::of), note = note, photos = photos, clips = videos, keptPhotos = keptPhotos, keptVideos = keptVideos,
+            dishes = dishes.map(FormDraft.Dish::of), typing = typedDish, note = note, photos = photos, clips = videos, keptPhotos = keptPhotos, keptVideos = keptVideos,
             with = with, withIds = withIds, justMe = justMe, left = left, changingWho = changingWho,
             shownIds = shownIds.toList(), shownNames = shownNames.toList(), linked = linked.toList(),
             costIsTable = costIsTable, tableSize = tableSize, costSymbol = costSymbol,
@@ -532,7 +533,8 @@ class LogForm(
         if (mine(d.rating) { it.rating }) { rating = d.rating; rank = d.rank; compared = d.compared }
         if (mine(d.vibes.toSet()) { it.vibes.toSet() }) vibes = d.vibes.toSet()
         if (mine(d.note) { it.note }) note = d.note
-        if (mine(d.dishes.map { it.item.label }) { v -> v.orderItems.map { it.label } }) dishes = d.dishes.map { it.item }
+        if (mine(d.dishes.map { it.item.label }) { v -> v.orderItems.map { it.label } } || d.typing.isNotBlank()) dishes = d.dishes.map { it.item }
+        if (d.typing.isNotBlank()) dishes = dishes + OrderItem(name = d.typing.trim())
         // What was taken off stays off; what came since stays on.
         val photosThen = d.base?.photoFiles?.toSet() ?: emptySet(); val videosThen = d.base?.videoFiles?.toSet() ?: emptySet()
         keptPhotos = keptPhotos.filterNot { it in photosThen && it !in d.keptPhotos }

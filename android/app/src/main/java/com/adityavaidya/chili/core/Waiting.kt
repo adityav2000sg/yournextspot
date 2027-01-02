@@ -52,6 +52,10 @@ class WaitingItem(val id: String, val kind: Kind, val date: Instant?) {
         class Unnamed(val log: WaitingInbox.Nameless) : Kind
         /** Calendar finds older than a week. */
         class Past(val past: WaitingInbox.Past) : Kind
+        /** Something was added to this visit and Chili was closed before it was saved (FormDraft). */
+        class Unfinished(val visit: Visit) : Kind
+        /** A new log left half done the same way. */
+        class Half(val log: com.adityavaidya.chili.app.log.HalfLog) : Kind
     }
     /** Answered with a cross or a tick. */
     val isQuestion get() = kind is Kind.Rate || kind is Kind.Invite || kind is Kind.Request || kind is Kind.Who
@@ -119,6 +123,14 @@ object WaitingInbox {
         imports().let { if (it.isNotEmpty()) out.add(WaitingItem("imports", WaitingItem.Kind.Imports(it), null)) }
         Social.trip?.let { out.add(WaitingItem("trip|" + it.city, WaitingItem.Kind.Trip(it), null)) }
         out.addAll(0, unnamed().map { WaitingItem("unnamed|" + it.id, WaitingItem.Kind.Unnamed(it), it.date) })
+        // First: it's half done, and nothing else in Chili says so.
+        val half = com.adityavaidya.chili.app.log.FormDrafts.unfinished; val new = com.adityavaidya.chili.app.log.FormDrafts.halfLogs
+        if (half.isNotEmpty()) out.addAll(0, Store.visits.filter { it.id in half }.map { WaitingItem("unfinished|" + it.id, WaitingItem.Kind.Unfinished(it), it.visitDate) })
+        if (new.isNotEmpty()) {
+            // The booking or the stay it began from isn't asked about as well.
+            out.removeAll { i -> val k = i.kind; k is WaitingItem.Kind.Rate && new.any { it.place.id == k.place.id && DayText.day(it.date) == DayText.day(k.date) } }
+            out.addAll(0, new.map { WaitingItem("half|" + it.key, WaitingItem.Kind.Half(it), it.date) })
+        }
         // Just rated: still in its place for a few seconds.
         WaitingAnswers.saved?.let { s -> if (out.none { it.id == s.item.id }) out.add(minOf(s.index, out.size), s.item) }
         return out

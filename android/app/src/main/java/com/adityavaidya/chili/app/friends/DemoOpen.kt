@@ -34,6 +34,9 @@ object DemoOpen {
             "clink", "clinkhere" -> { Clinking.hold = name == "clinkhere"; Clinking.open = true }
             "plan" -> f.firstOrNull { it.id == "f-arjun" }?.let { Chats.plan(Store.wantToGo.first(), it) }
             "waiting" -> { WaitingInbox.seedDemo(9); com.adityavaidya.chili.app.outings.WaitingPage.up = true }
+            "half" -> com.adityavaidya.chili.app.log.FormDrafts.seedDemo()
+            "halfall" -> { com.adityavaidya.chili.app.log.FormDrafts.seedDemo(); WaitingInbox.seedDemo(9); com.adityavaidya.chili.app.outings.WaitingPage.up = true }
+            "halfopen" -> { com.adityavaidya.chili.app.log.FormDrafts.seedDemo(); com.adityavaidya.chili.app.log.FormDrafts.halfLogs.firstOrNull()?.let { AppRouter.fullCard = AppRouter.FullCard(place = it.place, date = it.booked) } }
             "pending" -> WaitingInbox.seedDemo(5)
             else -> more[name]?.invoke()
         }

@@ -90,6 +90,8 @@ struct DishListEditor: View {
     @Binding var items: [OrderItem]
     var placeholder: String
     var tint: Color = Ember.ember
+    /// Friends can open this visit, so they see its favourites.
+    var friendsSee = false
     /// A dish went in and the field is ready for the next: the page keeps it in view.
     var onNext: () -> Void = {}
     /// Each letter of a dish that isn't on the list yet.
@@ -101,8 +103,6 @@ struct DishListEditor: View {
     @State private var next = 0
     @FocusState private var focus: UUID?
 
-    /// Friends can open this visit, so they see its favourites.
-    var friendsSee = false
 
     /// What the star is for, and once it's on, where that dish turns up ("I would never know how that would contribute to
     /// my passport", Boss, 2 Jan 2027).

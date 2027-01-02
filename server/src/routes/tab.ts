@@ -36,15 +36,17 @@ const WEEK_MS = 7 * 86_400_000;
 
 type Total = { currency: string; country: string | null; cents: number; amount: number };
 /** What's open between two people, one sum for each kind of money. */
-function totalsOf(bills: TabBill[], a: Key, b: Key): Total[] {
+function totalsOf(bills: TabBill[], a: Key, b: Key, said = false): Total[] {
   const by = new Map<string, Total>();
   for (const x of bills) for (const d of between(x, a, b)) {
-    if (!d.cents) continue;
+    if (!d.cents || (said && !d.claimed)) continue;
     const t = by.get(x.pot) ?? { currency: x.currency, country: x.country, cents: 0, amount: 0 };
     t.cents += d.signed; t.amount = t.cents / 100; by.set(x.pot, t);
   }
   return [...by.values()].filter((t) => t.cents !== 0).sort((p, q) => Math.abs(q.cents) - Math.abs(p.cents));
 }
+/** The part of it somebody has said is paid, and nobody has agreed to. */
+const saidOf = (bills: TabBill[], a: Key, b: Key) => totalsOf(bills, a, b, true);
 const nameOf = (bills: TabBill[], k: Key) => k.startsWith("u:")
   ? bills.flatMap((b) => b.people).find((p) => userKey(p.id) === k)?.displayName ?? null
   : bills.flatMap((b) => b.names).find((n) => nameKey(n) === k) ?? k.slice(2);
@@ -230,25 +232,48 @@ async function tell(toId: string, fromId: string | null, amount: string, name?: 
   if (!claims.take(`${fromId ?? name}>${toId}`)) return;
   const from = fromId ? (await prisma.user.findUnique({ where: { id: fromId }, select: { displayName: true } }))?.displayName : name;
   await pushToUser(toId, (l: Lang) => pushText.tabPaid(firstOf(from, l), amount, l),
-    { thread: "tab", kind: "tab", collapseId: `tab-${fromId ?? "guest"}`, data: { tab: "1" }, ...(fromId ? { from: fromId } : {}) }).catch(() => undefined);
+    { thread: "tab", kind: "tab", collapseId: `tab-${fromId ?? "guest"}`, data: { tab: "1", ...(fromId ? { with: fromId } : {}) }, ...(fromId ? { from: fromId } : {}) }).catch(() => undefined);
 }
 
-const open = (bills: TabBill[], a: Key, b: Key): Hit[] => bills.flatMap((bill) => between(bill, a, b).filter((d) => d.cents > 0).map((d) => ({ bill, debtor: d.debtor, payer: d.payer, had: d.had, full: d.full, back: d.back })));
+const open = (bills: TabBill[], a: Key, b: Key, said = false): Hit[] => bills.flatMap((bill) => between(bill, a, b).filter((d) => d.cents > 0 && (!said || d.claimed)).map((d) => ({ bill, debtor: d.debtor, payer: d.payer, had: d.had, full: d.full, back: d.back })));
 
-/** "Arjun has paid": everything between the two of you. The one who's owed says it's done; the one who owes says they've paid. */
+/**
+ * "Arjun has paid": everything between the two of you. The one who's owed says it's done; the one who owes says they've paid.
+ * `said`: "I got it", an answer to what they said they'd paid, so a bill from after that stays open.
+ */
 tabRouter.post("/tab/settle", requireAuth, async (req, res) => {
-  const body = z.object({ with: key }).safeParse(req.body);
+  const body = z.object({ with: key, said: z.boolean().optional() }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Whose tab?" });
-  const id = me(req), mine = userKey(id), them = body.data.with;
+  const id = me(req), mine = userKey(id), them = body.data.with, said = body.data.said === true;
   const bills = await billsOf(id);
-  const totals = totalsOf(bills, mine, them), owe = totals.filter((t) => t.cents < 0);
+  const totals = said ? saidOf(bills, mine, them) : totalsOf(bills, mine, them), owe = totals.filter((t) => t.cents < 0);
   // You owe them anything: only they can say it arrived. Someone who isn't on Chili can't, so there your word does.
   // Nor can someone who can't open that bill, for what they paid on it and get back: they've come off the visit, or never said yes.
-  const hits = open(bills, mine, them), alone = (h: Hit) => h.back === true && h.payer === them && !h.bill.sees.has(them);
+  const hits = open(bills, mine, them, said), alone = (h: Hit) => h.back === true && h.payer === them && !h.bill.sees.has(them);
   const sure = !owe.length || them.startsWith("n:") || hits.every((h) => h.payer === mine || alone(h));
   const batch = await tick(id, hits, (h) => sure || alone(h));
   res.json({ batch, claimed: !sure });
   if (!sure && batch) void tell(them.slice(2), id, owe.map((t) => showMoney(t.currency, -t.cents, t.country)).join(", "));
+});
+
+/** "Not yet": they said they'd paid and it hasn't come. What they said goes back to owed, on every bill or on one, and they hear. */
+tabRouter.post("/tab/not-yet", requireAuth, async (req, res) => {
+  const body = z.object({ with: key, outingId: z.string().min(1).max(40).optional() }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Whose tab?" });
+  const id = me(req), mine = userKey(id), them = body.data.with;
+  const bills = await billsOf(id, body.data.outingId ? [body.data.outingId] : undefined);
+  const owed = saidOf(bills, mine, them).filter((t) => t.cents > 0);
+  // Only an answer to them: what you've said you've paid yourself stays said.
+  let back = 0;
+  for (const h of open(bills, mine, them, true)) {
+    const a = { in: h.bill.aliases(h.debtor) }, b = { in: h.bill.aliases(h.payer) };
+    back += await takeBack({ outingId: h.bill.outingId, debtor: a, payer: b, claimed: true, OR: [{ byId: null }, { byId: { not: id } }] });
+  }
+  res.json({ back });
+  if (!back || !owed.length || !them.startsWith("u:") || !claims.take(`${id}>${them.slice(2)}`)) return;
+  const from = await prisma.user.findUnique({ where: { id }, select: { displayName: true } });
+  await pushToUser(them.slice(2), (l: Lang) => pushText.tabNotYet(firstOf(from?.displayName, l), owed.map((t) => showMoney(t.currency, t.cents, t.country)).join(", "), l),
+    { thread: "tab", kind: "tab", collapseId: `tab-${id}`, data: { tab: "1", with: id }, from: id }).catch(() => undefined);
 });
 
 /** Undo, for the one who did it. */

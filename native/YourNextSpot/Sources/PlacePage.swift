@@ -743,7 +743,8 @@ struct PlacePage: View {
         let line = [p.subThoroughfare, p.thoroughfare].compactMap { $0 }.joined(separator: " ")
         // "17 Keong Saik Rd, Singapore 089119": the postcode belongs to the town, no comma between.
         let town = [p.locality, p.postalCode].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
-        return [line, town].filter { !$0.isEmpty }.joined(separator: ", ")
+        // "Mall of the Emirates, 783 Sheikh Zayed Rd, Dubai": the mall is what people look for.
+        return [PlaceSearch.mall(of: place.id) ?? "", line, town].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// Apple Maps' own entry, or a pin at the spot's coordinates when the lookup failed, so directions always work.

@@ -1633,7 +1633,8 @@ final class Store: ObservableObject {
     /// `key` comes with someone's own invite link: with it, saying yes makes you friends at once.
     /// Returns whether it went through; with no connection, an invite that was waiting keeps waiting.
     @discardableResult
-    func acceptInvite(_ code: String, key: String? = nil) async -> Bool {
+    /// `then` hears who it was and whether you're friends already, in place of the banner: the card the invite came on says it.
+    func acceptInvite(_ code: String, key: String? = nil, then: ((Friend, Bool) -> Void)? = nil) async -> Bool {
         struct Body: Encodable { let code: String; let key: String? }
         struct R: Decodable { let friend: Friend; let status: String? }
         let ok = await saving {
@@ -1645,11 +1646,11 @@ final class Store: ObservableObject {
                 throw e
             }
             InviteWaiting.clear(code: code)
-            await self.pullFriends()
-            let name = FirstName.of(r.friend.name)
-            if r.status == "requested" { Push.askForFriends() }
-            self.banner = r.status == "requested" ? String(localized: "Request sent. \(name) gets it in Chili and just says yes.")
-                                                  : String(localized: "You and \(name) are now friends.")
+            let name = FirstName.of(r.friend.name), friends = r.status != "requested"
+            if friends { self.nowFriends(r.friend) } else { Push.askForFriends(); await self.pullFriends() }
+            if let then { then(r.friend, friends); return }
+            self.banner = friends ? String(localized: "You and \(name) are friends now.")
+                                  : String(localized: "Request sent. \(name) gets it in Chili and just says yes.")
         }
         return ok
     }
@@ -1674,19 +1675,40 @@ final class Store: ObservableObject {
         enqueue(.unfriend(f.id))
     }
 
+    /// Yes to somebody who asked. Nothing moves until the server has it: the row says it's on its way (FriendYes), then that
+    /// you're friends. If it doesn't go through, the request is still where it was.
     @discardableResult
     func acceptRequest(_ f: Friend) async -> Bool {
-        // Off the requests list at once, so a second tap has nothing to accept.
-        guard incoming.contains(where: { $0.id == f.id }) else { return false }
-        incoming.removeAll { $0.id == f.id }
-        if demo { if !friends.contains(where: { $0.id == f.id }) { friends.append(f) }; return true }
+        guard incoming.contains(where: { $0.id == f.id }), FriendYes.shared.begin(f) else { return false }
+        if demo { try? await Task.sleep(for: .milliseconds(500)); FriendYes.shared.done(f); nowFriends(f); return true }
         let ok = await saving {
             _ = try await API.call("POST", "/friends/\(f.id)/accept", as: API.Empty.self)
-            await self.pullFriends()
+            // By Retry, perhaps long after the first tap.
+            FriendYes.shared.done(f)
+            self.nowFriends(f)
         }
-        // Didn't go through: the request stays where it was, so Retry (or another tap) has it to accept.
-        if !ok, !incoming.contains(where: { $0.id == f.id }) { incoming.append(f) }
+        if !ok {
+            FriendYes.shared.failed(f)
+            // Refused, most likely because they took it back: what's really waiting.
+            Task { await self.pullFriends() }
+        }
         return ok
+    }
+
+    /// The server says you're friends: this phone knows it too, before it has asked for the whole list again. Their page is
+    /// fetched at the same time, so it's ready by the time it's opened.
+    private func nowFriends(_ f: Friend) {
+        // Any list of friends already on its way here was written before this.
+        generation["f:" + f.id, default: 0] += 1
+        withAnimation(Weight.fade) {
+            incoming.removeAll { $0.id == f.id }
+            outgoing.removeAll { $0.id == f.id }
+            if !friends.contains(where: { $0.id == f.id }) { friends.append(f) }
+        }
+        save()
+        guard !demo else { return }
+        Task { if Follows.on { _ = await FriendProfiles.shared.loadPage(f) } else { await FriendProfiles.shared.load(f, force: true) } }
+        Task { await pullFriends() }
     }
 
     #if DEBUG
@@ -2303,9 +2325,11 @@ final class Store: ObservableObject {
         struct Feed: Decodable { let items: Lossy<FeedItem> }
         struct BR: Decodable { let blocked: [Friend] }
         let who = owner, asked = changeMark
-        let fr: FR? = try? await API.call("GET", "/friends")
-        let feed: Feed? = try? await API.call("GET", "/feed")
-        let br: BR? = try? await API.call("GET", "/blocks")
+        // All three at once: one after the other, a slow line took three times as long to show who's asking.
+        async let friendsAnswer: FR? = try? await API.call("GET", "/friends")
+        async let feedAnswer: Feed? = try? await API.call("GET", "/feed")
+        async let blocksAnswer: BR? = try? await API.call("GET", "/blocks")
+        let fr = await friendsAnswer, feed = await feedAnswer, br = await blocksAnswer
         // Signed out or switched account while these were loading: they belong to someone else now.
         guard owner == who, API.token != nil else { return }
         if fr != nil || !Task.isCancelled { friendsLoadFailed = fr == nil }
@@ -2317,9 +2341,17 @@ final class Store: ObservableObject {
         let gone = Set(pending.compactMap(\.hidesFriend)).union((br?.blocked ?? blocked).map(\.id))
             .union(meanwhile.filter { id in !friends.contains { $0.id == id } })
         if let fr {
-            friends = fr.friends.filter { !gone.contains($0.id) }
-            incoming = fr.incoming.filter { !gone.contains($0.id) }
-            outgoing = (fr.outgoing ?? []).filter { !gone.contains($0.id) }
+            // Said yes to while this was on its way: friends already, whatever this older answer says.
+            let new = friends.filter { f in meanwhile.contains(f.id) && !fr.friends.contains { $0.id == f.id } }
+            let now = fr.friends.filter { !gone.contains($0.id) } + new, already = Set(now.map(\.id))
+            let asking = fr.incoming.filter { !gone.contains($0.id) && !already.contains($0.id) }
+            let asked = (fr.outgoing ?? []).filter { !gone.contains($0.id) && !already.contains($0.id) }
+            friends = now
+            // Somebody asking comes in softly instead of pushing the page down under your thumb.
+            withAnimation(Weight.fade) {
+                if incoming != asking { incoming = asking }
+                if outgoing != asked { outgoing = asked }
+            }
         }
         if let feed {
             friendVisits = feed.items.items.map(\.friendVisit).filter { !gone.contains($0.friend.id) }

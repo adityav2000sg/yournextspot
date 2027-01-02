@@ -269,13 +269,59 @@ struct RequestedButton: View {
     }
 }
 
-/// One person asking: face, name, what you share, then a cross or a tick, the same as Waiting on you.
+/// A yes to somebody who asked to be friends, from the tap until you leave the page, the same wherever the question was.
+/// Their row stays where it is and says how it's going; nobody's row jumps into the gap.
+@MainActor
+final class FriendYes: ObservableObject {
+    static let shared = FriendYes()
+    enum Step { case sending, friends }
+    @Published private(set) var steps: [String: Step] = [:]
+    /// Said yes to while looking, and where their row was.
+    private var kept: [(at: Int, friend: Friend)] = []
+
+    func reset() { steps = [:]; kept = [] }
+
+    /// False when it's on its way already: a second tap does nothing.
+    func begin(_ f: Friend) -> Bool {
+        guard steps[f.id] == nil else { return false }
+        let at = rows(Store.shared.incoming).firstIndex { $0.id == f.id } ?? 0
+        kept.removeAll { $0.friend.id == f.id }
+        kept.append((at, f))
+        steps[f.id] = .sending
+        return true
+    }
+
+    func failed(_ f: Friend) { kept.removeAll { $0.friend.id == f.id }; steps[f.id] = nil }
+
+    func done(_ f: Friend) {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        guard Follows.shared.someoneLooking else { kept.removeAll { $0.friend.id == f.id }; steps[f.id] = nil; return }
+        if !kept.contains(where: { $0.friend.id == f.id }) { kept.append((rows(Store.shared.incoming).firstIndex { $0.id == f.id } ?? 0, f)) }
+        withAnimation(Weight.fade) { steps[f.id] = .friends }
+    }
+
+    /// You've left: they're with your friends now.
+    func left() {
+        kept.removeAll { steps[$0.friend.id] == .friends }
+        steps = steps.filter { $0.value == .sending }
+    }
+
+    /// Everyone asking, and the ones you've just said yes to, each in the place they had.
+    func rows(_ incoming: [Friend]) -> [Friend] {
+        var out = incoming.filter { f in !kept.contains { $0.friend.id == f.id } }
+        for k in kept.sorted(by: { $0.at < $1.at }) { out.insert(k.friend, at: min(k.at, out.count)) }
+        return out
+    }
+}
+
+/// One person asking: face, name, what you share, then a cross or a tick, the same as Waiting on you. After a yes the row
+/// says you're friends and leads to their spots.
 struct RequestRow: View {
     let friend: Friend
-    var onAccepted: (Friend) -> Void
+    /// Their page.
+    var onOpen: (Friend) -> Void
     @EnvironmentObject var store: Store
-    @State private var working = false
-    private var first: String { TasteMatch.first(friend.name) }
+    @ObservedObject private var yes = FriendYes.shared
 
     /// "3 friends in common · 42 spots"
     static func line(_ f: Friend) -> String { facts(f).joined(separator: ", ").ifEmpty(String(localized: "Wants to be friends")) }
@@ -284,64 +330,81 @@ struct RequestRow: View {
         let spots = f.spots.flatMap { $0 > 0 ? String(localized: "\($0) spots") : nil }
         return [shared, spots].compactMap { $0 }
     }
+    private var friends: Bool { yes.steps[friend.id] == .friends }
+    private var open: () -> Void { { onOpen(store.friends.first { $0.id == friend.id } ?? friend) } }
 
     var body: some View {
         HStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Avatar(friend: friend, size: 48)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
-                    // On one line with a dot between when it fits, else a line each: never a dot left hanging.
-                    ViewThatFits(in: .horizontal) {
-                        Text(Self.line(friend)).lineLimit(1)
-                        VStack(alignment: .leading, spacing: 4) { ForEach(Self.facts(friend), id: \.self) { Text($0) } }
-                    }
-                    .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+            // Who is it? Their face opens their page, where there is one before you've said yes.
+            if friends || Follows.on { Button(action: open) { face }.buttonStyle(.row).accessibilityHint("Opens their page") } else { face }
+            if friends {
+                Button("See spots", action: open).buttonStyle(.glass(height: 44))
+                    .accessibilityLabel("See \(TasteMatch.first(friend.name))'s spots")
+                    .transition(.opacity)
+            } else {
+                AnswerButtons(name: friend.name, working: yes.steps[friend.id] == .sending) { ok in
+                    if ok { Task { await store.acceptRequest(friend) } } else { withAnimation(Weight.fade) { store.dropRequest(friend) } }
                 }
-                .words()
-                Spacer(minLength: 0)
+                .transition(.opacity)
             }
-            .accessibilityElement(children: .combine)
-            HStack(spacing: 12) {
-                YesNoButton(yes: false, label: String(localized: "Not now, \(friend.name)")) { withAnimation(Weight.fade) { store.dropRequest(friend) } }
-                    .accessibilityHint("Hides the request. They aren't told.")
-                YesNoButton(yes: true, label: String(localized: "Accept \(friend.name)")) { accept() }
-            }
-            .disabled(working)
         }
         .padding(.vertical, 16)
         .transition(.opacity)
     }
 
-    /// Yes: a word to say so, then their spots.
-    private func accept() {
-        working = true
-        Task {
-            let ok = await store.acceptRequest(friend)
-            working = false
-            guard ok else { return }
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
-            store.banner = String(localized: "You and \(first) are friends now.")
-            onAccepted(store.friends.first { $0.id == friend.id } ?? friend)
+    private var face: some View {
+        HStack(spacing: 12) {
+            Avatar(friend: friend, size: 48)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
+                Group {
+                    if friends {
+                        Text("You're friends now.")
+                    } else {
+                        // On one line with a dot between when it fits, else a line each: never a dot left hanging.
+                        ViewThatFits(in: .horizontal) {
+                            Text(Self.line(friend)).lineLimit(1)
+                            VStack(alignment: .leading, spacing: 4) { ForEach(Self.facts(friend), id: \.self) { Text($0) } }
+                        }
+                    }
+                }
+                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).transition(.opacity)
+            }
+            .multilineTextAlignment(.leading)
+            .words()
+            Spacer(minLength: 0)
         }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
 /// On Friends, only when there's someone waiting: the first two, and See all for the rest.
 struct RequestsCard: View {
-    var onAccepted: (Friend) -> Void
+    var onOpen: (Friend) -> Void
     @EnvironmentObject var store: Store
     @ObservedObject private var follows = Follows.shared
+    @ObservedObject private var yes = FriendYes.shared
+
+    /// Somebody waiting, somebody you've just said yes to, or somebody you've asked.
+    @MainActor static func shows(_ store: Store) -> Bool {
+        !FriendYes.shared.rows(store.incoming).isEmpty || !store.outgoing.isEmpty || !Follows.shared.asking.isEmpty
+    }
+
     var body: some View {
         // Asking to follow you, then asking to be friends (an older app, or before you chose an account).
-        let asks = Array(follows.asking.prefix(2)), friends = store.incoming.prefix(2 - asks.count)
-        let n = store.incoming.count + follows.asking.count, waiting = store.incoming.count + follows.waiting.count
+        let rows = yes.rows(store.incoming)
+        let asks = Array(follows.asking.prefix(2)), friends = rows.prefix(2 - asks.count)
+        let n = rows.count + follows.asking.count
+        let wantFriends = rows.filter { yes.steps[$0.id] != .friends }.count, waiting = wantFriends + follows.waiting.count
         VStack(alignment: .leading, spacing: 4) {
             if n > 0 {
-                EmberTitle(title: asks.isEmpty ? String(localized: "\(n) people want to be friends") : waiting == 0 ? String(localized: "New followers") : String(localized: "\(waiting) people want to follow you")).padding(.bottom, 4)
+                EmberTitle(title: asks.isEmpty ? (wantFriends == 0 ? String(localized: "New friends") : String(localized: "\(wantFriends) people want to be friends"))
+                           : waiting == 0 ? String(localized: "New followers") : String(localized: "\(waiting) people want to follow you"))
+                    .contentTransition(.opacity).animation(Weight.fade, value: waiting).padding(.bottom, 4)
                 ForEach(Array(asks.enumerated()), id: \.element.id) { i, p in FollowRequestRow(card: p).lineAbove(i > 0) }
                 ForEach(Array(friends.enumerated()), id: \.element.id) { i, f in
-                    RequestRow(friend: f, onAccepted: onAccepted).lineAbove(i > 0 || !asks.isEmpty)
+                    RequestRow(friend: f, onOpen: onOpen).lineAbove(i > 0 || !asks.isEmpty)
                 }
                 if n > 2 || !store.outgoing.isEmpty { Hairline() }
             }
@@ -362,6 +425,7 @@ struct RequestsCard: View {
         .padding(.horizontal, 16).padding(.vertical, n > 0 ? 16 : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .emberSurface(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        .transition(.opacity)
         .onAppear { follows.opened("card") }
         .onDisappear { follows.left("card") }
     }
@@ -370,7 +434,9 @@ struct RequestsCard: View {
 /// Under your requests, only while this phone can't be told about them: what's missing, and the way to fix it.
 /// Never asked: iOS asks now. Said no before: Settings, the only place it can be changed.
 struct FriendAlertsRow: View {
-    @State private var status: UNAuthorizationStatus?
+    /// As last known, so the row is there from the start instead of pushing what's under it down a moment later.
+    private static var last: UNAuthorizationStatus?
+    @State private var status = FriendAlertsRow.last
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     var body: some View {
@@ -395,7 +461,9 @@ struct FriendAlertsRow: View {
 
     private func check() async {
         guard !AppConfig.demo else { return }
-        status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        let now = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        Self.last = now
+        if now != status { withAnimation(Weight.fade) { status = now } }
     }
 
     private func turnOn() {
@@ -412,11 +480,16 @@ struct FriendAlertsRow: View {
 }
 
 struct RequestsView: View {
-    var onAccepted: (Friend) -> Void
+    var onOpen: (Friend) -> Void
     @ObservedObject private var follows = Follows.shared
+    @ObservedObject private var yes = FriendYes.shared
     @EnvironmentObject var store: Store
     @State private var adding = false
+    /// The server has been asked since this opened. Until then nobody is told they have no requests: an alert about one
+    /// brings you here before the request itself.
+    @State private var checked = AppConfig.demo
     var body: some View {
+        let rows = yes.rows(store.incoming), waiting = rows.filter { yes.steps[$0.id] != .friends }.count
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 if !follows.asking.isEmpty {
@@ -425,14 +498,21 @@ struct RequestsView: View {
                         ForEach(Array(follows.asking.enumerated()), id: \.element.id) { i, p in FollowRequestRow(card: p).lineAbove(i > 0) }
                     }
                 }
-                if follows.asking.isEmpty || !store.incoming.isEmpty {
+                if follows.asking.isEmpty || !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    EmberTitle(title: Follows.on && store.incoming.isEmpty ? String(localized: "Want to follow you") : String(localized: "Want to be friends"), count: store.incoming.isEmpty ? nil : "\(store.incoming.count)")
-                    if store.incoming.isEmpty {
-                        Text("You have no requests.").font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 8)
+                    if !rows.isEmpty {
+                        EmberTitle(title: waiting == 0 ? String(localized: "New friends") : String(localized: "Want to be friends"), count: waiting == 0 ? nil : "\(waiting)")
+                            .contentTransition(.opacity).animation(Weight.fade, value: waiting)
                     }
-                    ForEach(Array(store.incoming.enumerated()), id: \.element.id) { i, f in
-                        RequestRow(friend: f, onAccepted: onAccepted).lineAbove(i > 0)
+                    if rows.isEmpty {
+                        Group {
+                            if checked { Text("You have no requests.").font(.system(.body)).foregroundStyle(Ember.ink2).padding(.top, 8).frame(maxWidth: .infinity, alignment: .leading) }
+                            else { ProgressView().frame(maxWidth: .infinity) }
+                        }
+                        .frame(minHeight: 80, alignment: .top).transition(.opacity)
+                    }
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { i, f in
+                        RequestRow(friend: f, onOpen: onOpen).lineAbove(i > 0)
                     }
                 }
                 }
@@ -472,7 +552,10 @@ struct RequestsView: View {
         .pullToRefresh { await store.pullFriends() }
         .onAppear { follows.opened("page") }
         .onDisappear { follows.left("page") }
-        .task { await store.pullFriends() }
+        .task {
+            await store.pullFriends()
+            if !Task.isCancelled { withAnimation(Weight.fade) { checked = true } }
+        }
         .sheet(isPresented: $adding) { AddFriendsSheet() }
     }
 }

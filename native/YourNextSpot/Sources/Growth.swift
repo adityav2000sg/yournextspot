@@ -170,26 +170,58 @@ struct InviteAsk: Identifiable, Hashable {
     var id: String { code + (crew ?? "") }
 }
 
-/// "Maya wants to be friends on Chili": a request card, not a bare alert. The name comes from the invite page.
+/// "Maya wants to be friends on Chili": a request card, not a bare alert. It opens on who it is, never on "Someone" first, and
+/// stays until it's settled: "You and Maya are friends now", with the way to Maya's spots.
 /// A crew link says which crew: "Aditya wants you in Thursday dinner lot".
 struct InviteAskCard: View {
+    enum Next { case no, done, open(Friend) }
     let ask: InviteAsk
-    var done: (Bool) -> Void
+    /// Joins the crew. The card waits for it.
+    var join: () async -> Void
+    var next: (Next) -> Void
+    private enum Stage: Equatable { case looking, asking, sending, friends(Friend), sent(Friend) }
+    @State private var stage = Stage.looking
     @State private var name: String?
     @State private var crew: CrewLinkInfo?
-    /// A crew link shows nothing until it's known which crew, so the words don't change under you.
-    @State private var looking: Bool
-
-    init(ask: InviteAsk, done: @escaping (Bool) -> Void) {
-        self.ask = ask
-        self.done = done
-        _looking = State(initialValue: ask.crew != nil)
-    }
 
     private var who: String { crew?.first ?? name ?? String(localized: "Someone") }
 
     var body: some View {
         SnugSheet {
+            Group {
+                switch stage {
+                case .friends(let f): settled(f, title: String(localized: "You and \(FirstName.of(f.name)) are friends now."), text: String(localized: "You can see each other's spots now."), friends: true)
+                case .sent(let f): settled(f, title: String(localized: "Request sent"), text: String(localized: "\(FirstName.of(f.name)) gets it in Chili and just says yes."), friends: false)
+                default: question
+                }
+            }
+            .transition(.opacity)
+            .padding(24)
+        }
+        .interactiveDismissDisabled(stage == .sending)
+        .task {
+            if let t = ask.crew {
+                crew = await CrewLinkInfo.load(t)
+                if crew == nil { name = await Self.inviter(ask.code) }
+                shown()
+            } else {
+                let n = await Self.inviter(ask.code)
+                if stage == .looking { name = n; shown() }
+            }
+        }
+        // A slow line: the question, without the name. The words never change once they're up.
+        .task {
+            try? await Task.sleep(for: .seconds(ask.crew == nil ? 4 : 10))
+            if !Task.isCancelled { shown() }
+        }
+    }
+
+    private func shown() {
+        guard stage == .looking else { return }
+        withAnimation(Weight.fade) { stage = .asking }
+    }
+
+    private var question: some View {
         VStack(spacing: 16) {
             Avatar(friend: Friend(id: ask.code, name: crew?.first ?? name ?? "?"), size: 64)
             VStack(spacing: 8) {
@@ -206,35 +238,68 @@ struct InviteAskCard: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            .opacity(looking ? 0 : 1)
-            .overlay { if looking { ProgressView().tint(Ember.ink3) } }
             VStack(spacing: 8) {
-                Button { done(true) } label: {
-                    Text(crew == nil ? "Accept" : "Join the crew").font(Typo.headline).foregroundStyle(Theme.onPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .emberFill(Capsule())
-                }
-                .buttonStyle(.pressable)
-                .disabled(looking)
-                Button("Not now") { done(false) }
+                EmberButton(title: crew == nil ? String(localized: "Accept") : String(localized: "Join the crew"), working: stage == .sending) { yes() }
+                Button("Not now") { next(.no) }
                     .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 44)
+                    .opacity(stage == .sending ? 0 : 1).disabled(stage == .sending)
             }
         }
-        .padding(24)
-        }
-        .task {
-            if let t = ask.crew {
-                crew = await CrewLinkInfo.load(t)
-                if crew == nil { name = await Self.inviter(ask.code) }
-                withAnimation(Weight.fade) { looking = false }
+        // All of it at once, when it's known who this is.
+        .opacity(stage == .looking ? 0 : 1).accessibilityHidden(stage == .looking).allowsHitTesting(stage != .looking)
+        .overlay { if stage == .looking { ProgressView() } }
+    }
+
+    private func settled(_ f: Friend, title: String, text: String, friends: Bool) -> some View {
+        VStack(spacing: 16) {
+            if friends {
+                HStack(spacing: -12) { MyFace(size: 64); Avatar(friend: f, size: 64) }.accessibilityHidden(true)
             } else {
-                name = await Self.inviter(ask.code)
+                Avatar(friend: f, size: 64)
+            }
+            VStack(spacing: 8) {
+                Text(title).typo(.section).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                Text(text).font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 8) {
+                if friends {
+                    EmberButton(title: String(localized: "See \(FirstName.of(f.name))'s spots")) { next(.open(f)) }
+                    Button("Done") { next(.done) }
+                        .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 44)
+                } else {
+                    EmberButton(title: String(localized: "Done")) { next(.done) }
+                }
             }
         }
     }
 
-    /// The invite page's title reads "<Name> invited you to Chili".
+    private func yes() {
+        guard stage == .asking else { return }
+        withAnimation(Weight.fade) { stage = .sending }
+        Task {
+            if ask.crew != nil { await join(); return }
+            let ok = await Store.shared.acceptInvite(ask.code, key: ask.key) { f, friends in
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                withAnimation(Weight.fade) { stage = friends ? .friends(f) : .sent(f) }
+            }
+            // The message says what went wrong, with Retry. The question is still here to answer.
+            if !ok, stage == .sending { withAnimation(Weight.fade) { stage = .asking } }
+        }
+    }
+
+    /// Who the link is from. The server says it in a few bytes; an older one only on the invite page.
     static func inviter(_ code: String) async -> String? {
+        if AppConfig.demo { return "Maya" }
+        struct R: Decodable { let name: String? }
+        if let enc = code.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+           let r: R = try? await API.call("GET", "/invite/\(enc)", timeout: 3),
+           let n = r.name?.split(separator: " ").first { return String(n) }
+        return await fromPage(code)
+    }
+
+    /// The invite page's title reads "<Name> invited you to Chili".
+    private static func fromPage(_ code: String) async -> String? {
         guard let enc = code.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
         let url = AppConfig.apiBase.appendingPathComponent("invite/\(enc)")
         guard let (data, resp) = try? await URLSession.shared.data(from: url), (resp as? HTTPURLResponse)?.statusCode == 200,

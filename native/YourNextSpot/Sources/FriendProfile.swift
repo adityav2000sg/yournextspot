@@ -293,7 +293,10 @@ struct FriendProfileView: View {
     @ObservedObject private var follows = Follows.shared
     /// Their page couldn't be loaded, and nothing is known about them yet.
     @State private var failed = false
+    /// The server has answered about them since this opened, or since you became friends.
+    @State private var asked = false
     @State private var removing = false
+    @ObservedObject private var yes = FriendYes.shared
     private var isFriend: Bool { store.friends.contains { $0.id == friend.id } }
     private var page: PersonPage? { Follows.on ? profiles.pages[friend.id] : nil }
     private var first: String { TasteMatch.first(friend.name) }
@@ -311,21 +314,22 @@ struct FriendProfileView: View {
                     person(s)
                 } else if !store.friends.contains(where: { $0.id == friend.id }) && (!store.friends.isEmpty || store.friendsLoaded) {
                     if store.incoming.contains(where: { $0.id == friend.id }) {
-                        note(String(localized: "\(TasteMatch.first(friend.name)) wants to be friends. Say yes and you'll see each other's spots."))
-                        EmberButton(title: String(localized: "Accept"), icon: "checkmark") { Task { await store.acceptRequest(friend) } }
+                        asksYou
+                        note(String(localized: "Say yes and you'll see each other's spots."))
                     } else if store.outgoing.contains(where: { $0.id == friend.id }) {
                         note(String(localized: "You've asked to be friends. Their spots show up here when they say yes."))
                         RequestedButton(friend: friend)
                     } else {
-                        note(String(localized: "You're not friends any more, so their spots are hidden."))
+                        note(String(localized: "You're not friends, so their spots are hidden."))
                     }
                 } else if !s.sharing {
                     note(String(localized: "Keeps their visits to themselves."))
                 } else {
                     MessageButton(friend: friend)
-                    passport(s)
+                    spots(s)
                 }
             }
+            .animation(Weight.fade, value: isFriend)
             .padding(.horizontal, Theme.margin).padding(.bottom, 32)
             .readableColumn()
         }
@@ -388,8 +392,18 @@ struct FriendProfileView: View {
     }
 
     private func load(force: Bool = false) async {
-        guard Follows.on else { await profiles.load(friend, force: force); return }
+        guard Follows.on else { await profiles.load(friend, force: force); if !Task.isCancelled { asked = true }; return }
         failed = !(await profiles.loadPage(friend))
+        if !Task.isCancelled { asked = true }
+    }
+
+    /// Their Passport, once there's something to show. Friends a moment ago, it's still on its way: "0 spots" would be wrong.
+    @ViewBuilder private func spots(_ s: FriendSummary) -> some View {
+        if !asked, !AppConfig.demo, profiles.loaded[friend.id] == nil, s.visits.isEmpty {
+            ProgressView().frame(maxWidth: .infinity).padding(.top, 48).transition(.opacity)
+        } else {
+            passport(s).transition(.opacity)
+        }
     }
 
     // MARK: Following
@@ -409,14 +423,14 @@ struct FriendProfileView: View {
                 FollowButton(person: friend, chosen: p.account != nil, last: p.relation, height: 52, wide: true) { Task { await load() } }
             }
             if isFriend || p.open {
-                if s.sharing { passport(s) } else { note(String(localized: "Keeps their visits to themselves.")) }
+                if s.sharing { spots(s) } else { note(String(localized: "Keeps their visits to themselves.")) }
             } else {
                 locked(p, now)
             }
         } else if isFriend {
             // Friends are kept on this phone, so there's something to show while it loads, or with no connection.
             MessageButton(friend: friend)
-            if s.sharing { passport(s) } else { note(String(localized: "Keeps their visits to themselves.")) }
+            if s.sharing { spots(s) } else { note(String(localized: "Keeps their visits to themselves.")) }
         } else if failed {
             LoadFailedRow { await load() }
         } else {
@@ -424,17 +438,24 @@ struct FriendProfileView: View {
         }
     }
 
-    /// They want to follow you: the same cross and tick as in Requests, right where you decide who they are.
+    /// They want to follow you, or to be friends: the same cross and tick as in Requests, right where you decide who they are.
     private var asksYou: some View {
-        HStack(spacing: 12) {
-            Text("\(first) wants to follow you").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+        let old = store.incoming.contains { $0.id == friend.id }
+        return HStack(spacing: 12) {
+            Text(old ? "\(first) wants to be friends" : "\(first) wants to follow you").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            YesNoButton(yes: false, label: String(localized: "Not now, \(friend.name)")) { answer(false) }
-                .accessibilityHint("Hides the request. They aren't told.")
-            YesNoButton(yes: true, label: String(localized: "Accept \(friend.name)")) { answer(true) }
+            AnswerButtons(name: friend.name, working: yes.steps[friend.id] == .sending || follows.sending.contains(friend.id)) { ok in
+                Task {
+                    if ok { asked = false }
+                    if !old { await follows.answer(friend, yes: ok) }
+                    else if ok { await store.acceptRequest(friend) }
+                    else { withAnimation(Weight.fade) { store.dropRequest(friend); follows.drop(friend.id) } }
+                    await load(force: true)
+                }
+            }
         }
+        .transition(.opacity)
     }
-    private func answer(_ yes: Bool) { Task { await follows.answer(friend, yes: yes); await load() } }
 
     /// Nothing to see until they say yes: what's closed, and what opens it.
     private func locked(_ p: PersonPage, _ now: Relation) -> some View {

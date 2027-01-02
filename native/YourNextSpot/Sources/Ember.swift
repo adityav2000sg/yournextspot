@@ -310,12 +310,17 @@ struct EmberButton: View {
     var icon: String? = nil
     var height: CGFloat = 52
     var wide = true
+    /// On its way: the same button, the same size and colour, turning. Never greyed out and back.
+    var working = false
     var action: () -> Void
     var body: some View {
         Button(action: action) {
             Label { Text(title).multilineTextAlignment(.center) } icon: { if let icon { Image(systemName: icon) } }
+                .opacity(working ? 0 : 1)
+                .overlay { if working { ProgressView().tint(.white) } }
         }
         .buttonStyle(EmberButtonStyle(height: height, wide: wide))
+        .allowsHitTesting(!working)
     }
 }
 

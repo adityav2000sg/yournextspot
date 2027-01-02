@@ -7,6 +7,7 @@ struct FriendsView: View {
     @ObservedObject private var past = PastVisits.shared
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var follows = Follows.shared
+    @ObservedObject private var yes = FriendYes.shared
     @ObservedObject private var chats = Chats.shared
     /// People you follow who don't follow you: they're in the feed though they aren't friends.
     private var followsMore: Bool { Follows.on && (session.user?.followingCount ?? 0) > store.friends.count }
@@ -48,8 +49,8 @@ struct FriendsView: View {
                     } else {
                         UsernameCard().padding(.horizontal, Theme.margin).gapAbove(24)
                         // Nobody here yet: a crew is the quickest way in, one link for the whole group chat.
-                        if !store.incoming.isEmpty || !store.outgoing.isEmpty || !follows.asking.isEmpty {
-                            RequestsCard(onAccepted: { f in path.append(Route.friend(f)) })
+                        if RequestsCard.shows(store) {
+                            RequestsCard(onOpen: { f in path.append(Route.friend(f)) })
                                 .padding(.horizontal, Theme.margin).gapAbove(24)
                         }
                         if store.friends.isEmpty && store.friendsLoadFailed {

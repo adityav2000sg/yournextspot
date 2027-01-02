@@ -615,11 +615,19 @@ struct RootView: View {
             if new == nil, let a = pendingInvite { InviteWaiting.clear(code: a.code) }
             pendingInvite = new
         })) { ask in
-            InviteAskCard(ask: ask) { yes in
+            InviteAskCard(ask: ask, join: {
+                let id = await Crews.shared.join(ask)
                 pendingInvite = nil
-                guard yes else { InviteWaiting.clear(code: ask.code); return }
-                if ask.crew == nil { Task { await store.acceptInvite(ask.code, key: ask.key) } } else { joinCrew(ask) }
+                if let id { router.show(crew: id) }
+            }) { next in
+                pendingInvite = nil
+                switch next {
+                case .no: InviteWaiting.clear(code: ask.code)
+                case .done: break
+                case .open(let f): tab = "friends"; router.openPerson = f
+                }
             }
+            .environmentObject(session)
         }
     }
 

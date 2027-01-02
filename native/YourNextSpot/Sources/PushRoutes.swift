@@ -40,13 +40,13 @@ enum PushRoutes {
             return true
         case "friends" where info["event"] == "followed" || info["event"] == "followYes":
             router.tab = "friends"
-            // The push says who by id: their name and face come with their page.
-            if let id = info["userId"], !id.isEmpty {
-                Task {
-                    _ = await FriendProfiles.shared.loadPage(Friend(id: id, name: ""))
-                    if let p = FriendProfiles.shared.pages[id]?.person { router.openPerson = p } else { router.openActivity = true }
-                }
-            }
+            if let id = info["userId"], !id.isEmpty { openPerson(id) }
+            return true
+        // They said yes, or came in on your link: their page, which is what the alert is about. One that asks whether they
+        // were with you somewhere stays on Friends, where that question is.
+        case "friends" where (info["event"] == "yes" || info["event"] == "added") && info["asks"] == nil:
+            router.tab = "friends"
+            if let id = info["userId"], !id.isEmpty { openPerson(id) } else { Task { await Store.shared.pullFriends() } }
             return true
         case "friends" where info["event"] == "request" || title.localizedCaseInsensitiveContains("wants to be friends"):
             router.tab = "friends"
@@ -97,6 +97,19 @@ enum PushRoutes {
             return true
         default:
             return false
+        }
+    }
+
+    /// Somebody's page. The push says who by id: a friend this phone knows opens at once, anyone else once their name is here.
+    private static func openPerson(_ id: String) {
+        let router = AppRouter.shared, store = Store.shared
+        if let f = store.friends.first(where: { $0.id == id }) { router.openPerson = f; Task { await store.pullFriends() }; return }
+        Task {
+            async let friends: Void = store.pullFriends()
+            if Follows.on { _ = await FriendProfiles.shared.loadPage(Friend(id: id, name: "")) } else { await friends }
+            if let p = store.friends.first(where: { $0.id == id }) ?? FriendProfiles.shared.pages[id]?.person { router.openPerson = p }
+            else if Follows.on { router.openActivity = true }
+            await friends
         }
     }
 

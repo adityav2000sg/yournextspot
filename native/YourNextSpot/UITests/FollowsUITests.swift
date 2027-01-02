@@ -156,6 +156,46 @@ final class FollowsUITests: XCTestCase {
         sleep(1); shot("a friend")
     }
 
+    /// Asking to be friends, as before accounts: the row stays put, says you're friends and leads to their spots, and the page
+    /// has them on it. Nobody else's row moves into the gap.
+    func testAFriendRequestSettlesInPlace() {
+        let sam = person("Sam", nil), mia = person("Mia", nil)
+        log(sam)
+        for p in [sam, mia] { api(p, "POST", "/friends/\(ana.id)/request", [:]) }
+        open(as: ana, "-tab", "friends")
+        let yes = app.buttons["Accept " + sam.name].firstMatch
+        XCTAssertTrue(yes.waitForExistence(timeout: 15))
+        sleep(1); let row = yes.frame.midY; shot("asked to be friends")
+        yes.tapWhenReady()
+        let spots = app.buttons["See Sam's spots"].firstMatch
+        XCTAssertTrue(spots.waitForExistence(timeout: 10), "Nothing says you're friends")
+        XCTAssertTrue(says("You're friends now").exists)
+        XCTAssertEqual(spots.frame.midY, row, accuracy: 12, "The row moved")
+        XCTAssertTrue(app.buttons["Accept " + mia.name].exists, "The other request went too")
+        until("friends") { self.people(self.ana, "/friends", "friends").count == 1 }
+        sleep(1); shot("friends, in place")
+        spots.tapWhenReady()
+        XCTAssertTrue(app.staticTexts["Tanjong Beans"].firstMatch.waitForExistence(timeout: 12), "Their page came without their spots")
+        sleep(1); shot("their page")
+    }
+
+    /// Their own link: one card from the question to "You're friends", then their page.
+    func testALinkEndsOnTheirPage() {
+        let sam = person("Sam", "public")
+        log(sam)
+        open(as: ana, "-tab", "friends")
+        XCTAssertTrue(app.buttons["Add friends"].firstMatch.waitForExistence(timeout: 15))
+        let link = (me(sam)["inviteUrl"] as? String ?? "").replacingOccurrences(of: #"^https?://[^/]+/"#, with: "yournextspot://", options: .regularExpression)
+        app.open(URL(string: link)!)
+        XCTAssertTrue(says("Sam wants to be friends").waitForExistence(timeout: 15), "The card doesn't say who it is")
+        sleep(1); shot("a link")
+        app.buttons["Accept"].firstMatch.tapWhenReady()
+        XCTAssertTrue(says("You and Sam are friends now").waitForExistence(timeout: 10))
+        sleep(1); shot("a link, friends")
+        app.buttons["See Sam's spots"].firstMatch.tapWhenReady()
+        XCTAssertTrue(app.staticTexts["Tanjong Beans"].firstMatch.waitForExistence(timeout: 15), "Their page never came")
+    }
+
     /// Your own numbers open your lists. Remove and Unfollow each end one direction.
     func testYourOwnLists() {
         log(ana)

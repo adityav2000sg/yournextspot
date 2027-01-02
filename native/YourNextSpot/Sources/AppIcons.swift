@@ -109,6 +109,48 @@ struct CurrentIcon: View {
     }
 }
 
+/// The icon you chose, as Chili opens. iOS's own launch screen is fixed when the app is built, so it shows only the C that
+/// every icon shares (LaunchC); this puts the rest of the icon round it.
+struct OpeningIcon: View {
+    @State private var name = UIApplication.shared.alternateIconName
+    /// The phone's own setting, like the launch screen, not Chili's.
+    private var night: Bool { UIScreen.main.traitCollection.userInterfaceStyle == .dark }
+    /// Two of them have a cream stem; the rest a green one.
+    static func creamStem(_ name: String?) -> Bool { name == "AppIcon-Volt" || name == "AppIcon-Emerald" }
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        Image("Look-\(name ?? "AppIcon")").resizable().frame(width: 88, height: 88).clipShape(shape)
+            // Night is nearly the colour of the dark ground: a fine edge keeps it an icon.
+            .overlay { if night { shape.strokeBorder(.white.opacity(0.14), lineWidth: 1) } }
+            .accessibilityHidden(!Self.held).accessibilityIdentifier("opening.icon")
+    }
+    /// UI tests: `-holdOpening` keeps it on screen to be looked at.
+    static var held: Bool {
+        #if DEBUG
+        Launch.has("-holdOpening")
+        #else
+        false
+        #endif
+    }
+}
+
+/// The icon for a moment over Home, which is loading underneath and takes taps from the start.
+struct OpeningLook: View {
+    var done: () -> Void
+    @Environment(\.scenePhase) private var phase
+    @State private var gone = false
+    var body: some View {
+        LaunchLook().opacity(gone ? 0 : 1).allowsHitTesting(false)
+            // Started in the background (a notification's buttons, a refresh): it waits until there's somebody to see it.
+            .task(id: phase == .background) {
+                guard phase != .background, !OpeningIcon.held else { return }
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.2)) { gone = true } completion: { done() }
+            }
+    }
+}
+
 /// App icon sets aren't loadable as images, so each has a small copy of its own picture (tools/logo/make.py makes them):
 /// what you see here is exactly what lands on the Home Screen.
 private struct IconPreview: View {

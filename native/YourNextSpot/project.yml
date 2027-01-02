@@ -99,7 +99,7 @@ targets:
         NSBonjourServices: [_chili-sd._tcp, _chili-sd._udp, _chili-clink._tcp, _chili-clink._udp]
         UILaunchScreen:
           UIColorName: LaunchGround
-          UIImageName: LaunchMark
+          UIImageName: LaunchC
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.adityavaidya.chili

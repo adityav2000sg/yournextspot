@@ -197,6 +197,8 @@ struct NewsOpening: View {
         clock?.resume(from: NewsFilm.lead)
         ready = true
     }
+    /// The Home Screen icon they chose; nil is the original.
+    @State private var chosen = UIApplication.shared.alternateIconName
     @State private var ready = false
 
     // MARK: The film
@@ -305,9 +307,13 @@ struct NewsOpening: View {
     /// The launch mark's tile grows until it is the room, and its red goes out.
     private func tile(_ t: Double, _ s: NewsStage) -> some View {
         let o = Ease.inOut(t, NewsFilm.lead - 0.03, 1.8), dark = Ease.soft(t, 1.4, 1.84)
-        // From the logo's own red to the ground the metal stands on.
+        // From the icon you chose, or the logo's own red, to the ground the metal stands on.
         let red = Color(.sRGB, red: Ease.mix(0.529, 0.035, dark), green: Ease.mix(0.055, 0.027, dark), blue: Ease.mix(0.118, 0.024, dark))
         return RoundedRectangle(cornerRadius: Ease.mix(20, 60, o), style: .continuous).fill(red)
+            .overlay {
+                if let chosen, dark < 1 { Image("Ground-\(chosen)").resizable().scaledToFill().opacity(1 - dark) }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Ease.mix(20, 60, o), style: .continuous))
             .frame(width: Ease.mix(88, s.size.width * 1.2, o), height: Ease.mix(88, s.size.height * 1.12, o))
             .position(x: s.size.width / 2, y: s.size.height / 2)
     }
@@ -322,7 +328,7 @@ struct NewsOpening: View {
         let y = Ease.mix(s.size.height / 2, middle.y - NewsFilm.logo.up * s.k, m) - Ease.mix(0, 534 - 512, m) * u
         return ZStack {
             Image("News-c").resizable()
-            Image("News-stem").resizable().opacity(1 - Ease.part(t, 1.75, 2.05))
+            Image("News-stem").renderingMode(OpeningIcon.creamStem(chosen) ? .template : .original).resizable().foregroundStyle(Ember.cream).opacity(1 - Ease.part(t, 1.75, 2.05))
         }
         .frame(width: side, height: side).position(x: x, y: y)
         .opacity(1 - Ease.soft(t, 1.9, 2.2))
@@ -416,7 +422,7 @@ struct NewsOpening: View {
         TimelineView(.animation) { tl in
             let t = still ? 9 : clock?.time(at: tl.date) ?? 0
             ZStack {
-                Image("LaunchMark").position(x: s.size.width / 2, y: s.size.height / 2).accessibilityHidden(true)
+                OpeningIcon().position(x: s.size.width / 2, y: s.size.height / 2)
                 VStack(spacing: 12) {
                     Text(note.title).newsHeadline().foregroundStyle(Ember.ink).textRenderer(RiseText(t: t - 0.3)).minimumScaleFactor(0.6)
                     Text(note.line).font(Typo.body).foregroundStyle(Ember.ink2).opacity(Ease.out(t, 0.5, 1.1))

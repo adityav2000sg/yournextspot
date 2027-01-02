@@ -421,7 +421,7 @@ struct WaitingRow: View {
             }
             // Room for a two-line question on every row, so they're all the same height.
             .frame(minHeight: spelled ? 56 : 66)
-            if spelled, stage == .ask, item.isQuestion { answersInWords.padding(.top, 4).transition(Self.swap) }
+            if spelled, stage == .ask, item.isQuestion { answersInWords.padding(.top, 8).transition(Self.swap) }
             if stage == .rate { verdicts.transition(Self.swap) }
         }
         .padding(.vertical, 12)
@@ -541,7 +541,7 @@ struct WaitingRow: View {
         case .invite(let o):
             photo(o.place.place).overlay(alignment: .bottomTrailing) {
                 if let f = o.invitedBy {
-                    Avatar(friend: f, size: 27).padding(4).background(Theme.ground, in: Circle()).offset(x: 8, y: 8)
+                    Avatar(friend: f, size: 27).padding(4).background(opensSpots ? Theme.card : Theme.ground, in: Circle()).offset(x: 8, y: 8)   // Home's are on a card
                 }
             }
         case .friend(let f): Avatar(friend: f, size: 56)

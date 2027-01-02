@@ -867,6 +867,7 @@ struct ReceiptSheet: View {
             .background(Theme.ground)
             .navigationTitle(step == 1 ? "Your share" : read.typed ? "The bill" : "Your receipt")
             .navigationBarTitleDisplayMode(.inline)
+            .groundBar()   // the charges were read through the title
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(step == 1 ? "Back" : "Cancel") { if step == 1 { draft.step = 0 } else if draft.changed { leaving = true } else { dismiss() } }

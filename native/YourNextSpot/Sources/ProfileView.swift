@@ -510,7 +510,7 @@ struct PrivacyPage: View {
                     .tint(Ember.ember)
                     if session.user?.asksMatches == true {
                     Section {
-                        Toggle("Tell friends when you both want to try a place", isOn: Binding(
+                        Toggle("Hear when you and a friend want the same place", isOn: Binding(
                             get: { session.user?.tellMatches ?? false },
                             set: { v in Task { await session.update(tellMatches: v); await Social.shared.refresh() } }))
                             .tint(Ember.ember)

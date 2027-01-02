@@ -33,7 +33,7 @@ struct HotTakesShelf: View {
         var name: String { city.map { locCity($0) } ?? String(year) }
     }
     static func years(_ store: Store) -> [Pick] {
-        Dictionary(grouping: store.openVisits, by: \.year).filter { $0.value.count >= least }.map { Pick(year: $0.key, city: nil, visits: $0.value.count) }.sorted { $0.year > $1.year }
+        Dictionary(grouping: store.openVisits.filter { !$0.isUndated }, by: \.year).filter { $0.value.count >= least }.map { Pick(year: $0.key, city: nil, visits: $0.value.count) }.sorted { $0.year > $1.year }
     }
     static func cities(_ store: Store) -> [Pick] {
         Dictionary(grouping: store.openVisits.filter { $0.place.cityKey != Facts.nowhere }, by: \.place.cityKey).filter { $0.value.count >= least }

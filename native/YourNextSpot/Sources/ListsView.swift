@@ -524,7 +524,7 @@ struct ListSpotRow: View {
     /// A tick, your verdict and the day.
     private func ticked(_ v: Visit) -> some View {
         let thisYear = Calendar.current.isDate(v.visitDate, equalTo: .now, toGranularity: .year)
-        let day = v.visitDate.formatted(thisYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
+        let day = v.isUndated ? v.date : v.visitDate.formatted(thisYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
         return Label { Text(verbatim: v.rating.word + ", " + day) } icon: { Image(systemName: "checkmark") }
             .labelStyle(TightLabel())
             .font(.system(.footnote, weight: .semibold)).foregroundStyle(Ember.kicker)

@@ -6,6 +6,8 @@ import SwiftUI
 /// Prefilled with a free one from your own name (or the one saved in 1.3.5, which was never final), so it's one tap.
 /// The words say it's for good, so there's no second confirm here; Profile's own page keeps one.
 struct UsernameStep: View {
+    /// The ones on your card, for what friends see.
+    var places: [Place] = []
     /// Kept one, or Later. The step stays up, busy, until setup has gone.
     var done: () -> Void
     @EnvironmentObject var session: Session
@@ -36,10 +38,10 @@ struct UsernameStep: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("This is you on Chili.").typo(.large).foregroundStyle(Ember.ink)
+                    Text("Your username").typo(.large).foregroundStyle(Ember.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Friends find you by this name. You only pick once, so change it now if you'd like another.")
+                    Text("Friends type it to find you. You can only choose it once.")
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                         .padding(.top, -8)
                     field
@@ -49,15 +51,16 @@ struct UsernameStep: View {
                             .padding(.horizontal, 16).padding(.top, -8)
                             .accessibilityIdentifier("usernameLine")
                     }
+                    if !typing { seen.padding(.top, 16).transition(.opacity) }
                     if choosesAccount { accountSwitch.padding(.top, 8) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 16)
+                .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 16)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             VStack(spacing: 8) {
-                PrimaryButton(title: saving ? String(localized: "Saving…") : name.isEmpty ? String(localized: "Continue") : String(localized: "Keep @\(name)")) { keep() }
+                PrimaryButton(title: saving ? String(localized: "Saving…") : name.isEmpty ? String(localized: "Continue") : String(localized: "Use @\(name)")) { keep() }
                     .disabled(!ready || saving || leaving)
                     .accessibilityIdentifier("keepUsername")
                 TextLink(title: String(localized: "Later")) { leave() }.frame(maxWidth: .infinity, minHeight: 44)
@@ -67,6 +70,7 @@ struct UsernameStep: View {
             .padding(.horizontal, Theme.margin).padding(.bottom, 8)
         }
         .animation(Weight.fade, value: line?.text)
+        .animation(Weight.fade, value: typing)
         .onAppear { choosesAccount = session.user.map { $0.follows == true && $0.account == nil && $0.username == nil } ?? false }
         .task { await suggest() }
         // Asked after a pause in the typing; a newer letter drops the older question.
@@ -78,6 +82,31 @@ struct UsernameStep: View {
             let asked = name, a = await session.checkUsername(asked)
             guard !Task.isCancelled, asked == name else { return }
             if a == .locked { leave() } else { answer = a }
+        }
+    }
+
+    /// You, as a friend finds you.
+    private var seen: some View {
+        let type = RevealStep.earlyType(places), cities = Set(places.map(\.cityKey)).subtracting([Facts.nowhere])
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("What friends see").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+            HStack(spacing: 16) {
+                MetalCard(a: RevealStep.archetype(places), name: "", spots: places.count, glow: 0)
+                    .frame(width: 72, height: 72 / MetalCard.ratio).dynamicTypeSize(.large).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: "@" + name).font(.headline).foregroundStyle(Ember.ink)
+                    if !places.isEmpty {
+                        Text(type.0).font(.subheadline).foregroundStyle(Ember.ink2)
+                        Text(cities.count == 1 ? String(localized: "\(places.count) spots in \(locCity(cities.first!))") : String(localized: "\(places.count) spots"))
+                            .font(.subheadline).foregroundStyle(Ember.ink2)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(16)
+            .emberSurface(Corner.shape(Corner.card))
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -125,7 +154,7 @@ struct UsernameStep: View {
         guard Username.valid(name) else { return (String(localized: "3 to 20 letters, numbers, dots or underscores."), false) }
         switch answer {
         case nil: return nil
-        case .fine: return (session.user?.username == name ? String(localized: "This one's already yours.") : String(localized: "Nobody has this one yet."), false)
+        case .fine: return (session.user?.username == name ? String(localized: "This one's already yours.") : String(localized: "Nobody else has it."), false)
         case let a?: return a.problem.map { ($0, true) }
         }
     }

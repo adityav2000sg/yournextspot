@@ -15,6 +15,8 @@ struct FriendVisitDetail: Decodable {
         let visitDate: Date?
         /// In place of the date for anyone who isn't a friend.
         var month: String? = nil
+        /// Named in setup: the date above isn't one they gave.
+        var undated: Bool? = nil
         let moment: String?
         let vibes: [String]?
         let dishes: [Dish]?
@@ -389,6 +391,7 @@ struct FriendVisitView: View {
     }
 
     private var dateLine: String {
+        if detail?.undated == true { return String(localized: "Before Chili") }
         if let m = detail?.month ?? visit.month, let t = VisitMonth.text(m) {
             if let when = detail?.moment, !when.isEmpty { return "\(t), \(loc(when))" }
             return t

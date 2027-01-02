@@ -295,6 +295,85 @@ struct RatingSlider: View {
     }
 }
 
+/// The five answers as circles, with the one you've picked written out above them. Setup's own: it stays put when you've
+/// answered, so you can think again. Tap one, or slide.
+struct VerdictPicker: View {
+    @Binding var rating: Rating?
+    @State private var before: Rating?
+    @State private var sliding = false
+    @Environment(\.dynamicTypeSize) private var type
+    private let mark: CGFloat = 48, side: CGFloat = 36
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(rating?.word ?? String(localized: "How was it?")).typo(.large).foregroundStyle(Ember.ink)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .contentTransition(.opacity)
+            // Both lines are kept, so nothing moves when one is longer.
+            Text(rating?.line ?? String(localized: "Tap one, or slide.")).scaledFont(17, cap: 1.8).foregroundStyle(Ember.ink2)
+                .lineLimit(2).minimumScaleFactor(0.77).contentTransition(.opacity)
+                .padding(.top, 4)
+            GeometryReader { g in
+                let step = (g.size.width - side * 2) / 4
+                ZStack(alignment: .topLeading) {
+                    Capsule().fill(Ember.ink.opacity(0.14)).frame(width: max(0, step * 4), height: 4).offset(x: side, y: mark / 2 - 2)
+                    ForEach(Rating.allCases) { r in
+                        let on = rating == r, x = side + CGFloat(r.rawValue - 1) * step
+                        RatingMark(rating: r, size: mark)
+                            .padding(on ? 4 : 0)
+                            .overlay { if on { Circle().strokeBorder(Ember.ink, lineWidth: 2.5) } }
+                            .scaleEffect(on ? 1.1 : 1)
+                            .position(x: x, y: mark / 2)
+                        if type <= .xLarge || r == .never || r == .obsessed {
+                            Text(r.short).scaledFont(13, on ? .semibold : .medium, cap: 1.5).foregroundStyle(on ? Ember.ink : Ember.ink2)
+                                .lineLimit(1).fixedSize()
+                                .frame(width: step, alignment: .center)
+                                .position(x: x, y: mark + 8 + label / 2)
+                        }
+                    }
+                }
+            }
+            .frame(height: mark + 8 + label)
+            .padding(.top, 24)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .gesture(SlidePan { x in
+            if !sliding { sliding = true; before = rating }
+            pick(x)
+        } onEnd: { letGo in
+            sliding = false
+            // A call or the Home Screen cut it short: that's no answer.
+            if !letGo { withAnimation(Weight.fade) { rating = before } }
+        })
+        .onTapGesture(coordinateSpace: .local) { pick($0.x) }
+        .sensoryFeedback(trigger: rating) { _, r in r.flatMap(RatingSlider.thump) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Verdict")
+        .accessibilityValue(rating.map { Text("\($0.word). \($0.line)") } ?? Text("Not picked yet"))
+        .accessibilityHint("Five verdicts, from Never again to Obsessed. Swipe up or down to change it.")
+        .accessibilityAdjustableAction { dir in
+            let next: Rating? = switch dir {
+            case .increment: rating.map { Rating(rawValue: $0.rawValue + 1) } ?? .solid
+            case .decrement: rating.map { Rating(rawValue: $0.rawValue - 1) } ?? .solid
+            @unknown default: nil
+            }
+            if let next { withAnimation(Weight.fade) { rating = next } }
+        }
+    }
+
+    @State private var width: CGFloat = 0
+    @ScaledMetric(relativeTo: .footnote) private var label: CGFloat = 20
+
+    private func pick(_ x: CGFloat) {
+        let step = (width - side * 2) / 4
+        guard step > 0 else { return }
+        let r = Rating(rawValue: Int((min(max(x - side, 0), step * 4) / step).rounded()) + 1) ?? .solid
+        if r != rating { withAnimation(Weight.settle) { rating = r } }
+    }
+}
+
 /// A pan that only begins when the finger moves sideways, so the page underneath keeps its scroll.
 private struct SlidePan: UIGestureRecognizerRepresentable {
     var onMove: (CGFloat) -> Void

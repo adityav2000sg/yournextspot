@@ -1202,6 +1202,8 @@ struct LogVisitView: View {
                           clearBill: !alone && bill == nil && editing?.outingId != nil && (hadBill && billOnlyYours || editing?.clearBill == true) ? true : nil)
         // Friends tagged (or the bill changed) on this visit: sent after the visit itself, and each new friend gets a notification.
         visit.justMe = justMe
+        // Named in setup, before anyone asked when. Choosing a day gives it one.
+        if let editing, editing.isUndated, visitDate == editing.visitDate { visit.undated = true }
         if !alone { visit.openTable = true }
         if !alone, bill != nil { visit.paidBy = asksWhoPaid ? payerToSave : editing.flatMap { e in store.visits.first { $0.id == e.id }?.paidBy } }
         var unsent = false
@@ -1302,6 +1304,7 @@ struct LogVisitView: View {
 
     /// "Today, evening", "31 December, dinner".
     private var whenLine: String {
+        if let editing, editing.isUndated, visitDate == editing.visitDate { return String(localized: "Before Chili") }
         let cal = Calendar.current, m = loc(moment).lowercased()
         let d = cal.isDateInToday(visitDate) ? String(localized: "Today") : cal.isDateInYesterday(visitDate) ? String(localized: "Yesterday") : visitDate.dayWords
         return m.isEmpty ? d : String(localized: "log.when", defaultValue: "\(d), \(m)", comment: "Today, afternoon: a day, then a time of day")

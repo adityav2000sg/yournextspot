@@ -178,6 +178,7 @@ struct MomentView: View {
     }
     /// "Monday dinner", or the date when it was more than a week ago.
     private var when: String {
+        if visit.isUndated { return visit.date }
         let d = visit.visitDate, recent = Date.now.timeIntervalSince(d) < 6 * 86_400
         let day = d.formatted(recent ? .dateTime.weekday(.wide) : .dateTime.day().month(.wide))
         let m = loc(visit.moment).lowercased()

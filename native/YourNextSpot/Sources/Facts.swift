@@ -172,7 +172,7 @@ enum Facts {
     /// Visits on each day, Monday first.
     static func days(_ vs: [Visit]) -> [Int] {
         var d = Array(repeating: 0, count: 7)
-        for v in vs { d[v.weekday] += 1 }
+        for v in vs where !v.isUndated { d[v.weekday] += 1 }
         return d
     }
 
@@ -211,7 +211,7 @@ enum Facts {
     }
     /// The month you went out the most.
     static func busiestMonth(_ vs: [Visit]) -> (month: Month, visits: Int)? {
-        most(vs.map { (Month(year: $0.year, month: $0.month), $0) }).first.map { ($0.key, $0.n) }
+        most(vs.filter { !$0.isUndated }.map { (Month(year: $0.year, month: $0.month), $0) }).first.map { ($0.key, $0.n) }
     }
     /// The month you tried the most places for the first time.
     static func newestMonth(_ vs: [Visit]) -> (month: Month, spots: Int)? {
@@ -228,7 +228,7 @@ enum Facts {
     /// Visits in each month of these, January first.
     static func months(_ vs: [Visit]) -> [Int] {
         var m = Array(repeating: 0, count: 12)
-        for v in vs { m[v.month - 1] += 1 }
+        for v in vs where !v.isUndated { m[v.month - 1] += 1 }
         return m
     }
 
@@ -320,7 +320,8 @@ extension Visit {
         let c = g.dateComponents([.year, .month, .day], from: visitDate)
         return (c.year ?? 1970, c.month ?? 1, c.day ?? 1)
     }
-    var year: Int { ymd.y }
+    /// Nought when nobody said which: it's then in no year's count.
+    var year: Int { isUndated ? 0 : ymd.y }
     var month: Int { ymd.m }
     /// 0 is Monday.
     var weekday: Int {
@@ -330,7 +331,7 @@ extension Visit {
     }
     /// The day itself, for a week, a month or dates of your own (Periods.swift).
     var ownDay: TripDay { let c = ymd; return TripDay(c.y, c.m, c.d) }
-    func isIn(year: Int, month: Int? = nil) -> Bool { let c = ymd; return c.y == year && (month == nil || c.m == month) }
+    func isIn(year: Int, month: Int? = nil) -> Bool { let c = ymd; return !isUndated && c.y == year && (month == nil || c.m == month) }
 }
 
 // MARK: - Yours

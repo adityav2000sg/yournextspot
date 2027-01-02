@@ -369,7 +369,7 @@ struct PlacePage: View {
     }
     private func lastTime(_ v: Visit) -> String {
         let with = store.shownCompany(v), day = Self.long(v.visitDate)
-        let went = with.isEmpty ? String(localized: "Last went \(day).") : String(localized: "Last went \(day), with \(Outing.list(with)).")
+        let went = v.isUndated ? String(localized: "You'd been before you had Chili.") : with.isEmpty ? String(localized: "Last went \(day).") : String(localized: "Last went \(day), with \(Outing.list(with)).")
         guard let sp = Usual(history).spend else { return went }
         return went + " " + (history.count > 1 ? String(localized: "You spend about \(sp).") : String(localized: "You spent \(sp)."))
     }

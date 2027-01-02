@@ -8,8 +8,8 @@ import SwiftUI
 @MainActor
 final class NextUp: ObservableObject {
     static let shared = NextUp()
-    /// A friend comes early: the people who had some were the ones who came back to log on a second day.
-    enum Step: String, CaseIterable { case howWasIt, signIn, friend, lists, diet, phone }
+    /// Been to the one you saved? comes first: it's the quickest way to a first real log. A friend comes early: the people who had some were the ones who came back to log on a second day.
+    enum Step: String, CaseIterable { case saved, howWasIt, signIn, friend, lists, diet, phone }
 
     @Published private(set) var closed: Set<String>
     /// Nothing more today: you just closed or finished one.
@@ -34,6 +34,25 @@ final class NextUp: ObservableObject {
         box.set(restUntil, forKey: "nextUp.rest")
     }
 
+    /// Said "Not yet" to: not asked about again.
+    private var asked: Set<String> { Set(box.stringArray(forKey: "nextUp.asked") ?? []) }
+    func notYet(_ p: Place) {
+        box.set(Array(asked.union([p.id])), forKey: "nextUp.asked")
+        rest()
+    }
+    /// A place on your Hit list from an earlier day, for somebody who hasn't logged a visit yet beyond the ones they named.
+    func beenTo(_ store: Store) -> Place? {
+        #if DEBUG
+        if Launch.value("-nextUp") == Step.saved.rawValue { return store.wantToGo.first }
+        #endif
+        guard store.visits.allSatisfy(\.isUndated) else { return nil }
+        let today = Calendar.current.startOfDay(for: .now), old = today.addingTimeInterval(-21 * 86_400), no = asked
+        return store.wantToGo.first { p in
+            guard !no.contains(p.id), !ClosedPlaces.shared.isClosed(p), let on = HitSince.date(p.id) else { return false }
+            return on < today && on > old
+        }
+    }
+
     func current(store: Store, session: Session, diet: Dietary, skipping: Step? = nil) -> Step? {
         #if DEBUG
         if let s = Launch.value("-nextUp").flatMap(Step.init(rawValue:)) { return s }
@@ -42,8 +61,9 @@ final class NextUp: ObservableObject {
         return Step.allCases.first { s in
             guard !closed.contains(s.rawValue), s != skipping else { return false }
             switch s {
+            case .saved: return beenTo(store) != nil
             // After your first log, before anything else: the alert that names the place is what brings the second one.
-            case .howWasIt: return !store.visits.isEmpty && !WalkPast.shared.enabled
+            case .howWasIt: return store.visits.contains { !$0.isUndated } && !WalkPast.shared.enabled
             case .signIn: return !session.signedIn
             case .lists: return store.visits.count + store.wantToGo.count < 8 && RateQueue.shared.places.isEmpty
             case .friend: return session.signedIn && store.friends.isEmpty
@@ -66,10 +86,12 @@ struct NextUpCard: View {
     var listsAsked = false
     @State private var sheet: Sheet?
     @State private var locationOff = false
+    @Environment(\.dynamicTypeSize) private var type
     enum Sheet: String, Identifiable { case friend, diet, phone; var id: String { rawValue } }
 
     var body: some View {
         if let s = next.current(store: store, session: session, diet: diet, skipping: listsAsked ? .lists : nil) {
+            if s == .saved { if let p = next.beenTo(store) { been(p) } } else {
             let (icon, title, sub) = words(s)
             HStack(spacing: 0) {
                 Button { act(s) } label: {
@@ -105,11 +127,41 @@ struct NextUpCard: View {
                 case .diet: DietSheet { next.close(.diet) }
                 }
             }
+            }
         }
+    }
+
+    /// "Been to 28 HongKong Street yet?", and the log form with it filled in.
+    private func been(_ p: Place) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(Self.since(p)).font(.subheadline).foregroundStyle(Ember.ink2)
+                Text("Been to \(p.name) yet?").typo(.group).foregroundStyle(Ember.ink)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+            row {
+                EmberButton(title: String(localized: "Yes, log it"), height: 44) { Trips.shared.logDate = nil; Trips.shared.logPlace = p }
+                    .accessibilityIdentifier("been.yes")
+                GlassButton(title: String(localized: "Not yet"), wide: true) { withAnimation(.smooth(duration: 0.35)) { next.notYet(p) } }
+                    .accessibilityIdentifier("been.no")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .emberSurface(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .transition(.opacity)
+    }
+    private static func since(_ p: Place) -> String {
+        guard let on = HitSince.date(p.id) else { return String(localized: "On your Hit list") }
+        if Calendar.current.isDateInYesterday(on) { return String(localized: "On your Hit list since yesterday") }
+        guard Date.now.timeIntervalSince(on) < 6 * 86_400 else { return String(localized: "On your Hit list") }
+        return String(localized: "On your Hit list since \(on.formatted(.dateTime.weekday(.wide)))")
     }
 
     private func words(_ s: NextUp.Step) -> (String, String, String) {
         switch s {
+        case .saved: ("bookmark.fill", String(localized: "On your Hit list"), "")   // has a card of its own
         case .howWasIt: ("moon.stars.fill", String(localized: "Let Chili ask how it was"), String(localized: "It notices when you're at a restaurant, café or bar, and you rate it from your lock screen."))
         case .signIn: ("person.crop.circle.fill", String(localized: "Keep your spots safe"), String(localized: "Sign in and they're on any phone you pick up next."))
         case .lists: ("list.bullet", String(localized: "Bring in your list"), String(localized: "Notes, Google or Apple Maps, or a screenshot."))
@@ -121,6 +173,7 @@ struct NextUpCard: View {
 
     private func act(_ s: NextUp.Step) {
         switch s {
+        case .saved: break
         case .howWasIt:
             // Refused earlier: it went on without a word and never asked about anything.
             if WalkPast.shared.refused { locationOff = true } else { WalkPast.shared.setEnabled(true); next.rest() }

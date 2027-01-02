@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -196,10 +197,14 @@ fun VisitDetailView(visit: Visit, onEdit: () -> Unit, onShare: () -> Unit, onDel
                     }
                     // Side by side when both fit, else the day goes underneath.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.clip(CircleShape).quiet(CircleShape).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
+                        // Opens every visit you gave that verdict.
+                        Row(Modifier.heightIn(min = 44.dp).clip(CircleShape).quiet(CircleShape)
+                            .pressable { pages.push(com.adityavaidya.chili.app.spots.VisitsOf(com.adityavaidya.chili.app.spots.SpotsScope(ratings = setOf(visit.rating)))) }
+                            .semantics(mergeDescendants = true) { onClick(L("Opens your other visits like this")) { false } }
+                            .padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             RatingMark(visit.rating, 18.dp)
                             Text(visit.rating.word, style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink)
+                            EmberChevron()
                         }
                         Text(visit.dayAndMeal, style = Typo.subheadline.copy(fontWeight = FontWeight.Medium), color = Ember.ink2)
                     }
@@ -214,11 +219,16 @@ fun VisitDetailView(visit: Visit, onEdit: () -> Unit, onShare: () -> Unit, onDel
                         Text(L("Just me"), style = Typo.subheadline.copy(fontWeight = FontWeight.Medium), color = Ember.ink2)
                     }
                 }
-                // What it was and how it felt, in one run of chips.
+                // What it was and how it felt. Each opens your visits with the same word, which is what you gave it for.
                 if (visit.vibes.isNotEmpty()) FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     (occasions + vibes).forEach { w ->
-                        Text(loc(w), style = Typo.subheadline.copy(fontWeight = FontWeight.Medium), color = Ember.ink,
-                            modifier = Modifier.clip(CircleShape).quiet(CircleShape).padding(horizontal = 12.dp, vertical = 8.dp))
+                        Row(Modifier.heightIn(min = 44.dp).clip(CircleShape).quiet(CircleShape)
+                            .pressable { pages.push(com.adityavaidya.chili.app.spots.VisitsOf(com.adityavaidya.chili.app.spots.SpotsScope(vibes = setOf(w)))) }
+                            .semantics(mergeDescendants = true) { onClick(L("Opens your other visits like this")) { false } }
+                            .padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(loc(w), style = Typo.subheadline.copy(fontWeight = FontWeight.Medium), color = Ember.ink)
+                            EmberChevron()
+                        }
                     }
                 }
                 if (visit.note.isNotEmpty()) Text("\u201C${visit.note}\u201D", style = Typo.body, color = Ember.ink, modifier = Modifier.padding(top = 20.dp))

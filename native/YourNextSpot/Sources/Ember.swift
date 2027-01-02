@@ -634,8 +634,9 @@ extension View {
             GeometryReader { g in
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground.opacity(0.96), location: 0.42), .init(color: Theme.ground.opacity(0.96), location: 1)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: g.safeAreaInsets.bottom + 24)
+                    LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground], startPoint: .top, endPoint: .bottom).frame(height: 32)
+                    // Solid, not nearly: at 96% a big heading is still a smudge in the glass, and a map a grey block.
+                    Theme.ground.frame(height: g.safeAreaInsets.bottom)
                 }
                 .frame(width: g.size.width, height: g.size.height + g.safeAreaInsets.bottom)
             }

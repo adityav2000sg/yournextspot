@@ -117,6 +117,53 @@ test("two dinners, one number, and only whoever is owed can say it's paid", { sk
     await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(120, { userId: a.id }, { userId: b.id }) });
     assert.equal((await a.call("GET", "/tab")).people[0].bills.find((x: Json) => x.outingId === one.id).left, 10);
 
+    // She says she's sent the last 10: what he'd agreed already stays agreed, and taking it back leaves it so.
+    await a.call("PUT", `/outings/${two.id}/payer`, { who: null });
+    const more = await b.call("POST", "/tab/settle", { with: `u:${a.id}` });
+    const left = async (who = a) => (await who.call("GET", "/tab")).people[0].totals.map((x: Json) => x.amount);
+    assert.deepEqual(await left(), [10]);
+    await b.call("POST", "/tab/undo", { batch: more.batch });
+    assert.deepEqual(await left(), [10]);
+
+    // Ticked off at 60, then the bill goes down to 80: her part is 40, and he owes her 20 back.
+    await a.call("PUT", `/outings/${one.id}/paid`, { who: `u:${b.id}`, paid: true });
+    assert.deepEqual(await left(), []);
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(80, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [-20]); assert.deepEqual(await left(b), [20]);
+    const row = (await a.call("GET", "/tab")).people[0].bills;
+    assert.deepEqual(row.map((x: Json) => [x.amount, x.left, x.youPaid, x.settled, x.back]), [[-20, -20, true, false, true]]);
+    assert.deepEqual((await a.call("GET", `/outings/${one.id}`)).outing.paid, [`u:${b.id}`], "Her share is paid all the same");
+    // He can only say he's sent it back; she says it arrived.
+    assert.equal((await a.call("POST", "/tab/settle", { with: `u:${b.id}` })).claimed, true);
+    assert.deepEqual(await left(), [-20]);
+    const back = await b.call("POST", "/tab/settle", { with: `u:${a.id}` });
+    assert.equal(back.claimed, false); assert.deepEqual(await left(), []); assert.ok((await a.call("GET", "/tab")).people[0].settledAt);
+    // Up again to 100: her part is 50, she has paid 40 in all.
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(100, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [10]);
+    await a.call("POST", "/tab/settle", { with: `u:${b.id}` }); assert.deepEqual(await left(), []);
+    // His tick taken off her share: nothing was paid, either way.
+    await a.call("PUT", `/outings/${one.id}/paid`, { who: `u:${b.id}`, paid: false });
+    assert.deepEqual(await left(), [50]);
+
+    // Ticked off with the wrong one down as paying, then put right: he owes his half, not his half and hers.
+    await a.call("PUT", `/outings/${one.id}/paid`, { who: `u:${b.id}`, paid: true });
+    await a.call("PUT", `/outings/${one.id}/payer`, { who: `u:${b.id}` });
+    assert.deepEqual(await left(), [-50]);
+    await b.call("POST", "/tab/settle", { with: `u:${a.id}` }); assert.deepEqual(await left(), []);
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(120, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [-10], "Only what it went up by");
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(80, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [10], "He paid 50 for a part of 40");
+
+    // Back part of the way, up again, a claim on top and taken back: nothing agreed is lost or counted twice.
+    await a.call("POST", "/tab/settle", { with: `u:${b.id}` }); assert.deepEqual(await left(), []);
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(100, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [-10]);
+    const again = await a.call("POST", "/tab/settle", { with: `u:${b.id}` }); assert.deepEqual(await left(), [-10]);
+    await a.call("POST", "/tab/undo", { batch: again.batch }); assert.deepEqual(await left(), [-10]);
+    await b.call("POST", "/tab/settle", { with: `u:${a.id}` }); assert.deepEqual(await left(), []);
+
     // The first tab opened stays the free one.
     assert.equal((await a.call("POST", "/tab/free", { with: `u:${b.id}` })).free, `u:${b.id}`);
     assert.equal((await a.call("POST", "/tab/free", { with: `u:${c.id}` })).free, `u:${b.id}`);

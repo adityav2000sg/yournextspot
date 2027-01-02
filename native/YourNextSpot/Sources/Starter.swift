@@ -17,6 +17,16 @@ final class StarterModel: ObservableObject {
     @Published private(set) var city = ""
     /// The middle of that city: said and typed names look round here first.
     @Published private(set) var centre: CLLocationCoordinate2D?
+    /// The city they picked themselves, over where the phone seems to be.
+    private var chosen: HereCity?
+
+    /// Another city's places.
+    func change(to c: HereCity, _ store: Store) async {
+        chosen = c; run += 1
+        tiles = []; city = c.name; centre = c.centre
+        await load(store)
+    }
+    private var run = 0
 
     /// Names only: each one is still looked up on Apple Maps, and any that has closed or isn't found is left out.
     private static let wellKnown: [String: String] = [
@@ -62,7 +72,11 @@ final class StarterModel: ObservableObject {
             return
         }
         #endif
-        let (name, centre0) = await Self.whereabouts(store)
+        let me = run
+        var at: (name: String, centre: CLLocationCoordinate2D?) = ("", nil)
+        if let chosen { at = (chosen.name, chosen.centre) } else { at = await Self.whereabouts(store) }
+        let (name, centre0) = at
+        guard me == run else { return }   // they've picked another since
         city = name
         guard !name.isEmpty else { return }
         var centre = centre0
@@ -74,14 +88,15 @@ final class StarterModel: ObservableObject {
         var query = ["city": name]
         if let c = centre { query["lat"] = String(format: "%.2f", c.latitude); query["lng"] = String(format: "%.2f", c.longitude) }
         if API.token != nil, let out: Out = try? await API.call("GET", "/starter", query: query, timeout: 12), !out.places.isEmpty {
-            await resolve(out.places.map { ($0.name, $0.kind, $0.why) }, in: region)
+            await resolve(out.places.map { ($0.name, $0.kind, $0.why) }, in: region, me)
         }
         // Signed out, as everyone is on the first open: ones most people there have been to, where we know the city.
         if tiles.isEmpty, let known = Self.wellKnown[name] {
             await resolve(known.split(separator: "|").map { row in
                 let kind: Experience = row.hasPrefix("c:") ? .coffee : row.hasPrefix("b:") ? .bar : .restaurant
                 return (String(row.dropFirst(2)), kind.rawValue, nil)
-            }, in: region)
+            }, in: region, me)
+            guard me == run else { return }
         }
         // 2. The guide lists Recommend me already loads.
         if tiles.count < 8, !store.city.id.isEmpty, API.token != nil {
@@ -101,6 +116,7 @@ final class StarterModel: ObservableObject {
                 r.pointOfInterestFilter = MKPointOfInterestFilter(including: cats)
                 r.region = region
                 let items = (try? await MKLocalSearch(request: r).start().mapItems) ?? []
+                guard me == run else { return }
                 for m in items.prefix(8) where !Surprise.isJunk(m.name ?? "") {
                     let p = Place(item: m)
                     if !tiles.contains(where: { $0.id == p.id }) { tiles.append(Tile(place: p, why: nil)) }
@@ -111,7 +127,7 @@ final class StarterModel: ObservableObject {
     }
 
     /// Names to places on Apple Maps, four at a time, shown as they land.
-    private func resolve(_ items: [(String, String?, String?)], in region: MKCoordinateRegion?) async {
+    private func resolve(_ items: [(String, String?, String?)], in region: MKCoordinateRegion?, _ me: Int) async {
         for start in stride(from: 0, to: min(items.count, 24), by: 4) {
             let chunk = Array(items[start..<min(start + 4, items.count)])
             let found = await withTaskGroup(of: (Int, MKMapItem?, String?, String?).self) { g in
@@ -120,6 +136,7 @@ final class StarterModel: ObservableObject {
                 for await x in g { r.append(x) }
                 return r.sorted { $0.0 < $1.0 }
             }
+            guard me == run else { return }
             for (_, m, kind, why) in found {
                 guard let m else { continue }
                 var p = Place(item: m)
@@ -153,7 +170,7 @@ struct StarterTile: View {
         Button(action: tap) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    ExperienceIcon(experience: p.experience, color: on ? .white : Ember.ink2).frame(width: 18, height: 18)
+                    ExperienceIcon(experience: p.experience, color: on ? .white : p.experience.color).frame(width: 20, height: 20)
                     Spacer()
                     Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3)
                         .foregroundStyle(on ? .white : Ember.ink3)
@@ -167,7 +184,7 @@ struct StarterTile: View {
             .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
             .background {
                 let shape = RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)
-                if on { EmberFill(shape: shape, glow: false) } else { shape.fill(Ember.ink.opacity(0.045)).overlay(shape.strokeBorder(Ember.line, lineWidth: 1)) }
+                if on { KindLight(kind: p.experience).clipShape(shape) } else { shape.fill(Ember.ink.opacity(0.045)).overlay(shape.strokeBorder(Ember.line, lineWidth: 1)) }
             }
             .contentShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         }

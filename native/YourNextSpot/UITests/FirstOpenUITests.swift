@@ -151,73 +151,51 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "The button didn't go anywhere after a skip")
     }
 
-    /// Take a look: eight cards, each with its own words on the screen, by Next, a tap on the picture and a swipe, then into setup.
-    func testTakeALook() {
-        app.launch()
-        app.buttons["hook.look"].waitThenTap()
-        let next = app.buttons["how.next"]
-        next.waitForIt()
-        var seen: [String] = []
-        for i in 1...8 {
-            sleep(i == 2 ? 5 : 2)   // the slider shows its range once
-            look("how \(i)")
-            let t = title()
-            XCTAssertFalse(seen.contains(t), "\(t) came twice"); seen.append(t)
-            fits(i)
-            if i == 2 {
-                let slider = app.verdictSlider
-                XCTAssertTrue((slider?.value as? String ?? "").hasPrefix("Obsessed"), "It didn't get to Obsessed: \(slider?.value ?? "nothing")")
-                app.say("Meh"); sleep(1)
-                XCTAssertTrue((app.verdictSlider?.value as? String ?? "").hasPrefix("Meh"), "The slider can't be tried"); look("how 2 tried")
-                app.verdictSpot("Meh").press(forDuration: 0.1, thenDragTo: app.verdictSpot("Never again")); sleep(1)
-                XCTAssertEqual(title(), t, "Sliding the verdict turned the page")
-            }
-            if i == 5 { app.buttons["Year"].waitThenTap(); sleep(1); XCTAssertEqual(title(), t, "A tab turned the page"); look("how 5 year") }
-            switch i {
-            case 3: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
-            case 4: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.6)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.6)))
-            case 8: break
-            default: next.tap()
-            }
-        }
-        // Back is the one before, and the last button leads into setup.
-        app.buttons["Back"].firstMatch.tap(); sleep(1)
-        XCTAssertEqual(title(), seen[6])
-        next.tap(); sleep(1)
-        XCTAssertEqual(next.label, "Log my first place")
-        next.tap()
-        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "The last card didn't lead into setup")
-    }
-
-    /// Out of the cards at any point, back out of the first one, and eight quick taps on Next.
-    func testLeavingTheCards() {
+    /// Three screens, turned by a swipe or a tap, and nothing turns them by itself. The way in is on each.
+    func testTheThreeScreens() {
         app.launchArguments = ["-demo", "-onboarding"]
         app.launch()
-        app.buttons["hook.look"].waitThenTap()
-        let next = app.buttons["how.next"]
-        next.waitForIt(); sleep(1)
-        app.buttons["Back"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["hook.look"].waitForExistence(timeout: 5)); sleep(1)
-        app.buttons["hook.look"].waitThenTap()
-        next.waitForIt(); sleep(1)
-        for _ in 0..<7 { next.tap() }
-        sleep(1)
-        XCTAssertEqual(title(), "Your Passport shows everywhere you've been.")
-        app.buttons["how.leave"].tap()
-        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "Start logging didn't lead anywhere. \(onScreen)")
+        let bars = app.descendants(matching: .any)["hook.bars"].firstMatch
+        bars.waitForIt(); sleep(2)
+        func at(_ n: Int) -> Bool { bars.label == "Screen \(n) of 3" }
+        XCTAssertTrue(at(1), bars.label)
+        sleep(8)
+        XCTAssertTrue(at(1), "It turned by itself")
+        turn(); XCTAssertTrue(at(2), "A swipe didn't turn it"); look("screen 2")
+        XCTAssertTrue(app.staticTexts["hook.line.1"].isHittable, "The second screen has no words")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)).tap(); sleep(1)
+        XCTAssertTrue(at(3), "A tap on the right didn't turn it"); look("screen 3")
+        turn(); XCTAssertTrue(at(3), "Past the last one")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.4)).tap(); sleep(1)
+        XCTAssertTrue(at(2), "A tap on the left didn't go back")
+        turn(back: true); XCTAssertTrue(at(1), "A swipe didn't go back"); look("screen 1 again")
+        turn(); turn()
+        app.buttons["hook.start"].waitThenTap()
+        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "The button on the last screen didn't lead into setup")
     }
 
-    /// Sent by a friend: their button is still the first one, and Done on the cards comes back to it.
-    func testTheCardsKeepAnInvite() {
-        app.launchArguments = ["-demo", "-onboarding", "-crewInvite"]
-        app.launch()
-        app.buttons["hook.start"].waitForIt()
-        XCTAssertLessThan(app.buttons["hook.start"].frame.minY, app.buttons["hook.look"].frame.minY, "The invite isn't the first button")
-        app.buttons["hook.look"].waitThenTap()
-        app.buttons["how.leave"].waitForIt(); sleep(1); look("how from an invite")
-        XCTAssertEqual(app.buttons["how.leave"].label, "Done")
-        app.buttons["how.leave"].tap(); sleep(1)
-        XCTAssertTrue(app.buttons["hook.start"].isHittable, "Done lost the invite")
+    /// Every page of setup in turn on made-up places, in the largest text and in every language: its button is on the screen.
+    func testEveryPageFits() {
+        let big = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        let pages = [("name", "name"), ("rate", "rate.next"), ("reveal", "seeMap"), ("picks", "try.next"), ("save", "later"), ("username", "later"),
+                     ("share", "shareDone"), ("met", "met.done"), ("alerts", "alerts.later")]
+        for (how, args) in [("", []), ("light", ["-appearance", "1"]), ("large text", big), ("pl", ["-AppleLanguages", "(pl)"])] as [(String, [String])] {
+            for (page, id) in pages {
+                app.terminate()
+                app.launchArguments = ["-demo", "-onboarding", "-step", page] + args
+                app.launch()
+                let e = page == "name" ? app.textFields[id] : app.buttons[id]
+                XCTAssertTrue(e.waitForExistence(timeout: 20), "\(how) \(page): \(id) never came")
+                for _ in 0..<20 where !e.isHittable { usleep(300_000) }
+                sleep(1); look("page \(page) \(how)")
+                XCTAssertTrue(e.isHittable && app.frame.contains(e.frame), "\(how) \(page): \(id) is at \(e.frame)")
+            }
+        }
+    }
+
+    private func turn(back: Bool = false) {
+        let a = app.coordinate(withNormalizedOffset: CGVector(dx: back ? 0.15 : 0.85, dy: 0.4)), b = app.coordinate(withNormalizedOffset: CGVector(dx: back ? 0.85 : 0.15, dy: 0.4))
+        a.press(forDuration: 0.05, thenDragTo: b); sleep(1)
     }
 
     /// Every card in every language, and in the largest text: the words and both buttons stay on the screen.
@@ -228,7 +206,7 @@ final class FirstOpenUITests: XCTestCase {
         ways.append(("pl large text", ["-AppleLanguages", "(pl)"] + big))
         for (name, args) in ways {
             app.terminate()
-            app.launchArguments = ["-demo", "-onboarding", "-how", "1"] + args
+            app.launchArguments = ["-demo", "-onboarded", "YES", "-profile", "-how", "1"] + args
             app.launch()
             app.buttons["how.next"].waitForIt()
             for i in 1...8 { sleep(i == 2 ? 5 : 1); look("how \(name) \(i)"); fits(i, name); if i < 8 { app.buttons["how.next"].tap() } }
@@ -267,19 +245,27 @@ final class FirstOpenUITests: XCTestCase {
 
     private func opening(_ name: String) {
         look("opening " + name)
-        let line = app.descendants(matching: .any)["hook.line"].firstMatch, start = app.buttons["hook.start"], tour = app.buttons["hook.look"], signIn = app.buttons["hook.signIn"]
-        XCTAssertTrue(line.exists && start.isHittable && tour.isHittable && signIn.isHittable, "\(name): something is missing or covered")
+        let line = app.descendants(matching: .any)["hook.line"].firstMatch, start = app.buttons["hook.start"], signIn = app.buttons["hook.signIn"]
+        XCTAssertTrue(line.exists && start.isHittable && signIn.isHittable, "\(name): something is missing or covered")
         let screen = app.frame
-        for e in [line, start, tour, signIn] { XCTAssertTrue(screen.contains(e.frame), "\(name): \(e.identifier) runs off the screen \(e.frame)") }
+        for e in [line, start, signIn] { XCTAssertTrue(screen.contains(e.frame), "\(name): \(e.identifier) runs off the screen \(e.frame)") }
         XCTAssertGreaterThan(line.frame.minY, signIn.frame.maxY, "\(name): the words reach Sign in")
-        XCTAssertGreaterThan(min(start.frame.minY, tour.frame.minY), line.frame.maxY, "\(name): the words reach the button")
+        XCTAssertGreaterThan(start.frame.minY, line.frame.maxY, "\(name): the words reach the button")
         XCTAssertGreaterThanOrEqual(signIn.frame.height, 44, "\(name): Sign in is too small to tap")
+        for i in 1...2 {
+            turn(); look("opening \(name) \(i + 1)")
+            let words = app.staticTexts["hook.line.\(i)"]
+            XCTAssertTrue(words.exists && screen.contains(words.frame), "\(name) \(i + 1): no words")
+            XCTAssertGreaterThan(words.frame.minY, signIn.frame.maxY, "\(name) \(i + 1): the words reach Sign in")
+            XCTAssertGreaterThan(start.frame.minY, words.frame.maxY, "\(name) \(i + 1): the words reach the button")
+            XCTAssertTrue(start.isHittable && signIn.isHittable, "\(name) \(i + 1): a way in is covered")
+        }
     }
 
     /// Search: a pick empties the field and leaves the keyboard up for the next one.
     func testSearchStaysReadyForTheNextName() {
         app.launch()
-        app.buttons["Log my first place"].waitThenTap()
+        app.buttons["Add my first place"].waitThenTap()
         let field = app.textFields["name"]
         field.waitThenTap()
         for (typed, wanted) in [("Zuma", "Zuma"), ("Dishoom Shoreditch", "Dishoom")] {
@@ -302,7 +288,7 @@ final class FirstOpenUITests: XCTestCase {
     /// logged once.
     func testKilledHalfwayComesBackToTheSameScreen() {
         app.launch()
-        app.buttons["Log my first place"].waitThenTap()
+        app.buttons["Add my first place"].waitThenTap()
         XCTAssertTrue(app.staticTexts["One is enough to start."].waitForExistence(timeout: 8))
         for n in ["% Arabica", "Arabian Tea House"] { tapTile(n) }
         look("named two")
@@ -314,21 +300,21 @@ final class FirstOpenUITests: XCTestCase {
         app.buttons["rate"].waitThenTap()
 
         XCTAssertTrue(app.staticTexts["1 of 3"].waitForExistence(timeout: 8))
-        slide()
+        rate()
         XCTAssertTrue(app.staticTexts["2 of 3"].waitForExistence(timeout: 8))
         comeBack()
         XCTAssertTrue(app.staticTexts["2 of 3"].waitForExistence(timeout: 12), "Not back on the second verdict")
         look("back on the second verdict")
-        slide()
+        rate()
         XCTAssertTrue(app.staticTexts["3 of 3"].waitForExistence(timeout: 8))
-        slide()
+        rate()
 
         app.buttons["seeMap"].waitForIt(15)
         comeBack()
-        app.buttons["seeMap"].waitThenTap(20)
+        toTheAccount()
         app.buttons["later"].waitForIt()
         comeBack()
-        XCTAssertTrue(app.staticTexts["Keep your 3 spots."].waitForExistence(timeout: 12), "Not back on the last screen")
+        XCTAssertTrue(app.staticTexts["Make an account to keep these."].waitForExistence(timeout: 12), "Not back on the last screen")
         app.buttons["later"].waitThenTap()
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 12), "Home never came")
         XCTAssertFalse(app.buttons["Restore"].waitForExistence(timeout: 4), "Pro came up before a second day of logging")
@@ -365,12 +351,24 @@ final class FirstOpenUITests: XCTestCase {
         tile.tap()
     }
 
-    private func slide() {
-        let y = 0.86
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y)))
+    /// A verdict, then on. Nothing moves until Next.
+    private func rate(_ word: String = "Obsessed") {
+        app.buttons["rate.next"].waitForIt()
+        app.say(word)
+        app.buttons["rate.next"].waitThenTap()
     }
 
-    private func finishSetup(_ names: [String], signedIn: Bool = false, offered: Bool = true, start: String = "Log my first place") {
+    /// From the card, past the places to try when there are any, to the last screen.
+    private func toTheAccount(save: Bool = false) {
+        app.buttons["seeMap"].waitThenTap(15)
+        let tries = app.buttons["try.next"]
+        guard tries.waitForExistence(timeout: 4) else { return }
+        look("places to try")
+        if save { app.buttons["try.0"].waitThenTap(); XCTAssertTrue(tries.label == "Next", "Saving one didn't show") }
+        tries.waitThenTap()
+    }
+
+    private func finishSetup(_ names: [String], signedIn: Bool = false, offered: Bool = true, start: String = "Add my first place") {
         app.buttons[start].waitThenTap()
         for n in names {
             let tile = app.buttons.matching(NSPredicate(format: "identifier == 'tile' AND label BEGINSWITH[c] %@", n)).firstMatch
@@ -384,12 +382,9 @@ final class FirstOpenUITests: XCTestCase {
         for i in 1...names.count {
             // Just the one has no count.
             if names.count > 1 { XCTAssertTrue(app.staticTexts["\(i) of \(names.count)"].waitForExistence(timeout: 8)) } else { sleep(2) }
-            // Far left is Never again, far right is Obsessed.
-            let y = 0.86
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y))
-            from.press(forDuration: 0.05, thenDragTo: to)
+            rate()
         }
-        app.buttons["seeMap"].waitThenTap(15)
+        toTheAccount()
         app.buttons[signedIn ? "Show me my map" : "later"].waitThenTap()
         if offered { straightHome() }
     }
@@ -403,7 +398,7 @@ final class FirstOpenUITests: XCTestCase {
     /// Here because of a friend's link: no offer.
     func testInviteLinkMeansNoOffer() {
         app.launch()
-        app.buttons["Log my first place"].waitForIt()
+        app.buttons["Add my first place"].waitForIt()
         app.open(URL(string: "yournextspot://invite/TESTCODE")!)
         sleep(4)
         look("opened by a link")

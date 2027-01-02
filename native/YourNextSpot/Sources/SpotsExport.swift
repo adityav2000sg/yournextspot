@@ -48,7 +48,7 @@ enum SpotsExport {
 
     static func row(_ v: Visit) -> [String] {
         let p = v.place
-        return [v.visitDate.formatted(.iso8601.year().month().day()), p.name, p.experience.single, p.cuisine, p.area, p.city, p.country,
+        return [v.isUndated ? "" : v.visitDate.formatted(.iso8601.year().month().day()), p.name, p.experience.single, p.cuisine, p.area, p.city, p.country,
                 v.rating.exported, v.rank.map(String.init) ?? "", v.moment, v.vibes.joined(separator: "; "), v.with.joined(separator: "; "),
                 v.answers.values.sorted().joined(separator: "; "), v.note, String(format: "%.6f", p.lat), String(format: "%.6f", p.lng)]
     }
@@ -92,7 +92,7 @@ enum SpotsExport {
                       profile: .init(name: u?.displayName, email: u?.email, friendCode: u?.inviteCode, homeCity: u?.homeCity, joined: nil),
                       visits: store.visits.sorted { $0.visitDate > $1.visitDate }.map { v in
                           let p = v.place
-                          return .init(date: v.visitDate.formatted(.iso8601.year().month().day()), place: p.name, kind: p.experience.single,
+                          return .init(date: v.isUndated ? "" : v.visitDate.formatted(.iso8601.year().month().day()), place: p.name, kind: p.experience.single,
                                        cuisine: p.cuisine, area: p.area, city: p.city, country: p.country, verdict: v.rating.exported, rank: v.rank,
                                        when: v.moment, vibes: v.vibes, with: v.with, had: v.answers, note: v.note, lat: p.lat, lng: p.lng)
                       },

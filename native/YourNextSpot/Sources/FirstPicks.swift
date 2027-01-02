@@ -41,8 +41,15 @@ final class FirstPicks: ObservableObject {
         let places: [Item]
     }
 
-    func load(_ s: Store) async {
-        guard API.token != nil || AppConfig.demo else { return }
+    /// What to offer in setup: none of the places just named.
+    func toTry(besides named: [Place]) -> [Pick] {
+        let had = Set(named.map(Outlet.key))
+        return picks.filter { !had.contains(Outlet.key($0.place)) && !ClosedPlaces.shared.isClosed($0.place) }
+    }
+
+    /// `setup`: there's no account yet, and the city is the one that screen shows.
+    func load(_ s: Store, setup: (name: String, centre: CLLocationCoordinate2D?)? = nil) async {
+        guard API.token != nil || AppConfig.demo || setup != nil else { return }
         run += 1
         let me = run
         #if DEBUG
@@ -58,7 +65,9 @@ final class FirstPicks: ObservableObject {
         func show(_ k: Kept) { if picks != k.picks { city = k.city; picks = k.picks } }
         // Offline the city can't be named from where they are: today's are still today's.
         guard Connectivity.shared.online else { if let kept { show(kept) }; return }
-        let (name, at) = await StarterModel.whereabouts(s)
+        var spot: (name: String, centre: CLLocationCoordinate2D?) = ("", nil)
+        if let setup { spot = setup } else { spot = await StarterModel.whereabouts(s) }
+        let (name, at) = spot
         guard me == run, !name.isEmpty else { return }
         if let kept, kept.city == name { show(kept); return }
         var centre = at

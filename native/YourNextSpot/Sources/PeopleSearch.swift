@@ -101,13 +101,13 @@ private struct UsernameField: View {
     }
 }
 
-/// "Nobody has this one yet." or "That one's taken. Try another.", under the field.
+/// "Nobody else has it." or "That one's taken. Try another.", under the field.
 private struct UsernameLine: View {
     let name: String
     let answer: UsernameAnswer?
     var body: some View {
         if !name.isEmpty, Username.valid(name), let answer {
-            Text(answer.problem ?? String(localized: "Nobody has this one yet."))
+            Text(answer.problem ?? String(localized: "Nobody else has it."))
                 .foregroundStyle(answer == .fine ? Ember.ink2 : Ember.mark)
                 .accessibilityIdentifier("usernameLine")
         }

@@ -102,6 +102,7 @@ enum HitSince {
         for id in ids { if on { d[id] = d[id] ?? .now } else { d[id] = nil } }
         UserDefaults.standard.set(d, forKey: key)
     }
+    static func date(_ id: String) -> Date? { (UserDefaults.standard.dictionary(forKey: key) as? [String: Date])?[id] }
     /// "August", or nil when it's not known or it was this month.
     static func month(_ id: String) -> String? {
         guard let on = (UserDefaults.standard.dictionary(forKey: key) as? [String: Date])?[id],
@@ -127,7 +128,7 @@ enum Said {
         store.visits.filter { !$0.isJustMe && Outlet.key($0.place) == Outlet.key(p) }.max { Facts.newer($1, $0) }.map { last($0) }
     }
     static func last(_ v: Visit) -> Say.Last {
-        Say.Last(when: month(v.visitDate), who: with(v), dish: star(v), verdict: v.rating.word)
+        Say.Last(when: v.isUndated ? "" : month(v.visitDate), who: with(v), dish: star(v), verdict: v.rating.word)
     }
     /// Somewhere you'd go back to, by your last visit to each, leaving out Just me and anywhere that has shut.
     static func loved(_ visits: [Visit]) -> [Visit] {

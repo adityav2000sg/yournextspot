@@ -1,17 +1,19 @@
 import SwiftUI
 
 #if !APPCLIP
-// MARK: - 7. Share your favourite places, once there's an account to share them from
+// MARK: - Add the people you eat with, once there's an account to send your places from
 
-/// The places you named in setup, sent to friends on your own invite link (server lib/three.ts). Whoever opens it sees
-/// them, and is your friend once they've joined. The server switches this step off by itself (AccountUser.shareThree).
+/// An invite on your own link, with the places you named in it (server lib/three.ts). Whoever opens it sees them, and is
+/// your friend once they've joined. The server can switch the places off (AccountUser.shareThree): then it's the plain invite.
 struct ShareThreeStep: View {
     let places: [Place]
-    /// Shared or skipped: setup is over.
-    var done: () -> Void
+    /// On to the next page. True: somebody has been asked.
+    var done: (Bool) -> Void
     @EnvironmentObject var session: Session
+    @EnvironmentObject var store: Store
     @State private var busy = false
-    @State private var shared = false
+    @State private var finding = false
+    @Environment(\.dynamicTypeSize) private var type
     @State private var link: URL?
 
     /// WhatsApp's own list of chats, where several can be picked at once. Nil without WhatsApp on this phone.
@@ -25,53 +27,64 @@ struct ShareThreeStep: View {
     }
     private var hasWhatsApp: Bool { Launch.has("-whatsApp") || URL(string: "whatsapp://send").map(UIApplication.shared.canOpenURL) == true }
 
-    /// The city, if they're all in one.
-    static func city(_ places: [Place]) -> String? {
-        let c = Set(places.map(\.city))
-        return c.count == 1 ? c.first.flatMap { $0.isEmpty ? nil : locCity($0) } : nil
-    }
     private var message: String {
-        let city = Self.city(places)
-        if places.count == 1 {
-            return city.map { String(localized: "This is my favourite place in \($0). What's yours?") } ?? String(localized: "This is my favourite place. What's yours?")
+        switch places.count {
+        case 0: String(localized: "I keep my favourite places on Chili. Add yours so I can see them too.")
+        case 1: String(localized: "This is my favourite place. Add yours so I can see it too.")
+        case 3: String(localized: "These are my three favourite places. Add yours so I can see them too.")
+        default: String(localized: "These are my favourite places. Add yours so I can see them too.")
         }
-        return city.map { String(localized: "These are my favourite places in \($0). What are yours?") } ?? String(localized: "These are my favourite places. What are yours?")
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(places.count == 1 ? String(localized: "Share your favourite place") : String(localized: "Share your \(places.count) favourite places"))
-                        .typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(places.count == 1 ? "Send it to 5 friends and ask for theirs." : "Send them to 5 friends and ask for theirs.")
-                        .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, -8)
-                    VStack(spacing: 8) { ForEach(places) { ThreeRow(place: $0) } }
-                        .padding(.top, 8)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 16)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: 8) {
+        SetupStepPage(title: String(localized: "Add the people you eat with"), line: String(localized: "You'll see where they go, and they'll see where you go.")) {
+            if !type.isAccessibilitySize || places.isEmpty == false { preview }
+        } foot: {
+            VStack(spacing: 12) {
                 if hasWhatsApp {
-                    PrimaryButton(title: String(localized: "Share on WhatsApp")) { send { text, _ in openWhatsApp(text) } }
+                    PrimaryButton(title: String(localized: "Invite on WhatsApp")) { send { text, _ in openWhatsApp(text) } }
                         .accessibilityIdentifier("shareWhatsApp")
-                    SecondaryButton(title: String(localized: "Share another way")) { send(sheet) }
-                        .accessibilityIdentifier("shareOther")
                 } else {
-                    PrimaryButton(title: String(localized: "Share")) { send(sheet) }
+                    PrimaryButton(title: String(localized: "Invite a friend")) { send(sheet) }
                         .accessibilityIdentifier("shareOther")
                 }
-                TextLink(title: shared ? String(localized: "Done") : String(localized: "Skip")) { done() }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                SecondaryButton(title: String(localized: "Find friends already on Chili")) { finding = true }
+                    .accessibilityIdentifier("findFriends")
+                TextLink(title: String(localized: "Later"), chevron: false) { done(false) }
+                    .frame(maxWidth: .infinity, minHeight: 44).padding(.vertical, -4)
                     .accessibilityIdentifier("shareDone")
             }
-            .disabled(busy)
-            .padding(.horizontal, Theme.margin).padding(.bottom, 8)
         }
+        // Somebody asked or added in there: that's the same as having sent one.
+        .sheet(isPresented: $finding, onDismiss: { if !store.outgoing.isEmpty || !store.friends.isEmpty { done(true) } }) { AddFriendsSheet() }
+    }
+
+    /// The message as it lands: your places, then what it says.
+    private var preview: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 20, bottomTrailingRadius: 8, topTrailingRadius: 20, style: .continuous)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("What they get").font(.subheadline).foregroundStyle(Ember.ink2)
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Image("ChiliMark").renderingMode(.template).resizable().scaledToFit().foregroundStyle(Ember.cream).frame(height: 24)
+                    Text(storyTitle).typo(.section).foregroundStyle(.white)
+                    if !places.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) { ForEach(places) { Text($0.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white) } }
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .background { KindLight(kind: .restaurant).clipShape(Corner.shape(Corner.tile)) }
+                Text(message).font(.subheadline).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).padding(12)
+            }
+            .padding(4)
+            .background(Ember.plateTop, in: shape)
+            .overlay(shape.strokeBorder(Ember.line, lineWidth: 1))
+        }
+        .padding(.leading, 48).padding(.top, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("sharedPlace")
     }
 
     // MARK: Sending
@@ -81,7 +94,7 @@ struct ShareThreeStep: View {
         guard !busy else { return }
         busy = true
         Task {
-            if link == nil, Connectivity.shared.online { link = await Self.makeLink(places) }   // with no signal it took six silent seconds to give up
+            if link == nil, !places.isEmpty, Connectivity.shared.online { link = await Self.makeLink(places) }   // with no signal it took six silent seconds to give up
             busy = false
             guard let url = link ?? session.user?.inviteUrl.flatMap(URL.init(string:)) else { return Store.shared.fail(APIError.busy) }
             go(message, url)
@@ -109,41 +122,19 @@ struct ShareThreeStep: View {
     }
 
     private func sheet(_ text: String, _ url: URL) {
-        RichShare.present(image: ThreeStory.picture(places, title: storyTitle, code: session.user?.inviteCode ?? ""), url: url, text: text, title: storyTitle) { sent() }
+        RichShare.present(image: places.isEmpty ? nil : ThreeStory.picture(places, title: storyTitle, code: session.user?.inviteCode ?? ""), url: url, text: text, title: storyTitle) { sent() }
     }
 
     private var storyTitle: String {
-        let city = Self.city(places)
-        if places.count == 1 { return city.map { String(localized: "My favourite place in \($0)") } ?? String(localized: "My favourite place") }
-        return city.map { String(localized: "My favourite places in \($0)") } ?? String(localized: "My favourite places")
+        guard !places.isEmpty else { return String(localized: "Join me on Chili") }
+        let me = (session.user?.displayName).map(FirstName.of) ?? ""
+        if places.count == 1 { return me.isEmpty ? String(localized: "My favourite place") : String(localized: "\(me)'s favourite place") }
+        return me.isEmpty ? String(localized: "My favourite places") : String(localized: "\(me)'s favourite places")
     }
 
     private func sent() {
-        withAnimation(Weight.fade) { shared = true }
         SetupSteps.reached(.shared)
-    }
-}
-
-/// One of them: its kind's colour, its name, and what and where it is.
-private struct ThreeRow: View {
-    let place: Place
-    private var line: String {
-        let area = place.areaName ?? place.area
-        return [loc(place.experience.single), area.isEmpty ? locCity(place.city) : area].filter { !$0.isEmpty }.joined(separator: ", ")
-    }
-    var body: some View {
-        HStack(spacing: 16) {
-            ExperienceIcon(experience: place.experience, color: .white).frame(width: 24, height: 24)
-            VStack(alignment: .leading, spacing: 4) {
-                FullName(place.name).foregroundStyle(.white)
-                Text(line).font(Typo.secondary).foregroundStyle(place.experience.lightText).fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(16)
-        .background { GeometryReader { g in KindLight(kind: place.experience, words: CGRect(x: 0, y: 16, width: g.size.width * 0.8, height: max(0, g.size.height - 32))) }.clipShape(Corner.shape(Corner.card)) }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("sharedPlace")
+        done(true)
     }
 }
 #endif

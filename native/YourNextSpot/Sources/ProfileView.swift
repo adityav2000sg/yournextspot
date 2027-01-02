@@ -16,7 +16,7 @@ struct ProfileView: View {
     @State private var copiedName = false
     @State private var copied = false
     #if !APPCLIP
-    @State private var how = false
+    @State private var how = Launch.value("-how") != nil
     #endif
     /// DEBUG `-demo -profile -growthAdmin`: opens straight on the Growth screen.
     @State private var openGrowth = GrowthAdminView.demoData && Launch.once("-growthAdmin")

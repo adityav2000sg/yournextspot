@@ -94,6 +94,8 @@ struct MySpotsView: View {
         var rating: Rating      // the last verdict you gave it
         var visits: Int
         var last: Date
+        /// Its last visit has no day of its own.
+        var undated = false
     }
 
     // MARK: Working out what shows
@@ -127,7 +129,7 @@ struct MySpotsView: View {
                 r.visits += 1
                 byKey[k] = r
             } else {
-                byKey[k] = Row(id: k, place: v.place, rating: store.verdict(v.place) ?? v.rating, visits: 1, last: v.visitDate)
+                byKey[k] = Row(id: k, place: v.place, rating: store.verdict(v.place) ?? v.rating, visits: 1, last: v.visitDate, undated: v.isUndated)
             }
         }
         var list = Array(byKey.values)
@@ -163,11 +165,13 @@ struct MySpotsView: View {
         }
         let cal = Calendar.current
         let newest = visitOrder == .recent
-        let grouped = Dictionary(grouping: visits) { cal.startOfDay(for: $0.visitDate) }
-        return grouped.keys.sorted { newest ? $0 > $1 : $0 < $1 }.map { d in
+        let grouped = Dictionary(grouping: visits.filter { !$0.isUndated }) { cal.startOfDay(for: $0.visitDate) }
+        // No day to put them under: together, at the old end.
+        let before = visits.filter(\.isUndated), undated = before.isEmpty ? [] : [Day(id: "before", title: String(localized: "Before Chili"), visits: before.sorted(by: Facts.newer))]
+        return (newest ? [] : undated) + grouped.keys.sorted { newest ? $0 > $1 : $0 < $1 }.map { d in
             Day(id: d.ISO8601Format(), title: Self.dayTitle(d),
                 visits: grouped[d]!.sorted { newest ? Facts.newer($0, $1) : Facts.newer($1, $0) })
-        }
+        } + (newest ? undated : [])
     }
 
     /// "Last 12 Nov", with the year only when it isn't this one.
@@ -489,7 +493,7 @@ struct MySpotsView: View {
             case .city: Self.cityShown(r.place.cityKey)
             case .area: (r.place.areaName ?? r.place.area).ifEmpty(Self.cityShown(r.place.cityKey))
             case .cuisine: loc(r.place.realCuisine ?? r.place.experience.single)
-            case .month: r.last.formatted(.dateTime.month(.wide).year())
+            case .month: r.undated ? String(localized: "Before Chili") : r.last.formatted(.dateTime.month(.wide).year())
             }
         }
         var order: [String] = [], by: [String: [Row]] = [:]
@@ -702,7 +706,7 @@ struct MySpotsView: View {
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         RatingMark(rating: r.rating, size: 15).onFirstLine()
-                        Text([r.rating.word, r.visits > 1 ? String(localized: "\(r.visits) visits") : nil, String(localized: "last went \(Self.shortDay(r.last))")].compactMap { $0 }.joined(separator: ", "))
+                        Text([r.rating.word, r.visits > 1 ? String(localized: "\(r.visits) visits") : nil, r.undated ? nil : String(localized: "last went \(Self.shortDay(r.last))")].compactMap { $0 }.joined(separator: ", "))
                             .font(.system(.footnote)).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -801,6 +805,7 @@ struct SpotFilter: Equatable {
         if let city, v.place.cityKey != city { return false }
         if let area, (v.place.areaName ?? v.place.area) != area || (areaCity.map { !$0.isEmpty && v.place.areaCityLine != $0 } ?? false) { return false }
         if let onlyYear, v.year != onlyYear { return false }
+        if v.isUndated, onlyMonth != nil || !onlyDays.isEmpty || when != .all { return false }
         if let onlyMonth, v.month != onlyMonth { return false }
         if !onlyDays.isEmpty, !onlyDays.contains(v.weekday) { return false }
         if let onlyTime, Facts.time(v) != onlyTime { return false }

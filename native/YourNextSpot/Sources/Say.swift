@@ -33,13 +33,13 @@ enum Say {
 
     /// The last time you were there.
     struct Last: Equatable {
-        /// "March", or "March 2025" when it wasn't this year.
+        /// "March", or "March 2025" when it wasn't this year. Empty when nobody said: a place named in setup.
         let when: String
         var who: String? = nil, dish: String? = nil
         let verdict: String
         fileprivate var line: String {
             let been = who.map { String(localized: "You were there in \(when) with \($0).") } ?? String(localized: "You were there in \(when).")
-            return been + " " + (dish.map { String(localized: "Your favourite was the \($0).") } ?? String(localized: "You said \(verdict)."))
+            return (when.isEmpty ? "" : been + " ") + (dish.map { String(localized: "Your favourite was the \($0).") } ?? String(localized: "You said \(verdict)."))
         }
     }
 

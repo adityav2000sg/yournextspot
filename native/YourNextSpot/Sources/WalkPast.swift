@@ -259,7 +259,7 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         let serving = PlaceSearch.sure(items).filter { ($0.placemark.location?.distance(from: here) ?? .infinity) <= TimelineImport.radius }
         guard serving.count >= 2 else { return }
         let month = Date.now.addingTimeInterval(-31 * 86400)
-        let logged = Store.shared.visits.filter { $0.visitDate > month }.map { Stop(lat: $0.place.lat, lng: $0.place.lng, at: $0.visitDate) }
+        let logged = Store.shared.visits.filter { !$0.isUndated && $0.visitDate > month }.map { Stop(lat: $0.place.lat, lng: $0.place.lng, at: $0.visitDate) }
         // Logged around here today already: that was it.
         if logged.contains(where: { Calendar.current.isDateInToday($0.at) && StopRules.metres($0, stop) <= StopRules.same + 100 }) { return }
         guard StopRules.mayAsk(stop, seen: Stops.seen, asked: Stops.asked, quiet: Stops.quiet, logged: logged) else { return }

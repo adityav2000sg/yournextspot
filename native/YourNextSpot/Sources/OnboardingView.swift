@@ -3,36 +3,56 @@ import MapKit
 import UserNotifications
 
 #if !APPCLIP
-// MARK: - The first open, in seven beats: your eating type inside a minute
+// MARK: - The first open
 //
-//   1 film (black, one ember, the lit globe, the mark, the line; your friend's face if their invite brought you)
+//   1 three pages you turn (the film and the globe, what friends show you, where to go next), the way in on each
 //   2 name three places you love (search, or tap ones you know; three slots fill in)
-//   3 a verdict each (one at a time, let go and it moves on)
-//   4 reveal (the sparks fall into your card and it lights from inside)
-//   5 keep it (Apple, Google or later; the camera pulls back into Home's map)
-//   6 your username (only a new account, UsernameStep.swift)
-//   7 share the places you named with friends (ShareThree.swift)
+//   3 rate each one (five circles, then Next)
+//   4 your first card (the sparks fall into it and it lights from inside)
+//   5 places to try, each with who vouches for it (SetupPlaces.swift)
+//   6 an account (Apple, Google or later; the camera pulls back into Home's map)
+//   7 your username (only a new account, UsernameStep.swift)
+//   8 add the people you eat with (ShareThree.swift), and only after that, alerts
+//     Came on an invite: that friend's own places instead (SetupPlaces.swift)
 //
 // Nothing here guesses where you've been. A place is on your map because you picked it, by name and area. No photo
-// library, no microphone and no location question anywhere in it.
+// library, no microphone and no location question anywhere in it, and nothing about Pro.
 //
-// Bringing a list in, bookings, friends and what you don't eat come after, one quiet card at a time on Home (NextUp.swift).
-// Restaurant, café or bar comes from the place itself, never a question. No notification prompt here: it's asked after
-// your first real log (NudgeAsk). Screenshots: -demo -onboarding -step <name>.
+// Bringing a list in, bookings and what you don't eat come after, one quiet card at a time on Home (NextUp.swift).
+// Restaurant, café or bar comes from the place itself, never a question. Screenshots: -demo -onboarding -step <name>.
 
 enum OnboardStep: String, CaseIterable {
-    case welcome, name, rate, reveal, save, username, share
-    /// Position for the progress bar.
-    var progress: Double { Double(Self.allCases.firstIndex(of: self) ?? 0) }
+    case welcome, name, rate, reveal, picks, save, username, share, met, alerts
+    /// How far along the bar is.
+    var progress: Double {
+        switch self {
+        case .welcome: 0
+        case .name: 0.15
+        case .rate: 0.3
+        case .reveal: 0.5
+        case .picks: 0.62
+        case .save: 0.75
+        case .username: 0.85
+        case .share, .met: 0.95
+        case .alerts: 1
+        }
+    }
+    /// The film and the map fill the screen.
+    var fullScreen: Bool { self == .welcome || self == .save }
+    /// Past the card your places are logged, and past the account there's an account: nothing to go back to.
+    var goesBack: Bool { self == .name || self == .rate || self == .picks }
     var counted: SetupSteps.Step {
         switch self {
         case .welcome: .opening
         case .name: .places
         case .rate: .verdicts
         case .reveal: .reveal
+        case .picks: .picks
         case .save: .keep
         case .username: .username
         case .share: .share
+        case .met: .friends
+        case .alerts: .alerts
         }
     }
 }
@@ -58,14 +78,20 @@ struct OnboardingView: View {
     /// Signed in on the last screen, seeing what the account already has.
     @State private var settling = false
     /// Making you friends with whoever invited you, started the moment you signed in. Whether it went through.
-    @State private var joining: Task<Bool, Never>?
+    @State private var joining: Task<Friend?, Never>?
+    /// The friend whose invite it was, and their places, once they're in.
+    @State private var met: FriendSummary?
+    /// A link to a visit, a list or a guide brought them here: that opens as soon as they're in, with no page in between.
+    @State private var awaited = false
+    /// The rating being given, for the back button: it goes back a place first.
+    @State private var rating = 0
     @StateObject private var starter = StarterModel()
 
     var body: some View {
         ZStack {
             Theme.ground.ignoresSafeArea()
             VStack(spacing: 0) {
-                if step == .name || step == .rate { topBar.transition(.opacity) }
+                if !step.fullScreen { topBar.transition(.opacity) }
                 page
                     .id(step)
                     .transition(.opacity)
@@ -78,7 +104,7 @@ struct OnboardingView: View {
                     )
             }
             // iPad: one centred column on the full-screen cover, not a stretched phone (the film fills the screen).
-            .readableColumn(step == .welcome || step == .save ? .infinity : Pad.column)
+            .readableColumn(step.fullScreen ? .infinity : Pad.column)
         }
         // On its way out it takes no touches, so a tap during the fade reaches Home underneath.
         .allowsHitTesting(!leaving)
@@ -104,41 +130,77 @@ struct OnboardingView: View {
         .sheet(isPresented: $signIn) { SignInSheet().presentationDetents([.height(344), .large]) }
         // The city's spots are looked up during the film, so the next screen has them waiting.
         .task { await starter.load(store) }
+        // Places to try, while you're rating the ones you know.
+        .task(id: step == .rate || step == .reveal) {
+            guard step == .rate || step == .reveal, FirstPicks.shared.picks.isEmpty, AppConfig.demo || !starter.city.isEmpty else { return }
+            await FirstPicks.shared.load(store, setup: (starter.city, starter.centre))
+        }
         .task { prepareForScreenshot() }
     }
 
     // MARK: Chrome
 
     private var topBar: some View {
-        HStack(spacing: 16) {
-            IconCircle(icon: "chevron.left", label: String(localized: "Back"), size: 40) { back() }
+        HStack(spacing: 24) {
+            if step.goesBack {
+                IconCircle(icon: "chevron.left", label: String(localized: "Back"), size: 44) { back() }.transition(.opacity)
+            } else {
+                Color.clear.frame(width: 44, height: 44)
+            }
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Ember.ink.opacity(0.12))
-                    Capsule().fill(Ember.fill)
-                        .frame(width: max(10, g.size.width * step.progress / OnboardStep.save.progress))
-                        .shadow(color: Ember.glow.opacity(0.6), radius: 6)
+                    Capsule().fill(Ember.ink.opacity(0.14))
+                    Capsule().fill(Ember.ink).frame(width: max(4, g.size.width * (step.progress + (step == .rate ? Double(rating) * 0.06 : 0))))
                 }
             }
-            .frame(height: 6)
+            .frame(height: 4)
             .accessibilityHidden(true)
-            Color.clear.frame(width: 40, height: 40)
+            Color.clear.frame(width: 44, height: 44)
         }
         .padding(.horizontal, Theme.margin)
-        .padding(.top, 8)
+        .padding(.top, 4)
         .animation(.easeInOut(duration: 0.4), value: step)
+        .animation(.easeInOut(duration: 0.4), value: rating)
     }
 
     @ViewBuilder private var page: some View {
         switch step {
         case .welcome: HookStep(start: { go(.name) }, signIn: { signIn = true })
         case .name: NameStep(places: $places, starter: starter, next: { go(places.isEmpty ? .save : .rate) })
-        case .rate: RateStep(pool: places, ratings: $ratings, next: { commit(); go(.reveal) })
-        case .reveal: RevealStep(places: places, ratings: ratings, next: { go(.save) })
-        case .save: SaveStep(count: places.count, places: places.isEmpty ? store.visits.map(\.place) : places, leaving: leaving,
+        case .rate: RateStep(pool: places, ratings: $ratings, i: $rating, next: { commit(); go(.reveal) })
+        case .reveal: RevealStep(places: places, ratings: ratings, tries: !toTry.isEmpty, next: { go(toTry.isEmpty ? .save : .picks) })
+        case .picks: PicksStep(city: FirstPicks.shared.city, picks: toTry, next: { go(.save) })
+        case .save: SaveStep(count: places.count, places: places.isEmpty ? store.visits.map(\.place) : places, wanted: store.wantToGo, leaving: leaving,
                              signedIn: session.user != nil, settling: settling, done: { if session.user != nil { signedIn() } else { leave() } })
-        case .username: UsernameStep { if toShare.isEmpty { arrive() } else { go(.share) } }
-        case .share: ShareThreeStep(places: toShare, done: arrive)
+        case .username: UsernameStep(places: places.isEmpty ? store.visits.map(\.place) : places) { named() }
+        case .share: ShareThreeStep(places: toShare) { invited in if invited { askAlerts() } else { arrive() } }
+        case .met: if let met { MetStep(who: met) { arrive() } }
+        case .alerts: AlertsStep { arrive() }
+        }
+    }
+
+    private var toTry: [FirstPicks.Pick] { FirstPicks.shared.toTry(besides: places) }
+
+    /// Your name is settled. Somebody invited you: you're friends by now, so their places come next. Otherwise, your own friends.
+    private func named() {
+        guard AppConfig.demo || (InviteWaiting.ask?.crew == nil && !awaited) else { arrive(); return }
+        #if DEBUG
+        if AppConfig.demo { if let met { self.met = met; go(.met) } else { go(.share) }; return }
+        #endif
+        guard let joining else { go(.share); return }
+        Task {
+            guard let friend = await joining.value else { arrive(); return }
+            await FriendProfiles.shared.load(friend, force: true)
+            let them = FriendProfiles.shared.summary(friend, store: store)
+            if MetStep.places(them).isEmpty { arrive() } else { met = them; go(.met) }
+        }
+    }
+
+    /// Somebody's been asked: would they like to hear the answer? Not if iOS has asked already.
+    private func askAlerts() {
+        Task {
+            let undecided = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
+            if undecided || AppConfig.demo { go(.alerts) } else { arrive() }
         }
     }
 
@@ -157,9 +219,10 @@ struct OnboardingView: View {
         visitIDs = d.visitIDs
         ratings = d.ratings.compactMapValues(Rating.init(rawValue:))
         history = s == .rate ? [.welcome, .name] : [.welcome]
-        step = s
+        // Its places to try went with the app: the card, which finds them again.
+        step = s == .picks ? .reveal : s
         // Closed before the phone had finished saving them: only the missing ones go in.
-        if s == .reveal || s == .save { commit() }
+        if s == .reveal || s == .picks || s == .save { commit() }
     }
     private func keep() {
         guard !AppConfig.demo, !finished, step != .welcome || !places.isEmpty else { return }
@@ -177,7 +240,8 @@ struct OnboardingView: View {
 
     private func back() {
         // Past the reveal your spots are logged: going back would log them twice.
-        guard step == .name || step == .rate, let prev = history.popLast() else { return }
+        if step == .rate, rating > 0 { withAnimation(Weight.fade) { rating -= 1 }; return }
+        guard step.goesBack, let prev = history.popLast() else { return }
         withAnimation(Weight.fade) { step = prev }
     }
 
@@ -196,8 +260,9 @@ struct OnboardingView: View {
             let shelf = p.experience.rawValue + "|" + store.countryKey(p)
             let position = rankedNext[shelf, default: 0]
             rankedNext[shelf] = position + 1
-            let v = Visit(id: visitIDs[p.id] ?? UUID().uuidString.lowercased(), place: p, visitDate: Calendar.current.startOfDay(for: .now), moment: "",
+            var v = Visit(id: visitIDs[p.id] ?? UUID().uuidString.lowercased(), place: p, visitDate: Visit.beforeChili, moment: "",
                           rating: verdict, rank: nil, vibes: [], answers: [:], note: "", with: [])
+            v.undated = true   // nobody asked when they went
             _ = store.log(v, rankPosition: position)
             RateQueue.shared.remove(p)
         }
@@ -210,6 +275,7 @@ struct OnboardingView: View {
     private func signedIn() {
         guard !settling else { return }
         settling = true
+        awaited = ["outing.waiting", "list.waiting", "guide.waiting"].contains { UserDefaults.standard.string(forKey: $0) != nil }
         joinThem()
         Task {
             // The account's own spots are on their way down. Not waited for long.
@@ -237,7 +303,13 @@ struct OnboardingView: View {
         if let token = UserDefaults.standard.string(forKey: "outing.waiting") { Task { _ = await OutingStore.shared.claim(token) } }
         guard let ask = InviteWaiting.ask, ask.crew == nil, UserDefaults.standard.bool(forKey: Self.saidYes),
               ask.code.caseInsensitiveCompare(session.user?.inviteCode ?? "") != .orderedSame else { return }
-        joining = Task { await store.acceptInvite(ask.code, key: ask.key) }
+        joining = Task {
+            let had = Set(store.friends.map(\.id))
+            guard await store.acceptInvite(ask.code, key: ask.key) else { return nil }
+            let friend = store.friends.first { !had.contains($0.id) }
+            if friend != nil { store.banner = nil }   // the page that comes says it
+            return friend
+        }
     }
 
     /// In. "Join Thursday dinner lot" was the button you came in on, so that happens now.
@@ -249,8 +321,8 @@ struct OnboardingView: View {
                 } else if joining == nil, await store.acceptInvite(ask.code, key: ask.key) { AppRouter.shared.tab = "friends" }
             }
             // Asked at sign-in. No signal then: once more now. After that it waits on Home.
-            if let joining {
-                var ok = await joining.value
+            if let joining, met == nil {
+                var ok = await joining.value != nil
                 if !ok, let ask = InviteWaiting.ask { ok = await store.acceptInvite(ask.code, key: ask.key) }
                 if ok { AppRouter.shared.tab = "friends" }
             }
@@ -264,7 +336,7 @@ struct OnboardingView: View {
     /// The camera pulls back, then the cover fades into Home's map.
     private func leave() {
         guard !leaving else { return }
-        if step == .username || step == .share { finish(true); return }   // no map behind these to pull back into
+        if step != .save { finish(true); return }   // no map behind these to pull back into
         withAnimation(.easeInOut(duration: 0.9)) { leaving = true }
         Task {
             try? await Task.sleep(for: .milliseconds(900))
@@ -292,6 +364,8 @@ struct OnboardingView: View {
         var seen = Set<String>()
         places = Array(store.visits.map(\.place).filter { (!DemoSpots.singapore || $0.city == "Singapore") && seen.insert($0.id).inserted }.prefix(3))
         for (p, r) in zip(places, [Rating.obsessed, .goBack, .obsessed]) { ratings[p.id] = r }
+        Task { await FirstPicks.shared.load(store) }
+        if Launch.has("-met") || step == .met, let f = store.friends.first { met = FriendSummary(local: f, store: store) }
     }
 }
 
@@ -319,8 +393,10 @@ private struct HookStep: View {
     @State private var mayPaste = false
     /// A friend's guide was pasted: it opens as soon as they're in.
     @State private var guideKept = false
-    /// The eight cards that say how Chili works are up.
-    @State private var looking = Launch.has("-how")
+    /// Which of the three screens is up, and how far the finger has pulled it sideways.
+    @State private var scene = max(0, min(OpeningScene.allCases.count, Launch.value("-scene").flatMap(Int.init) ?? 1) - 1)
+    @State private var pull: CGFloat = 0
+    @AccessibilityFocusState private var reading: Int?
     /// Pasted the link to a visit somebody shared with them.
     @State private var guest = UserDefaults.standard.string(forKey: "outing.waiting") != nil
 
@@ -353,7 +429,7 @@ private struct HookStep: View {
     }
     private var startTitle: String {
         if let c = crew?.crew { return String(localized: "Join \(c.name)") }
-        guard invite != nil else { return String(localized: "Log my first place") }
+        guard invite != nil else { return String(localized: "Add my first place") }
         return inviter.map { String(localized: "Join \($0)") } ?? String(localized: "Join them")
     }
 
@@ -363,63 +439,41 @@ private struct HookStep: View {
         start()
     }
 
-    private func look(_ on: Bool) { withAnimation(.easeInOut(duration: 0.3)) { looking = on } }
-
-    /// Somebody a friend sent goes straight in on the main button. Anybody else is asked to look round first.
-    private var ways: some View {
-        VStack(spacing: 8) {
-            if invite == nil {
-                EmberButton(title: String(localized: "See how it works"), height: 52) { look(true) }.accessibilityIdentifier("hook.look")
-                second(startTitle, "hook.start") { begin() }
-            } else {
-                EmberButton(title: startTitle, height: 52) { begin() }.accessibilityIdentifier("hook.start")
-                second(String(localized: "See how it works"), "hook.look") { look(true) }
-            }
-        }
-    }
-    private func second(_ title: String, _ id: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
-        }
-        .buttonStyle(.pressable)
-        .accessibilityIdentifier(id)
-    }
-
     var body: some View {
         ZStack(alignment: .bottom) {
             FirstOpenFilm(still: still, started: began, done: done, day: day, markY: size >= .xxLarge ? 0.24 : 0.33, corner: corner, wordsTop: wordsTop)
                 .environment(\.colorScheme, .dark)   // the film is night in both modes; it brings up the day's ground itself
+            GeometryReader { g in
+                let at = position(g.size.width)
+                ZStack {
+                    ForEach(OpeningScene.allCases.dropFirst()) { one in
+                        OpeningPhoto(scene: one).opacity(min(1, max(0, at - CGFloat(one.rawValue) + 1)))
+                    }
+                }
+                .frame(width: g.size.width, height: g.size.height)
+                // One side goes on, the other back, like turning a page. Behind the words and the buttons.
+                .contentShape(Rectangle())
+                .onTapGesture(coordinateSpace: .local) { p in turn(to: scene + (p.x < g.size.width * 0.35 ? -1 : 1)) }
+                .onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(way)
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 16) {
-                if invite != nil {
-                    // Someone sent you: their face first.
-                    HStack(spacing: 12) {
-                        InviterFace(name: inviter, size: 40)
-                        Text(inviter.map { String(localized: "\($0) invited you to Chili") } ?? String(localized: "A friend invited you to Chili")).font(.system(.headline)).foregroundStyle(Ember.ink)
+                ZStack(alignment: .bottomLeading) {
+                    ForEach(OpeningScene.allCases) { one in
+                        let off = CGFloat(one.rawValue) - position(width)
+                        pane(one)
+                            .environment(\.colorScheme, one == .keep && day ? .light : .dark)
+                            .opacity(1 - min(1, abs(off) * 1.4))
+                            .offset(x: reduce ? 0 : off * width)
+                            .accessibilityHidden(one.rawValue != scene)
+                            .accessibilityFocused($reading, equals: one.rawValue)
                     }
-                    .padding(.vertical, 8).padding(.leading, 8).padding(.trailing, 16)   // two lines, in a longer language, keep off the edge
-                    .glass(Capsule())
-                    .transition(.opacity)
-                    .opacity(way ? 1 : 0)
                 }
-                VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: -4) {
-                        Text("Never forget")
-                        Text("a good spot.")
-                    }
-                    .typo(.large).foregroundStyle(Ember.ink)
-                    .minimumScaleFactor(0.6).lineLimit(1)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("hook.line")
-                    .accessibilityAddTraits(.isHeader)
-                    // What Chili is, for somebody who has never heard of it. Short: the globe lives in the room it leaves.
-                    Text("Keep every restaurant, café and bar you've been to, and find good ones to go to next.")
-                        .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                }
-                .opacity(words ? 1 : 0)
-                .offset(y: words || reduce ? 0 : 14)
+                .allowsHitTesting(false)   // the page behind turns
                 VStack(spacing: 8) {
-                    ways
+                    EmberButton(title: startTitle, height: 52) { begin() }.accessibilityIdentifier("hook.start")
                     if guideKept {
                         Text("Your friend's guide opens as soon as you're in.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).frame(minHeight: 50)
                     } else if guest {
@@ -473,15 +527,12 @@ private struct HookStep: View {
                 .opacity(way ? 1 : 0)
                 .offset(y: way || reduce ? 0 : 26)
             }
-            // The whole block, not the lines that slide up inside it: this is where they come to rest.
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in
-                // Set outright the first time; after that a row joining the words moves the logo along with it.
-                withAnimation(wordsTop == nil || reduce ? nil : .easeOut(duration: 0.4)) { wordsTop = top }
-            }
             .padding(.horizontal, Theme.margin)
             .padding(.bottom, 12)
             .readableColumn()   // iPad: the film fills the screen, the words and buttons keep to a column
             // The logo's corner, and the way back in for somebody who has an account.
+            VStack(spacing: 12) {
+            bars.opacity(way ? 1 : 0)
             HStack {
                 Color.clear.frame(width: 40, height: 40)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { corner = $0 }
@@ -492,7 +543,8 @@ private struct HookStep: View {
                     .accessibilityIdentifier("hook.signIn")
                     .opacity(way ? 1 : 0)
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 4)
+            }
+            .padding(.horizontal, Theme.margin).padding(.top, 8)
             .frame(maxHeight: .infinity, alignment: .top)
             // Anywhere on the screen skips to the end.
             if !way {
@@ -500,18 +552,13 @@ private struct HookStep: View {
                     .accessibilityHidden(true)
                     .transition(.identity)   // gone at once: fading out, it ate the first tap on the button under it
             }
-            if looking {
-                // An invite's way in is a promise ("Join Priya"), so it's only ever on its own button.
-                HowChiliWorks(last: startTitle, leave: invite == nil ? String(localized: "Start logging") : String(localized: "Done"),
-                              finish: begin, skip: { invite == nil ? begin() : look(false) }, close: { look(false) })
-                    .transition(.opacity).zIndex(1)
-                    .accessibilityAddTraits(.isModal)
-            }
         }
+        .simultaneousGesture(swipe, including: way ? .all : .subviews)
         // The look you chose, from the first frame. Turning the whole app from night to day as the film ended stopped the film
         // for a fifth of a second.
-        .environment(\.colorScheme, day ? .light : .dark)
-        .preference(key: PosterUp.self, value: looking || !day)
+        .environment(\.colorScheme, day && scene == 0 ? .light : .dark)
+        .preference(key: PosterUp.self, value: scene > 0 || !day)
+        .sensoryFeedback(.selection, trigger: scene)
         .task(id: invite) {
             crew = nil
             guard let invite else { return }
@@ -534,6 +581,91 @@ private struct HookStep: View {
                 withAnimation(.easeOut(duration: 0.4)) { mayPaste = true }
             }
         }
+    }
+
+    // MARK: The three screens
+
+    @State private var width: CGFloat = UIScreen.main.bounds.width
+    /// Where the pages are, the finger's pull included: 0 the globe, 1 and 2 the photos.
+    private func position(_ w: CGFloat) -> CGFloat { CGFloat(scene) - (w > 0 ? pull / w : 0) }
+
+    private func turn(to: Int) {
+        let to = min(OpeningScene.allCases.count - 1, max(0, to))
+        withAnimation(reduce ? Weight.fade : Weight.settle) { scene = to; pull = 0 }
+        if UIAccessibility.isVoiceOverRunning { reading = to }
+    }
+
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 16)
+            .onChanged { v in
+                guard abs(v.translation.width) > abs(v.translation.height) || pull != 0 else { return }
+                // Past either end it gives a little and comes back.
+                let end = v.translation.width > 0 ? scene == 0 : scene == OpeningScene.allCases.count - 1
+                pull = v.translation.width * (end ? 0.2 : 1)
+            }
+            .onEnded { v in
+                guard pull != 0 else { return }
+                let far = abs(v.translation.width) > width * 0.25 || abs(v.predictedEndTranslation.width) > width * 0.5
+                turn(to: far ? scene + (v.translation.width < 0 ? 1 : -1) : scene)
+            }
+    }
+
+    /// Three bars, as on a story, filled up to where you are. Nothing moves by itself.
+    private var bars: some View {
+        HStack(spacing: 8) {
+            ForEach(OpeningScene.allCases) { one in
+                Capsule().fill(Ember.ink.opacity(0.25))
+                    .overlay(alignment: .leading) {
+                        GeometryReader { g in Capsule().fill(Ember.ink).frame(width: g.size.width * min(1, max(0, position(width) - CGFloat(one.rawValue) + 1))) }
+                    }
+                    .clipShape(Capsule())
+                    .frame(height: 4)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Screen \(scene + 1) of \(OpeningScene.allCases.count)")
+        .accessibilityAdjustableAction { turn(to: scene + ($0 == .increment ? 1 : -1)) }
+        .accessibilityIdentifier("hook.bars")
+    }
+
+    @ViewBuilder private func pane(_ one: OpeningScene) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            if one == .keep { if invite != nil { invited } } else if !size.isAccessibilitySize { OpeningExample(scene: one) }   // at the largest text the words need the room
+            VStack(alignment: .leading, spacing: 12) {
+                Text(one.title).typo(.large).foregroundStyle(Ember.ink)
+                    .lineLimit(3).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(one == .keep ? "hook.line" : "hook.line.\(one.rawValue)")
+                    .accessibilityAddTraits(.isHeader)
+                Text(one.line).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            .opacity(words ? 1 : 0)
+            .offset(y: words || reduce ? 0 : 14)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Where the first screen's words come to rest: the logo and the globe keep clear of them.
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in
+            guard one == .keep else { return }
+            // Set outright the first time; after that a row joining the words moves the logo along with it.
+            withAnimation(wordsTop == nil || reduce ? nil : .easeOut(duration: 0.4)) { wordsTop = top }
+        }
+    }
+
+    /// Somebody sent you: who, before anything about the app.
+    private var invited: some View {
+        HStack(spacing: 12) {
+            InviterFace(name: inviter, size: 44)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(inviter.map { String(localized: "\($0) invited you to Chili") } ?? String(localized: "A friend invited you to Chili"))
+                    .font(.headline).foregroundStyle(Ember.ink)
+                if crew == nil, !size.isAccessibilitySize { Text("You'll be friends as soon as you've joined.").font(.subheadline).foregroundStyle(Ember.ink2) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(16)
+        .glass(Corner.shape(Corner.card))
+        .opacity(way ? 1 : 0)
+        .accessibilityElement(children: .combine)
     }
 
     private func roll() {
@@ -579,6 +711,8 @@ private struct NameStep: View {
     @Binding var places: [Place]
     @ObservedObject var starter: StarterModel
     var next: () -> Void
+    @EnvironmentObject private var store: Store
+    @State private var choosing = false
     @StateObject private var search = PlaceSearch()
     @FocusState private var typing: Bool
     @Environment(\.dynamicTypeSize) private var type
@@ -691,7 +825,7 @@ private struct NameStep: View {
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .background { EmberFill(shape: shape, glow: false) }
+                    .background { KindLight(kind: p.experience).clipShape(shape) }
                     .contentShape(shape)
                 }
                 .buttonStyle(.pressable)
@@ -716,7 +850,7 @@ private struct NameStep: View {
     private var field: some View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").foregroundStyle(Ember.ink2).accessibilityHidden(true)
-            TextField("", text: $search.query).hint("Search any spot", empty: search.query.isEmpty)
+            TextField("", text: $search.query).hint("Search any place in the world", empty: search.query.isEmpty)
                 .font(Typo.body).focused($typing).submitLabel(.search).autocorrectionDisabled()
                 .accessibilityIdentifier("name")
             if search.loading { ProgressView().controlSize(.small) }
@@ -776,16 +910,31 @@ private struct NameStep: View {
 
     // MARK: Tapping them
 
-    @ViewBuilder private var tiles: some View {
-        if !starter.tiles.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(starter.city.isEmpty ? String(localized: "Or tap ones you love") : String(localized: "Or tap ones you love in \(locCity(starter.city))"))
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Ember.ink2).padding(.horizontal, 4)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: type.isAccessibilitySize ? 1 : Pad.isPad ? 3 : 2), spacing: 12) {
-                    ForEach(starter.tiles.prefix(12)) { t in
-                        StarterTile(place: t.place, on: places.contains { Self.same($0, t.place) }) { withAnimation { toggle(t.place) } }
-                            .accessibilityIdentifier("tile")
+    private var tiles: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Text("Popular in").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button { choosing = true } label: {
+                    HStack(spacing: 8) {
+                        Text(starter.city.isEmpty ? String(localized: "Choose a city") : locCity(starter.city)).font(.system(.subheadline, weight: .semibold))
+                        Image(systemName: "chevron.down").scaledFont(13, .bold, cap: 1.35).accessibilityHidden(true)
                     }
+                    .foregroundStyle(Ember.ink).padding(.horizontal, 16).frame(minHeight: 44).glass(Capsule(), shadow: false).contentShape(Capsule())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityHint("Shows places in another city")
+                .accessibilityIdentifier("name.city")
+            }
+            .sheet(isPresented: $choosing) {
+                CityPicker(current: starter.city) { c in Task { await starter.change(to: c, store) } }
+                    .presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
+            }
+            if starter.tiles.isEmpty, starter.loading { ProgressView().frame(maxWidth: .infinity, minHeight: 120) }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: type.isAccessibilitySize ? 1 : Pad.isPad ? 3 : 2), spacing: 12) {
+                ForEach(starter.tiles.prefix(12)) { t in
+                    StarterTile(place: t.place, on: places.contains { Self.same($0, t.place) }) { withAnimation { toggle(t.place) } }
+                        .accessibilityIdentifier("tile")
                 }
             }
         }
@@ -827,24 +976,21 @@ private struct NamedPin: View {
 
 // MARK: - 3. A verdict each
 
-/// One place, the whole screen: its picture, its name and the heat slider. Let go and the next one comes.
+/// One place at a time: where it is on the map, and the five circles. Nothing moves on until you say Next.
 private struct RateStep: View {
     let pool: [Place]
     @Binding var ratings: [String: Rating]
+    @Binding var i: Int
     var next: () -> Void
-    @State private var i = 0
     @State private var opened = false
-    @State private var moving: Task<Void, Never>?
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     var body: some View {
         if pool.indices.contains(i) {
             let p = pool[i]
             VStack(alignment: .leading, spacing: 0) {
-                PlaceThumb(place: p, size: CGSize(width: 700, height: 900), corner: 28, hero: true)
-                    // The picture gives way first, so the name and the slider always have their room.
+                NamedMap(places: [p])
+                    // The map gives way first, so the name and the circles always have their room.
                     .frame(minHeight: 60, maxHeight: .infinity).frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                     .overlay(alignment: .topTrailing) {
                         if pool.count > 1 {
                             Text("\(i + 1) of \(pool.count)").font(.subheadline.weight(.semibold)).foregroundStyle(Ember.ink)
@@ -852,21 +998,17 @@ private struct RateStep: View {
                         }
                     }
                 VStack(alignment: .leading, spacing: 4) {
-                    FullName(p.name, step: .title).foregroundStyle(Ember.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Text([loc(p.experience.single), p.areaName ?? p.area, p.city].reduce(into: [String]()) { if !$1.isEmpty, !$0.contains($1) { $0.append($1) } }.joined(separator: ", "))
-                        .font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                    FullName(p.name, step: .title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                    Text(p.kindLine).font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.horizontal, 4).padding(.top, 16).padding(.bottom, 16)
-                RatingSlider(rating: Binding(get: { ratings[p.id] }, set: { ratings[p.id] = $0 }),
-                             onTouch: { moving?.cancel() }, onSettle: { settled(p) })
-                if voiceOver {
-                    PrimaryButton(title: String(localized: "Next")) { settled(p) }.padding(.top, 12).disabled(ratings[p.id] == nil)
-                } else {
-                    Text("Slide to choose a rating.").font(.subheadline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity).padding(.top, 16)
-                }
+                .padding(.top, 16).padding(.bottom, 24)
+                VerdictPicker(rating: Binding(get: { ratings[p.id] }, set: { ratings[p.id] = $0 }))
+                PrimaryButton(title: String(localized: "Next")) { Haptics.verdictSaved(); on() }
+                    .disabled(ratings[p.id] == nil)
+                    .accessibilityIdentifier("rate.next")
+                    .padding(.top, 24)
             }
-            .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 16)
+            .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 8)
             .dynamicTypeSize(...(UIScreen.main.bounds.height < 700 ? DynamicTypeSize.xxxLarge : .accessibility2))
             .id(p.id)
             .transition(.opacity)
@@ -875,28 +1017,24 @@ private struct RateStep: View {
         }
     }
 
-    private func settled(_ p: Place) {
-        guard ratings[p.id] != nil else { return }
-        moving?.cancel()
-        moving = Task {
-            // Long enough to see the word land, and to grab it again.
-            try? await Task.sleep(for: .milliseconds(650))
-            guard !Task.isCancelled else { return }
-            Haptics.verdictSaved()
-            if i + 1 < pool.count { withAnimation(Weight.fade) { i += 1 } } else { next() }
-        }
+    private func on() {
+        if i + 1 < pool.count { withAnimation(Weight.fade) { i += 1 } } else { next() }
     }
 }
 
-// MARK: - 4. Your type so far
+// MARK: - 4. Your first card
 
 /// Your card is there from the first frame, dark. Sparks from every side fall into it, it lights from inside, and it's
 /// your eating type. One card the whole time: the sparks aim at the card's own frame, wherever layout puts it, and
 /// everything that lights it is drawn in its shape.
-private struct RevealStep: View {
+struct RevealStep: View {
     let places: [Place]
     let ratings: [String: Rating]
+    /// There are places to try after this.
+    let tries: Bool
     var next: () -> Void
+    /// What the button said when it came up: it doesn't change under a finger.
+    @State private var leads: Bool?
     @State private var began = Date.now
     /// 0 dark, 1 lit.
     @State private var light = 0.0
@@ -914,23 +1052,18 @@ private struct RevealStep: View {
 
     var body: some View {
         GeometryReader { g in
-            let w = min(g.size.width - 2 * Theme.margin - 8, 300, g.size.height * (g.size.height < 760 ? 0.28 : 0.32))   // on a short phone the last line keeps its room above the button
+            let w = min(g.size.width - 2 * Theme.margin - 8, 300, g.size.height * (g.size.height < 660 ? 0.32 : 0.4))   // on a short phone the last line keeps its room above the button
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     card(w).frame(maxWidth: .infinity).padding(.top, max(28, g.size.height * 0.07))
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Your type so far").kicker()
-                        Text(type.0).typo(.hero).foregroundStyle(Ember.ember).lineLimit(type.0.contains("-") ? 1 : 2).minimumScaleFactor(0.6)
-                            .fixedSize(horizontal: false, vertical: true)
+                        Text("Your first Chili card").typo(.large).foregroundStyle(Ember.ink)
+                            .lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
-                        Text(type.1).font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                        Text([Self.favourites(places, ratings), String(localized: "The card changes as you log more places.")].compactMap { $0 }.joined(separator: " "))
+                            .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.horizontal, 4)
                     .opacity(words ? 1 : 0).offset(y: words || still ? 0 : 14)
-                    Text("This card is on your Passport. It changes as you log more places.")
-                        .font(.subheadline).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 4)
-                        .opacity(rest ? 1 : 0)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Theme.margin).padding(.bottom, 20)
@@ -940,7 +1073,7 @@ private struct RevealStep: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // Takes touches from the first frame, under a cover that fades. Switching touches on as it faded in lost any
                 // tap that landed right then. Tapped early, the card just lights at once.
-                PrimaryButton(title: String(localized: "See my map")) { rest ? next() : settle() }
+                PrimaryButton(title: leads ?? tries ? String(localized: "Show me places to try") : String(localized: "See my map")) { rest ? next() : settle() }
                     .accessibilityIdentifier("seeMap")
                     .accessibilityHidden(!rest)
                     .padding(.horizontal, Theme.margin).padding(.bottom, 8).padding(.top, 12)
@@ -959,7 +1092,18 @@ private struct RevealStep: View {
             }
         }
         .task { await play() }
+        .onChange(of: rest) { _, r in if r { leads = tries } }
         .onDisappear { haptics.stop() }
+    }
+
+    /// The ones you rated best, by name. Nothing when there's nothing nice to say.
+    static func favourites(_ places: [Place], _ ratings: [String: Rating]) -> String? {
+        let said = places.compactMap { p in ratings[p.id].map { (p.name, $0.rawValue) } }
+        guard let best = said.map(\.1).max(), best >= Rating.solid.rawValue else { return nil }
+        let top = said.filter { $0.1 == best }.map(\.0)
+        if said.count > 2, top.count == said.count { return nil }
+        return top.count == 1 ? String(localized: "\(top[0]) is your favourite so far.")
+            : String(localized: "\(top.formatted(.list(type: .and))) are your favourites so far.")
     }
 
     private struct CardFrame: PreferenceKey {
@@ -1035,6 +1179,8 @@ private struct RevealStep: View {
 private struct SaveStep: View {
     let count: Int
     let places: [Place]
+    /// Saved to your Hit list on the page before.
+    var wanted: [Place] = []
     let leaving: Bool
     let signedIn: Bool
     var settling = false
@@ -1046,6 +1192,13 @@ private struct SaveStep: View {
         (Dictionary(grouping: places, by: \.city).max { $0.value.count < $1.value.count }?.value ?? places).map(\.coordinate)
     }
 
+    private var line: String {
+        let why = String(localized: "An account keeps them safe if you change phones, and lets friends find you.")
+        guard count > 0 else { return String(localized: "It keeps your places safe if you change phones, and lets friends find you.") }
+        let rated = String(localized: "\(count) places rated")
+        return (wanted.isEmpty ? rated + "." : String(localized: "\(rated) and \(wanted.count) to try.")) + " " + why
+    }
+
     var body: some View {
         GeometryReader { g in
             let top = g.safeAreaInsets.top, size = CGSize(width: g.size.width, height: g.size.height + top + g.safeAreaInsets.bottom)
@@ -1053,6 +1206,10 @@ private struct SaveStep: View {
                 Map(position: $camera) {
                     ForEach(places.prefix(40), id: \.id) { p in
                         Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) { StandingPin(face: .been(p.experience), size: 26) }
+                            .annotationTitles(.hidden)
+                    }
+                    ForEach(wanted.prefix(20), id: \.id) { p in
+                        Annotation(p.name, coordinate: p.coordinate, anchor: .bottom) { StandingPin(face: .want(p.experience), size: 26) }
                             .annotationTitles(.hidden)
                     }
                 }
@@ -1068,10 +1225,10 @@ private struct SaveStep: View {
                         .opacity(leaving ? 0 : 1)
                 }
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(count > 0 ? "Keep your \(count) spots." : "Keep your spots.")
+                    Text(count > 0 ? "Make an account to keep these." : "Make your account.")
                         .typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Make an account so they're safe if you change phones, and so friends can find you.")
+                    Text(line)
                         .font(Typo.body).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: 8) {
                         if settling {

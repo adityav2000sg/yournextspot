@@ -20,10 +20,10 @@ final class WelcomeUITests: XCTestCase {
     func testTheSuggestedNameIsOneTap() {
         let last = letters()
         toTheEnd("Maya " + last)
-        XCTAssertTrue(app.staticTexts["This is you on Chili."].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["Your username"].waitForExistence(timeout: 12))
         until("a suggestion") { self.typed == "maya" + last.lowercased() }
-        XCTAssertTrue(app.staticTexts["Nobody has this one yet."].waitForExistence(timeout: 8))
-        XCTAssertEqual(keep.label, "Keep @maya" + last.lowercased())
+        XCTAssertTrue(app.staticTexts["Nobody else has it."].waitForExistence(timeout: 8))
+        XCTAssertEqual(keep.label, "Use @maya" + last.lowercased())
         XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard's up with nothing to type")
         shot("1 suggested")
         keep.tap()
@@ -49,10 +49,10 @@ final class WelcomeUITests: XCTestCase {
         // The longest there is, with the keyboard up: whole, and the button in reach.
         let long = String(("leo.the.hungry." + letters().lowercased()).prefix(20))
         type(long)
-        XCTAssertTrue(app.staticTexts["Nobody has this one yet."].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Nobody else has it."].waitForExistence(timeout: 8))
         XCTAssertTrue(app.keyboards.firstMatch.exists)
         XCTAssertLessThanOrEqual(keep.frame.maxY, app.keyboards.firstMatch.frame.minY, "The keyboard covers the button")
-        XCTAssertEqual(keep.label, "Keep @" + long)
+        XCTAssertEqual(keep.label, "Use @" + long)
         shot("3 the longest, keyboard up")
         keep.tap()
         home()
@@ -63,12 +63,12 @@ final class WelcomeUITests: XCTestCase {
     func testNothingToSuggest() {
         func sign() -> String { String(UnicodeScalar(UInt32.random(in: 0x4E00...0x9FA0))!) }
         toTheEnd("李" + sign() + sign())
-        XCTAssertTrue(app.staticTexts["This is you on Chili."].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["Your username"].waitForExistence(timeout: 12))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
         XCTAssertEqual(keep.label, "Continue"); XCTAssertFalse(keep.isEnabled)
         shot("4 nothing to suggest")
         app.typeText("li" + letters().lowercased())
-        XCTAssertTrue(app.staticTexts["Nobody has this one yet."].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Nobody else has it."].waitForExistence(timeout: 8))
         keep.tap()
         home()
     }
@@ -76,7 +76,7 @@ final class WelcomeUITests: XCTestCase {
     func testLater() {
         let name = "Noor " + letters()
         toTheEnd(name)
-        XCTAssertTrue(app.staticTexts["This is you on Chili."].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["Your username"].waitForExistence(timeout: 12))
         app.buttons["later"].tap()
         home()
         XCTAssertNil(account(name)["username"] as? String)
@@ -86,7 +86,7 @@ final class WelcomeUITests: XCTestCase {
     /// Closed on the step: setup was finished, so it's Home, once and for all.
     func testQuittingHereDoesNotRepeatSetup() {
         toTheEnd("Omar " + letters())
-        XCTAssertTrue(app.staticTexts["This is you on Chili."].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["Your username"].waitForExistence(timeout: 12))
         app.terminate()
         again(); home()
     }
@@ -118,8 +118,8 @@ final class WelcomeUITests: XCTestCase {
     /// Three places named, a username kept, then the share: opened, closed, and on to Home. Skipping works as well.
     func testSharingThePlacesYouNamed() {
         toSharing("Nia " + letters())
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "sharedPlace").count, 3)
-        for id in ["shareOther", "shareDone"] { XCTAssertTrue(app.buttons[id].isHittable, "\(id) is off the screen") }
+        XCTAssertTrue(app.descendants(matching: .any)["sharedPlace"].firstMatch.label.contains("Dishoom"), "The places aren't in what they get")
+        for id in ["shareOther", "findFriends", "shareDone"] { XCTAssertTrue(app.buttons[id].isHittable, "\(id) is off the screen") }
         shot("12 share your places")
         app.buttons["shareOther"].tap()
         let sheet = app.otherElements["ActivityListView"].firstMatch
@@ -147,7 +147,7 @@ final class WelcomeUITests: XCTestCase {
         app.launch()
         ready(app.buttons["Continue with Google"], 20)
         keepAndGoOn()
-        XCTAssertTrue(app.staticTexts["Share your 3 favourite places"].waitForExistence(timeout: 12), "Never asked to share")
+        XCTAssertTrue(app.staticTexts["Add the people you eat with"].waitForExistence(timeout: 12), "Never asked to share")
     }
 
     // MARK: Links end up where they promised
@@ -165,13 +165,26 @@ final class WelcomeUITests: XCTestCase {
         sleep(1); shot("6 after a friend's link")
     }
 
+    /// She has a place she'd go back to: it comes right after the username, can be saved, and then it's the map.
+    func testAFriendsPlacesComeWithHerLink() {
+        log(ana)
+        let name = "Tess " + letters()
+        toTheEnd(name, link: Self.inApp(ana.invite), start: "Join Ana")
+        keepAndGoOn()
+        XCTAssertTrue(app.buttons["met.0"].waitForExistence(timeout: 20), "Ana's places never came")
+        XCTAssertTrue(app.staticTexts["You and Ana are friends now."].exists); shot("6b her places")
+        app.buttons["met.0"].tap(); sleep(1)
+        XCTAssertTrue(app.buttons["met.0"].isSelected, "It didn't save"); shot("6c one saved")
+        ready(app.buttons["met.done"]); home()
+    }
+
     /// Copied from Messages before the install.
     func testAPastedLink() throws {
         UIPasteboard.general.string = "Join me on Chili " + (ana.invite?.url?.absoluteString ?? "")
         let name = "Pia " + letters()
         app.launchArguments = ["-freshStart", "-localSignIn", name] + arguments
         app.launch()
-        XCTAssertTrue(app.buttons["Log my first place"].waitForExistence(timeout: 15)); sleep(3)
+        XCTAssertTrue(app.buttons["Add my first place"].waitForExistence(timeout: 15)); sleep(3)
         shot("10 a link on the clipboard")
         let paste = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Paste' OR label == 'Use my invite'")).firstMatch
         guard paste.exists else { throw XCTSkip("The clipboard didn't carry over to the app") }
@@ -232,7 +245,7 @@ final class WelcomeUITests: XCTestCase {
     func testLaterThenFriends() {
         app.launchArguments = ["-freshStart", "-localSignIn", "Ria " + letters()] + arguments
         app.launch()
-        begin("Log my first place"); ready(app.buttons["later"], 15)
+        begin("Add my first place"); ready(app.buttons["later"], 15)
         home(); sleep(4); shot("19 home, not signed in")
         app.tabBars.buttons["Friends"].tap(); sleep(1); shot("20 friends, not signed in")
         ready(app.buttons["Sign in"]); sleep(1); shot("21 where sign in leads")
@@ -328,11 +341,11 @@ final class WelcomeUITests: XCTestCase {
     }
 
     /// A new install, no places named, signed in on the last screen.
-    private func toTheEnd(_ name: String, link: String? = nil, start: String = "Log my first place") {
+    private func toTheEnd(_ name: String, link: String? = nil, start: String = "Add my first place") {
         app.launchArguments = ["-freshStart", "-localSignIn", name] + arguments
         app.launch()
         if let link {
-            XCTAssertTrue(app.buttons["Log my first place"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["Add my first place"].waitForExistence(timeout: 15))
             app.open(URL(string: "yournextspot://" + link)!)
         }
         begin(start)
@@ -352,7 +365,7 @@ final class WelcomeUITests: XCTestCase {
         app.launchArguments = arguments
         app.launch()
         sleep(3)
-        XCTAssertFalse(app.staticTexts["This is you on Chili."].exists); XCTAssertFalse(app.buttons["Log my first place"].exists)
+        XCTAssertFalse(app.staticTexts["Your username"].exists); XCTAssertFalse(app.buttons["Add my first place"].exists)
     }
 
     private func keepAndGoOn() {
@@ -366,7 +379,7 @@ final class WelcomeUITests: XCTestCase {
         // Nobody here has a place yet unless the test logged one, so Home's own top is what to look for.
         let top = app.buttons["Settings"].firstMatch
         for _ in 0..<20 where !(top.exists && top.isHittable) {
-            for x in [app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
+            for x in [app.buttons["shareDone"].firstMatch, app.buttons["met.done"].firstMatch, app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
             sleep(1)
         }
         XCTAssertTrue(top.exists && top.isHittable, "Home never came. On screen: \(app.buttons.allElementsBoundByIndex.prefix(14).map(\.label))")

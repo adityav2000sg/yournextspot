@@ -138,7 +138,7 @@ enum MonthRecap {
             if !old.isEmpty { AlertLine.remove([legacyID]) }
         }
         guard Notify.enabled(.recap) else { return }
-        let this = visits.filter { month.contains($0.visitDate) }
+        let this = visits.filter { !$0.isUndated && month.contains($0.visitDate) }
         // On 1 December the month note makes way for the year's Hot Takes, once there's a year worth recapping.
         let year = cal.component(.year, from: month.start)
         let yearSpots = Facts.spots(visits.filter { $0.year == year }).count

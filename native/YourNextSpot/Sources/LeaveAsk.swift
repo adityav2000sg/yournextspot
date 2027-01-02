@@ -21,6 +21,9 @@ enum LeaveAsk {
         #endif
     }
 
+    /// Answered one way or the other: Home's card doesn't ask it again.
+    static var seen: Bool { shownNow || UserDefaults.standard.bool(forKey: key) }
+
     static func shown() {
         shownNow = true
         UserDefaults.standard.set(true, forKey: key)

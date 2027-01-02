@@ -35,7 +35,7 @@ struct PassportView: View {
 
     private var accent: Color { filter?.color ?? Theme.primary }
     private var since: String {
-        guard let first = store.visits.map(\.visitDate).min() else { return String(localized: "Your first spot is waiting") }
+        guard let first = store.visits.map({ $0.isUndated ? $0.loggedAt ?? .now : $0.visitDate }).min() else { return String(localized: "Your first spot is waiting") }
         return String(localized: "Collecting since \(first.formatted(.dateTime.month(.wide).year()))")
     }
 

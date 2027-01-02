@@ -604,7 +604,7 @@ struct GrowthAdminView: View {
 
     /// Each screen of the first open, how many phones reached it, and the share lost since the one before.
     @ViewBuilder private func firstOpen(_ r: GrowthReport) -> some View {
-        if let steps = r.setup30d.first(where: { $0.flow == "first-open" })?.steps, let top = steps.map(\.count).max(), top > 0 {
+        if let steps = r.setup30d.first(where: { $0.flow == "first-open" })?.steps.filter({ $0.count > 0 }), let top = steps.map(\.count).max(), top > 0 {
             chartCard("First open", footer: "Phones that reached each screen in 30 days, counted once each and never tied to a person. Someone who skips naming places, or already has an account, jumps ahead.") {
                 VStack(spacing: 16) {
                     ForEach(Array(steps.enumerated()), id: \.element.id) { i, s in
@@ -639,11 +639,14 @@ struct GrowthAdminView: View {
         case "opening": "Opening"
         case "places": "Name three places"
         case "verdicts": "Verdicts"
-        case "reveal": "Eating type"
-        case "keep": "Keep it"
+        case "reveal": "First card"
+        case "picks": "Places to try"
+        case "keep": "Account"
         case "username": "Username"
-        case "share": "Share your places"
-        case "shared": "Shared them"
+        case "share": "Add friends"
+        case "shared": "Invited someone"
+        case "alerts": "Alerts"
+        case "friends": "Their friend's places"
         case "done": "Reached Home"
         default: s
         }

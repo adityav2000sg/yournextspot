@@ -169,7 +169,7 @@ struct RankCompare: View {
         .accessibilityElement(children: .combine)
         HStack(alignment: .top, spacing: 12) {
             RankContender(place: place, line: place.areaName ?? place.cityName) { answer(.better, i, t) }
-            RankContender(place: rival, line: store.visits(at: rival).first.map { MySpotsView.lastLine($0.visitDate) } ?? rival.area) { answer(.worse, i, t) }
+            RankContender(place: rival, line: store.visits(at: rival).first(where: { !$0.isUndated }).map { MySpotsView.lastLine($0.visitDate) } ?? rival.area) { answer(.worse, i, t) }
                 .id(rival.id)
                 .transition(.opacity)
         }

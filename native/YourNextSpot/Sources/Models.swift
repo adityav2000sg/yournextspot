@@ -158,6 +158,10 @@ struct Visit: Identifiable, Hashable, Codable {
     var openTable: Bool? = nil
     /// Logging this visit ticked the place off your Hit list: that's what the list's Ticked off section is made from.
     var fromHitList: Bool? = nil
+    /// Named while setting Chili up: you'd been, but nobody asked when. Its day is the last one of the year before, so it's in
+    /// no count of this year's or this month's, and no screen shows that day as if you'd said it.
+    var undated: Bool? = nil
+    var isUndated: Bool { undated == true }
     /// When it was written down, which settles two visits on the same day at the same meal. Nil on older visits.
     var loggedAt: Date? = nil
 
@@ -177,6 +181,12 @@ struct Visit: Identifiable, Hashable, Codable {
     static func dayKey(_ date: Date) -> String {
         let c = Facts.calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// The day an undated visit is kept under.
+    static var beforeChili: Date {
+        let c = Facts.calendar, year = c.component(.year, from: .now) - 1
+        return c.date(from: DateComponents(year: year, month: 12, day: 31, hour: 12)) ?? .now
     }
 
     /// A day key as it was stored, or nil if it isn't one. Nor is one in another calendar's years (2569, 1448), which
@@ -213,7 +223,7 @@ struct Visit: Identifiable, Hashable, Codable {
 
     /// "Sat 6 Dec" this year; "6 Dec 2025" for anything older, so last year's visits don't pass for this year's.
     var date: String {
-        Calendar.current.isDate(visitDate, equalTo: .now, toGranularity: .year)
+        isUndated ? String(localized: "Before Chili") : Calendar.current.isDate(visitDate, equalTo: .now, toGranularity: .year)
             ? visitDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
             : visitDate.formatted(.dateTime.day().month(.abbreviated).year())
     }
@@ -234,7 +244,7 @@ struct Visit: Identifiable, Hashable, Codable {
     func edited(since base: Visit, onto now: Visit) -> Visit {
         var v = self
         if PlaceDTO(place).same(as: PlaceDTO(base.place)) { v.place = now.place }
-        if visitDate == base.visitDate, day == base.day { v.visitDate = now.visitDate; v.day = now.day }
+        if visitDate == base.visitDate, day == base.day { v.visitDate = now.visitDate; v.day = now.day; v.undated = now.undated }
         if rating == base.rating { v.rating = now.rating }
         if rank == base.rank { v.rank = now.rank }
         if moment == base.moment { v.moment = now.moment }
@@ -256,7 +266,7 @@ struct Visit: Identifiable, Hashable, Codable {
     static func == (a: Visit, b: Visit) -> Bool {
         guard a.id == b.id, a.rating == b.rating, a.visitDate == b.visitDate, a.day == b.day, a.moment == b.moment, a.rank == b.rank else { return false }
         guard a.note == b.note, a.vibes == b.vibes, a.answers == b.answers, a.with == b.with, a.photoFiles == b.photoFiles,
-              a.videoFiles == b.videoFiles, a.fromHitList == b.fromHitList else { return false }
+              a.videoFiles == b.videoFiles, a.fromHitList == b.fromHitList, a.isUndated == b.isUndated else { return false }
         let p = a.place, q = b.place
         return p.id == q.id && p.name == q.name && p.area == q.area && p.city == q.city && p.cuisine == q.cuisine && p.experience == q.experience
     }
@@ -624,6 +634,7 @@ extension Visit {
         justMe = (try? c.decodeIfPresent(Bool.self, forKey: .justMe)) ?? nil
         openTable = (try? c.decodeIfPresent(Bool.self, forKey: .openTable)) ?? nil
         fromHitList = (try? c.decodeIfPresent(Bool.self, forKey: .fromHitList)) ?? nil
+        undated = (try? c.decodeIfPresent(Bool.self, forKey: .undated)) ?? nil
         loggedAt = (try? c.decodeIfPresent(Date.self, forKey: .loggedAt)) ?? nil
         // Saved before visits kept their day: take it from the instant, here and now, and keep it from then on.
         let d = ((try? c.decodeIfPresent(String.self, forKey: .day)) ?? nil).flatMap(Visit.validDay) ?? Visit.dayKey(visitDate)
@@ -2781,6 +2792,9 @@ extension Visit {
     /// answers, so it reads as words there: "From: Hit list".
     static let fromAnswer = "From"
     static let fromHitListValue = "Hit list"
+    /// An undated visit, which an older app shows as words too: "When: Before Chili".
+    static let whenAnswer = "When"
+    static let beforeChiliValue = "Before Chili"
 }
 
 struct VisitDTO: Encodable {
@@ -2833,6 +2847,7 @@ struct VisitDTO: Encodable {
         var a = v.answers
         a[Visit.dayAnswer] = v.day ?? Visit.dayKey(v.visitDate)
         if v.fromHitList == true { a[Visit.fromAnswer] = Visit.fromHitListValue }
+        if v.isUndated { a[Visit.whenAnswer] = Visit.beforeChiliValue }
         answers = a
         outingId = v.outingId
     }
@@ -2858,10 +2873,13 @@ struct VisitDTO: Encodable {
             let day = a.removeValue(forKey: Visit.dayAnswer)
             let ticked = a[Visit.fromAnswer] == Visit.fromHitListValue
             if ticked { a[Visit.fromAnswer] = nil }
+            let undated = a[Visit.whenAnswer] == Visit.beforeChiliValue
+            if undated { a[Visit.whenAnswer] = nil }
             var v = Visit(id: clientKey, place: place.place, visitDate: visitDate, moment: moment ?? "", rating: Rating(rawValue: verdict) ?? .solid,
                          rank: rank, vibes: vibes, answers: a, note: note ?? "", with: withNames, photoFiles: photos, outingId: outingId, day: day)
             v.justMe = justMe; v.loggedAt = createdAt
             if ticked { v.fromHitList = true }
+            if undated { v.undated = true }
             return v
         }
     }

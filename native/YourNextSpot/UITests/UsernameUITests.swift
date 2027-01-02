@@ -12,7 +12,7 @@ final class UsernameUITests: XCTestCase {
     /// Digits, so no made-up name ever trips the word filter.
     private let tag = "t" + String(Int.random(in: 1_000_000...9_999_999))
     private static let api = ProcessInfo.processInfo.environment["CHILI_API"] ?? "http://localhost:8099"
-    private static let taken = "That one's taken. Try another.", free = "Nobody has this one yet."
+    private static let taken = "That one's taken. Try another.", free = "Nobody else has it."
 
     struct Someone { let id: String, name: String, token: String }
 
@@ -53,12 +53,12 @@ final class UsernameUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-freshStart", "-localSignIn", "Cleo " + tag, "-api", Self.api, "-whatsnew.seen", "9"] + extra
         app.launch()
-        let start = app.buttons["Log my first place"], skip = app.buttons["Skip for now"]
+        let start = app.buttons["Add my first place"], skip = app.buttons["Skip for now"]
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         for _ in 0..<8 where !skip.exists { if start.exists { start.tap() }; _ = skip.waitForExistence(timeout: 2) }
         skip.tapWhenReady()
         app.buttons["Continue with Google"].tapWhenReady(15)
-        XCTAssertTrue(app.staticTexts["This is you on Chili."].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["Your username"].waitForExistence(timeout: 12))
         let keep = app.buttons["keepUsername"]
         type(tag + "ana", into: app.textFields["username"])
         says(Self.taken)

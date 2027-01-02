@@ -1,6 +1,7 @@
 """Sends alerts to a simulator when AlertPhotoUITests asks, since a test can't do that from inside the iPhone.
    python3 native/YourNextSpot/scripts/alert-host.py <simulator id>     then run AlertPhotoUITests on that simulator.
 /push?kind=good|slow|gone|odd&title=...&body=...   an alert about the demo's visit fv1, with that sort of photo
+/alert?title=...&body=...&kind=...   any other alert: the rest of the query goes along as its data
 /kept                                              how many pictures iOS holds for alerts, and whether a photo's link stayed behind"""
 import json, os, pathlib, subprocess, sys, tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -20,6 +21,13 @@ def push(kind, title, body):
         r = subprocess.run(["xcrun", "simctl", "push", SIM, APP, f.name], capture_output=True, text=True)
     return {"sent": r.returncode == 0, "why": r.stderr.strip()}
 
+def plain(q):
+    alert = {**{k: v for k, v in q.items() if k not in ("title", "body")}, "aps": {"alert": {"title": q["title"], "body": q["body"]}, "sound": "default"}}
+    with tempfile.NamedTemporaryFile("w", suffix=".apns") as f:
+        json.dump(alert, f); f.flush()
+        r = subprocess.run(["xcrun", "simctl", "push", SIM, APP, f.name], capture_output=True, text=True)
+    return {"sent": r.returncode == 0, "why": r.stderr.strip()}
+
 def kept():
     base = pathlib.Path(os.path.expanduser(f"~/Library/Developer/CoreSimulator/Devices/{SIM}/data/Library/UserNotifications"))
     files = [f for f in base.rglob("*") if f.is_file()]
@@ -30,7 +38,7 @@ def kept():
 class Host(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path); q = {k: v[0] for k, v in parse_qs(url.query).items()}
-        out = push(q["kind"], q["title"], q["body"]) if url.path == "/push" else kept()
+        out = push(q["kind"], q["title"], q["body"]) if url.path == "/push" else plain(q) if url.path == "/alert" else kept()
         self.send_response(200); self.end_headers(); self.wfile.write(json.dumps(out).encode())
         print(url.path, q.get("kind", ""), out, flush=True)
     def log_message(self, *a): pass

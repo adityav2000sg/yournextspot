@@ -182,7 +182,7 @@ private fun LinkRow(s: PastSuggestion, link: () -> Unit, skip: () -> Unit) {
 
 /** In Friends, while there's something to link: opens the same list. */
 @Composable
-fun PastVisitsRow(modifier: Modifier = Modifier) { val n = PastLinks.open.size; Box(modifier.rowPress { PastLinks.presented = true }) { PlainRowLabel(L("Link past visits"), if (n == 1) L("One time you were out together") else L("%lld times you were out together", n)) } }
+fun PastVisitsRow(modifier: Modifier = Modifier) { val n = PastLinks.open.size; Box(modifier.rowPress { PastLinks.presented = true }) { PlainRowLabel(L("Add friends to past visits"), if (n == 1) L("One time you were out together") else L("%lld times you were out together", n)) } }
 
 /** On your own visit, when a friend looks like they were there: one tap links. */
 @Composable

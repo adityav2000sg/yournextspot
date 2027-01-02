@@ -35,15 +35,6 @@ import java.util.Locale
 
 // MARK: How you go out
 
-private val momentNames get() = listOf(L("Breakfast"), L("Lunch"), L("Afternoon"), L("Dinner"), L("Late"))
-private fun slot(moment: String): Int? = when (moment.lowercase()) {
-    "breakfast", "brunch", "early morning", "morning" -> 0
-    "lunch", "midday" -> 1
-    "afternoon" -> 2
-    "dinner", "evening" -> 3
-    "late night" -> 4
-    else -> null
-}
 private fun counted(n: Int, e: Experience) = when (e) { Experience.Restaurant -> L("%lld restaurants", n); Experience.Coffee -> L("%lld cafés", n); Experience.Bar -> L("%lld bars", n) }
 
 /** A hairline and a display line, then the content straight on the page. */
@@ -61,12 +52,12 @@ fun EatingTypeView() {
     ListPage("", Modifier.graphicsLayer { alpha = fade.value }, spacing = 20.dp) {
         item { Poster(L("How you go out")) }
         if (visits.isNotEmpty()) item { HabitPart(L("Your mix")) { MixPart(visits) } }
-        val bySlot = momentNames.indices.map { i -> visits.count { slot(it.moment) == i } }
+        val bySlot = Facts.times(visits)
         if (bySlot.any { it > 0 }) item { HabitPart(L("When you go")) {
             val days = Facts.days(visits); val peak = Facts.peak(visits); val most = bySlot.max()
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 CountBars(days, days.indices.map { shortDay(it) }, L("Visits by day"), full = days.indices.map(Facts::dayName), on = { peak?.weekdays?.contains(it) == true }, height = 120f)
-                CountBars(bySlot, momentNames, L("Visits by time of day"), on = { bySlot[it] == most }, height = 120f)
+                CountBars(bySlot, Facts.timeNames, L("Visits by time of day"), on = { bySlot[it] == most }, height = 120f)
             }
         } }
         val cuisines = Facts.cuisines(visits).take(5); val areas = Facts.areaNames(visits).take(5)

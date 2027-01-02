@@ -82,7 +82,9 @@ enum class VisitOrder {
 }
 
 /** Where Passport sends you into your spots: a kind, a city or an area. */
-data class SpotsScope(val kind: Experience? = null, val city: String? = null, val area: String? = null, val areaCity: String? = null, val with: Set<String> = emptySet(), val year: Int? = null, /** January is 1. */ val month: Int? = null)
+data class SpotsScope(val kind: Experience? = null, val city: String? = null, val area: String? = null, val areaCity: String? = null, val with: Set<String> = emptySet(), val year: Int? = null, /** January is 1. */ val month: Int? = null,
+    /** 0 is Monday. */ val days: Set<Int> = emptySet(), /** Its place in Facts.timeNames. */ val time: Int? = null, val ratings: Set<Rating> = emptySet(),
+    /** A word you gave them: "Date night", "Loud". */ val vibes: Set<String> = emptySet(), /** A section for each area. */ val byArea: Boolean = false)
 
 /** Your spots from Passport: one kind, city, area or cuisine. Push SpotsIn(SpotsScope(city = key)). */
 data class SpotsIn(val scope: SpotsScope, val cuisine: String? = null) : com.adityavaidya.chili.kit.nav.Page
@@ -189,14 +191,14 @@ fun MySpotsView(
     var order by rememberSaveable { mutableStateOf(startOrder) }
     var visitOrder by rememberSaveable { mutableStateOf(VisitOrder.Recent) }
     val opened = remember {
-        SpotFilter(city = scope?.city, area = scope?.area, areaCity = scope?.areaCity, with = scope?.with ?: emptySet(), onlyYear = scope?.year, onlyMonth = scope?.month, cuisines = cuisine?.let { setOf(it) } ?: emptySet())
+        SpotFilter(city = scope?.city, area = scope?.area, areaCity = scope?.areaCity, with = scope?.with ?: emptySet(), onlyYear = scope?.year, onlyMonth = scope?.month, onlyDays = scope?.days ?: emptySet(), onlyTime = scope?.time, ratings = scope?.ratings ?: emptySet(), vibes = scope?.vibes ?: emptySet(), cuisines = cuisine?.let { setOf(it) } ?: emptySet())
     }
     var filter by remember { mutableStateOf(opened) }
     val openedWith = remember { opened.kinds }
     var filtering by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
-    var group by rememberSaveable { mutableStateOf(GroupBy.None) }
+    var group by rememberSaveable { mutableStateOf(if (scope?.byArea == true) GroupBy.Area else GroupBy.None) }
     var searching by remember { mutableStateOf(false) }
     var occasion by rememberSaveable { mutableStateOf<String?>(null) }
     var countryPick by rememberSaveable { mutableStateOf<String?>(null) }

@@ -1,9 +1,2 @@
-light small walk-end 9 --es page walk-end
-dark big walk-end 9 --es page walk-end
-light big month-visits 9 --es page month-visits
-light big year 10 --es page year --ez maps false
-dark small year 10 --es page year --ez maps false
-light small years 9 --es page years
-dark big you 9 --es page you --ei down 2
-light big privacy 9 --es page privacy
-light small how 9 --es page how --ei how 3
+light big passport 12 --es tab passport --ei down 0 --ez maps false
+dark big my-visit 9 --es page my-visit

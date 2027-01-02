@@ -367,7 +367,7 @@ fun ListDetailView(listId: String, whereNow: Boolean = false) {
                             listRows(todo, null, "todo", isHitList, selecting, picked, ::toggle, { saving = it }, ::remove, name) { pages.push(Route.Place(it)) }
                             // What you've done, under what's left. The Hit list's ticks aren't on it any more, so they can't be moved.
                             if (done.isNotEmpty() && !(selecting && isHitList)) {
-                                item("done-title") { EmberTitle(L("Ticked off"), Modifier.padding(top = 32.dp, bottom = 16.dp), count = "${done.size}") }
+                                item("done-title") { EmberTitle(L("Been"), Modifier.padding(top = 32.dp, bottom = 16.dp), count = "${done.size}") }
                                 listRows(done, { Store.latestVisit(it) }, "done", isHitList, selecting, picked, ::toggle, { saving = it }, ::remove, name) { pages.push(Route.Place(it)) }
                             }
                             if (unsure.isNotEmpty()) {

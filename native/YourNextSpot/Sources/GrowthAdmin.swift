@@ -105,7 +105,7 @@ struct GrowthReport: Decodable {
         case "city": "City pages"
         case "hottakes": "Hot Takes"
         case "venue": "Venue stickers"
-        case "showdown": "Showdown"
+        case "showdown": "Pick with friends"
         case "clip": "App Clip"
         case "appstore": "App Store"
         case "other": "Other"
@@ -657,7 +657,7 @@ struct GrowthAdminView: View {
                     .typo(.hero).foregroundStyle(Ember.ember)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(kLine(r.kFactor30d)).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                    Text("People who joined through someone's invite, list, guest link, Hot Takes, Showdown or App Clip in 30 days, per person active this month.")
+                    Text("People who joined through someone's invite, list, guest link, Hot Takes, Pick with friends or App Clip in 30 days, per person active this month.")
                         .font(.system(.footnote)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 }
             }

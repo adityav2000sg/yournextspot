@@ -21,6 +21,9 @@ enum LeaveAsk {
         #endif
     }
 
+    /// It has been on the screen: Home doesn't ask the same again.
+    static var answered: Bool { UserDefaults.standard.bool(forKey: key) }
+
     static func shown() {
         shownNow = true
         UserDefaults.standard.set(true, forKey: key)

@@ -192,6 +192,14 @@ private struct HowWasItSlider: View {
 
 // MARK: - The sheet
 
+/// Comes in by itself when it's there, while what was on the page stays put.
+private struct Arrives: ViewModifier {
+    @State private var here = false
+    func body(content: Content) -> some View {
+        content.opacity(here ? 1 : 0).onAppear { withAnimation(.easeOut(duration: 0.18)) { here = true } }
+    }
+}
+
 struct QuickLogView: View {
     var start = QuickLogStart()
     @EnvironmentObject var store: Store
@@ -297,20 +305,31 @@ struct QuickLogView: View {
 
     private var finding: some View {
         VStack(alignment: .leading, spacing: 24) {
+            // The search first, where it stays when the places near you come in: most visits are logged later, from home.
+            title(String(localized: "Which place?"))
+            search
             HStack(spacing: 12) {
                 ProgressView()
-                Text("Finding where you are").font(.system(.body)).foregroundStyle(Ember.ink2)
+                Text("Finding what's near you").font(.system(.body)).foregroundStyle(Ember.ink2)
             }
             .frame(minHeight: 44)
-            findAnother
         }
     }
 
+    /// Asked about somewhere you've been and gone from, not where you are.
+    private var past: Bool { start.unnamed != nil || start.stop != nil }
+
     @ViewBuilder private var which: some View {
-        if !near.isEmpty || start.unnamed != nil {
-            title(start.unnamed == nil && start.stop == nil ? String(localized: "Which one are you at?") : String(localized: "Which one was it?"))
-            rows(near)
+        title(!past ? String(localized: "Which place?") : String(localized: "Which one was it?"))
+        search
+        if !near.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(!past ? "Near you now" : "Near where you were").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                rows(near)
+            }
+            .modifier(Arrives())
         }
+        if !past { hitList(besides: near.map(\.id)) }
         if start.unnamed == nil, start.stop == nil, fix != nil, near.isEmpty || !net.online || unanswered {
             // No signal: how it was can't wait, its name can.
             VStack(alignment: .leading, spacing: 8) {
@@ -321,7 +340,6 @@ struct QuickLogView: View {
             .fixedSize(horizontal: false, vertical: true)
             HowWasItSlider(picked: picked, title: false) { r in keepForLater(r) }
         }
-        findAnother
         if let u = start.unnamed {
             Button("Forget it") { UnnamedLogs.shared.remove(u.id); dismiss() }.buttonStyle(.textLink).frame(minHeight: 44)
         }
@@ -351,9 +369,25 @@ struct QuickLogView: View {
 
     @ViewBuilder private var earlier: some View {
         title(String(localized: "Where were you?"))
-        earlierRows(earlierSpots)
-        findAnother
-        if let s = start.stop { notOut(s) }
+        search
+        earlierRows(earlierSpots).modifier(Arrives())
+        if let s = start.stop { notOut(s) } else { hitList(besides: earlierSpots.map(\.place.id)) }
+    }
+
+    /// Where you meant to go, in the city you're in: the next likeliest thing to log after where you are and where you've been.
+    @ViewBuilder private func hitList(besides shown: [String]) -> some View {
+        let wants = Array(store.cityWants.filter { !shown.contains($0.id) }.prefix(4))
+        if !wants.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("On your Hit list").typo(.group).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(wants) { p in
+                        Button { there = false; choose(p, on: nil) } label: { row(p, line: p.kindLine) }.buttonStyle(.row)
+                    }
+                }
+            }
+            .modifier(Arrives())
+        }
     }
 
     private func title(_ t: String) -> some View {
@@ -414,11 +448,13 @@ struct QuickLogView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var findAnother: some View {
+    private var findAnother: some View { field(String(localized: "Find another place")) }
+    private var search: some View { field(String(localized: "Search for a place")) }
+    private func field(_ words: String) -> some View {
         Button { before = step; withAnimation(Weight.fade) { step = .search } } label: {
             HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass").scaledFont(17, .medium, cap: 1.35)
-                Text("Find another place").font(.system(.body)).multilineTextAlignment(.leading)
+                Text(words).font(.system(.body)).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Ember.ink2)
@@ -501,23 +537,23 @@ struct QuickLogView: View {
 
     /// `searched`: back from a search that was closed, so it never opens by itself again.
     private func land(_ found: PlacesHere.Found, searched: Bool = false) {
-        withAnimation(Weight.fade) {
-            unanswered = found.unanswered
-            switch found.guess {
-            case .sure(let id, let others) where start.unnamed == nil && start.stop == nil:
-                near = ([id] + others).compactMap { found.places[$0] }
-                there = true
-                if let p = found.places[id] { choose(p, on: nil) }
-            case .sure, .which:
-                near = names(found)
-                step = .which
-            case .none:
-                if start.unnamed != nil || start.stop == nil && (!net.online || found.unanswered) && found.fix != nil { step = .which }
-                else if !earlierSpots.isEmpty { step = .earlier }
-                // Nothing to offer: the search is the screen, and closing it closes Log it.
-                else if searched { dismiss() }
-                else { step = .search }
-            }
+        // No animation: the old page stayed at full strength under the new one until it ended, words over words. The search stays
+        // where it is and only the list comes in (Arrives).
+        unanswered = found.unanswered
+        switch found.guess {
+        case .sure(let id, let others) where !past:
+            near = ([id] + others).compactMap { found.places[$0] }
+            there = true
+            if let p = found.places[id] { choose(p, on: nil) }
+        case .sure, .which:
+            near = names(found)
+            step = .which
+        case .none:
+            if start.unnamed != nil || start.stop == nil && (!net.online || found.unanswered) && found.fix != nil { step = .which }
+            else if !earlierSpots.isEmpty { step = .earlier }
+            // Nothing to offer: the search is the screen, and closing it closes Log it.
+            else if searched { dismiss() }
+            else { step = .search }
         }
     }
 
@@ -550,7 +586,7 @@ struct QuickLogView: View {
         // Said already, with no signal: a name was all it needed.
         if let u = start.unnamed { said = u.rating }
         let again = spot.flatMap(sameDay) != nil
-        withAnimation(Weight.fade) { step = again ? .ask : .form }
+        withAnimation(step == .finding ? nil : Weight.fade) { step = again ? .ask : .form }
     }
 
     private func keepForLater(_ r: Rating) {

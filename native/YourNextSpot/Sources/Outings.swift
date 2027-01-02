@@ -768,10 +768,12 @@ struct OutingInviteSheet: View {
                     dismiss()
                 }
             }
+            Text("Tap one and it's saved. You can add photos and dishes after.")
+                .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
         VStack(spacing: 4) {
             Button("Add photos, dishes and the bill") { form = OutingRef(id: o.id) }.buttonStyle(.quiet)
-            Button("Later") { dismiss() }
+            Button("Ask me later") { dismiss() }
                 .font(Typo.headline).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 48).buttonStyle(.pressable)
         }
         .disabled(picked != nil)

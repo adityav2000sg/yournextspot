@@ -94,7 +94,7 @@ final class LeaveAskUITests: XCTestCase {
         XCTAssertTrue(app.buttons["notOut"].exists, "No way to say the alert was wrong")
         XCTAssertTrue(app.buttons["notOut"].label.contains("Chili won't ask at this spot again"), "The button doesn't say what it changes")
         XCTAssertGreaterThanOrEqual(app.buttons["notOut"].frame.height, 44)
-        XCTAssertTrue(text("Find another place").exists, "No search for a place that isn't listed")
+        XCTAssertTrue(text("Search for a place").exists, "No search for a place that isn't listed")
         row("Odette").tap()
         XCTAssertTrue(app.asksHowItWas(8), "Picking a place didn't open its form")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Odette'")).firstMatch.exists, "The form is for another place")

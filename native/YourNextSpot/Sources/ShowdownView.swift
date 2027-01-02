@@ -41,7 +41,7 @@ struct ShowdownView: View {
 /// The title between the close button and the edge; what scrolls under is gone before it reaches it.
 struct SDBar: View {
     var body: some View {
-        Text("Showdown").font(Typo.headline).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
+        Text("Pick with friends").font(Typo.headline).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity).frame(height: 52)
             .background {
                 VStack(spacing: 0) {
@@ -350,7 +350,7 @@ struct SDLobbyScreen: View {
                         .frame(width: 40, height: 40).emberFill(Circle(), glow: false)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("This Showdown is for").font(Typo.secondary).foregroundStyle(Ember.ink2)
+                        Text("Picking a place in").font(Typo.secondary).foregroundStyle(Ember.ink2)
                         Text(locCity(city.name)).typo(.section).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .accessibilityElement(children: .combine)
@@ -418,7 +418,7 @@ struct SDLobbyScreen: View {
                 }
                 let sideBySide = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                 sideBySide {
-                    ShareLink(item: url, message: Text("Where are we going? Join my Chili Showdown, code \(room.code)")) {
+                    ShareLink(item: url, message: Text("Where are we going? Pick with me on Chili, code \(room.code)")) {
                         Label("Send link", systemImage: "paperplane.fill").lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .buttonStyle(GlassButtonStyle(height: 52, wide: true))
@@ -551,7 +551,7 @@ struct SDLobbyScreen: View {
     @ViewBuilder private func bottom(_ room: SDRoom) -> some View {
         VStack(spacing: 8) {
             if sd.isHost {
-                PrimaryButton(title: room.players.count == 1 ? String(localized: "Start anyway") : String(localized: "Start the showdown"), icon: "flame.fill") { if unsettled(room) { askingStart = true } else { Task { await sd.start() } } }
+                PrimaryButton(title: room.players.count == 1 ? String(localized: "Start anyway") : String(localized: "Start the game"), icon: "flame.fill") { if unsettled(room) { askingStart = true } else { Task { await sd.start() } } }
                     .disabled(sd.busy)
                     .confirmationDialog(room.city.map { "Not everyone's in \($0.name). Play for \($0.name) anyway?" } ?? "Not everyone's in the same city. Play for it anyway?", isPresented: $askingStart, titleVisibility: .visible) {
                         Button("Play anyway") { playAnyway(room); Task { await sd.start() } }
@@ -1073,7 +1073,7 @@ struct SDWinnerScreen: View {
             ZStack {
                 Ember.char.ignoresSafeArea()
                 VStack(spacing: 16) {
-                    Text("Showdown finished").typo(.large).foregroundStyle(Ember.ink)
+                    Text("This game has finished").typo(.large).foregroundStyle(Ember.ink)
                     Text("We couldn't load the winner. Everyone's phone has it too.").font(Typo.body).foregroundStyle(Ember.ink2)
                         .multilineTextAlignment(.center)
                     GlassButton(title: String(localized: "Done")) { sd.close() }.frame(width: 160)
@@ -1123,7 +1123,7 @@ struct SDWinnerScreen: View {
             }
             HStack(spacing: 12) {
                 bigButton(String(localized: "Share"), icon: "square.and.arrow.up", filled: false) {
-                    sharing = ShareCardContent(place: place, rating: w.verdict, rankLine: String(localized: "Won our Chili Showdown"),
+                    sharing = ShareCardContent(place: place, rating: w.verdict, rankLine: String(localized: "Picked with friends"),
                                                dateLine: Date.now.formatted(.dateTime.day().month(.wide).year()))
                 }
                 bigButton(store.isSaved(place) ? String(localized: "On your Hit list") : String(localized: "Add to Hit list"), icon: store.isSaved(place) ? "bookmark.fill" : "bookmark", filled: false) {
@@ -1248,7 +1248,7 @@ struct ShowdownEntryCard: View {
     var onCode: (() -> Void)? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Showdown").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white.opacity(0.82))
+            Text("Pick with friends").font(.system(.subheadline, weight: .semibold)).foregroundStyle(.white.opacity(0.82))
             Text("Can't decide where to go?").typo(.large).foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Everyone swipes, the top four fight it out, and Chili names a winner.")

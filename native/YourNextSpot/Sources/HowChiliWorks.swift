@@ -582,7 +582,7 @@ private struct HowPick: View {
             .mapControlVisibility(.hidden)
             .allowsHitTesting(false).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Top pick").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
+                Text("Best match").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.link)
                 Text(verbatim: p.name).typo(.title).foregroundStyle(Ember.ink)
                 Text(p.kindLine).font(.system(.body)).foregroundStyle(Ember.ink2).lineLimit(1).minimumScaleFactor(0.8)
                 HStack(spacing: 8) {

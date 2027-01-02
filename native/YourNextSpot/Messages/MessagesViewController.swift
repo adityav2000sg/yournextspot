@@ -77,12 +77,12 @@ final class MessagesModel: ObservableObject {
             let layout = MSMessageTemplateLayout()
             layout.image = Self.bubble(code: r.room.code, host: name)
             layout.caption = String(localized: "Where are we going?")
-            layout.subcaption = String(localized: "Chili Showdown · tap to join")
+            layout.subcaption = String(localized: "Pick with friends · tap to join")
             layout.trailingCaption = r.room.code
             let msg = MSMessage(session: MSSession())
             msg.layout = layout
             msg.url = Self.api.appendingPathComponent("showdown/\(r.room.code)")
-            msg.summaryText = "Chili Showdown \(r.room.code)"
+            msg.summaryText = "Pick with friends \(r.room.code)"
             insert(msg)
 
             var c = URLComponents()
@@ -112,7 +112,7 @@ final class MessagesModel: ObservableObject {
                 NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: cream]).draw(at: CGPoint(x: at.x, y: at.y + (face(points).lineHeight - font.lineHeight) / 2))
             }
             draw("VS", 168, at: CGPoint(x: 44, y: 36))
-            draw(host.isEmpty ? "Showdown" : String(localized: "\(host)'s Showdown"), 46, at: CGPoint(x: 48, y: 240))
+            draw(host.isEmpty ? String(localized: "Pick with friends") : String(localized: "Pick with \(host)"), 46, at: CGPoint(x: 48, y: 240))
             let c = NSAttributedString(string: String(localized: "Code \(code)"), attributes: [.font: UIFont.monospacedSystemFont(ofSize: 34, weight: .semibold), .foregroundColor: cream.withAlphaComponent(0.85)])
             c.draw(at: CGPoint(x: 48, y: 306))
         }
@@ -132,7 +132,7 @@ struct MessagesRoot: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let code = model.selectedCode {
-                Text("Showdown \(code)").font(title)
+                Text("Game \(code)").font(title)
                 Text("Swipe on spots, vote in the face-offs, and the group gets a winner in two minutes.")
                     .font(.system(.subheadline)).foregroundStyle(.secondary)
                 Button { model.join(code) } label: {
@@ -145,7 +145,7 @@ struct MessagesRoot: View {
                     .font(.system(.body)).padding(12)
                     .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 Button { Task { await model.start() } } label: {
-                    Text(model.busy ? "Loading…" : "Start a Showdown").font(.system(.body, weight: .semibold))
+                    Text(model.busy ? "Loading…" : "Pick with friends").font(.system(.body, weight: .semibold))
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .foregroundStyle(.white).background(red, in: Capsule())
                 }

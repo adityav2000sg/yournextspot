@@ -35,7 +35,7 @@ struct HomeActions: View {
     private var find: some View {
         Button(action: onWhere) { Label("Find a spot", systemImage: "safari") }
             .buttonStyle(QuietButtonStyle(height: 52))
-            .accessibilityHint("Explore spots near you or in any area, with a top pick")
+            .accessibilityHint("Spots near you or in any area, with the best match for you first")
     }
 }
 

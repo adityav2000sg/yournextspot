@@ -832,7 +832,7 @@ struct ShowdownActivity: GroupActivity {
     let host: String
     var metadata: GroupActivityMetadata {
         var m = GroupActivityMetadata()
-        m.title = "Chili Showdown"
+        m.title = String(localized: "Pick with friends")
         m.subtitle = String(localized: "\(host) wants to pick where to go")
         m.type = .generic
         m.previewImage = UIImage(named: "Logo")?.cgImage

@@ -865,7 +865,6 @@ struct ReceiptSheet: View {
             .listRowSeparatorTint(Ember.line)
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
-            .keyboardDone()
             .navigationTitle(step == 1 ? "Your share" : read.typed ? "The bill" : "Your receipt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -898,7 +897,7 @@ struct ReceiptSheet: View {
                 }
                 .disabled((items.isEmpty && total == nil) || (step == 1 && pickMine && mine.isEmpty))
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12).bottomGround()
-                }
+                } else { NumberPadBar() }
             }
             }
             .sheet(isPresented: $draft.adding) {

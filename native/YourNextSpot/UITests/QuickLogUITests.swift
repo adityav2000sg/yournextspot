@@ -60,7 +60,8 @@ final class QuickLogUITests: XCTestCase {
     func testTwoPlacesOnOneSpot() {
         launch(here: "cicheti,kiln")
         logIt()
-        XCTAssertTrue(app.staticTexts["Which one are you at?"].waitForExistence(timeout: 8), "It guessed")
+        XCTAssertTrue(app.staticTexts["Which place?"].waitForExistence(timeout: 8) && app.staticTexts["Near you now"].waitForExistence(timeout: 8), "It guessed")
+        XCTAssertLessThan(app.buttons["Search for a place"].frame.minY, app.staticTexts["Near you now"].frame.minY, "The search isn't first")
         XCTAssertFalse(app.asksHowItWas(0), "A verdict before there's a place"); sleep(1); shot("mall")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Kiln'")).firstMatch.tap()
         XCTAssertTrue(app.asksHowItWas(5))
@@ -72,6 +73,7 @@ final class QuickLogUITests: XCTestCase {
         launch(here: "none", ["-pending", "1"])
         logIt()
         XCTAssertTrue(app.staticTexts["Where were you?"].waitForExistence(timeout: 8)); sleep(1); shot("where")
+        XCTAssertTrue(app.staticTexts["On your Hit list"].exists, "Nothing but one place on the page")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Last night'")).firstMatch.tap()
         XCTAssertTrue(app.asksHowItWas(5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Yesterday'")).firstMatch.exists, "Not on the day it was"); shot("where-ask")

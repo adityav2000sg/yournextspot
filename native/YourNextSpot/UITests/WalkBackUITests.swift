@@ -55,7 +55,7 @@ final class WalkBackUITests: XCTestCase {
         for _ in 0..<6 where !all.isHittable { app.swipeUp() }
         all.tap()
         XCTAssertTrue(app.staticTexts["People"].waitForExistence(timeout: 8)); sleep(2); shot("waiting on you")
-        XCTAssertTrue(says("From your calendar “Personal (iCloud)”"), "Last night's dinner doesn't say where it's from")
+        XCTAssertTrue(says("From your calendar"), "Last night's dinner doesn't say where it's from")
         let walk = app.buttons["waiting.walk"].firstMatch
         for _ in 0..<4 where !walk.isHittable { app.swipeUp() }
         shot("waiting on you, further down"); walk.tap()

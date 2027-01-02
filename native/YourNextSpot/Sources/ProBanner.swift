@@ -27,7 +27,7 @@ struct ProBanner: View {
     private var words: (title: String, line: String) {
         let own: [(title: String, line: String)] = [(String(localized: "Where tonight?"), String(localized: "Chili suggests places based on what you've liked.")),
                    (String(localized: "Going somewhere?"), String(localized: "Tell Chili where you're going and it plans where to eat.")),
-                   (String(localized: "Can't decide?"), String(localized: "As many picks as you want."))]
+                   (String(localized: "Can't decide where to go?"), String(localized: "Chili picks a place for you, as often as you want."))]
         let all: [(title: String, line: String)] = setting.words(Bundle.main.preferredLocalizations.first ?? "en") ?? own
         if let v = Launch.value("-proBanner").flatMap(Int.init), all.indices.contains(v) { return all[v] }
         let day = Calendar.current.ordinality(of: .day, in: .era, for: .now) ?? 0

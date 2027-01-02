@@ -345,7 +345,7 @@ struct WaitingList: View {
             ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                 VStack(spacing: 0) {
                     if i > 0 { Hairline() }
-                    WaitingRow(item: item, opensSpots: opensSpots, present: present, onRate: onRate)
+                    WaitingRow(item: item, opensSpots: opensSpots, spelled: true, present: present, onRate: onRate)
                 }
                 .transition(.opacity)
             }
@@ -358,7 +358,7 @@ struct WaitingList: View {
 struct WaitingRow: View {
     let item: WaitingItem
     var opensSpots = true
-    /// Home's card: the answers under the question, in words, each half the width.
+    /// The answers under the question, in words, each half the width.
     var spelled = false
     var present: (@escaping () -> Void) -> Void
     var onRate: () -> Void
@@ -368,6 +368,10 @@ struct WaitingRow: View {
     @State private var picked: Rating?
     /// Put off once already: the way out is now Skip, so nothing can wait here for ever.
     @State private var reopened = false
+
+    /// What was there is gone before the next comes in: the two answers and the five verdicts showed through each other.
+    private static let swap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.08)),
+                                                       removal: .opacity.animation(.linear(duration: 0.01)))
 
     private enum Stage { case ask, rate, rateLater, saved, leaving }
     private var stage: Stage {
@@ -386,8 +390,8 @@ struct WaitingRow: View {
             }
             // Room for a two-line question on every row, so they're all the same height.
             .frame(minHeight: spelled ? 56 : 66)
-            if spelled, stage == .ask, item.isQuestion { answersInWords.padding(.top, 4).transition(.opacity) }
-            if stage == .rate { verdicts.transition(.opacity) }
+            if spelled, stage == .ask, item.isQuestion { answersInWords.padding(.top, 4).transition(Self.swap) }
+            if stage == .rate { verdicts.transition(Self.swap) }
         }
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -431,7 +435,7 @@ struct WaitingRow: View {
                 if let s = source { Text(s).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true) }
             }
             .multilineTextAlignment(.leading)
-            .contentTransition(.opacity)
+            .contentTransition(.identity).transaction(value: stage) { $0.animation = nil }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentShape(Rectangle())
@@ -441,7 +445,9 @@ struct WaitingRow: View {
     /// Where Chili got the idea that you were there, while it's still a question.
     private var source: String? {
         guard stage == .ask, case .rate(_, _, let bookings, let stayed) = item.kind else { return nil }
-        return bookings.first?.source ?? (stayed ? String(localized: "From your location: you stayed a while") : nil)
+        // Which of your calendars doesn't help you answer. A table booked in Chili does.
+        if let b = bookings.first { return b.id.hasPrefix("table-") ? b.source : String(localized: "From your calendar") }
+        return (stayed ? String(localized: "From your location: you stayed a while") : nil)
     }
 
     static func pastDays(_ f: [CalendarFind]) -> [CalendarWatch.Booking] { f.flatMap(\.bookings).sorted { $0.date > $1.date } }

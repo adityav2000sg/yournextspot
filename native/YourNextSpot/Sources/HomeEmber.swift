@@ -91,21 +91,28 @@ struct LatelyList: View {
 
     var body: some View {
         let here = store.cityVisits, visits = here.isEmpty ? store.visits : here
+        // Nothing more to see than what's here: no button for it.
+        let more = store.visits.count > min(visits.count, Self.most)
         let title = store.justStarted ? String(localized: "Your spots")
             : here.isEmpty || here.count == store.visits.count ? String(localized: "Lately") : String(localized: "Lately in \(locCity(store.city.name))")
         VStack(alignment: .leading, spacing: 16) {
             EmberTitle(title: title, count: store.justStarted ? nil : String(localized: "\(visits.count) visits"))
             VStack(spacing: 0) {
-                ForEach(visits.prefix(Self.most)) { v in
-                    ZoomLink(value: Route.visit(v.id)) { LatelyRow(visit: v).lineBelow() }.buttonStyle(.row)
+                // By place in the list, not by visit: a new one changes the words where they are. Rows sliding through each
+                // other moved the page under the finger that had just rated.
+                ForEach(Array(visits.prefix(Self.most).enumerated()), id: \.offset) { i, v in
+                    ZoomLink(value: Route.visit(v.id)) { LatelyRow(visit: v).lineBelow(more || i < min(visits.count, Self.most) - 1) }.buttonStyle(.row)
                 }
-                NavigationLink(value: Route.visits) {
-                    Text("See all").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                        .frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle())
+                .transaction { $0.animation = nil }
+                if more {
+                    NavigationLink(value: Route.visits) {
+                        Text("See all").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                            .frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.row).accessibilityIdentifier("home.visits")
                 }
-                .buttonStyle(.row).accessibilityIdentifier("home.visits")
             }
-            .padding(.horizontal, 16).padding(.top, 4)
+            .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, more ? 0 : 4)
             .clipShape(Corner.shape(Corner.card))
             .plate(Corner.shape(Corner.card))
         }
@@ -117,14 +124,16 @@ private struct LatelyRow: View {
     @EnvironmentObject var store: Store
     @Environment(\.dynamicTypeSize) private var type
 
-    /// "Last night, Dubai": the city only when it isn't the one Home shows.
+    /// "Last night, Dubai, with Priya", on one line: the city only when it isn't the one Home shows.
     private var line: String {
-        let p = visit.place, when = WaitingInbox.whenStart(visit.visitDate, moment: visit.moment)
-        return p.cityKey == store.city.id || p.cityKey == Facts.nowhere ? when : when + ", " + locCity(store.city(for: p).name)
+        let p = visit.place, when = WaitingInbox.whenStart(visit.visitDate, moment: visit.moment), came = store.shownCompany(visit)
+        let at = p.cityKey == store.city.id || p.cityKey == Facts.nowhere ? when : when + ", " + locCity(store.city(for: p).name)
+        guard let first = came.first else { return at }
+        let who = came.count < 3 ? Outing.list(came) : String(localized: "\(first) and \(came.count - 1) more")
+        return String(localized: "\(at), with \(who)")
     }
 
     var body: some View {
-        let came = store.shownCompany(visit)
         HStack(spacing: 12) {
             if !type.isAccessibilitySize {
                 ExperienceIcon(experience: visit.place.experience, color: Ember.ink).frame(width: 18, height: 18)
@@ -132,8 +141,7 @@ private struct LatelyRow: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(visit.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
-                if !came.isEmpty { Text("With \(Outing.list(came))").font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1) }
+                Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(type.isAccessibilitySize ? nil : 1)
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading).words()

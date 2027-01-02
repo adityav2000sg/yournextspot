@@ -306,35 +306,32 @@ struct PressableStyle: ButtonStyle {
     }
 }
 
-/// Over a number pad, which has no key to close it: a raised bar with a clear Done. It runs on behind the keys, so the keyboard
-/// stands out from the page: black on black, nobody could see where one ended (Boss, 2 January 2027).
+/// The top of the number pad: a raised bar with a handle and Done, the same surface running on behind the keys. On the bare
+/// ground nobody could see where the form ended and the keys began (Boss, 2 January 2027). Goes in the page's bottom inset
+/// while a number is typed, in place of its button.
 struct NumberPadBar: View {
+    private func close() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
     var body: some View {
         HStack {
             Spacer()
-            Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
-                .buttonStyle(.chipFilled)
+            Button(action: close) {
+                Text("Done").scaledFont(17, .semibold, cap: 1.6).foregroundStyle(Ember.selectedText)
+                    .padding(.horizontal, 20).frame(minHeight: 44).background(Ember.selectedFill, in: Capsule())
+            }
+            .buttonStyle(.pressable)
         }
-        .padding(.horizontal, Theme.margin).padding(.vertical, 8)
+        .overlay(alignment: .top) { Capsule().fill(Ember.ink3).frame(width: 36, height: 5).accessibilityHidden(true) }
+        .padding(.horizontal, Theme.margin).padding(.top, 8).padding(.bottom, 8)
         .background {
-            UnevenRoundedRectangle(topLeadingRadius: Corner.card, topTrailingRadius: Corner.card, style: .continuous).fill(Ember.padGround)
-                .overlay(alignment: .top) { UnevenRoundedRectangle(topLeadingRadius: Corner.card, topTrailingRadius: Corner.card, style: .continuous).strokeBorder(Ember.line, lineWidth: 1) }
-                .shadow(color: Ember.shadow.opacity(0.25), radius: 16, y: -4)
-                .ignoresSafeArea()
+            let top = UnevenRoundedRectangle(topLeadingRadius: Corner.card, topTrailingRadius: Corner.card, style: .continuous)
+            top.fill(Ember.deckA).overlay { top.strokeBorder(Ember.line) }
+                .shadow(color: Ember.shadow.opacity(0.35), radius: 16, y: -4)
+                .ignoresSafeArea(.all, edges: .bottom)
         }
+        .contentShape(Rectangle())
+        // Pulled down by its handle, it goes, and only it: the sheet behind stays where it is.
+        .highPriorityGesture(DragGesture(minimumDistance: 8).onChanged { if $0.translation.height > 16 { close() } })
     }
-}
-
-/// A small filled pill: the page's ink, its words in the page's ground.
-struct FilledPillStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(.body, weight: .semibold)).foregroundStyle(Ember.selectedText)
-            .padding(.horizontal, 20).frame(minHeight: 44).background(Ember.selectedFill, in: Capsule())
-            .contentShape(Capsule()).weightedPress(configuration.isPressed, feel: PressFeel.secondary)
-    }
-}
-extension ButtonStyle where Self == FilledPillStyle {
-    static var chipFilled: FilledPillStyle { FilledPillStyle() }
 }
 
 extension ButtonStyle where Self == PressableStyle {

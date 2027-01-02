@@ -178,7 +178,8 @@ struct YearGoalCard: View {
         return Button { onOpen(year) } label: {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
-                    Text(goalName(goal, year)).typo(.section).foregroundStyle(Ember.ink)
+                    // The card has its own name on it: this says what's counted.
+                    Text("New places in \(String(year))").typo(.section).foregroundStyle(Ember.ink)
                     Spacer(minLength: 4)
                     EmberChevron()
                 }

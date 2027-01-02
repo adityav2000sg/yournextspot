@@ -153083,6 +153083,64 @@
           }
         }
       }
+    },
+    "Margherita pizza, pad thai": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Margherita pizza, pad thai"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Margherita pizza, pad thai"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Margherita pizza, pad thai"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Margherita pizza, pad thai"
+          }
+        }
+      }
+    },
+    "Tap one to log a visit for today. You can change the day later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca una para registrar una visita de hoy. Puedes cambiar el día después."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em uma para registrar uma visita de hoje. Você pode mudar o dia depois."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca numa para registar uma visita de hoje. Podes mudar o dia depois."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dotknij jednej, aby zapisać dzisiejszą wizytę. Dzień możesz zmienić później."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

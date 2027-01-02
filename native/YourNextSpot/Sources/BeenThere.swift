@@ -92,6 +92,8 @@ struct BeenThereCard: View {
                         QuestionLine(decline: String(localized: "Not yet"), hidden: picked != nil) { withAnimation(Weight.settle) { been.skip(s) } }
                         VerdictButtons(picked: picked) { r in answer(s, r) }
                             .accessibilityHint("Logs it today")
+                        Text("Tap one to log a visit for today. You can change the day later.")
+                            .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 8)
                     }
                     .id(s.id)
                     .transition(.nextCard)

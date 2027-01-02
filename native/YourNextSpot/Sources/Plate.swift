@@ -116,8 +116,6 @@ struct VerdictButtons: View {
     var picked: Rating?
     /// What they've said before, somewhere else: filled in, still to be tapped.
     var said: Rating? = nil
-    /// The question a page is about: each verdict wears its own colour, always with its word under it.
-    var lit = false
     var pick: (Rating) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -142,13 +140,8 @@ struct VerdictButtons: View {
         let on = (picked ?? said) == r
         let layout = tall ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 8))
         return layout {
-            if lit { RatingMark(rating: r, size: 48) } else {
-            Image(systemName: on ? r.symbol : r.symbol.replacingOccurrences(of: ".fill", with: ""))
-                .scaledFont(22, on ? .semibold : .regular, cap: 1.35)
-                .foregroundStyle(Ember.ink)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 34, height: 28)
-            }
+            // The same coloured marks as on the log form and everywhere a verdict shows, always with the word under it.
+            RatingMark(rating: r, size: 44)
             // Bold keeps its room, so the row never shifts when you pick.
             Text(r.short).scaledFont(tall ? 17 : 13, .bold, cap: tall ? 1.4 : 1.2).opacity(0)
                 .overlay { Text(r.short).scaledFont(tall ? 17 : 13, on ? .bold : .medium, cap: tall ? 1.4 : 1.2).foregroundStyle(Ember.ink) }
@@ -156,7 +149,7 @@ struct VerdictButtons: View {
             if tall { Spacer(minLength: 0) }
         }
         .frame(maxWidth: .infinity, minHeight: tall ? 48 : 62)
-        .opacity(picked == nil || on ? 1 : 0.28)
+        .opacity(on || (picked ?? said) == nil ? 1 : picked == nil ? 0.5 : 0.28)
         .contentShape(Rectangle())
     }
 }
@@ -259,7 +252,9 @@ struct QuestionLine: View {
             Text(question).font(Typo.headline).foregroundStyle(Ember.ink)
             Spacer(minLength: 0)
             Button(action: action) {
-                Text(decline).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2).tapTarget()
+                Text(decline).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                    .padding(.horizontal, 12).frame(minHeight: 32).background(Ember.ink.opacity(0.08), in: Capsule())
+                    .tapTarget()
             }
             .buttonStyle(.pressable)
             .opacity(hidden ? 0 : 1)

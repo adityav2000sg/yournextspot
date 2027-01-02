@@ -433,7 +433,7 @@ struct TabPersonView: View {
     private func send(_ p: TabPerson) {
         busy = true
         Task {
-            if await tab.tell(p.key) { Haptics.verdictSaved(); tab.used(p.key) }
+            if await tab.tell(p.key) { Haptics.verdictSaved() }
             busy = false
         }
     }

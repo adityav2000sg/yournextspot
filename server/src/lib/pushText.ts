@@ -189,11 +189,19 @@ export const pushText = {
   }, l),
   /** They say they've paid you back. Only you can say it arrived. */
   tabPaid: (who: string, amount: string, l: Lang) => pick({
-    en: { title: `${who} says they've paid you ${amount}`, body: "Open the tab to say it arrived." },
-    es: { title: `${who} dice que te ha pagado ${amount}`, body: "Abre la cuenta y di si te ha llegado." },
-    "pt-BR": { title: `${who} disse que pagou ${amount} para você`, body: "Abra a conta e diga se chegou." },
-    "pt-PT": { title: `${who} diz que te pagou ${amount}`, body: "Abre a conta e diz se chegou." },
-    pl: { title: `${who}: „oddane, ${amount}”`, body: "Otwórz rachunek i potwierdź, że doszło." },
+    en: { title: `${who} says they've paid you ${amount}`, body: "Open the tab to say you got it, or not yet." },
+    es: { title: `${who} dice que te ha pagado ${amount}`, body: "Abre la cuenta y di si te ha llegado o todavía no." },
+    "pt-BR": { title: `${who} disse que pagou ${amount} para você`, body: "Abra a conta e diga se chegou ou ainda não." },
+    "pt-PT": { title: `${who} diz que te pagou ${amount}`, body: "Abre a conta e diz se chegou ou ainda não." },
+    pl: { title: `${who}: „oddane, ${amount}”`, body: "Otwórz rozliczenia i powiedz, czy już doszło." },
+  }, l),
+  /** "Not yet": you said you'd paid, and it hasn't come. Yours to check. */
+  tabNotYet: (who: string, amount: string, l: Lang) => pick({
+    en: { title: `${who} hasn't got your payment yet`, body: `${amount} is back on the tab. Open it to see the bills.` },
+    es: { title: `Tu pago aún no le ha llegado a ${who}`, body: `${amount} vuelve a estar en la cuenta. Ábrela para ver los detalles.` },
+    "pt-BR": { title: `Seu pagamento ainda não chegou para ${who}`, body: `${amount} voltou para a conta. Abra para ver os detalhes.` },
+    "pt-PT": { title: `O teu pagamento ainda não chegou a ${who}`, body: `${amount} voltou à conta. Abre-a para veres os detalhes.` },
+    pl: { title: `${who}: pieniądze jeszcze nie doszły`, body: `Do oddania znowu: ${amount}. Otwórz rozliczenia, żeby zobaczyć szczegóły.` },
   }, l),
   outingAlready: (who: string, place: string | null | undefined, l: Lang) => {
     const p = place?.trim() || yourSpot[l];

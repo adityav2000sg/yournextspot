@@ -231,6 +231,48 @@ test("a friend who paid and is taken off the split is owed it back", { skip }, a
   } finally { await t.done(); }
 });
 
+test("they say they've paid: not yet, or I got it, for what they said and no more", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Ana Lim"), b = await t.join("Ben Ong"); await t.befriend(a, b);
+    const bill = async (n: string, total: number, payer = a) => {
+      await a.log(n, { place: { ...cafe, key: n, applePlaceId: n, name: n } });
+      const o = (await a.tag(n, { friendIds: [b.id], takenOff: [], bill: even(total, { userId: a.id }, { userId: b.id }) })).outing;
+      await b.log(`${n}-b`, { outingId: o.id, place: { ...cafe, key: n, applePlaceId: n, name: n } });
+      await a.call("PUT", `/outings/${o.id}/payer`, { who: `u:${payer.id}` });
+      return o.id as string;
+    };
+    const one = await bill("one", 100), two = await bill("two", 30, b);
+    const A = `u:${a.id}`, B = `u:${b.id}`;
+    const her = async () => { const p = (await a.call("GET", "/tab")).people[0]; return [p.totals.map((x: Json) => x.amount), p.claimed, p.bills.filter((x: Json) => x.claimed).length]; };
+
+    // Nothing said yet, so there's nothing to answer. Nor can whoever said it answer for her.
+    assert.equal((await a.call("POST", "/tab/not-yet", { with: B })).back, 0);
+    await b.call("POST", "/tab/settle", { with: A }); assert.deepEqual(await her(), [[35], true, 2]);
+    assert.equal((await b.call("POST", "/tab/not-yet", { with: A })).back, 0); assert.deepEqual(await her(), [[35], true, 2]);
+    assert.equal((await a.call("POST", "/tab/not-yet", { with: B })).back, 2); assert.deepEqual(await her(), [[35], false, 0]);
+    assert.equal((await b.call("GET", "/tab")).people[0].claimed, false, "He can say it again");
+
+    // One bill only.
+    await b.call("PUT", `/outings/${one}/paid`, { who: B, paid: true }); assert.deepEqual(await her(), [[35], true, 1]);
+    assert.equal((await a.call("POST", "/tab/not-yet", { with: B, outingId: two })).back, 0);
+    assert.equal((await a.call("POST", "/tab/not-yet", { with: B, outingId: one })).back, 1); assert.deepEqual(await her(), [[35], false, 0]);
+
+    // Another dinner after he said it: "I got it" is about what he said, and the new one is still owed.
+    await b.call("POST", "/tab/settle", { with: A }); await bill("three", 50);
+    assert.deepEqual(await her(), [[60], true, 2]);
+    const got = await a.call("POST", "/tab/settle", { with: B, said: true });
+    assert.equal(got.claimed, false); assert.deepEqual(await her(), [[25], false, 0]);
+    // Agreed is agreed: "not yet" doesn't reach it.
+    assert.equal((await a.call("POST", "/tab/not-yet", { with: B })).back, 0); assert.deepEqual(await her(), [[25], false, 0]);
+
+    // The first bill goes up after she agreed: taking back what he says of the rest leaves what she'd agreed.
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(120, { userId: a.id }, { userId: b.id }) });
+    await b.call("POST", "/tab/settle", { with: A }); assert.deepEqual(await her(), [[35], true, 2]);
+    assert.equal((await a.call("POST", "/tab/not-yet", { with: B })).back, 2); assert.deepEqual(await her(), [[35], false, 0]);
+  } finally { await t.done(); }
+});
+
 test("a bill outlives the visit it came from, until it's settled", { skip }, async () => {
   const t = await table();
   try {

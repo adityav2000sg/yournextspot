@@ -126,6 +126,13 @@ test("a friend adding to your visit, and being sent the tab", { skip: !process.e
     // She says she's paid: it's his turn to answer.
     await m.call("POST", "/tab/settle", { with: `u:${a.id}` }); assert.equal((await row(m)).tell, undefined);
     await a.call("POST", "/tab/tell", { with: `u:${m.id}` }, 404);
+    // He hears she's paid, and the alert knows whose page to open. It hasn't come: she hears that, in her own words, once.
+    await soon(() => tabs(a).length > 0); assert.deepEqual(tabs(a).map((g) => [g.title, g.data.with]), [["Mei says they've paid you S$50.00", m.id]]);
+    const before = tabs(m).length;
+    await a.call("POST", "/tab/not-yet", { with: `u:${m.id}` }); await a.call("POST", "/tab/not-yet", { with: `u:${m.id}` });
+    await soon(() => tabs(m).length > before); await quiet();
+    assert.deepEqual(tabs(m).slice(before).map((g) => [g.title, g.body, g.data.with]), [["Tu pago aún no le ha llegado a Aditya", "S$50.00 vuelve a estar en la cuenta. Ábrela para ver los detalles.", a.id]]);
+    await m.call("POST", "/tab/settle", { with: `u:${a.id}` });
 
     // Not friends any more.
     await prisma.friendship.deleteMany({ where: { requesterId: a.id, addresseeId: s.id } });

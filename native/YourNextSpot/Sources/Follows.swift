@@ -80,7 +80,7 @@ final class Follows: ObservableObject {
 
     @Published private var known: [String: Relation] = [:]
     /// Everyone waiting for your yes to follow you. Friend requests from before are in Store.incoming.
-    @Published private(set) var asking: [PersonCard] = []
+    @Published private(set) var asking: [PersonCard] = [] { didSet { Store.shared.settleColours() } }
 
     /// The ones you said yes to while looking. The server no longer lists them, but their row stays, so Follow back
     /// can't vanish under your thumb. They go when you leave.
@@ -163,11 +163,15 @@ final class Follows: ObservableObject {
             now.youFollow = r.status == "requested" ? .requested : .following
             now.friends = r.status == "friends"
             if now.friends { now.followsYou = .following }
-            self.known[p.id] = now
+            withAnimation(Weight.fade) {
+                self.known[p.id] = now
+                // They join your list in the same moment the button says Friends.
+                if now.friends { Store.shared.nowFriends(p) }
+            }
             if r.status == "requested" { Push.askForFriends() }
-            // A yes makes you friends, and someone who hasn't chosen an account gets a friend request: both are in the friends list.
-            if r.status != "following" { await Store.shared.pullFriends() }
-            await Session.shared.refresh()
+            // The rest comes in behind: the button has its answer and doesn't wait for it. Someone who hasn't chosen an account
+            // gets a friend request, which is in the friends list.
+            Task { if r.status == "requested" { await Store.shared.pullFriends() }; await Session.shared.refresh() }
         }
         return ok ? relation(p.id) : nil
     }
@@ -216,7 +220,8 @@ final class Follows: ObservableObject {
             return await Store.shared.saving(String(localized: "That didn't go through.")) {
                 let r: R = try await API.call("POST", "/followers/\(p.id)/accept", body: [String: String]())
                 self.said(yesTo: p, friends: r.status == "friends")
-                Task { if r.status == "friends" { await Store.shared.pullFriends() }; await Session.shared.refresh() }
+                if r.status == "friends" { Store.shared.nowFriends(p) }
+                Task { await Session.shared.refresh() }
             }
         }
         let was = known[p.id] ?? Relation(followsYou: .requested), at = asking.firstIndex { $0.id == p.id }
@@ -287,7 +292,7 @@ struct FollowButton: View {
                     }
                 }
                 .buttonStyle(.glass(height: height, wide: wide))
-                .disabled(working)
+                .allowsHitTesting(!working)
             }
         }
         .animation(Weight.fade, value: now.youFollow)
@@ -307,9 +312,9 @@ struct FollowButton: View {
         working = true
         Task {
             follows.learn(person.id, now)
-            let after = await follows.follow(person)
+            // No banner: the button says Friends where you tapped, and the row above it says so too.
+            await follows.follow(person)
             working = false
-            if after?.friends == true { store.banner = String(localized: "You and \(first) are friends now.") }
             changed()
         }
     }
@@ -368,7 +373,7 @@ struct FollowRequestRow: View {
     @ObservedObject private var follows = Follows.shared
     private var answered: Bool { follows.relation(card.id)?.followsYou == .following }
     private var line: String {
-        !answered ? String(localized: "Wants to follow you") : follows.relation(card.id)?.friends == true ? String(localized: "You're friends now.") : String(localized: "Follows you now")
+        !answered ? String(localized: "Wants to follow you") : follows.relation(card.id)?.friends == true ? String(localized: "Friends now") : String(localized: "Follows you now")
     }
 
     var body: some View {

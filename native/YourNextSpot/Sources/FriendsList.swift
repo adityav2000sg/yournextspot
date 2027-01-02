@@ -327,7 +327,7 @@ struct RequestRow: View {
     static func line(_ f: Friend) -> String {
         if let n = f.mutualFriends, n > 0 { return String(localized: "\(n) friends in common") }
         if let n = f.spots, n > 0 { return String(localized: "\(n) spots") }
-        return String(localized: "Wants to be friends")
+        return String(localized: "Sent a request")
     }
     private var friends: Bool { yes.steps[friend.id] == .friends }
     private var open: () -> Void { { onOpen(store.friends.first { $0.id == friend.id } ?? friend) } }

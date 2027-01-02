@@ -658,7 +658,10 @@ final class Store: ObservableObject {
     @Published private(set) var friends: [Friend] = [] { didSet { settleColours(); FirstName.know(friends) } }
     @Published private(set) var incoming: [Friend] = [] { didSet { settleColours(); requestsChanged() } }
     /// Whoever is asking has the colour they'll have as a friend: nobody changes colour on a yes.
-    private func settleColours() { PersonColour.settle(friends + incoming.filter { f in !friends.contains { $0.id == f.id } }) }
+    func settleColours() {
+        let asking = incoming + Follows.shared.asking.map(\.person).filter { p in !incoming.contains { $0.id == p.id } }
+        PersonColour.settle(friends + asking.filter { f in !friends.contains { $0.id == f.id } })
+    }
     /// Friends is on screen, so a request that arrives now has been seen.
     var friendsOpen = false { didSet { if friendsOpen { requestsChanged(); Task { await ActivityStore.shared.load() } } } }
     private func requestsChanged() {
@@ -1700,7 +1703,7 @@ final class Store: ObservableObject {
 
     /// The server says you're friends: this phone knows it too, before it has asked for the whole list again. Their page is
     /// fetched at the same time, so it's ready by the time it's opened.
-    private func nowFriends(_ f: Friend) {
+    func nowFriends(_ f: Friend) {
         // Any list of friends already on its way here was written before this.
         generation["f:" + f.id, default: 0] += 1
         withAnimation(Weight.fade) {

@@ -185,7 +185,7 @@ export const pushText = {
     es: { title: `${who} te ha enviado la cuenta`, body: `Debes ${amount}. Abre la cuenta para ver los detalles.` },
     "pt-BR": { title: `${who} enviou a conta para você`, body: `Você deve ${amount}. Abra a conta para ver os detalhes.` },
     "pt-PT": { title: `${who} enviou-te a conta`, body: `Deves ${amount}. Abre a conta para veres os detalhes.` },
-    pl: { title: `${who}: wasz wspólny rachunek`, body: `Do oddania: ${amount}. Otwórz rachunek, żeby zobaczyć szczegóły.` },
+    pl: { title: `${who}: wasze rozliczenie`, body: `Do oddania: ${amount}. Otwórz rozliczenia, żeby zobaczyć szczegóły.` },
   }, l),
   /** They say they've paid you back. Only you can say it arrived. */
   tabPaid: (who: string, amount: string, l: Lang) => pick({

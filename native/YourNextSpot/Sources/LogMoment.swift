@@ -230,7 +230,7 @@ struct MomentView: View {
 
     /// Two at most: the money, then the best news.
     private var rows: [Row] {
-        var out = [money, news, critics, tally].compactMap { $0 }
+        var out = [money, news, ticked, critics, tally].compactMap { $0 }
         // Only while one is still coming in: adding things belongs on the form, and this is the card to share.
         if coming > 0, shown.photoFiles.isEmpty { out.insert(Row(id: "photo", mark: .loading, title: String(localized: "Photo")), at: 0) }
         return Array(out.prefix(2))
@@ -273,6 +273,9 @@ struct MomentView: View {
         return Row(id: "again", mark: .symbol("arrow.counterclockwise"), title: here == 2 ? String(localized: "Your second visit") : Self.bare(MomentHeadline.round(here)),
                    sub: String(localized: "moment.before", defaultValue: "\(before.rating.word) in \(when)", comment: "What you said the last time and when: Meh in October"))
     }
+
+    /// "Ticked off your Hit list"
+    private var ticked: Row? { result.ticked.map { Row(id: "ticked", mark: .symbol("checkmark"), title: $0) } }
 
     private var critics: Row? {
         #if APPCLIP
@@ -573,6 +576,12 @@ private struct SeededRandom: RandomNumberGenerator {
                       rating: Launch.value("-verdict").flatMap(Int.init).flatMap(Rating.init) ?? .obsessed,
                       vibes: list("-mVibes"), answers: a, note: Launch.value("-mNote") ?? "", with: list("-mWith"))
         if Launch.has("-mMe") { v.justMe = true }
+        // -mBill 112, split evenly with everyone in -mWith: you paid it, or with -mTheirs the first of them did.
+        if let t = Launch.value("-mBill").flatMap(Double.init) {
+            let came = list("-mWith").map { n in OutingBill.Part(userId: Store.shared.friends.first { PastVisits.sameName($0.name, n) }?.id, name: n) }
+            v.bill = OutingBill(currency: "AED", total: t, mode: .even, parts: [OutingBill.Part(userId: "me")] + came)
+            v.paidBy = Launch.has("-mTheirs") ? came.first.map { TabKey.of(userId: $0.userId, name: $0.name) } : TabKey.me
+        }
         // -mOwn /path/a.jpg,/path/b.jpg: as if you'd taken them there.
         v.photoFiles = list("-mOwn").compactMap { UIImage(contentsOfFile: $0) }.compactMap(Photos.save)
         return v

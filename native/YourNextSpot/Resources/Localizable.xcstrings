@@ -152678,6 +152678,64 @@
         }
       }
     },
+    "Open one to add photos, who came or what you had.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre una para añadir fotos, quién vino o lo que tomaste."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra uma para adicionar fotos, quem foi ou o que você pediu."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre uma para juntar fotos, quem foi ou o que pediste."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz którąś, aby dodać zdjęcia, kto był i co było zamówione."
+          }
+        }
+      }
+    },
+    "All your bills together": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas vuestras cuentas juntas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas as contas de vocês juntas"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas as vossas contas juntas"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wszystkie wasze rachunki razem"
+          }
+        }
+      }
+    },
     "Only you in the split": {
       "extractionState": "manual",
       "localizations": {

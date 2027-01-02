@@ -554,6 +554,9 @@ struct RootView: View {
             if Launch.once("-crew") { try? await Task.sleep(for: .seconds(1)); router.tab = "friends"; router.openCrew = CrewRef(id: "demo-crew") }
             // -pushList: a "Priya added Kiln" push for the list you edit with her (by its server id).
             if Launch.once("-pushList") { try? await Task.sleep(for: .seconds(1)); _ = PushRoutes.open(kind: "list", info: ["listId": "demo-l5"], title: "") }
+            // -pushBest: "Your best of March was ..." tapped. -final -pushTopFive: "Time to pick your top five" tapped.
+            if Launch.once("-pushBest"), let v = store.visits.first(where: { $0.place.name.contains("Cicheti") }) { try? await Task.sleep(for: .seconds(1)); PushRoutes.openRecap(visit: v.id, topFive: false) }
+            if Launch.once("-pushTopFive") { try? await Task.sleep(for: .seconds(1)); PushRoutes.openRecap(visit: nil, topFive: true) }
             if Launch.once("-joined") { try? await Task.sleep(for: .seconds(1)); router.openJoined = JoinedRef(id: "demo-joined", name: "Sam") }
             if Launch.once("-pushComment"), let v = store.friendVisits.first { try? await Task.sleep(for: .seconds(1)); _ = PushRoutes.open(kind: "comment", info: ["visitId": v.id], title: "") }
             if let n = Launch.value("-pending").flatMap(Int.init), Launch.once("-pending") { await WaitingInbox.seedDemo(n, store: store) }

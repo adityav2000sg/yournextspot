@@ -167,16 +167,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
         }
         if kind == "recap" || kind == "friends" {
             let mine = info["myVisit"] as? String, five = info["topFive"] != nil
-            await MainActor.run {
-                // "Your best of March was Saddle": that visit. "Time to pick your top five": the picking itself.
-                #if !APPCLIP
-                if let mine, PushRoutes.openMine(mine) { return }
-                #endif
-                AppRouter.shared.tab = kind == "recap" ? "passport" : "friends"
-                if kind == "recap" {
-                    if five { AppRouter.shared.openTopFive = true } else { AppRouter.shared.openRecap = true }
-                }
-            }
+            await MainActor.run { if kind == "recap" { PushRoutes.openRecap(visit: mine, topFive: five) } else { AppRouter.shared.tab = "friends" } }
             return
         }
         guard let b64 = info["place"] as? String, let data = Data(base64Encoded: b64),

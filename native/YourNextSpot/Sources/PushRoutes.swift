@@ -147,6 +147,14 @@ enum PushRoutes {
         return openMine(key)
     }
 
+    /// "Your best of March was Saddle": that visit. "Time to pick your top five": the picking itself. Else Passport, and
+    /// Hot Takes while they're up.
+    static func openRecap(visit: String?, topFive: Bool) {
+        if let visit, openMine(visit) { return }
+        AppRouter.shared.tab = "passport"
+        if topFive { AppRouter.shared.openTopFive = true } else { AppRouter.shared.openRecap = true }
+    }
+
     /// Your own visit by this phone's id for it: its place's page, then the visit.
     @discardableResult
     static func openMine(_ key: String) -> Bool {

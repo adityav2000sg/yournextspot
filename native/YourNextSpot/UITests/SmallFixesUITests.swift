@@ -13,6 +13,24 @@ final class SmallFixesUITests: XCTestCase {
         app.launch()
     }
 
+    /// The month's alert opens the visit it names, and November's opens the picking.
+    func testAlertsOpenWhatTheyName() {
+        open(["-pushBest"])
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Cicheti'")).firstMatch.waitForExistence(timeout: 25), "Not the place")
+        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: 10) || app.buttons["Edit visit"].firstMatch.exists, "Not the visit itself")
+        app.terminate()
+        open(["-final", "-finalYear", "\(Calendar.current.component(.year, from: .now) - 1)", "-pushTopFive"])
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'head to head'")).firstMatch.waitForExistence(timeout: 25), "Not the top five")
+        XCTAssertFalse(app.tabBars.buttons["Passport"].isHittable, "Still on Passport")
+    }
+
+    /// One name for it, on the button and on the page.
+    func testPickWithFriendsSaysSo() {
+        open(["-showdown", "start"])
+        XCTAssertTrue(app.staticTexts["Pick with friends"].firstMatch.waitForExistence(timeout: 25))
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'showdown'")).firstMatch.exists)
+    }
+
     /// The menu that comes when you hold a visit on a place's page.
     func testAVisitsMenu() {
         open(["-place"])

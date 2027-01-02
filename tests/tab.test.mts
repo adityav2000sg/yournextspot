@@ -21,6 +21,22 @@ test("a tick settles a share, a claim doesn't, and a bill changed later leaves t
   assert.equal(debtsOf(bill, "SG", "n:arjun k", [mark]).find((x) => x.debtor === "u:b")!.cents, 3333);
 });
 
+test("somebody who paid and comes off the split gets it all back", () => {
+  const two = { ...bill, parts: [{ userId: "a" }, { name: "Arjun K" }] };
+  const mark = { debtor: "u:b", payer: "u:a", cents: 3333, claimed: false, createdAt: at };
+  const back = (marks: (typeof mark)[], b: Parameters<typeof debtsOf>[0] = two) => debtsOf(b, "SG", "u:a", marks).filter((d) => d.debtor !== "n:arjun k").map((d) => [d.debtor, d.payer, d.share, d.cents, d.back]);
+  assert.deepEqual(back([mark]), [["u:a", "u:b", 3333, 3333, true]]);
+  assert.deepEqual(back([mark], { ...bill, mode: "amount" as const, parts: [{ userId: "a", value: 100 }, { userId: "b", value: 0 }] }), [["u:a", "u:b", 3333, 3333, true]]);
+  // Never paid, only said so, or paid somebody who didn't pay the bill after all.
+  assert.deepEqual(back([]), []);
+  assert.deepEqual(back([{ ...mark, claimed: true }]), []);
+  assert.deepEqual(back([{ ...mark, payer: "u:c" }]), []);
+  // Given back, then put on the split again: the whole share is owed again.
+  const sent = { debtor: "u:a", payer: "u:b", cents: 3333, claimed: false, createdAt: new Date(at.getTime() + 1000) };
+  assert.deepEqual(back([mark, sent]), [["u:a", "u:b", 3333, 0, true]]);
+  assert.equal(debtsOf(bill, "SG", "u:a", [mark, sent]).find((d) => d.debtor === "u:b")!.cents, 3333);
+});
+
 test("the fewest payments leave everyone square", () => {
   const owes = (debtor: string, payer: string, cents: number) => ({ debtor, payer, cents });
   // Round in a circle: nothing to pay.

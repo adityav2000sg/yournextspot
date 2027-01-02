@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { blockedIds } from "../lib/social.js";
+import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { langFrom } from "../lib/pushText.js";
 import { voteIn } from "../lib/voteText.js";
 import { guideFor } from "../lib/guide.js";
@@ -17,6 +18,9 @@ import { closedKeys } from "./visitsSocial.js";
  */
 export const discoverRouter = Router();
 const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
+
+// Counted in memory only, so no address is stored. Roomy: a whole office or phone network can share one address.
+const starterTries = slidingWindow(300, 3_600_000);
 
 export const HOT_DAYS = 14;
 export const HOT_MIN_PEOPLE = 3;
@@ -81,7 +85,10 @@ const popularIn = { en: POPULAR, es: "Popular en Chili", "pt-BR": "Popular no Ch
 const ENOUGH = 4;
 
 /** R4: up to 24 places someone new in this city has likely been to: guide favourites first, then Chili's most-logged. */
-discoverRouter.get("/starter", requireAuth, async (req, res) => {
+discoverRouter.get("/starter", async (req, res) => {
+  // No account needed: someone setting the app up gets places to try before they make one. Nothing in the answer is about
+  // the person asking, and "Popular on Chili" only ever names places at least three people logged.
+  if (!starterTries.take(`ip:${req.ip}`)) return res.status(429).json(TOO_MANY);
   const city = String(req.query.city ?? "").trim().slice(0, 80);
   if (!city) return res.status(400).json({ error: "Which city?" });
   const lang = langFrom(req.headers["accept-language"]);

@@ -154225,6 +154225,35 @@
           }
         }
       }
+    },
+    "The lines come to %@, more than the total of %@. Check the prices and the total.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las líneas suman %1$@, más que el total de %2$@. Revisa los precios y el total."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os itens somam %1$@, mais que o total de %2$@. Confira os preços e o total."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As linhas somam %1$@, mais do que o total de %2$@. Confirma os preços e o total."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pozycje dają razem %1$@, więcej niż suma %2$@. Sprawdź ceny i sumę."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

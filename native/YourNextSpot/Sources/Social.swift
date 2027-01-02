@@ -231,7 +231,7 @@ struct TellMatchesQuestion: View {
     @ObservedObject private var session = Session.shared
     @EnvironmentObject private var store: Store
     static var title: String { String(localized: "Tell friends when you both want to try a place?") }
-    static var detail: String { String(localized: "Chili looks at your hit list and your own lists. Friends only hear about places they've saved too.") }
+    static var detail: String { String(localized: "Chili looks at your hit list and your own lists. It only works for a place you've both saved, and only if you've both said yes.") }
     private var due: Bool {
         if AppConfig.demo { return Launch.has("-askMatches") && session.user?.tellMatches == nil }
         guard let me = session.user else { return false }

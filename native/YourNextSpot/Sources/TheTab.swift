@@ -33,6 +33,9 @@ struct TabPerson: Decodable, Identifiable, Hashable {
     }
     let key: String; let userId: String?; let name: String?; let avatarVersion: Int64?
     let totals: [Total]; let claimed: Bool; let settledAt: Date?; let bills: [Bill]
+    /// Their Chili can be sent the tab, and when it was, this week. nil: they're sent the link.
+    struct Tell: Decodable, Hashable { let sentAt: Date? }
+    var tell: Tell? = nil
     var id: String { key }
     var full: String { name.map(loc) ?? String(localized: "Someone") }
     var first: String { userId == nil ? full : FirstName.of(full) }
@@ -166,6 +169,21 @@ final class TabStore: ObservableObject {
         if AppConfig.demo { if let b = demoBefore, let i = people.firstIndex(where: { $0.key == b.key }) { people[i] = b }; return true }
         return await change { let _: Empty = try await API.call("POST", "/tab/undo", body: B(batch: batch)) }
     }
+    /// "Send Priya the tab" to somebody on Chili: an alert that opens theirs, once a week at most.
+    func tell(_ key: String) async -> Bool {
+        struct B: Encodable { let with: String }
+        struct R: Decodable { let sentAt: Date }
+        func sent(_ at: Date) { if let i = people.firstIndex(where: { $0.key == key }) { people[i].tell = .init(sentAt: at) } }
+        if AppConfig.demo { sent(.now); return true }
+        do { let r: R = try await API.call("POST", "/tab/tell", body: B(with: key)); sent(r.sentAt); return true }
+        catch {
+            // They've paid, or can't be sent it any more: the page catches up, and has the link if there's still something to send.
+            await load()
+            let can = person(key)?.tell != nil
+            if can { problem = String(localized: "That didn't go through. Try again.") }
+            return false
+        }
+    }
     func link(_ key: String) async -> URL? {
         struct B: Encodable { let with: String }
         struct R: Decodable { let url: String }
@@ -183,7 +201,7 @@ final class TabStore: ObservableObject {
         }
         func who(_ id: String, _ name: String, _ bills: [TabPerson.Bill]) -> TabPerson {
             let sum = (bills.map(\.left).reduce(0, +) * 100).rounded() / 100
-            return .init(key: "u:" + id, userId: id, name: name, avatarVersion: nil, totals: sum == 0 ? [] : [.init(currency: c, country: land, amount: sum)], claimed: false, settledAt: nil, bills: bills)
+            return .init(key: "u:" + id, userId: id, name: name, avatarVersion: nil, totals: sum == 0 ? [] : [.init(currency: c, country: land, amount: sum)], claimed: false, settledAt: nil, bills: bills, tell: id == "f-priya" ? .init(sentAt: nil) : nil)
         }
         return [who("f-arjun", "Arjun", [bill("cicheti", 2, 55.8, true), bill("burnt-ends", 11, 62, true), bill("cicheti", 18, -24.5, false)]),
                 who("f-priya", "Priya", [bill("cicheti", 2, 55.8, true), bill("burnt-ends", 20, 28.4, true)]),
@@ -354,10 +372,14 @@ struct TabPersonView: View {
         .task(id: undo) { if undo != nil { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { undo = nil } } }
         .task {
             if !tab.loaded { await tab.load() }
-            if let p = tab.person(key), p.totals.contains(where: { $0.amount > 0 }) { link = await tab.link(key) }
+        }
+        .task(id: linked) { if linked, link == nil { link = await tab.link(key) }
         }
         .modifier(TabProblem())
     }
+
+    /// They owe you, and can't be told inside Chili.
+    private var linked: Bool { tab.person(key).map { $0.tell == nil && $0.totals.contains { $0.amount > 0 } } ?? false }
 
     private func head(_ p: TabPerson) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -407,7 +429,14 @@ struct TabPersonView: View {
             } else if p.claimed {
                 EmberButton(title: String(localized: "It arrived"), height: 52) { settle(p) }.accessibilityIdentifier("tab.settle")
             } else {
-                if let link {
+                if let t = p.tell {
+                    if let d = t.sentAt {
+                        Text(Calendar.current.isDateInToday(d) ? String(localized: "Sent today") : String(localized: "Sent on \(d.formatted(.dateTime.day().month(.wide)))"))
+                            .font(.system(.body)).foregroundStyle(Ember.ink2).frame(maxWidth: .infinity, minHeight: 52).accessibilityIdentifier("tab.sent")
+                    } else {
+                        EmberButton(title: String(localized: "Send \(p.first) the tab"), height: 52) { send(p) }.accessibilityIdentifier("tab.tell")
+                    }
+                } else if let link {
                     ShareLink(item: link, message: Text("What's left from our last few bills")) { Text("Send \(p.first) the tab") }
                         .buttonStyle(EmberButtonStyle(height: 52)).accessibilityIdentifier("tab.send")
                         .simultaneousGesture(TapGesture().onEnded { tab.used(key) })
@@ -416,6 +445,14 @@ struct TabPersonView: View {
             }
         }
         .disabled(busy)
+    }
+
+    private func send(_ p: TabPerson) {
+        busy = true
+        Task {
+            if await tab.tell(p.key) { Haptics.verdictSaved(); tab.used(p.key) }
+            busy = false
+        }
     }
 
     private func settle(_ p: TabPerson) {

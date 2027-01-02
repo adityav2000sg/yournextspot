@@ -221,6 +221,14 @@ final class TripUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Your calendar could fill this in. Allow it in Settings."].exists || app.buttons["Your calendar could fill this in. Allow it in Settings."].exists)
         shot("t16 refused")
     }
+    /// The calendar is Pro. Without it the trip goes straight to the dates, says so in one row, and carries on.
+    func testWithoutProTheDatesArePicked() {
+        open("fits", "Take me to Rome", access: "ask", also: ["-calendarPro"])
+        XCTAssertTrue(app.staticTexts["When are you there?"].waitForExistence(timeout: 25)); XCTAssertFalse(app.staticTexts["Anything booked already?"].exists, "It asked for the calendar")
+        let row = app.buttons["trip.calendar.pro"]; scrollTo(row); XCTAssertTrue(row.isHittable, "Nothing says the calendar could help"); shot("t16 calendar is pro"); row.tap()
+        XCTAssertTrue(app.buttons["pro.ask.go"].waitForExistence(timeout: 8)); sleep(1); shot("t16 the ask"); app.buttons["pro.ask.other"].tap()
+        XCTAssertTrue(app.buttons["pro.ask.go"].waitForNonExistence(timeout: 8)); XCTAssertTrue(app.staticTexts["When are you there?"].exists, "The dates went")
+    }
     func testAskedOnceAndSaidNo() {
         open("none", "Milan next week", access: "ask")
         XCTAssertTrue(app.staticTexts["Anything booked already?"].waitForExistence(timeout: 25)); sleep(1); XCTAssertTrue(app.buttons["Use my calendar"].isHittable && app.buttons["Not now"].isHittable); shot("t2 the calendar question")
@@ -838,7 +846,7 @@ final class TripUITests: XCTestCase {
         return a
     }
     private func arguments(_ calendar: String?, access: String = "yes", pro: Bool = false, dated: Bool = true, also: [String] = []) -> [String] {
-        ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-tripAccess", access, "-tab", "trips", "-askYes"] + (calendar.map { ["-tripCalendar", $0] } ?? []) + (pro ? ["-pro"] : []) + also
+        ["-api", Self.api, "-localToken", me.token, "-onboarded", "YES", "-whatsnew.seen", "1.3.6", "-pro.nudge", "<7b226f70656e696e6773223a312c22726174696e67223a66616c73657d>", "-asked.sharePhotos", "YES", "-asked.account", "YES", "-tripAccess", access, "-tab", "trips", "-askYes"] + (calendar.map { ["-tripCalendar", $0] } ?? []) + (pro ? ["-pro"] : []) + (also.contains("-calendarPro") ? [] : ["-calendarOpen"]) + also
             + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
     }
     private func head(_ s: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }

@@ -50,7 +50,7 @@ struct TripDaysView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Theme.margin)
                 if !off { TripTabRow(trip: trip).padding(.horizontal, Theme.margin) }
-                if !off, !trip.isOver { TripNewsCard(trip: trip).padding(.horizontal, Theme.margin); TripConnectCard().padding(.horizontal, Theme.margin) }
+                if !off, !trip.isOver { TripNewsCard(trip: trip).padding(.horizontal, Theme.margin); if TripDiary.shared.access != .pro { TripConnectCard().padding(.horizontal, Theme.margin) } }
                 if off, !trip.isOver { EmberButton(title: String(localized: "Bring it back")) { withAnimation(Weight.fade) { built.restore(trip.id) } }.padding(.horizontal, Theme.margin) }
                 if !trip.days.isEmpty {
                     VStack(alignment: .leading, spacing: 24) {

@@ -318,8 +318,10 @@ final class CalendarWatch: ObservableObject {
         #endif
         guard !AppConfig.demo || checking else { return }
         let status = EKEventStore.authorizationStatus(for: .event)
-        canAsk = status == .notDetermined
+        // Only for who may connect it: nobody else is asked, and an iPhone that said yes isn't read any more.
+        canAsk = status == .notDetermined && FreeRules.calendar
         guard status == .fullAccess else { return }
+        guard FreeRules.calendar else { TableTonight.keep([]); return }
         let me = UUID()
         runID = me
         scanning = true
@@ -483,6 +485,7 @@ final class CalendarWatch: ObservableObject {
     /// After the explainer card: now let iOS ask, then look.
     func connect(store: Store) async {
         canAsk = false
+        guard FreeRules.calendar else { return }
         #if APPCLIP
         return
         #else
@@ -493,9 +496,11 @@ final class CalendarWatch: ObservableObject {
 
     // MARK: For a trip: read once, when they plan one
 
-    enum TripAccess { case yes, ask, no }
+    /// `pro`: it comes with Chili Pro, and they haven't got it.
+    enum TripAccess { case yes, ask, no, pro }
     /// Write-only counts as no: there's nothing to read.
     static var tripAccess: TripAccess {
+        guard FreeRules.calendar else { return .pro }
         #if DEBUG
         if let s = Launch.value("-tripAccess") { return s == "yes" || tripAllowed ? .yes : s == "ask" ? .ask : .no }
         #endif
@@ -506,6 +511,7 @@ final class CalendarWatch: ObservableObject {
     #endif
 
     func askForTrip() async -> Bool {
+        guard FreeRules.calendar else { return false }
         #if APPCLIP
         return false
         #else
@@ -519,6 +525,7 @@ final class CalendarWatch: ObservableObject {
 
     /// Everything from a month ago to a year ahead, copied into plain structs. It goes to TripCalendar and nowhere else.
     func tripEvents() async -> [TripEvent] {
+        guard FreeRules.calendar else { return [] }
         #if DEBUG && !APPCLIP
         if let s = Launch.value("-tripCalendar") { return TripMadeUp.events(s) }
         #endif
@@ -830,7 +837,7 @@ struct CalendarFindsView: View {
                     } header: { Text("Hidden").textCase(nil) }
                 }
 
-                Section {
+                if FreeRules.calendar { Section {
                     LookBackPicker()
                     .tint(Ember.link)
                     if watch.scanning && watch.total > 0 {
@@ -843,7 +850,7 @@ struct CalendarFindsView: View {
                     }
                 } footer: {
                     Text(watch.rangeLine + " " + String(localized: "It keeps events whose Location (or a title like \"Dinner at Burnt Ends\") is a restaurant, café or bar on Apple Maps. Nothing leaves your phone. It skips cancelled events, invites you declined, birthdays and video calls. Apple Maps allows about 45 searches a minute, so a big calendar takes a few minutes; it keeps going while Chili is open."))
-                }
+                } }
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground.ignoresSafeArea())

@@ -183,8 +183,6 @@ struct RootView: View {
     @State private var lastMeRefresh = Date.now
     /// The icon you chose, for a moment as Home loads.
     @State private var arriving = true
-    /// The one look at Chili Pro after setup.
-    @State private var offering = false
 
     /// A first launch opens straight onto the onboarding, decided before the first frame: Home never flashes behind it.
     @State private var firstRun = !UserDefaults.standard.bool(forKey: "onboarded") && !AppConfig.demo && !Launch.has("-onboarding")
@@ -292,30 +290,15 @@ struct RootView: View {
     }
     #endif
 
-    #if !APPCLIP
-    /// Once ever, straight after setup: only with real prices to show, never to someone who has Pro or came in on a friend's link.
-    private var offerIsDue: Bool {
-        Pro.offersAfterSetup && !Pro.shared.active && !Pro.shared.plans.isEmpty && !UserDefaults.standard.bool(forKey: "pro.offered") && !ByLink.came
-            && InviteWaiting.ask == nil && router.openCrew == nil
-    }
-    #endif
-
     private var setup: some View {
-        OnboardingView { through in
-            // (Pro isn't brought up again on this opening.)
-            // Setup's done, whatever happens next: closed on the offer, Chili opens on Home and never shows it again.
+        OnboardingView { _ in
+            // Nothing is brought up on this opening: Pro waits for a second day of logging (ProTiming).
             onboarded = true
             #if !APPCLIP
             ProNudge.shared.take()
-            if through, offerIsDue { UserDefaults.standard.set(true, forKey: "pro.offered"); offering = true; return }
             #endif
             enter()
         }
-        #if !APPCLIP
-        // Prices ready before it's needed, or there's no offer.
-        .task { if Pro.offersAfterSetup, !AppConfig.demo, !Pro.shared.canBuy { await Pro.shared.loadPlans() } }
-        .fullScreenCover(isPresented: $offering, onDismiss: enter) { ChiliProView(from: .setup) }
-        #endif
         .tint(Ember.link)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }

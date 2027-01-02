@@ -4,10 +4,13 @@ import SwiftUI
 //
 // What you put in is always free: logging, typing a bill in, adding an old place by hand, photos, friends, and everything
 // already on your map. What Chili works out for you is free up to a point, and past it it's Chili Pro: five receipts read a
-// month, three lists of your own, one filter at a time, December's Hot Takes, a year of your past, and a tab with one friend.
+// month, three lists of your own, one filter at a time, December's Hot Takes and a year of your past. The tab is free with everyone.
 // (Picks count in Picks.swift, trips in TripDesk.swift.)
 //
-// Everyone who had Chili before this keeps it all as it was. And with nothing to buy (no prices yet, or none in this
+// Your calendar is Pro altogether, wherever Chili would read it: past visits, reminders and trips. Putting something into it
+// ("Add to calendar") is Apple's own sheet, reads nothing and stays free.
+//
+// Everyone who had Chili before this keeps the rest as it was, but not the calendar. And with nothing to buy (no prices yet, or none in this
 // country), nothing locks.
 
 @MainActor
@@ -44,6 +47,18 @@ enum FreeRules {
         return UserDefaults.standard.bool(forKey: earlyKey) || Session.shared.user?.early == true
     }
 
+    // MARK: Your calendar
+
+    /// Chili may ask for the calendar and read it. Having been here before isn't enough, and neither is having connected it
+    /// while it was free (Boss, 2 January 2027): it stops being read, and what it found stays. Prices that haven't come yet
+    /// don't open it either: it's read each time Chili opens, and a slow answer would let it through for a moment every time.
+    static var calendar: Bool {
+        #if DEBUG
+        if Launch.has("-calendarOpen") { return true }
+        #endif
+        return Pro.shared.works || off
+    }
+
     // MARK: Receipts
 
     static var canScan: Bool { open || ScanCount.used < scans }
@@ -66,12 +81,6 @@ enum FreeRules {
 
     /// How far back the calendar is read, of what was asked for.
     static func monthsBack(_ asked: Int) -> Int { open ? asked : min(asked, pastMonths) }
-
-    // MARK: The tab
-
-    /// New for everyone, so having been here before changes nothing: one friend's is free for good, the rest are Pro.
-    static func tabIsFree(_ key: String, free: String?) -> Bool { tripTabIsFree || free == nil || free == key }
-    static var tripTabIsFree: Bool { Pro.shared.works || !Pro.shared.canBuy || off }
 
     // MARK: Hot Takes
 

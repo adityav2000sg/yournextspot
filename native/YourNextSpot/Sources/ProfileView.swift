@@ -53,7 +53,10 @@ struct ProfileView: View {
 
     /// Get set up stays only while something in it is still to do.
     private var setupIncomplete: Bool {
-        !session.signedIn || CalendarWatch.shared.canAsk || setupNote != nil
+        #if DEBUG
+        if Launch.has("-setupLeft") { return true }   // UI tests: the demo has nothing left to set up
+        #endif
+        return !session.signedIn || CalendarWatch.shared.canAsk || setupNote != nil
             || (session.signedIn && PhoneCheck.available && session.user?.phoneVerified != true)
     }
 

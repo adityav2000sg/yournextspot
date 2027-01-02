@@ -29,6 +29,14 @@ test("the gift never shortens Pro someone pays for, and ends when it says", () =
   assert.equal(giftedPro({ username: "mei.eats" }, Date.parse("2028-01-02"), list), null);
 });
 
+test("the founder has Pro for good, whatever else they had", () => {
+  assert.equal(giftedPro({ founder: true }, now, [])?.getUTCFullYear(), 2999);
+  assert.ok(giftedPro({ founder: true, proUntil: new Date("2027-02-01") }, now, []), "a test purchase running out changes nothing");
+  assert.equal(giftedPro({ founder: true, proUntil: new Date("2999-01-01T00:00:00Z") }, now, []), null, "nothing left to change");
+  assert.equal(giftedPro({ founder: false }, now, []), null);
+  assert.equal(foundingGrant({ founder: true }, []), null, "that isn't a First Edition");
+});
+
 test("café pages: unique links, previews stay out of search and say what they are", () => {
   assert.equal(new Set(VENUE_PAGES.map((v) => v.slug)).size, VENUE_PAGES.length);
   assert.equal(venuePage("nope"), null);

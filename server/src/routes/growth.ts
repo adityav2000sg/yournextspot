@@ -5,11 +5,15 @@ import { env } from "../env.js";
 import { liveAuth, requireAuth, type AuthPayload } from "../lib/auth.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { PERSON_SOURCES, SOURCES, cohorts, kFactor, comeBack, loggers, sgDay, addDays, snapshotGrowth } from "../lib/growth.js";
-import { findByCode, normaliseCode } from "./native.js";
+import { findByCode, normaliseCode, requestOrAccept } from "./native.js";
+import { claimLink } from "./outings.js";
+import { blockedIds } from "../lib/social.js";
+import { DEMO_FRIEND_CODE } from "../lib/demoFriend.js";
 import { SETUP_FLOWS, SETUP_STEPS, countSetupStep, setupFunnel } from "../lib/setupSteps.js";
 import { proNumbers } from "../lib/pro.js";
 import { proLeaving } from "../lib/proLeaving.js";
 import { PRO_DID, PRO_FROM, countPro, proFunnel } from "../lib/proSeen.js";
+import { eatNumbers } from "../lib/eat.js";
 import { SHARE_DID, SHARE_WHAT, countShare, shareWeeks } from "../lib/shares.js";
 import { NUDGE_DID, NUDGE_KINDS, countNudge, nudgeNumbers } from "../lib/nudges.js";
 import { backupDays, backupNow } from "../lib/backup.js";
@@ -110,8 +114,25 @@ growthRouter.post("/me/source", requireAuth, async (req, res) => {
   if (!user || user.source || Date.now() - user.createdAt.getTime() > 7 * 86_400_000) return res.status(204).end();
   const ref = await refOwner(body.data.source, body.data.ref);
   await prisma.user.update({ where: { id: userId }, data: { source: body.data.source, sourceRef: ref && ref !== userId ? ref : null } });
+  // Taken once: the link they came in on does its part now, whatever they do with the rest of setup.
+  if (ref && ref !== userId && body.data.ref) await cameInOn(userId, body.data.source, body.data.ref, ref).catch((e) => console.warn("Coming in on a link failed:", e));
   res.status(204).end();
 });
+
+/**
+ * Somebody new, signed in a moment ago, who came by a friend's link. Version 1.3.5 says "You'll be friends the moment
+ * you're signed in", and then waits for the end of setup and one more card, which is easy to close: the friend saw nothing
+ * for minutes, or ever. A visit's own link is a one-use key, so it does here what opening it does. An invite's code is no
+ * key (anyone can type it), so it asks: the friend can say yes at once, and the card still makes them friends by itself.
+ */
+async function cameInOn(userId: string, source: string, ref: string, owner: string): Promise<void> {
+  const me = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
+  if (!me?.displayName?.trim()) return;   // nobody could tell who's asking
+  if (source === "guest") { await claimLink(userId, ref); return; }
+  if (source !== "invite" || (await blockedIds(userId)).has(owner)) return;
+  if (await prisma.user.count({ where: { id: owner, OR: [{ friendCode: DEMO_FRIEND_CODE }, { bannedAt: { not: null } }] } })) return;
+  await requestOrAccept(userId, owner);
+}
 
 /** The person behind a link, or null. */
 async function refOwner(source: string, ref: string | undefined): Promise<string | null> {
@@ -129,7 +150,7 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
   await snapshotGrowth().catch(() => 0);
   const since30 = new Date(Date.now() - 30 * 86_400_000);
   const since7 = new Date(Date.now() - 7 * 86_400_000);
-  const [days, weekly, sources, broughtIn, mauRow, diags, pro, setup30d, proFunnel30d, log, weeksBack, shares, proLeaving30d, nudges28d] = await Promise.all([
+  const [days, weekly, sources, broughtIn, mauRow, diags, pro, setup30d, proFunnel30d, log, weeksBack, shares, proLeaving30d, nudges28d, eat30d] = await Promise.all([
     prisma.growthDay.findMany({ orderBy: { day: "asc" } }),
     cohorts(12),
     prisma.user.groupBy({ by: ["source"], where: { createdAt: { gte: since30 } }, _count: { _all: true } }),
@@ -151,6 +172,7 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
     shareWeeks(8),
     proLeaving(30),
     nudgeNumbers(28),
+    eatNumbers(30),
   ]);
   const mau = (mauRow?.data as { mau?: number } | null)?.mau ?? 0;
   const sources30d: Record<string, number> = {};
@@ -167,6 +189,8 @@ growthRouter.get("/admin/growth", requireAuth, async (req, res) => {
     shares,
     // The app's own notifications by kind: sent, opened, the place logged within two days, switched off.
     nudges28d,
+    // "Where are we eating?": scans of the hoodie, links people sent on, and who went to the App Store.
+    eat30d,
     kFactor30d: kFactor(broughtIn, mau),
     sources30d,
     // Chili Pro now: free trials, paying, and what they pay a month before Apple's share.

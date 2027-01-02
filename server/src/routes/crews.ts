@@ -4,7 +4,6 @@ import { Router, type Request } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
-import { sealedFor } from "../lib/sealed.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { befriend, blockedIds } from "../lib/social.js";
 import { pushFriendEvent, pushToUser } from "../lib/push.js";
@@ -17,12 +16,16 @@ import { env } from "../env.js";
 import { inviteKey } from "../lib/inviteKey.js";
 import { firstNameOf, inviteMisses } from "../lib/inviteLookup.js";
 import { creditInvite, invitedCountOf } from "../lib/invites.js";
+import { crewLinksClosed, LINKS_CLOSED } from "../lib/chatDoor.js";
+import { leaveCrewChat, placeNameOf } from "../lib/chats.js";
 import { crewLinkExpired, crewLinkExpires, crewToken, crewUrl } from "../lib/crewLinks.js";
 
 /**
  * R1 Crews: a named group of friends who eat out together. Shared want-to-go list, a group map of members' visits
  * (only members the viewer is friends with, who share their visits), a group taste match, and whose turn to pick.
  * Anyone in a crew can add their own friends; nobody blocked either way by an existing member can be added.
+ * Whoever started it (the first one still in it) can take somebody out, and only they can bring that person back.
+ * Its chat is in chats.ts: being in the crew doesn't put anyone in it.
  * A crew link (POST /crews/:id/link) brings in people who aren't friends yet: opening one is saying yes to its sender.
  * Mounted under /native.
  */
@@ -44,6 +47,9 @@ async function friendIds(userId: string): Promise<Set<string>> {
   });
   return new Set(rows.map((r) => (r.requesterId === userId ? r.addresseeId : r.requesterId)));
 }
+
+/** Whoever started the crew, or the first one still in it: the one who can take people out. */
+const starterOf = (members: { userId: string; user: { bannedAt: Date | null } }[]) => members.find((m) => !m.user.bannedAt)?.userId ?? null;
 
 /** The people `adder` may put in a crew: their own friends, nobody blocked by either side or by anyone already in. */
 async function addable(adder: string, ids: string[], existing: string[]): Promise<string[]> {
@@ -157,7 +163,7 @@ crewsRouter.get("/crews/:id", requireAuth, async (req, res) => {
   const visible = members.filter((m) => m.userId === userId || (friends.has(m.userId) && m.user.shareVisits)).map((m) => m.userId);
   const visits = await prisma.visitEntry.findMany({
     // Others never see "just me" visits; your own count for you.
-    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: visible.filter((id) => id !== userId) }, justMe: false, ...NOT_REPORTED, NOT: sealedFor(userId) }] },
+    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: visible.filter((id) => id !== userId) }, justMe: false, ...NOT_REPORTED }] },
     orderBy: { visitDate: "desc" },
     take: 1500,
   });
@@ -175,6 +181,8 @@ crewsRouter.get("/crews/:id", requireAuth, async (req, res) => {
     name: crew.name,
     members: members.map((m) => person(m.user)),
     nextPicker: pick ? person(pick.user) : null,
+    // Yours to run: you can take somebody out.
+    yours: starterOf(crew.members) === userId,
     list: crew.places.map((p) => ({ placeKey: p.placeKey, place: p.place, addedBy: p.addedById })),
     map: visits.slice(0, 600).map((v) => ({ by: v.userId, verdict: v.verdict, visitDate: v.visitDate, place: serializeVisit(v).place })),
     match: scores.length ? { agreement: Math.round(scores.reduce((a, b) => a + b, 0) / scores.length), pairs: scores.length } : null,
@@ -189,12 +197,22 @@ crewsRouter.put("/crews/:id", requireAuth, async (req, res) => {
   const crew = await loadCrew(req.params.id, userId);
   if (!crew) return res.status(404).json({ error: "That crew isn't there any more." });
   const existing = crew.members.map((m) => m.userId);
-  const add = (await addable(userId, body.data.addIds, existing)).slice(0, Math.max(0, MAX_MEMBERS - existing.length));
-  // Nobody removes anyone else: people leave a crew themselves (POST /crews/:id/leave). removeIds is accepted and
-  // ignored, so a later app can offer it without a server change.
+  const starter = starterOf(crew.members) === userId;
+  if (body.data.removeIds.length && !starter) return res.status(403).json({ error: "Only whoever started the crew can take someone out." });
+  const out = body.data.removeIds.filter((id) => id !== userId && existing.includes(id));
+  // Somebody who was taken out only comes back through whoever started the crew.
+  const outs = starter ? new Set<string>() : new Set((await prisma.crewOut.findMany({ where: { crewId: crew.id }, select: { userId: true } })).map((o) => o.userId));
+  const add = (await addable(userId, body.data.addIds, existing)).filter((id) => !outs.has(id)).slice(0, Math.max(0, MAX_MEMBERS - existing.length));
   const last = Math.max(-1, ...crew.members.map((m) => m.position));
   await prisma.$transaction(async (tx) => {
     await hold(tx, crew.id);
+    if (out.length) {
+      await keepTurn(tx, crew.id, () => tx.crewMember.deleteMany({ where: { crewId: crew.id, userId: { in: out } } }));
+      await tx.crewLink.deleteMany({ where: { crewId: crew.id, invitedById: { in: out } } });
+      await tx.crewOut.createMany({ data: out.map((userId) => ({ crewId: crew.id, userId })), skipDuplicates: true });
+      for (const id of out) await leaveCrewChat(tx, crew.id, id);
+    }
+    if (starter && add.length) await tx.crewOut.deleteMany({ where: { crewId: crew.id, userId: { in: add } } });
     await keepTurn(tx, crew.id, () => tx.crew.update({
       where: { id: crew.id },
       data: {
@@ -208,7 +226,7 @@ crewsRouter.put("/crews/:id", requireAuth, async (req, res) => {
     void pushToUser(id, (l) => pushText.crew(firstOf(from?.displayName, l), body.data.name ?? crew.name, l),
       { thread: "crews", kind: "crew", collapseId: `crew-${crew.id}`, data: { crewId: crew.id }, from: userId });
   }
-  res.json({ added: add.length });
+  res.json({ added: add.length, removed: out.length });
 });
 
 crewsRouter.post("/crews/:id/list", requireAuth, async (req, res) => {
@@ -224,8 +242,22 @@ crewsRouter.post("/crews/:id/list", requireAuth, async (req, res) => {
     update: {},
   });
   await prisma.crew.update({ where: { id: crew.id }, data: { updatedAt: new Date() } });
+  // Before the answer, so whoever opens the chat straight after sees the line.
+  if (!crew.places.some((p) => p.placeKey === body.data.placeKey)) await saidInChat(crew.id, userId, body.data.place).catch((e) => console.error("crew list line", e));
   res.status(204).end();
 });
+
+/** "Dan put Red Frog on the list", in the crew's chat, when Dan is in it. A quiet line: nobody is alerted. */
+async function saidInChat(crewId: string, userId: string, place: unknown) {
+  const name = placeNameOf(place);
+  if (!name || isObjectionable(name)) return;
+  const room = await prisma.chatRoom.findFirst({ where: { crewId, seats: { some: { userId } } }, select: { id: true } });
+  if (!room) return;
+  await prisma.$transaction([
+    prisma.chatRoom.update({ where: { id: room.id }, data: { rev: { increment: 1 } } }),
+    prisma.chatMessage.create({ data: { id: `list-${crypto.randomUUID()}`, roomId: room.id, userId, kind: "list", text: name } }),
+  ]);
+}
 
 crewsRouter.delete("/crews/:id/list/:key", requireAuth, async (req, res) => {
   const crew = await loadCrew(req.params.id, me(req).userId);
@@ -270,6 +302,7 @@ crewsRouter.post("/crews/:id/leave", requireAuth, async (req, res) => {
   await prisma.$transaction(async (tx) => {
     await hold(tx, req.params.id);
     await keepTurn(tx, req.params.id, () => tx.crewMember.deleteMany({ where: { crewId: req.params.id, userId } }));
+    await leaveCrewChat(tx, req.params.id, userId);
   });
   await prisma.crewLink.deleteMany({ where: { crewId: req.params.id, invitedById: userId } });
   const left = await prisma.crewMember.count({ where: { crewId: req.params.id } });
@@ -286,6 +319,7 @@ const LINK_GONE = { error: "This crew link has run out. Ask whoever sent it for 
 /** Your link into this crew: the same one each time until it runs out. */
 crewsRouter.post("/crews/:id/link", requireAuth, async (req, res) => {
   const userId = me(req).userId;
+  if (await crewLinksClosed(req)) return res.status(403).json(LINKS_CLOSED);
   const crew = await loadCrew(req.params.id, userId);
   if (!crew) return res.status(404).json({ error: "That crew isn't there any more." });
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { friendCode: true, inviteCode: true } });
@@ -348,14 +382,16 @@ crewsRouter.get("/crew-links/:token", async (req, res) => {
 crewsRouter.post("/crew-links/:token/join", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   if (!joinTries.take(userId)) return res.status(429).json(TOO_MANY);
+  // 404, as for a link that has run out: every version of the app then makes a plain invite of it, friends with whoever sent it.
+  if (await crewLinksClosed(req)) return res.status(404).json(LINKS_CLOSED);
   const link = await liveLink(req.params.token);
   if (!link) return res.status(404).json(LINK_GONE);
   const { crew, invitedBy } = link;
   const already = crew.members.some((m) => m.userId === userId);
   const done = (joined: boolean) => res.json({ crewId: crew.id, name: crew.name, friend: person(invitedBy), joined });
   if (invitedBy.id === userId) return done(false);
-  const blocked = await blockedIds(userId);
-  if (blocked.has(invitedBy.id) || (!already && crew.members.some((m) => blocked.has(m.userId) && !m.user.bannedAt))) return res.status(404).json(LINK_GONE);
+  const [blocked, out] = await Promise.all([blockedIds(userId), prisma.crewOut.count({ where: { crewId: crew.id, userId } })]);
+  if (out || blocked.has(invitedBy.id) || (!already && crew.members.some((m) => blocked.has(m.userId) && !m.user.bannedAt))) return res.status(404).json(LINK_GONE);
 
   let joined = false;
   if (!already) {

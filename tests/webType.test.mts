@@ -59,3 +59,13 @@ test("the picture for a chat is a PNG small enough for WhatsApp, for every type,
   assert.equal(typePreview("first"), null);
   assert.equal(typePreview("../x"), null);
 });
+
+test("every type the page can show says why in plain words, for you and for a friend", async () => {
+  const { webLine } = await import("../server/src/lib/webType.ts");
+  for (const key of webTypeKeys.filter((k) => !["newcomer", "critic"].includes(k))) {
+    assert.match(webLine(key), /^(You|Your|When you) /, key);
+    assert.doesNotMatch(webLine(key, true), /\byou\b|\bYou\b|\bYour\b/, key);
+  }
+  assert.equal(webLine("loyalist", true), "When they love a place, they keep going back.");
+  assert.equal(webLine("ritual", true), "Their weekend mornings start at a café.");
+});

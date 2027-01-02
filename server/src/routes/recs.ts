@@ -5,7 +5,6 @@ import { z } from "zod";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { latestFirst, latestPer, latestPerSpot, newestFirst, saidSelect, stillLoved } from "../lib/friendStats.js";
-import { sealedFor } from "../lib/sealed.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { buzzLine, matchBuzz, servesWhat, suitsHour, trustedRating, wordLines } from "../lib/buzz.js";
 import { allFeeds, buzzFor } from "../lib/buzzJob.js";
@@ -17,7 +16,8 @@ import { hadDish, lovedDishes } from "../lib/lovedDishes.js";
 import { cityFavourites, sharingFriends, visitPlace, visitSelect } from "./friendMatches.js";
 import { instaLines } from "../lib/insta.js";
 import {
-  areaQueries, buildProfile, crowdLine, isChain, isProven, junkType, looksWeight, profileLine, qualityScore, ratingBand, tasteFit, twinOf, type Logged, type Tag,
+  areaQueries, buildProfile, crowdLine, isChain, isProven, junkType, looksWeight, profileLine, qualityScore, ratingBand, surpriseOrder, tasteFit, twinOf, type Logged,
+  type Tag,
 } from "../lib/recsEngine.js";
 import { blockedIds } from "../lib/social.js";
 import { guideCities, guideFor, matchGuide, type GuideVote } from "../lib/guide.js";
@@ -444,7 +444,7 @@ recsRouter.post("/recs/rank", requireAuth, async (req, res) => {
     }
     if (friends.size) {
       const hits = await prisma.visitEntry.findMany({
-        where: { userId: { in: [...friends.keys()] }, applePlaceId: { in: candidates.map((c) => c.key) }, verdict: { not: null }, justMe: false, ...NOT_REPORTED, NOT: sealedFor(userId) },
+        where: { userId: { in: [...friends.keys()] }, applePlaceId: { in: candidates.map((c) => c.key) }, verdict: { not: null }, justMe: false, ...NOT_REPORTED },
         select: { ...saidSelect, userId: true, applePlaceId: true, customName: true, city: true, customArea: true, verdict: true }, orderBy: latestFirst,
       });
       for (const h of stillLoved(hits)) {
@@ -656,8 +656,10 @@ mall food unless they go for that), and good-looking if they care about looks. G
   }
 
   // Near-equals take turns: any of the best three within a whisker of the top can lead, so two picks in a row differ.
-  // Surprise: any of the best five vouched places can win, so it really is a surprise.
-  const close = b.surprise ? scored.slice(0, 5) : scored.slice(0, 3).filter((x) => x.score >= scored[0].score - 0.75);
+  // Surprise: mostly somewhere no friend has rated, now and then a friend's favourite, and any of the best few can win.
+  if (b.surprise) scored = surpriseOrder(scored, (x) => friendVotes.has(x.c.key), Math.random());
+  const lane = b.surprise && scored.length ? friendVotes.has(scored[0].c.key) : false;
+  const close = b.surprise ? scored.filter((x) => friendVotes.has(x.c.key) === lane).slice(0, 8) : scored.slice(0, 3).filter((x) => x.score >= scored[0].score - 0.75);
   if (close.length > 1) {
     const lead = close[Math.floor(Math.random() * close.length)];
     scored = [lead, ...scored.filter((x) => x !== lead)];
@@ -711,7 +713,7 @@ recsRouter.get("/trip/cities", requireAuth, async (req, res) => {
   if (!country.success) return res.status(400).json({ error: "Which country?" });
   const friends = await sharingFriends(me(req).userId);
   const loved = stillLoved(await prisma.visitEntry.findMany({
-    where: { userId: { in: [...friends.keys()] }, verdict: { not: null }, justMe: false, ...NOT_REPORTED, NOT: sealedFor(me(req).userId), country: { equals: country.data, mode: "insensitive" } },
+    where: { userId: { in: [...friends.keys()] }, verdict: { not: null }, justMe: false, ...NOT_REPORTED, country: { equals: country.data, mode: "insensitive" } },
     select: { ...saidSelect, userId: true, city: true, customArea: true, lat: true, lng: true, applePlaceId: true, customName: true, verdict: true }, orderBy: latestFirst, take: 5000,
   }));
   // A place counts once, however many friends love it.
@@ -765,7 +767,7 @@ recsRouter.get("/trip/guide", requireAuth, async (req, res) => {
     // A friend who loved a place here and had that dish. Only friends who share their visits, never a "just me" one.
     const friends = await sharingFriends(userId);
     const plates = friends.size ? await prisma.visitEntry.findMany({
-      where: { userId: { in: [...friends.keys()] }, verdict: { not: null }, justMe: false, ...NOT_REPORTED, NOT: sealedFor(userId), ...inCity },
+      where: { userId: { in: [...friends.keys()] }, verdict: { not: null }, justMe: false, ...NOT_REPORTED, ...inCity },
       select: { ...visitSelect, ...saidSelect, favoriteItem: true }, orderBy: latestFirst, take: 3000,
     }) : [];
     for (const v of stillLoved(plates)) {
@@ -918,7 +920,7 @@ recsRouter.post("/recs/word", requireAuth, async (req, res) => {
   const w = parsed.data;
   const userId = me(req).userId;
   if (!env.geminiApiKey) return res.status(503).json({ error: "Not available right now." });
-  if (!(await spend(`word:${userId}`, env.wordPerPersonDaily))) return res.status(429).json({ error: "That's today's lot. More tomorrow." });
+  if (!(await spend(`word:${userId}`, env.wordPerPersonDaily))) return res.status(429).json({ error: "You've reached today's limit. Please try again tomorrow." });
   if (!(await spend("word", env.wordAiDailyCap))) return res.status(429).json({ error: "Busy today. Try again tomorrow." });
   const where = [w.area, w.city].filter(Boolean).join(", ");
   const kind = w.kind === "coffee" ? "café" : w.kind === "bar" ? "bar" : "restaurant";

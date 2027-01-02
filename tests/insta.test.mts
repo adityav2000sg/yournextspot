@@ -23,6 +23,7 @@ test("dishes: one row each with a count; old typed orders come back as written",
   assert.deepEqual(parseDishes('[{"name":"Iced latte","qty":1},{"name":"Chorizo, eggs and avo","qty":2}]'),
     [{ name: "Iced latte", qty: 1 }, { name: "Chorizo, eggs and avo", qty: 2 }]);
   assert.deepEqual(parseDishes([{ name: "  Negroni ", qty: 0 }, { name: "" }, "Fries"]), [{ name: "Negroni", qty: 1 }, { name: "Fries", qty: 1 }]);
+  assert.deepEqual(parseDishes([{ name: "Burrata", qty: 1, star: true }, { name: "Fries", star: false }]), [{ name: "Burrata", qty: 1, star: true }, { name: "Fries", qty: 1 }]);
   assert.deepEqual(parseDishes("not json"), []);
   assert.deepEqual(visitDishes({ order: "Iced latte, chorizo, eggs and avo" }), { dishes: [], ordered: "Iced latte, chorizo, eggs and avo" });
   assert.deepEqual(visitDishes({ dishes: '[{"name":"Flat white","qty":1}]', order: "Flat white" }), { dishes: [{ name: "Flat white", qty: 1 }] });

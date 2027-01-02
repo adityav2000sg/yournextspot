@@ -1,6 +1,8 @@
+import { addedToYours } from "../lib/addedTo.js";
 import { Router, type Request } from "express";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
+import { mask } from "../lib/mask.js";
 import { env } from "../env.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
 import { asAccount, relations } from "../lib/follows.js";
@@ -9,9 +11,11 @@ import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { cleanUsername, usernameIdeas, usernameProblem } from "../lib/usernames.js";
 import { tellEditors, usernameTaken } from "../lib/usernameRequests.js";
 import { foundingGrant } from "../lib/foundingCreators.js";
+import { refreshPro } from "../lib/pro.js";
 import { isObjectionable } from "../lib/wordFilter.js";
 import { pushToUser } from "../lib/push.js";
 import { pushText } from "../lib/pushText.js";
+import { visibleVisit } from "./visitsSocial.js";
 import { ledCount, ledList } from "../lib/ledTo.js";
 import { visitPlace } from "../lib/friendStats.js";
 
@@ -31,8 +35,8 @@ const person = (u: U) => ({
 
 // ---------- Activity ----------
 
-export type ActivityKind = "like" | "comment" | "reply" | "request" | "yes" | "added" | "joined" | "outing" | "because" | "followed" | "followRequest" | "followYes";
-type Item = { id: string; kind: ActivityKind; by: U; visitId?: string; visitOwnerId?: string; placeName?: string; text?: string; createdAt: Date };
+export type ActivityKind = "like" | "comment" | "reply" | "request" | "yes" | "added" | "joined" | "outing" | "because" | "addedTo" | "tab" | "followed" | "followRequest" | "followYes";
+type Item = { id: string; kind: ActivityKind; by: U; visitId?: string; visitOwnerId?: string; outingId?: string; placeName?: string; text?: string; createdAt: Date };
 
 const PAGE = 50;
 
@@ -64,12 +68,15 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
 
   // Following news only for apps that know it (?follows=1), like "because" below.
   const follows = req.query.follows === "1";
+  // A friend adding to your shared visit, and being sent the tab (?table=1).
+  const table = req.query.table === "1";
+  const skip = [...(follows ? [] : ["followed", "followYes"]), ...(table ? [] : ["tab"])];
   // Replies: comments on someone else's visit after you'd commented there.
   const myThreads = await prisma.visitComment.groupBy({
     by: ["visitId"], where: { userId, visit: { userId: { not: userId } } }, _min: { createdAt: true }, orderBy: { _min: { createdAt: "desc" } }, take: 200,
   });
 
-  const [likes, comments, replies, requests, notes, outings] = await Promise.all([
+  const [likes, comments, allReplies, requests, notes, outings] = await Promise.all([
     prisma.visitChili.findMany({
       where: { visit: { userId }, userId: { not: userId }, ...(at ? { createdAt: at } : {}) },
       include: { user: { select: userSelect }, visit: { select: { id: true, customName: true } } },
@@ -94,7 +101,7 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
       include: { requester: { select: userSelect } },
       orderBy: { createdAt: "desc" }, take: PAGE,
     }),
-    prisma.activityNote.findMany({ where: { userId, ...(follows ? {} : { kind: { notIn: ["followed", "followYes"] } }), ...(at ? { createdAt: at } : {}) }, orderBy: { createdAt: "desc" }, take: PAGE }),
+    prisma.activityNote.findMany({ where: { userId, ...(skip.length ? { kind: { notIn: skip } } : {}), ...(at ? { createdAt: at } : {}) }, orderBy: { createdAt: "desc" }, take: PAGE }),
     prisma.outingMember.findMany({
       where: { userId, invitedById: { not: null }, status: { in: ["invited", "joined"] }, ...(at ? { createdAt: at } : {}) },
       include: { outing: { select: { id: true, place: true } } },
@@ -102,8 +109,12 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
     }),
   ]);
 
+  // Only on visits you can still see: unfriended, removed as a follower or gone private since, the talk goes on without you.
+  const open = new Set((await Promise.all([...new Set(allReplies.map((c) => c.visitId))].map((id) => visibleVisit(userId, id)))).flatMap((v) => (v ? [v.id] : [])));
+  const replies = allReplies.filter((c) => open.has(c.visitId));
   // "Because of you", for apps that know it (older ones would count it as new and show nothing).
   const led = req.query.because === "1" ? await ledList(userId, PAGE, before ?? undefined) : [];
+  const added = table ? await addedToYours(userId, PAGE, before ?? undefined) : [];
   const asks = follows ? await prisma.follow.findMany({
     where: { followeeId: userId, status: "pending", ...(at ? { createdAt: at } : {}) },
     include: { follower: { select: userSelect } }, orderBy: { createdAt: "desc" }, take: PAGE,
@@ -125,14 +136,19 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
       const by = extra.get(o.invitedById!);
       return by ? [{ id: `outing:${o.outingId}`, kind: "outing" as const, by, placeName: placeNameOf(o.outing.place), createdAt: o.createdAt }] : [];
     }),
+    added.map((a) => ({ id: `added:${a.outingId}:${a.by.id}`, kind: "addedTo" as const, by: a.by, outingId: a.outingId, placeName: a.placeName, createdAt: a.createdAt })),
     led.map((l) => ({ id: `because:${l.friendId}:${l.spot}`, kind: "because" as const, by: l.friend, visitId: l.visitId, visitOwnerId: l.friendId, placeName: l.visit.customName ?? undefined, createdAt: l.toldAt! })),
   ];
   const byIds = [...new Set(lists.flat().map((i) => i.by.id))];
   const banned = new Set((await prisma.user.findMany({ where: { id: { in: byIds }, bannedAt: { not: null } }, select: { id: true } })).map((u) => u.id));
   const items = mergeActivity(lists, blocked, banned);
+  // A reply on the visit of somebody you only follow: its id would say which day (lib/mask.ts).
+  const isFollow = (i: Item) => i.kind === "followed" || i.kind === "followYes";
+  const rel = await relations(userId, [...new Set(items.flatMap((i) => (i.visitOwnerId && i.visitOwnerId !== userId ? [i.visitOwnerId] : isFollow(i) ? [i.by.id] : [])))]);
+  const idFor = (i: Item) => (i.visitId && i.visitOwnerId && rel.get(i.visitOwnerId)?.friends === false ? mask(i.visitId) : i.visitId);
   const seen = self.activitySeenAt?.getTime() ?? 0;
   res.set("Cache-Control", "private, no-store").json({
-    items: items.map(({ by, ...i }) => ({ ...i, by: person(by) })),
+    items: items.map(({ by, ...i }) => ({ ...i, visitId: idFor({ by, ...i }), by: person(by), ...(isFollow({ by, ...i }) ? { relation: rel.get(by.id) } : {}) })),
     unseen: before ? 0 : items.filter((i) => i.createdAt.getTime() > seen).length,
     nextBefore: items.length === PAGE ? items[items.length - 1].createdAt : null,
   });
@@ -155,15 +171,11 @@ peopleRouter.post("/activity/seen", requireAuth, async (req, res) => {
 
 // ---------- Mute ----------
 
-const isFriend = async (a: string, b: string) => !!(await prisma.friendship.findFirst({
-  where: { status: "accepted", OR: [{ requesterId: a, addresseeId: b }, { requesterId: b, addresseeId: a }] }, select: { id: true },
-}));
-
-/** Mute a friend: their visits leave your feed and their alerts stop. They aren't told. */
+/** Mute a friend, or somebody you follow: their visits leave your feed and their alerts stop. They aren't told. */
 peopleRouter.put("/friends/:id/mute", requireAuth, async (req, res) => {
   const userId = me(req).userId;
   const other = String(req.params.id);
-  if (other === userId || !(await isFriend(userId, other))) return res.status(404).json({ error: "Not found" });
+  if (other === userId || (await relations(userId, [other])).get(other)?.youFollow !== "following") return res.status(404).json({ error: "Not found" });
   await prisma.friendMute.upsert({ where: { userId_mutedId: { userId, mutedId: other } }, create: { userId, mutedId: other }, update: {} });
   res.json({ muted: true });
 });
@@ -354,6 +366,7 @@ peopleRouter.post("/admin/founder", requireAuth, async (req, res) => {
   const mine = await prisma.user.findUnique({ where: { id: userId }, select: { memberNo: true } });
   if (!mine) return res.status(401).json({ error: "Account not found." });
   const holder = await prisma.user.findUnique({ where: { memberNo: 1 }, select: { id: true } });
+  const before = await prisma.user.findMany({ where: { founder: true, id: { not: userId } }, select: { id: true } });
   await prisma.$transaction([
     prisma.user.updateMany({ where: { founder: true, id: { not: userId } }, data: { founder: false } }),
     ...(holder && holder.id !== userId
@@ -364,5 +377,7 @@ peopleRouter.post("/admin/founder", requireAuth, async (req, res) => {
         ]
       : [prisma.user.update({ where: { id: userId }, data: { memberNo: 1, founder: true } })]),
   ]);
+  // Pro for good goes with being the founder, so it leaves whoever was before.
+  for (const id of [userId, ...before.map((u) => u.id)]) await refreshPro(id);
   res.json({ memberNo: 1, founder: true });
 });

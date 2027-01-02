@@ -6,6 +6,7 @@ import { blockedIds } from "../lib/social.js";
 import { langFrom } from "../lib/pushText.js";
 import { voteIn } from "../lib/voteText.js";
 import { guideFor } from "../lib/guide.js";
+import { neighbourPlaces } from "../lib/cityPlan.js";
 import { serializeVisit } from "./native.js";
 import { closedKeys } from "./visitsSocial.js";
 
@@ -76,6 +77,9 @@ discoverRouter.get("/hot", requireAuth, async (req, res) => {
 const POPULAR = "Popular on Chili";
 const popularIn = { en: POPULAR, es: "Popular en Chili", "pt-BR": "Popular no Chili", "pt-PT": "Popular no Chili", pl: "Popularne w Chili" };
 
+/** A kind with fewer than this of the city's own is topped up from the city next door. */
+const ENOUGH = 4;
+
 /** R4: up to 24 places someone new in this city has likely been to: guide favourites first, then Chili's most-logged. */
 discoverRouter.get("/starter", requireAuth, async (req, res) => {
   const city = String(req.query.city ?? "").trim().slice(0, 80);
@@ -101,7 +105,15 @@ discoverRouter.get("/starter", requireAuth, async (req, res) => {
     if (popular[i]) add(popular[i].name, popular[i].kind ?? "restaurant", popular[i].area, POPULAR);
     if (guide[i]) add(guide[i].name, guide[i].kind, null, guide[i].line);
   }
+  // Gurugram, Jersey City: no list names them, and the city beside them has hundreds. Those come last, each saying its
+  // city. Only for an app that sends its country, because one that doesn't would call them places in this city.
+  const lat = Number(req.query.lat || NaN), lng = Number(req.query.lng || NaN), country = String(req.query.country ?? "").trim();
+  const short = (["restaurant", "coffee", "bar"] as const).filter((k) => out.filter((p) => p.kind === k).length < ENOUGH);
+  const beside = country && Number.isFinite(lat) && Number.isFinite(lng) ? neighbourPlaces({ lat, lng }, country, city, short) : [];
   res.set("Cache-Control", "private, max-age=3600").vary("Accept-Language").json({
-    city, places: out.map((p) => p.why === POPULAR ? { ...p, by: "chili", why: popularIn[lang] } : { ...p, by: "guide", why: voteIn(p.why, lang) }),
+    city, places: [
+      ...out.map((p) => p.why === POPULAR ? { ...p, by: "chili", why: popularIn[lang] } : { ...p, by: "guide", why: voteIn(p.why, lang) }),
+      ...beside.filter((p) => !seen.has(p.name.trim().toLowerCase())).map((p) => ({ name: p.name, kind: p.kind, area: null, by: "guide", why: voteIn(p.line, lang), city: p.city })),
+    ],
   });
 });

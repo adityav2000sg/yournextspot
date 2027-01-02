@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
+import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { blockedIds } from "./social.js";
+import { nowFriends } from "./waitingNames.js";
 
 /**
  * Accounts that work the way Instagram's do. You follow people: a public account at once, a private one when they say
@@ -83,9 +85,35 @@ export async function closeness(viewer: string, owner: string): Promise<Closenes
   // A ban works both ways: nobody sees them, and they see nobody.
   if (!who || blocked.has(owner) || both.some((u) => u.bannedAt)) return "none";
   if (r.friends) return "friend";
+  if (!env.follows) return "none";
   // Going back to not having chosen isn't possible, so an accepted follower always follows a public or private account.
   if (r.youFollow === "following") return "follower";
   return who.account === "public" ? "anyone" : "none";
+}
+
+/**
+ * Whose photos on a shared visit `viewer` may see, and how close they are: the same people who see them on that person's
+ * own page. Sitting at the same table isn't enough, and nobody's are here once they've turned photos or visits off. Yours
+ * always are. Someone who hasn't chosen public or private (account null) was told "The friends you were with can see
+ * these photos", and photos never turned on look like photos turned off there: their friends go on seeing them.
+ */
+export async function photosSeen(viewer: string, owners: string[]): Promise<Map<string, Closeness>> {
+  const open = await prisma.user.findMany({ where: { id: { in: owners }, OR: [{ id: viewer }, { shareVisits: true, OR: [{ sharePhotos: true }, { account: null }] }] }, select: { id: true } });
+  const near = await Promise.all(open.map(async (u) => [u.id, await closeness(viewer, u.id)] as const));
+  return new Map(near.filter(([, n]) => n !== "none"));
+}
+
+/**
+ * Were you both on the shared visit this one belongs to, and did its owner's app say the whole table sees it? Then its
+ * photos are yours to see however the two of you know each other. Being asked and not having answered yet counts.
+ */
+export async function sharesTable(viewer: string, owner: string, visitId: string): Promise<boolean> {
+  const at = { in: ["invited", "joined"] satisfies ("invited" | "joined")[] };
+  return !!(await prisma.visitEntry.findFirst({
+    where: { id: visitId, userId: owner, justMe: false, openTable: true, AND: [
+      { outing: { members: { some: { userId: viewer, status: at } } } }, { outing: { members: { some: { userId: owner, status: "joined" } } } },
+    ] }, select: { id: true },
+  }));
 }
 
 /** Friends and one-way followers (or the people they follow), newest first. */
@@ -110,7 +138,7 @@ export type FollowResult = "following" | "requested" | "friends";
  * told once.
  */
 export async function follow(viewer: string, other: string): Promise<{ status: FollowResult; news: boolean }> {
-  return pairLocked(viewer, other, async (db) => {
+  const done = await pairLocked<{ status: FollowResult; news: boolean }>(viewer, other, async (db) => {
     if (await db.friendship.findFirst({ where: { ...between(viewer, other), status: "accepted" } })) return { status: "friends", news: false };
     const key = { followerId_followeeId: { followerId: viewer, followeeId: other } };
     const [had, target] = await Promise.all([db.follow.findUnique({ where: key }), db.user.findUniqueOrThrow({ where: { id: other }, select: { account: true } })]);
@@ -129,6 +157,8 @@ export async function follow(viewer: string, other: string): Promise<{ status: F
     await db.follow.create({ data: { followerId: viewer, followeeId: other, status: "pending" } });
     return { status: "requested", news: true };
   });
+  if (done.news && done.status === "friends") await nowFriends(viewer, other);
+  return done;
 }
 
 /**
@@ -149,7 +179,7 @@ export async function endFollow(from: string, to: string): Promise<void> {
 
 /** Yes to a request. An old friend request joins both, as it said it would. Null: no longer open. */
 export async function acceptFollower(me: string, from: string): Promise<FollowResult | null> {
-  return pairLocked(me, from, async (db) => {
+  const done = await pairLocked<FollowResult | null>(me, from, async (db) => {
     if (await db.friendship.findFirst({ where: { requesterId: from, addresseeId: me, status: "pending" } })) {
       await makeFriends(db, from, me);
       return "friends";
@@ -158,6 +188,8 @@ export async function acceptFollower(me: string, from: string): Promise<FollowRe
     if (asked?.status !== "pending") return null;
     return (await connect(db, from, me)) ? "friends" : "following";
   });
+  if (done === "friends") await nowFriends(me, from);
+  return done;
 }
 
 /** Everyone waiting for a yes, newest first: follow requests, and friend requests from before. */
@@ -182,10 +214,10 @@ export async function acceptEveryone(me: string): Promise<string[]> {
       const old = await db.friendship.deleteMany({ where: { requesterId: id, addresseeId: me, status: "pending" } });
       const asked = await db.follow.findUnique({ where: { followerId_followeeId: { followerId: id, followeeId: me } } });
       if (!old.count && asked?.status !== "pending") return false;   // taken back meanwhile
-      await connect(db, id, me);
-      return true;
+      return (await connect(db, id, me)) ? "friends" as const : "following" as const;
     });
     if (ok) let_in.push(id);
+    if (ok === "friends") await nowFriends(me, id);
   }
   return let_in;
 }

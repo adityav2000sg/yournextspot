@@ -1,0 +1,17 @@
+{
+  "Continue with email": "Continuar com e-mail",
+  "Your email": "Seu e-mail",
+  "Send me a code": "Me mande um código",
+  "We sent a 6-digit code to %@. It lasts 10 minutes.": "Enviamos um código de 6 dígitos para %s. Ele vale por 10 minutos.",
+  "6-digit code": "Código de 6 dígitos",
+  "Use a different email": "Usar outro e-mail",
+  "Leave a review on Google Play": "Deixe uma avaliação no Google Play",
+  "Google Play isn't answering, so there's no price to show.": "O Google Play não está respondendo, então não há preço para mostrar.",
+  "Since %@, on this phone.": "Desde %s, neste celular.",
+  "Every %@ gets this one. It changes when your type does.": "Este é o cartão de quem é %s. Ele muda quando seu estilo muda.",
+  "Your pick. It stays the same when your type changes.": "Você que escolheu. Não muda quando seu tipo muda.",
+  "Chili reads the last %lld months of every calendar on this phone, from any account you've added to it.": "O Chili lê os últimos %lld meses de todos os calendários deste celular, de qualquer conta que você tenha adicionado.",
+  "Chili reads the last %lld years of every calendar on this phone, from any account you've added to it.": "O Chili lê os últimos %lld anos de todos os calendários deste celular, de qualquer conta que você tenha adicionado.",
+  "Some photos don't say where or when they were taken. Chili needs access to photo locations to read it.": "Algumas fotos não dizem onde nem quando foram tiradas. O Chili precisa de acesso à localização das fotos para ler isso.",
+  "Open one to add photos, who came or what you had.": "Abra uma para adicionar fotos, quem foi ou o que você pediu."
+}

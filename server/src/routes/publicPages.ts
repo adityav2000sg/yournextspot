@@ -213,7 +213,7 @@ publicPagesRouter.get("/sitemap.xml", async (req, res) => {
   const b = base(req);
   const kindUrls = worthyCities().flatMap((c) => Object.entries(KIND_TOPICS).filter(([, t]) => guideFor(c, t.kind).length >= TOPIC_MIN).map(([k]) => `${b}/best/${slugOf(c)}/${k}`));
   const cuisineUrls = (await cuisinePages()).map((p) => `${b}/best/${slugOf(p.city)}/${p.slug}`);
-  const urls = [`${b}/press`, `${b}/creators`, `${b}/best`, ...worthyCities().map((c) => `${b}/best/${slugOf(c)}`), ...kindUrls, ...cuisineUrls, ...liveVenuePages().map((v) => `${b}/cafe/${v.slug}`)];
+  const urls = [`${b}/`, `${b}/press`, `${b}/creators`, `${b}/best`, ...worthyCities().map((c) => `${b}/best/${slugOf(c)}`), ...kindUrls, ...cuisineUrls, ...liveVenuePages().map((v) => `${b}/cafe/${v.slug}`)];
   res.type("application/xml").set("Cache-Control", "public, max-age=86400").send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(u)}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`);
 });
@@ -236,13 +236,18 @@ export const lovedId = (key: string) => Buffer.from(key, "utf8").toString("base6
 const keyFromId = (id: string) => { try { return Buffer.from(id.slice(0, 400), "base64url").toString("utf8"); } catch { return ""; } };
 
 /** How many different people called this place Obsessed, its name and city. */
+/**
+ * How many people called a place Obsessed. Nobody whose account is private, who keeps their visits to themselves or who is
+ * banned counts, and under three it's 0: one or two would say who.
+ */
 export async function lovedInfo(key: string) {
   if (!key) return null;
   const rows = await prisma.visitEntry.findMany({
-    where: { applePlaceId: key, verdict: 5, justMe: false }, select: { userId: true, customName: true, city: true }, orderBy: { createdAt: "desc" }, take: 2000,
+    where: { applePlaceId: key, verdict: 5, justMe: false, user: { shareVisits: true, bannedAt: null, OR: [{ account: null }, { account: { not: "private" } }] } }, select: { userId: true, customName: true, city: true }, orderBy: { createdAt: "desc" }, take: 2000,
   });
   const people = new Set(rows.map((r) => r.userId)).size;
-  return { obsessed: people, name: rows[0]?.customName ?? "", city: rows[0]?.city ?? null, loved: people >= LOVED_MIN };
+  const loved = people >= LOVED_MIN;
+  return { obsessed: loved ? people : 0, name: rows[0]?.customName ?? "", city: rows[0]?.city ?? null, loved };
 }
 
 const lovedFor = async (req: Request) => {

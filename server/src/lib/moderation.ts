@@ -24,7 +24,7 @@ export const CUT_OFF = {
 const STILL_THEIRS = [
   /^me(\/|$)/, /^auth\//,                                  // settings, signing out, deleting the account (with DELETE)
   /^visits\/[^/]+$/, /^visits\/[^/]+\/photos$/, /^photos\/[^/]+\/done$/, /^rankings$/, /^calendar\//,
-  /^lists\/[^/]+$/, /^lists\/by-id\/[^/]+\/leave$/, /^crews\/[^/]+\/leave$/, /^outings\/[^/]+\/decline$/,
+  /^lists\/[^/]+$/, /^lists\/by-id\/[^/]+\/leave$/, /^crews\/[^/]+\/leave$/, /^chats\/crews\/[^/]+\/leave$/, /^outings\/[^/]+\/decline$/,
   /^friends\/[^/]+\/mute$/, /^blocks\//, /^reports$/, /^activity\/seen$/,
   /^recs\//, /^ask\//, /^critics$/, /^receipt\/read$/, /^place-photo\//, /^links\/read$/, /^links\/place\/find$/, /^pro\/seen$/, /^shared$/, /^instagram\//,
 ];
@@ -44,7 +44,8 @@ export function bannedMay(method: string, url: string): boolean {
  * over can't keep it down. A report about a comment on it doesn't count.
  */
 export const NOT_REPORTED = {
-  AND: [{ OR: [
+  // Kept for the police: hidden, whatever was said about it before.
+  AND: [{ reports: { none: { status: "held", commentId: null, messageId: null } } }, { OR: [
     { reports: { none: { status: "open", commentId: null, messageId: null } } },
     { reports: { some: { status: "dismissed", commentId: null, messageId: null } } },
   ] }],
@@ -57,7 +58,7 @@ export const REPORT_KEEP_DAYS = 365;
 export async function pruneReports(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - REPORT_KEEP_DAYS * 86_400_000);
   await prisma.notice.deleteMany({ where: { createdAt: { lt: before } } });
-  return (await prisma.contentReport.deleteMany({ where: { status: { not: "open" }, updatedAt: { lt: before } } })).count;
+  return (await prisma.contentReport.deleteMany({ where: { status: { notIn: ["open", "held"] }, updatedAt: { lt: before } } })).count;
 }
 
 /**
@@ -75,7 +76,7 @@ export async function forgetGoneReporters() {
 
 // ---------- Telling them ----------
 
-export type Removed = { kind: "visit" | "comment" | "message"; name: string } | { kind: "ban" };
+export type Removed = { kind: "visit" | "comment" | "message" | "crew"; name: string } | { kind: "ban" };
 
 const clip = (s: string) => (s.length > 200 ? `${s.slice(0, 197)}...` : s);
 
@@ -109,11 +110,11 @@ export function removalEmail(r: Removed, lang: Lang, write?: string): { subject:
   }
   const what = clip(r.name);
   const say: Record<Lang, [string, string]> = {
-    en: ["We took something of yours down on Chili", { visit: `We removed your visit to ${what}.`, comment: `We removed your comment: "${what}"`, message: `We removed your message: "${what}"` }[r.kind] + " Somebody reported it, and we found it broke Chili's rules."],
-    es: ["Hemos retirado algo tuyo en Chili", { visit: `Hemos retirado tu visita a ${what}.`, comment: `Hemos retirado tu comentario: "${what}"`, message: `Hemos retirado tu mensaje: "${what}"` }[r.kind] + " Alguien lo denunció y vimos que no cumplía las normas de Chili."],
-    "pt-BR": ["Removemos algo seu no Chili", { visit: `Removemos sua visita a ${what}.`, comment: `Removemos seu comentário: "${what}"`, message: `Removemos sua mensagem: "${what}"` }[r.kind] + " Alguém denunciou, e vimos que não seguia as regras do Chili."],
-    "pt-PT": ["Removemos algo teu no Chili", { visit: `Removemos a tua visita a ${what}.`, comment: `Removemos o teu comentário: "${what}"`, message: `Removemos a tua mensagem: "${what}"` }[r.kind] + " Alguém denunciou, e vimos que não cumpria as regras do Chili."],
-    pl: ["Usunęliśmy coś twojego z Chili", { visit: `Usunęliśmy twoją wizytę: ${what}.`, comment: `Usunęliśmy twój komentarz: "${what}"`, message: `Usunęliśmy twoją wiadomość: "${what}"` }[r.kind] + " Ktoś to zgłosił i okazało się, że łamie to zasady Chili."],
+    en: [r.kind === "crew" ? "We took a crew you were in down on Chili" : "We took something of yours down on Chili", { visit: `We removed your visit to ${what}.`, comment: `We removed your comment: "${what}"`, message: `We removed your message: "${what}"`, crew: `We removed the crew "${what}" and its chat.` }[r.kind] + " Somebody reported it, and we found it broke Chili's rules."],
+    es: [r.kind === "crew" ? "Hemos retirado una pandilla en la que estabas" : "Hemos retirado algo tuyo en Chili", { visit: `Hemos retirado tu visita a ${what}.`, comment: `Hemos retirado tu comentario: "${what}"`, message: `Hemos retirado tu mensaje: "${what}"`, crew: `Hemos retirado la pandilla "${what}" y su chat.` }[r.kind] + " Alguien lo denunció y vimos que no cumplía las normas de Chili."],
+    "pt-BR": [r.kind === "crew" ? "Removemos uma turma em que você estava" : "Removemos algo seu no Chili", { visit: `Removemos sua visita a ${what}.`, comment: `Removemos seu comentário: "${what}"`, message: `Removemos sua mensagem: "${what}"`, crew: `Removemos a turma "${what}" e a conversa dela.` }[r.kind] + " Alguém denunciou, e vimos que não seguia as regras do Chili."],
+    "pt-PT": [r.kind === "crew" ? "Removemos um grupo em que estavas" : "Removemos algo teu no Chili", { visit: `Removemos a tua visita a ${what}.`, comment: `Removemos o teu comentário: "${what}"`, message: `Removemos a tua mensagem: "${what}"`, crew: `Removemos o grupo "${what}" e a conversa dele.` }[r.kind] + " Alguém denunciou, e vimos que não cumpria as regras do Chili."],
+    pl: [r.kind === "crew" ? "Usunęliśmy ekipę, do której należysz" : "Usunęliśmy coś twojego z Chili", { visit: `Usunęliśmy twoją wizytę: ${what}.`, comment: `Usunęliśmy twój komentarz: "${what}"`, message: `Usunęliśmy twoją wiadomość: "${what}"`, crew: `Usunęliśmy ekipę „${what}” i jej czat.` }[r.kind] + " Ktoś to zgłosił i okazało się, że łamie to zasady Chili."],
   };
   return { subject: say[lang][0], text: `${say[lang][1]}\n\n${again[lang]}` };
 }
@@ -151,6 +152,26 @@ export async function tellThem(userId: string | null | undefined, r: Removed): P
     console.error("removal notice", (e as Error).message);
     return false;
   }
+}
+
+const BACK: Record<Lang, [string, (what: string) => string]> = {
+  en: ["We put something of yours back on Chili", (w) => `We looked again at "${w}" and got it wrong the first time, so it's back. Any likes and comments on it couldn't be saved. Sorry about that.`],
+  es: ["Hemos devuelto algo tuyo a Chili", (w) => `Hemos vuelto a mirar "${w}" y la primera vez nos equivocamos, así que ya está de vuelta. No pudimos recuperar los me gusta ni los comentarios. Lo sentimos.`],
+  "pt-BR": ["Colocamos algo seu de volta no Chili", (w) => `Olhamos de novo para "${w}" e vimos que erramos da primeira vez, então já está de volta. Não deu para recuperar as curtidas nem os comentários. Desculpe.`],
+  "pt-PT": ["Voltámos a pôr algo teu no Chili", (w) => `Voltámos a ver "${w}" e percebemos que nos enganámos da primeira vez, por isso já está de volta. Não foi possível recuperar os gostos nem os comentários. Desculpa.`],
+  pl: ["Przywróciliśmy coś twojego w Chili", (w) => `Sprawdziliśmy jeszcze raz „${w}” i za pierwszym razem się pomyliliśmy, więc to już wróciło. Polubień i komentarzy nie udało się odzyskać. Przepraszamy.`],
+};
+/** Something taken down is back. A notice in the app and a push. Never throws. */
+export async function tellBack(userId: string | null, name: string): Promise<void> {
+  if (!userId) return;
+  try {
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { pushTokens: { where: { locale: { not: null } }, orderBy: { updatedAt: "desc" }, take: 1, select: { locale: true } } } });
+    if (!u) return;
+    const [title, text] = BACK[asLang(u.pushTokens[0]?.locale)];
+    const notice = await prisma.notice.create({ data: { userId, title, text: text(clip(name)) } });
+    void pushToUser(userId, (l) => ({ title: BACK[l][0], body: BACK[l][1](clip(name)) }), { thread: "chili", kind: "notice", collapseId: `notice-${notice.id}`, anyPhone: true })
+      .catch((e) => console.warn("Notice push failed:", (e as Error).message));
+  } catch (e) { console.error("put back notice", (e as Error).message); }
 }
 
 /** What's waiting to be read, oldest first. */

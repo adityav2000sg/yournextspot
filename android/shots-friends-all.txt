@@ -1,0 +1,53 @@
+friends dark friends - 3
+friends-light light friends - 2
+friends-small dark friends - 1 small
+friend dark friends friend 4
+friend-light light friends friend 1
+activity dark friends activity
+requests dark friends requests
+feed dark friends feed
+all dark friends all
+crew dark friends crew 2
+crew-light light friends crew
+visit dark friends visit 1
+visit-light light friends visit 1
+together dark friends together 2
+outing dark friends outing
+outing-light light friends outing
+outing-small dark friends outing 0 small
+outingbill dark friends outingbill
+tab dark friends tab
+tab-light light friends tab
+tabperson dark friends tabperson
+pending dark home pending 1
+pending-light light home pending 1
+chat dark friends chat
+chat-light light friends chat
+chat-small dark friends chat 0 small
+chatplan dark friends chatplan
+chatafter dark friends chatafter
+chattyping light friends chattyping
+chatempty dark friends chatempty
+crewchat dark friends crewchat
+crewchat-light light friends crewchat
+crewdoor dark friends crewdoor
+send dark friends send
+money dark passport money 1
+money-light light passport money
+sharein dark home sharein
+shareone light home shareone
+clinkhere dark friends clinkhere
+clink dark friends clink
+clink-small dark friends clinkhere 0 small
+chats dark friends chats
+chats-light light friends chatsold
+chats-small dark friends chatsold 0 small
+chatold light friends chatold
+friendsoon dark friends friendsoon 1
+friend-small dark friends friend 2 small
+bothbeen light friends bothbeen
+crewask dark friends crewask
+invite light friends invite
+clinkhere-light light friends clinkhere
+waiting dark home waiting
+waiting-low light home waiting 2

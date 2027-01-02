@@ -1,4 +1,5 @@
-import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import type { Readable } from "node:stream";
+import { CopyObjectCommand, DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env, hasR2 } from "../env.js";
 
@@ -64,6 +65,17 @@ export async function removePrefix(prefix: string) {
   } while (token);
 }
 
+/** A second copy of an object, for when the first may be deleted. False when it couldn't be made. */
+export async function copyObject(from: string, to: string): Promise<boolean> {
+  try {
+    await r2().send(new CopyObjectCommand({ Bucket: env.r2Bucket, CopySource: `${env.r2Bucket}/${from.split("/").map(encodeURIComponent).join("/")}`, Key: to }));
+    return true;
+  } catch (err) {
+    console.error("R2 copy failed", err);
+    return false;
+  }
+}
+
 /** Writes one object (server-side files such as the nightly backup). */
 export async function putObject(key: string, body: Buffer, contentType: string) {
   await r2().send(new PutObjectCommand({ Bucket: env.r2Bucket, Key: key, Body: body, ContentType: contentType }));
@@ -73,6 +85,13 @@ export async function putObject(key: string, body: Buffer, contentType: string) 
 export async function getObject(key: string): Promise<Buffer> {
   const out = await r2().send(new GetObjectCommand({ Bucket: env.r2Bucket, Key: key }));
   return Buffer.from(await out.Body!.transformToByteArray());
+}
+
+/** Part of an object as it arrives, and how big the whole thing is. */
+export async function readRange(key: string, from: number, to: number): Promise<{ total: number; body: Readable }> {
+  const out = await r2().send(new GetObjectCommand({ Bucket: env.r2Bucket, Key: key, Range: `bytes=${from}-${to}` }));
+  const total = Number(/\/(\d+)$/.exec(out.ContentRange ?? "")?.[1] ?? out.ContentLength ?? 0);
+  return { total, body: out.Body as Readable };
 }
 
 /** Keys under a prefix, up to `max`. */

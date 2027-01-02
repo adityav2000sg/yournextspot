@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chili: your favourite restaurants, cafés and bars</title>
+<meta name="description" content="Chili is a free iPhone app for your favourite restaurants, cafés and bars. Log the places you love, find them again and see where your friends go.">
+<meta name="theme-color" content="#6D0E22">
+<!--head-->
+<link rel="icon" href="img/logo.svg">
+<link rel="preload" href="fonts/bricolage-76.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="hero">
+  <nav class="top" aria-label="Main">
+    <a class="logo" href="index.html" aria-label="Chili, home"><img src="img/logo.svg" alt="">Chili</a>
+    <a class="wide" href="#how">How it works</a>
+    <a class="wide" href="#friends">Friends</a>
+    <a class="wide" href="#price">Pricing</a>
+    <!--if merch--><a href="merch.html">Merch</a><!--end-->
+    <a class="btn" href="https://apps.apple.com/app/id6843389615">Get the app</a>
+  </nav>
+  <h1 id="main" aria-label="Never forget a good spot">Never forget</h1>
+  <div class="bar" aria-hidden="true" data-words="those tacos|that tiny bar|the corner café|nani’s kitchen"><span>those tacos</span></div>
+  <div class="say">
+    <p>Chili is the app for your favourite restaurants, cafés and bars. Log the ones you love, and see the ones your friends do.</p>
+    <a class="btn big" href="https://apps.apple.com/app/id6843389615">Get Chili free</a>
+  </div>
+  <picture class="burger"><source media="(max-width:800px),(max-aspect-ratio:1)" srcset="img/burger.webp"><img src="img/burger-wide.webp" alt="A hand holding a fried chicken burger"></picture>
+</header>
+
+<main>
+<section class="how" id="how">
+  <div class="intro"><h2>How Chili works</h2><p class="lead">Log it, find it again, and see where your friends go.</p></div>
+  <div class="phone stay" role="group" aria-label="The Chili app"><div class="scr" data-scene="log"><video data-say="0|Pick the place;3.2|Slide to say how good it was;7.2|Add who came;9.9|Logged, with Priya and Arjun;14.1|And it’s on your map" poster="img/real/log-first.webp" muted playsinline preload="none"><source src="img/real/log.mp4" type="video/mp4"></video></div><div class="scr" data-scene="map"><img src="img/real/map.webp" width="780" height="1695" alt="" loading="lazy" data-say="Your map, with everywhere you’ve been"></div><div class="scr" data-scene="friends"><video data-say="0|See where your friends have been;3.6|Mei’s obsessed with this one;5|What Mei ordered, and what it was like;7.2|Save it for when you need it;12.3|On your list, with who told you about it" poster="img/real/list-first.webp" muted playsinline preload="none"><source src="img/real/list.mp4" type="video/mp4"></video></div><img class="frame" src="img/app/frame.webp" alt=""></div>
+  <ol><li><div><h3>Log a place</h3><p>Slide to say how good it was, add the friends who came, and it’s saved.</p></div><div class="phone" role="group" aria-label="A meal at Nonya House, logged in Chili"><div class="scr" data-scene="log"><video data-say="0|Pick the place;3.2|Slide to say how good it was;7.2|Add who came;9.9|Logged, with Priya and Arjun;14.1|And it’s on your map" poster="img/real/log-first.webp" muted playsinline preload="none"><source src="img/real/log.mp4" type="video/mp4"></video></div><img class="frame" src="img/app/frame.webp" alt=""></div></li><li><div><h3>See it on your map</h3><p>Everywhere you’ve been, in any city. When someone asks you for a good café, you’ll have one.</p></div><div class="phone" role="group" aria-label="A map of Singapore in Chili, with restaurants, cafés and bars on it"><div class="scr" data-scene="map"><img src="img/real/map.webp" width="780" height="1695" alt="" loading="lazy" data-say="Your map, with everywhere you’ve been"></div><img class="frame" src="img/app/frame.webp" alt=""></div></li><li><div><h3>See your friends’ places</h3><p>See where they’ve been, what they ordered and if they’d go back. Save the ones you want to try.</p></div><div class="phone" role="group" aria-label="Saving a place from a friend in Chili"><div class="scr" data-scene="friends"><video data-say="0|See where your friends have been;3.6|Mei’s obsessed with this one;5|What Mei ordered, and what it was like;7.2|Save it for when you need it;12.3|On your list, with who told you about it" poster="img/real/list-first.webp" muted playsinline preload="none"><source src="img/real/list.mp4" type="video/mp4"></video></div><img class="frame" src="img/app/frame.webp" alt=""></div></li></ol>
+</section>
+
+<div class="table"><img src="img/table.webp" width="2400" height="1600" alt="Friends reaching for olives and bread across a shared table" loading="lazy"></div>
+<section class="friends show" id="friends">
+  <div class="words"><h2>Your friends know all the good&nbsp;places</h2>
+    <p class="lead">See where they actually went, rather than what strangers thought.</p>
+    <div class="tabs" role="group" aria-label="What you can do with friends"><button type="button" data-go="came">Add who came</button><button type="button" data-go="together">Share a night</button><button type="button" data-go="bill">Who owes what</button><!--if next--><button type="button" data-go="plan">Make a plan</button><!--end--><button type="button" data-go="showdown">Showdown</button></div>
+    <div class="tabtext"><p data-for="came">Tap the friends who were there. They’ll get a notification to add their own rating.</p><p data-for="together">Everyone who came gives their own rating and adds their own photos. Friends without Chili can open it from a link.</p><!--if next--><p data-for="bill">Snap the receipt and tap what you had. Chili works out each share and remembers who got dinner, so nobody has to bring it up. Settle up the way you always do, then tick it off.</p><!--end--><!--if now--><p data-for="bill">Snap the receipt and Chili works out each share, evenly or by who had the lobster. It stays with the night, and you settle up the way you always do.</p><!--end--><!--if next--><p data-for="plan">Send a friend the place, pick a day and go straight to booking. Chats aren’t in the UK yet.</p><!--end--><p data-for="showdown">When nobody can decide, everyone swipes on their own phone and Chili shows the winner.</p></div></div>
+  <div class="phone" role="group" aria-label="Chili with friends"><div class="scr" data-scene="came"><video data-say="0|Who came along?;1.7|Arjun and Mei did;4.2|Saved, with everyone who was there" poster="img/real/friend-first.webp" muted playsinline preload="none"><source src="img/real/friend.mp4" type="video/mp4"></video></div><div class="scr" data-scene="together"><img src="img/real/shared.webp" width="780" height="1695" alt="" loading="lazy" data-say="Everyone’s own rating, on one visit"></div><!--if next--><div class="scr" data-scene="bill"><video data-say="0|Snap the receipt;3.3|Tap what you had;6.9|Everyone’s share, worked out;10.7|Priya got this one, and Chili remembers" poster="img/real/split-first.webp" muted playsinline preload="none"><source src="img/real/split.mp4" type="video/mp4"></video></div><!--end--><!--if now--><div class="scr" data-scene="bill"><video data-say="0|Snap the receipt;3.3|Tap what you had;6.9|Everyone’s share, worked out" poster="img/real/split-now-first.webp" muted playsinline preload="none"><source src="img/real/split-now.mp4" type="video/mp4"></video></div><!--end--><!--if next--><div class="scr" data-scene="plan"><img src="img/real/plan.webp" width="780" height="1695" alt="" loading="lazy" data-say="Pick a place, a day and a table in the chat"></div><!--end--><div class="scr" data-scene="showdown"><img src="img/real/pick1.webp" width="780" height="1695" alt="" loading="lazy" data-say="Everyone swipes on their own phone"><img src="img/real/pick2.webp" width="780" height="1695" alt="" loading="lazy" data-say="The favourites go head to head"><img src="img/real/pick3.webp" width="780" height="1695" alt="" loading="lazy" data-say="And that’s where you’re going"></div><img class="frame" src="img/app/frame.webp" alt=""></div>
+  <p class="private">You choose who sees your places. Make your account private, or keep a single visit to yourself.</p>
+</section>
+
+<section class="ask show" id="ask">
+  <div class="words"><!--if now--><p class="soon">Coming in the next update</p><!--end--><h2>Ask Chili where to&nbsp;go</h2>
+    <p class="lead">It knows what you’ve loved, what your friends have loved and what the guides say.</p>
+    <div class="tabs" role="group" aria-label="Questions to try"><button type="button" data-go="ask1">A proper negroni in Singapore</button><button type="button" data-go="ask2">Is Den worth it?</button><button type="button" data-go="ask3">That negroni I had in London</button></div></div>
+  <div class="phone" role="group" aria-label="Chili answering a question"><div class="scr" data-scene="ask1"><img src="img/real/ask1.webp" width="780" height="1695" alt="" loading="lazy" data-say="Places your friends had it and loved it"></div><div class="scr" data-scene="ask2"><img src="img/real/ask2.webp" width="780" height="1695" alt="" loading="lazy" data-say="What a friend said, in their own words"></div><div class="scr" data-scene="ask3"><img src="img/real/ask3.webp" width="780" height="1695" alt="" loading="lazy" data-say="The one you couldn’t remember the name of"></div><img class="frame" src="img/app/frame.webp" alt=""></div>
+</section>
+
+<section class="one trip"><div class="words"><!--if now--><p class="soon">Coming in the next update</p><!--end--><h2>Plan the food for your&nbsp;trip</h2><p class="lead">Pick a city and your dates. Chili plans where to eat and drink each day, and you can swap anything.</p></div><div class="phone" role="group" aria-label="A trip to Tokyo, planned in Chili"><div class="scr" data-scene="trip"><video data-say="0|Say where and when;3.4|Chili finds the city;6.2|Then the places worth going to;8.5|Every day planned, and you can swap anything" poster="img/real/trip-first.webp" muted playsinline preload="none"><source src="img/real/trip.mp4" type="video/mp4"></video></div><img class="frame" src="img/app/frame.webp" alt=""></div></section>
+<section class="one type"><div class="words"><h2>Find out your eating&nbsp;type</h2><p class="lead">Your Passport counts every spot and city, then tells you what kind of eater you are.</p></div><div class="phone" role="group" aria-label="A Passport in Chili, with the eating type The Explorer"><div class="scr" data-scene="type"><video data-say="0|Your eating type, from the places you’ve been;1.8|What makes you one;4.4|The card that goes with it;8.6|Your ratings and the dishes you order most;12.6|Every city you’ve eaten in" poster="img/real/type-first.webp" muted playsinline preload="none"><source src="img/real/type.mp4" type="video/mp4"></video></div><img class="frame" src="img/app/frame.webp" alt=""></div></section>
+
+<section class="price" id="price">
+  <div class="intro"><h2>Free, and then&nbsp;Pro</h2><p class="lead">Most of Chili is free and stays free. Pro is for people who book the restaurant before the&nbsp;flight.</p></div>
+  <div class="plans">
+    <div class="plan free"><h3>Chili</h3><p class="sum"><b>Free</b></p><p class="what">Log as many places as you like, with as many friends as you&nbsp;like.</p>
+      <ul><li>Every place you’ve been</li><li>Your map, in any city</li><li>Friends and what they loved</li><li>Shared nights</li><li>Who owes what</li><li>Showdown</li><li>Your Hit list</li><li>Your Passport</li><li>Your eating type</li><li>Lists from Notes and Maps</li><!--if next--><li>Chats and tables</li><li>3 questions to Chili a month</li><li>Your first trip</li><!--end--></ul>
+      <a class="btn" href="https://apps.apple.com/app/id6843389615">Get Chili free</a></div>
+    <div class="plan pro"><div class="top2"><div><!--if now--><p class="soon">Coming in the next update</p><!--end--><h3>Chili Pro</h3><p class="what">Everything in Free, and Chili does the finding and the planning for&nbsp;you.</p></div><img src="img/app/card-explorer-pro.webp" width="640" height="896" alt="The Chili Pro card in green metal" loading="lazy"></div>
+      <dl><div><dt>Ask Chili anything, any time</dt><dd>Where to go, what to order, that bar you forgot. Free has 3 a month.</dd></div>
+        <div><dt>Every trip planned for you</dt><dd>Coffee, lunch, dinner and drinks for each day, in any city. Free has your first.</dd></div>
+        <div><dt>Your own city guides</dt><dd>All your places with your photos, on a page to send anyone who asks. Free has five places and no photos.</dd></div>
+        <div><dt>A metal card and new icons</dt><dd>Your eating type in metal, and a choice of icons for your Home Screen. Only in Pro.</dd></div></dl>
+      <div class="buy"><div class="term" role="group" aria-label="How to pay"><button type="button" aria-pressed="true" data-sum="$49.99" data-per="a year" data-note="Works out at $4.17 a month, 30% less than paying monthly.">Yearly</button><button type="button" aria-pressed="false" data-sum="$5.99" data-per="a month" data-note="Billed every month. Yearly saves you 30%.">Monthly</button></div>
+      <div class="cost" aria-live="polite"><p class="sum"><b>$49.99</b> <span>a year</span></p><p class="note">Works out at $4.17 a month, 30% less than paying monthly.</p></div>
+      <!--if next--><a class="btn" href="https://apps.apple.com/app/id6843389615">Try Pro free for a month</a><!--end--><!--if now--><a class="btn" href="https://apps.apple.com/app/id6843389615">Start with Chili free</a><!--end--></div></div>
+  </div>
+  <small>You can also pay once, $149.99, and keep Pro for good. Prices are in US dollars, and the App Store shows yours. The first month of a yearly or monthly plan is free for new subscribers, and the plan renews until you cancel. Pro <!--if next-->isn’t<!--end--><!--if now-->won’t be<!--end--> on sale in the EU yet.</small>
+</section>
+
+<section class="faq" id="questions">
+  <h2>Good to know</h2>
+  <div>
+<!--if now-->    <details><summary>Is Chili free?</summary><p>Yes. Logging places, your map and adding friends are free, with no limit on any of them. Chili Pro is optional.</p></details>
+<!--end-->    <details><summary>Which cities does it work in?</summary><p>All of them. You can log any restaurant, café or bar in the world, and your map works wherever you are.</p></details>
+    <details><summary>Who can see my places?</summary><!--if next--><p>That’s up to you. A public account can be followed by anyone, and a private one only by people you accept. You can also mark any visit “Just me”.</p><!--end--><!--if now--><p>Only the friends you’ve added. A private account also hides your photos from them, and you can mark any visit “Just me”.</p><!--end--></details>
+    <details><summary>Do my friends need Chili?</summary><p>Not for everything. You can send a friend a link to a visit or a split bill and they can open it without the app. To share their own places with you, they’ll need Chili.</p></details>
+    <details><summary>Can I bring the list I already have?</summary><p>Yes. Paste it from Notes, or screenshot your saved places in Google or Apple Maps, and Chili finds them for you.</p></details>
+    <details><summary>How do friends pay me back?</summary><p>However they usually do. Chili keeps the sums, so all that’s left is the transfer, the cash or the next round.</p></details>
+    <details><summary>Is there an Android app?</summary><p>Not yet. Chili is on iPhone, with iOS 18 or later.</p></details>
+  </div>
+</section>
+
+<section class="end">
+  <img src="img/logo.svg" alt="" loading="lazy">
+  <div><h2>Start with your favourite&nbsp;place</h2>
+  <a class="btn big" href="https://apps.apple.com/app/id6843389615">Get Chili free</a>
+  <div class="scan"><!--qr--><span>Scan to get it on your iPhone</span></div></div>
+</section>
+</main>
+<footer><!--if merch--><a href="merch.html">Merch</a><!--end--><a href="https://www.instagram.com/chili.app/">Instagram</a><!--links--><span>© 2027 Chili</span></footer>
+<script src="site.js"></script>
+</body>
+</html>

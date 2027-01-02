@@ -34,7 +34,7 @@ async function table() {
     const token = signToken({ userId: user.id, email });
     const raw = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }> => {
       const res = await fetch(base + path, {
-        method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "x-store-country": "SGP", "x-time-zone": "Asia/Singapore" },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       const text = await res.text();
@@ -188,6 +188,14 @@ test("anything called illegal is first in the editors' list", { skip }, async ()
     const list = (await editor.call("GET", "/admin/reports")).reports as Json[];
     const at = (id: string) => list.findIndex((r) => r.reportedUser?.id === id);
     assert.ok(at(b.id) >= 0 && at(b.id) < at(c.id));
+    // A child being harmed goes above it. Said again with something milder, the worse one stays.
+    await b.call("POST", "/reports", { userId: c.id, reason: "child" });
+    await b.call("POST", "/reports", { userId: c.id, reason: "under16" });
+    await a.call("POST", "/reports", { userId: c.id, reason: "shows-me" });
+    const now = (await editor.call("GET", "/admin/reports")).reports as Json[];
+    const place = (id: string) => now.findIndex((r) => r.reportedUser?.id === id);
+    assert.ok(place(c.id) < place(b.id));
+    assert.deepEqual([now[place(c.id)].reason, now[place(c.id)].reporters], ["child", 2]);
   } finally { await t.done(); }
 });
 
@@ -222,5 +230,29 @@ test("one report hides a post or a comment from everyone but its owner, until an
     await b.call("POST", "/reports", { visitId: post.id, reason: "inappropriate" });
     assert.deepEqual(await seen(c), [true, true, true, true]);
     assert.ok(((await editor.call("GET", "/admin/reports")).reports as Json[]).some((r) => r.visitId === post.id));
+  } finally { await t.done(); }
+});
+
+test("a reported crew is taken down whole, and everyone who was in it hears why", { skip }, async () => {
+  const t = await table();
+  try {
+    const editor = await t.join("Ed", EDITOR), bad = await t.join("Bram"), pal = await t.join("Pia");
+    await t.befriend(bad, pal);
+    const crew = await bad.call("POST", "/crews", { name: t.tag, memberIds: [pal.id] });
+    for (const p of [bad, pal]) { await p.call("GET", "/chats"); await p.call("POST", `/chats/crews/${crew.id}/join`); }
+    await bad.call("POST", `/chats/with/crew:${crew.id}/messages`, { id: `m-${t.tag}`, text: "Something nasty" });
+    await pal.call("POST", "/reports", { crewId: crew.id, reason: "harassment" });
+    const { reports } = await editor.call("GET", "/admin/reports"), r = reports.find((x: Json) => x.kind === "crew");
+    assert.match(JSON.stringify(r), /Bram: Something nasty/);
+    await editor.call("POST", `/admin/reports/${r.id}/keep`);
+    const kept = (await editor.call("GET", "/admin/kept")).kept.find((k: Json) => k.kind === "crew" && k.words === t.tag);
+    assert.match(JSON.stringify((await t.prisma.keptThing.findUniqueOrThrow({ where: { id: kept.id } })).data), /Something nasty/);
+    // Everybody in it still sees the crew, so its report stays, to delete it next. The copy outlives that.
+    assert.equal((await editor.call("POST", `/admin/reports/${r.id}/hide`, {})).reports, 1);
+    await editor.call("POST", `/admin/kept/${kept.id}/release`);
+    assert.equal(await t.prisma.crew.count({ where: { id: crew.id } }), 0);
+    assert.equal(await t.prisma.chatMessage.count({ where: { id: `m-${t.tag}` } }), 0);
+    for (const p of [bad, pal]) assert.match((await p.call("GET", "/me")).user.notices[0].text, new RegExp(`We removed the crew "${t.tag}"`));
+    assert.ok(!(await editor.call("GET", "/admin/reports")).reports.some((x: Json) => x.id === r.id));
   } finally { await t.done(); }
 });

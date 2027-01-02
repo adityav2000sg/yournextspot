@@ -69,6 +69,9 @@ model User {
   displayName            String?
   appleSub               String?         @unique
   googleSub              String?         @unique
+  // 16 or over: the day they said so, and how we know ("said" or "apple"). Never an age. Null: an older app, which didn't ask.
+  ageAt                  DateTime?
+  ageHow                 String?
   inviteCode             String?         @unique
   // Easy to say and type: first name plus four random digits, e.g. ADITYA4821 (older codes have two, crowded names more). inviteCode stays valid for old links.
   friendCode             String?         @unique
@@ -95,6 +98,9 @@ model User {
   // Accounts like Instagram's (lib/follows.ts): "public" (anyone on Chili sees your visits and can follow you) or
   // "private" (you say yes to each follower). Null: they haven't chosen, so only friends see anything, as before.
   account                String?
+  // "Tell friends when you both want to try a place?" Null: not asked yet. Only when both friends
+  // said true are lists nobody was given, and the hit list, compared, and only for places they both saved.
+  tellMatches            Boolean?
   // "Sign out everywhere": every sign-in issued before this stops working.
   tokensValidAfter       DateTime?
   homeCity               String?
@@ -124,9 +130,13 @@ model User {
   tripCountry            String?
   /// Changes made to the free trip without Pro: two, then more are Pro's.
   tripChanges            Int       @default(0)
+  /// { token, places }: the places they named in setup and sent to friends (lib/three.ts). Null: never sent.
+  three                  Json?
   // Whose tab is theirs for good without Pro: the first friend's they opened (lib/tab.ts key).
   tabFree                String?
   tabLinks               TabLink[]
+  tabsSent               TabSent[] @relation("tabFrom")
+  tabsGot                TabSent[] @relation("tabTo")
   // Their ranking's order: kind -> place keys, best first (the app works out each country's from it). Null: never sent.
   rankings               Json?
   proSubscriptions       ProSubscription[]
@@ -180,6 +190,7 @@ model User {
   pushTokens             PushToken[]
   recsShown              RecShown[]
   outings                OutingMember[]
+  notThem                NotThem[]
   friendNews             FriendNews[]
   takesOpened            TakeSeen[]      @relation("TakeViewer")
   takesSeen              TakeSeen[]      @relation("TakeOwner")
@@ -189,6 +200,11 @@ model User {
   chatMessages           ChatMessage[]
   chatWants              ChatWant[]
   chatReactions          ChatReaction[]
+  chatVotes              ChatVote[]
+  chatBallots            ChatBallot[]
+  chatTrips              ChatTrip[]
+  chatStops              ChatTripStop[]
+  crewsOutOf             CrewOut[]
   instagramRefs          InstagramRef[]
   instagramLinks         InstagramLink[]
   sentReels              SentReel[]
@@ -319,6 +335,9 @@ model VisitEntry {
   applePlaceId   String?
   // "Just me": no one else ever sees this visit or counts it (feed, profile, boards, picks, public pages).
   justMe         Boolean            @default(false)
+  // Saved by an app that says so on its form: everyone on the shared visit sees all of this one, photos, dishes and notes
+  // too. Visits saved by older apps keep what those apps promised (lib/follows.ts, photosSeen).
+  openTable      Boolean            @default(false)
   // Logged together with friends: the shared visit this one belongs to (place, day, who, photos, bill).
   outing         Outing?            @relation(fields: [outingId], references: [id], onDelete: SetNull)
   outingId       String?
@@ -335,6 +354,8 @@ model VisitEntry {
   @@index([spotId])
   @@index([outingId])
   @@index([createdAt])
+  // Friends who aren't a name typed on it.
+  notThem NotThem[]
 }
 
 model SpotPhoto {
@@ -375,6 +396,8 @@ model ContentReport {
   commentText    String?
   // A chat message (lib/chats.ts). Its words are copied to commentText, so unsending it doesn't undo the report.
   messageId      String?
+  /// A whole crew: its name and the last things said are copied to commentText.
+  crewId         String?
   reason         String
   details        String?
   status         String      @default("open")
@@ -772,6 +795,20 @@ model OutingGuest {
   @@index([invitedById])
 }
 
+// "Is Meera the Aunty at your dinner?" No. Kept so it's asked once, whichever phone it was answered on. A yes needs no
+// row: Meera is on the visit then.
+model NotThem {
+  visit     VisitEntry @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  visitId   String
+  person    User       @relation(fields: [personId], references: [id], onDelete: Cascade)
+  personId  String
+  name      String
+  createdAt DateTime   @default(now())
+
+  @@id([visitId, personId, name])
+  @@index([personId])
+}
+
 model OutingMember {
   outing         Outing       @relation(fields: [outingId], references: [id], onDelete: Cascade)
   outingId       String
@@ -783,6 +820,8 @@ model OutingMember {
   acceptedAt     DateTime?
   // Their own visit, once they've joined.
   visitClientKey String?
+  // Their rating came in and the others were told, once (lib/addedTo.ts). Null: no news (an old visit linked, or from before this).
+  toldAt         DateTime?
   // The last bill their app sent. Apps before 1.3.6 send it again with every edit, however old it is by then.
   sentBill       Json?
   createdAt      DateTime     @default(now())
@@ -790,6 +829,7 @@ model OutingMember {
 
   @@id([outingId, userId])
   @@index([userId, status])
+  @@index([toldAt])
 }
 
 /// Someone's share of one bill, paid back (or, `claimed`, they say so and whoever paid hasn't agreed yet). Chili moves no
@@ -802,6 +842,8 @@ model TabMark {
   payer     String
   cents     Int
   claimed   Boolean  @default(false)
+  // What had already been agreed when this was written: a claim or an undo on a bill that went up kept nothing of it.
+  before    Int?
   // Everything ticked off in one go, so one undo takes it all back.
   batch     String
   byId      String?
@@ -812,6 +854,18 @@ model TabMark {
 }
 
 /// "Send Arjun the tab": a web page with what's between the two of them, for someone who may not have Chili.
+/// "Send Priya the tab", to a friend whose Chili can show it: when it last went, because it's once a week at most.
+model TabSent {
+  from   User     @relation("tabFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  fromId String
+  to     User     @relation("tabTo", fields: [toId], references: [id], onDelete: Cascade)
+  toId   String
+  sentAt DateTime
+
+  @@id([fromId, toId])
+  @@index([toId])
+}
+
 model TabLink {
   token      String    @id
   owner      User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
@@ -956,6 +1010,20 @@ model Crew {
   members    CrewMember[]
   places     CrewPlace[]
   links      CrewLink[]
+  chat       ChatRoom?
+  outs       CrewOut[]
+}
+
+/// Taken out of a crew by whoever started it. Its links and its members can't bring them back; the starter can.
+model CrewOut {
+  crew   Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  crewId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  at     DateTime @default(now())
+
+  @@id([crewId, userId])
+  @@index([userId])
 }
 
 /// A Chili Pro subscription, as the App Store last signed it (lib/pro.ts). priceMilli is thousandths of the currency.
@@ -1058,6 +1126,27 @@ model Notice {
 
   @@index([userId, seenAt])
   @@index([createdAt])
+}
+
+/// What an editor took down (30 days, to put back after an objection) or is keeping for the police (a year). See lib/kept.ts.
+/// No relations: it has to outlive the account and the report.
+model KeptThing {
+  id        String   @id @default(cuid())
+  police    Boolean  @default(false)
+  /// "visit", "comment", "message" or "user".
+  kind      String
+  thingId   String
+  ownerId   String?
+  reportId  String
+  reason    String
+  data      Json
+  /// Copies in R2, under kept/<id>/. Only for the police.
+  photoKeys String[] @default([])
+  createdAt DateTime @default(now())
+  until     DateTime
+
+  @@index([ownerId])
+  @@index([until])
 }
 
 /// Small bits of server state that must survive a restart, by name (for example "showdown": live Showdown rooms).
@@ -1180,6 +1269,9 @@ model ChatRoom {
   id        String        @id @default(cuid())
   /// The two user ids, sorted and joined: one room per pair.
   pairKey   String?       @unique
+  /// Or the crew it belongs to. Then a seat is somebody who chose to be in the chat, not everyone in the crew.
+  crew      Crew?         @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  crewId    String?       @unique
   /// Goes up with everything that changes what the room shows, so an open chat can ask "anything new since 41?".
   rev       Int           @default(0)
   createdAt DateTime      @default(now())
@@ -1187,6 +1279,8 @@ model ChatRoom {
   seats     ChatSeat[]
   places    ChatPlace[]
   messages  ChatMessage[]
+  votes     ChatVote[]
+  trips     ChatTrip[]
 }
 
 model ChatSeat {
@@ -1197,6 +1291,10 @@ model ChatSeat {
   /// Read up to here, and arrived on their phone up to here (the time of the newest message each covers).
   readAt DateTime?
   gotAt  DateTime?
+  /// In a crew's chat you see what's said from here on, never what was said before you came in.
+  joinedAt DateTime @default(now())
+  /// This crew's chat stays quiet. (A friend's chat goes by FriendMute.)
+  muted    Boolean  @default(false)
 
   @@id([roomId, userId])
   @@index([userId])
@@ -1239,11 +1337,17 @@ model ChatMessage {
   roomId    String
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
-  /// "text", "place" (sent a place), "want" (wants to go too) or "day" (picked or changed the day).
+  /// "text", "place" (sent a place), "want" (wants to go too), "day" (picked or changed the day), "off" (called it off), "vote" (asked where to go),
+  /// "trip" (sent a trip), "tripnew" (changed it), "stop" (added a place to it), "list" (added a place to the crew's list)
+  /// or "in" (came into the crew's chat). `text` is the place's name for "stop" and "list".
   kind      String
   text      String?
   card      ChatPlace? @relation(fields: [cardId], references: [id], onDelete: Cascade)
   cardId    String?
+  vote      ChatVote?  @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  voteId    String?
+  trip      ChatTrip?  @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  tripId    String?
   /// The message this answers. Not a relation: when that one is taken back, the answer stays.
   replyTo   String?
   editedAt  DateTime?
@@ -1264,6 +1368,74 @@ model ChatReaction {
   at        DateTime    @default(now())
 
   @@id([messageId, userId])
+  @@index([userId])
+}
+
+/// "Where on Thursday?": a few places and one voice each. Settled, the winner becomes a ChatPlace with the day on it.
+model ChatVote {
+  id        String        @id
+  room      ChatRoom      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  day       String?
+  time      String?
+  /// [{ placeKey, place }], two to five.
+  options   Json
+  /// The key of the place it came to. Null while it's open.
+  winner    String?
+  createdAt DateTime      @default(now())
+  ballots   ChatBallot[]
+  messages  ChatMessage[]
+
+  @@index([roomId])
+  @@index([userId])
+}
+
+model ChatBallot {
+  vote     ChatVote @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  voteId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String
+  placeKey String
+  at       DateTime @default(now())
+
+  @@id([voteId, userId])
+  @@index([userId])
+}
+
+/// A trip somebody put in a chat: a copy with only places and days in it. Its owner's phone keeps it up to date.
+model ChatTrip {
+  id        String         @id
+  room      ChatRoom       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  /// The trip on its owner's account (TripPlan.id), so a change there finds it here.
+  tripId    String
+  trip      Json
+  /// Cancelled or deleted by its owner.
+  off       Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  stops     ChatTripStop[]
+  messages  ChatMessage[]
+
+  @@unique([roomId, userId, tripId])
+  @@index([userId, tripId])
+}
+
+/// A place somebody in the chat added to that trip.
+model ChatTripStop {
+  trip      ChatTrip @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  cardId    String
+  placeKey  String
+  place     Json
+  day       String?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@id([cardId, placeKey])
   @@index([userId])
 }
 
@@ -1323,4 +1495,19 @@ model LinkPlace {
 
   @@id([link, userId])
   @@index([userId])
+}
+
+/// Every change made on the switches page (lib/switches.ts). The newest row for a name is its setting now.
+model SwitchChange {
+  id    Int      @id @default(autoincrement())
+  name  String
+  /// Null: back to what Railway says.
+  value Json?
+  /// What it was before, as people had it.
+  was   Json?
+  /// Who did it, by name, as it was then.
+  by    String
+  at    DateTime @default(now())
+
+  @@index([name, id])
 }

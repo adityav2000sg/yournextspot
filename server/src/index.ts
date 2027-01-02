@@ -25,17 +25,21 @@ import { outingsRouter } from "./routes/outings.js";
 import { tabPages, tabRouter } from "./routes/tab.js";
 import { boardsRouter } from "./routes/boards.js";
 import { placePhotosRouter } from "./routes/placePhotos.js";
+import { mapkitRouter } from "./routes/mapkit.js";
 import { receiptReadRouter } from "./routes/receiptRead.js";
 import { phoneRouter } from "./routes/phone.js";
 import { walletPassRouter } from "./routes/walletPass.js";
 import { recsRouter } from "./routes/recs.js";
 import { askCheck, runAskCheck } from "./askCheck/index.js";
+import { runTripCheck, tripCheck } from "./askCheck/trip.js";
 import { askRouter } from "./routes/ask.js";
 import { startBuzzRefresh } from "./lib/buzzJob.js";
 import { friendMatchesRouter } from "./routes/friendMatches.js";
 import { ensureDemoFriend } from "./lib/demoFriend.js";
 import { pagesRouter } from "./routes/pages.js";
 import { typePageRouter } from "./routes/typePage.js";
+import { eatPageRouter } from "./routes/eatPage.js";
+import { beardPageRouter } from "./routes/beardPage.js";
 import { growthRouter } from "./routes/growth.js";
 import { proRouter } from "./routes/pro.js";
 import { visitsSocialRouter } from "./routes/visitsSocial.js";
@@ -68,6 +72,9 @@ import { startRateStore } from "./lib/rateStore.js";
 import { startInbox } from "./lib/instagram.js";
 import { instagramApi, instagramHook } from "./routes/instagram.js";
 import { linkPlacesRouter } from "./routes/linkPlaces.js";
+import { siteRouter } from "./routes/sitePage.js";
+import { switchesApi, switchesPage } from "./routes/switches.js";
+import { startSwitches } from "./lib/switches.js";
 import { startGrowthSnapshots } from "./lib/growth.js";
 
 // A stray rejected promise is logged, not fatal: one bad request mustn't take the server down for everyone.
@@ -94,6 +101,9 @@ app.use((_req, res, next) => {
 });
 app.use("/api", tooFast);
 app.use(express.json({ limit: "6mb",
+  // Characters Postgres can't store (an empty byte or half an emoji, in something pasted): one in a note was refused on
+  // every try, and the app saves in order, so nothing after it was backed up either.
+  reviver: (_key: string, v: unknown) => (typeof v === "string" ? v.replaceAll("\0", "").replace(/\p{Surrogate}/gu, "\uFFFD") : v),
   // Meta signs the exact bytes it sends, so those are kept for that one address (lib/instagram.ts).
   verify: (req, _res, buf) => { if (req.url?.startsWith("/api/instagram/webhook")) (req as typeof req & { raw?: Buffer }).raw = buf; } }));
 app.use(tooManyPieces);
@@ -131,6 +141,7 @@ api.get("/health", (_req, res) =>
 );
 // How well the Ask Chili model does on our own made-up questions. No one's data, so anyone may read it.
 api.get("/ask-check", (_req, res) => res.set("Cache-Control", "no-store").json(askCheck()));
+api.get("/trip-check", (_req, res) => res.set("Cache-Control", "no-store").json(tripCheck()));
 // Google Text Search is billed per call: signed-in people only, and a daily cap for everyone together.
 api.get("/places", requireAuth, async (req, res) => {
   if (process.env.GOOGLE_PLACES_API_KEY && !(await spend("places-search", env.placesSearchDailyCap))) {
@@ -151,6 +162,8 @@ api.use("/native", outingsRouter);
 api.use("/native", tabRouter);
 api.use("/native", boardsRouter);
 api.use("/native", placePhotosRouter);
+api.use("/native", switchesApi);
+api.use("/native", mapkitRouter);
 api.use("/native", placeFindRouter);
 api.use("/native", receiptReadRouter);
 api.use("/native", phoneRouter);
@@ -179,9 +192,13 @@ api.use("/", photosRouter);
 api.use("/", lockersRouter);
 api.use("/", spotsRouter);
 app.use("/api", api);
+app.use("/", siteRouter);
 app.use("/", pagesRouter);
+app.use("/", switchesPage);
 app.use("/", tabPages);
 app.use("/", typePageRouter);
+app.use("/", eatPageRouter);
+app.use("/", beardPageRouter);
 app.use("/", publicPagesRouter);
 app.use("/", cityGuidesPages);
 app.use("/", pressRouter);
@@ -200,6 +217,9 @@ if (fs.existsSync(clientDist)) {
 // Every async handler above now sends its errors to finalErrorHandler instead of crashing the process.
 catchAsyncErrors(app);
 app.use(finalErrorHandler);
+
+// Before anyone is answered, so a deploy never brings back what was switched off on the page.
+await startSwitches();
 
 ensureDemoFriend().catch((e) => console.error("Demo friend setup failed:", e));
 startBuzzRefresh();
@@ -229,5 +249,5 @@ app.listen(env.port, () => {
   console.log(`  Claude concierge: ${hasClaude ? "live" : "local fallback"}`);
   console.log(`  Email OTP: ${hasEmail ? "live (Resend)" : "console (dev)"}\n`);
   // Tests start the server too: only the real one spends money on this.
-  if (process.env.NODE_ENV === "production" || process.env.RAILWAY_ENVIRONMENT) setTimeout(() => void runAskCheck().catch((e) => console.warn(`ask check: ${(e as Error).name}`)), 20_000);
+  if (process.env.NODE_ENV === "production" || process.env.RAILWAY_ENVIRONMENT) setTimeout(() => void runAskCheck().then(() => runTripCheck()).catch((e) => console.warn(`ask check: ${(e as Error).name}`)), 20_000);
 });

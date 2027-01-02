@@ -22,7 +22,7 @@ const FAMILIES: Family[] = [
       { at: 1, title: "Bar-curious", quip: "The rest of the list has been warned." },
       { at: 3, title: "Cocktail critic", quip: "You've started judging garnishes." },
       { at: 10, title: "Certified bar snob", quip: "Bartenders greet you by your usual." },
-      { at: 25, title: "Professional drinker, unpaid", quip: "Your liver would like a word." },
+      { at: 25, title: "Walking bar guide", quip: "You could write the list yourself." },
     ],
   },
   {

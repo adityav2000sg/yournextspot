@@ -134,11 +134,11 @@ export const pushText = {
     }, l);
   },
   showdownInvite: (who: string, l: Lang) => pick({
-    en: { title: `${who} started a Showdown. Join?`, body: "Swipe on the spots and the group lands on a winner. About two minutes." },
-    es: { title: `${who} ha empezado un Showdown. ¿Te unes?`, body: "Desliza los sitios y el grupo elige ganador. Unos dos minutos." },
-    "pt-BR": { title: `${who} começou um Showdown. Bora?`, body: "Deslize nos lugares e o grupo escolhe o vencedor. Uns dois minutos." },
-    "pt-PT": { title: `${who} começou um Showdown. Alinha?`, body: "Desliza nos sítios e o grupo escolhe o vencedor. Uns dois minutos." },
-    pl: { title: `${who} odpalił(a) Showdown. Dołączysz?`, body: "Przesuwaj miejsca, a grupa wybierze zwycięzcę. Jakieś dwie minuty." },
+    en: { title: `${who} wants to pick a place with you`, body: "Swipe on the spots and the group lands on a winner. About two minutes." },
+    es: { title: `${who} quiere elegir un sitio contigo`, body: "Desliza los sitios y el grupo elige ganador. Unos dos minutos." },
+    "pt-BR": { title: `${who} quer escolher um lugar com você`, body: "Deslize nos lugares e o grupo escolhe o vencedor. Uns dois minutos." },
+    "pt-PT": { title: `${who} quer escolher um sítio contigo`, body: "Desliza nos sítios e o grupo escolhe o vencedor. Uns dois minutos." },
+    pl: { title: `${who} chce wybrać z tobą miejsce`, body: "Przesuwaj miejsca, a grupa wybierze zwycięzcę. Jakieś dwie minuty." },
   }, l),
   outing: (who: string, place: string, l: Lang) => {
     const p = short(place, l);
@@ -150,12 +150,42 @@ export const pushText = {
       pl: { title: `${who} zapisał(a) ${p} z tobą`, body: "To byłeś(-aś) ty? Potwierdź, a potem oceń, jeśli chcesz." },
     }, l);
   },
+  /** Under "<Name> added you": a visit of yours has a name nobody answers to, and it may be them. */
+  wereTheyThere: (place: string, l: Lang) => {
+    const p = short(place, l);
+    return {
+      en: `Were they at ${p} with you? Edit that visit, take off the name you typed and pick them.`,
+      es: `¿Estuvo contigo en ${p}? Edita esa visita, quita el nombre que escribiste y elige a esta persona.`,
+      "pt-BR": `Estava com você em ${p}? Edite essa visita, tire o nome que você digitou e escolha essa pessoa.`,
+      "pt-PT": `Esteve contigo em ${p}? Edita essa visita, tira o nome que escreveste e escolhe esta pessoa.`,
+      pl: `Czy to osoba, z którą byłeś(-aś) w ${p}? Edytuj wizytę, usuń wpisane imię i wybierz ją z listy.`,
+    }[l];
+  },
   outingPast: (who: string, l: Lang) => pick({
     en: { title: `${who} linked past visits with you`, body: "Rate them and they're in your Passport too." },
     es: { title: `${who} ha enlazado visitas pasadas contigo`, body: "Puntúalas y también irán a tu Pasaporte." },
     "pt-BR": { title: `${who} vinculou visitas passadas com você`, body: "Avalie e elas entram no seu Passaporte também." },
     "pt-PT": { title: `${who} ligou visitas passadas contigo`, body: "Avalia-as e entram também no teu Passaporte." },
     pl: { title: `${who} połączył(a) z tobą dawne wizyty`, body: "Oceń je, a trafią też do twojego Paszportu." },
+  }, l),
+  /** A friend you tagged has rated it. What they thought stays out of it. The place has its own line: in the title, iOS cut it off. */
+  addedTo: (who: string, place: string, l: Lang) => {
+    const body = short(place, l);
+    return pick({
+      en: { title: `${who} added to your visit`, body },
+      es: { title: `${who} ha añadido algo a tu visita`, body },
+      "pt-BR": { title: `${who} adicionou algo à sua visita`, body },
+      "pt-PT": { title: `${who} acrescentou algo à tua visita`, body },
+      pl: { title: `${who}: coś nowego w waszej wizycie`, body },
+    }, l);
+  },
+  /** "Send Priya the tab", to Priya. */
+  tabSent: (who: string, amount: string, l: Lang) => pick({
+    en: { title: `${who} sent you the tab`, body: `You owe ${amount}. Open the tab to see the bills.` },
+    es: { title: `${who} te ha enviado la cuenta`, body: `Debes ${amount}. Abre la cuenta para ver los detalles.` },
+    "pt-BR": { title: `${who} enviou a conta para você`, body: `Você deve ${amount}. Abra a conta para ver os detalhes.` },
+    "pt-PT": { title: `${who} enviou-te a conta`, body: `Deves ${amount}. Abre a conta para veres os detalhes.` },
+    pl: { title: `${who}: wasze rozliczenie`, body: `Do oddania: ${amount}. Otwórz rozliczenia, żeby zobaczyć szczegóły.` },
   }, l),
   /** They say they've paid you back. Only you can say it arrived. */
   tabPaid: (who: string, amount: string, l: Lang) => pick({
@@ -173,17 +203,6 @@ export const pushText = {
       "pt-BR": { title: `${who} estava em ${p} com você`, body: "Você também registrou. Um toque liga as visitas." },
       "pt-PT": { title: `${who} esteve em ${p} contigo`, body: "Também registaste. Um toque liga as visitas." },
       pl: { title: `${who} był(a) z tobą w ${p}`, body: "Ty też to zapisałeś. Jedno dotknięcie połączy wizyty." },
-    }, l);
-  },
-  /** Someone rated on the web page. Only sent to whoever sent the link, and only once they've rated it themselves. */
-  guestRated: (who: string, place: string, verdict: number, l: Lang) => {
-    const p = short(place, l), said = verdictWord(verdict, l);
-    return pick({
-      en: { title: `${who} rated ${p}`, body: `Their verdict: ${said}.` },
-      es: { title: `${who} ha puntuado ${p}`, body: `Su veredicto: ${said}.` },
-      "pt-BR": { title: `${who} avaliou ${p}`, body: `O veredito: ${said}.` },
-      "pt-PT": { title: `${who} avaliou ${p}`, body: `O veredicto: ${said}.` },
-      pl: { title: `${who} ocenił(a) ${p}`, body: `Werdykt: ${said}.` },
     }, l);
   },
   /** A friend loved somewhere they first saw on yours. */
@@ -223,11 +242,11 @@ export const pushText = {
     return facts ? { ...line, body: facts } : line;
   },
   chili: (who: string, place: string, l: Lang) => pick({
-    en: { title: `${who} liked your visit to ${place}`, body: "Your take is going down well." },
-    es: { title: `A ${who} le ha gustado tu visita a ${place}`, body: "Tu opinión está gustando." },
-    "pt-BR": { title: `${who} curtiu sua visita a ${place}`, body: "Sua opinião está fazendo sucesso." },
-    "pt-PT": { title: `${who} gostou da tua visita a ${place}`, body: "A tua opinião está a agradar." },
-    pl: { title: `${who} polubił(a) twoją wizytę w ${place}`, body: "Twoja opinia się podoba." },
+    en: { title: `${who} liked your visit to ${place}`, body: "Open Chili to see your visit." },
+    es: { title: `A ${who} le ha gustado tu visita a ${place}`, body: "Abre Chili para ver tu visita." },
+    "pt-BR": { title: `${who} curtiu sua visita a ${place}`, body: "Abra o Chili para ver sua visita." },
+    "pt-PT": { title: `${who} gostou da tua visita a ${place}`, body: "Abre o Chili para veres a tua visita." },
+    pl: { title: `${who} polubił(a) twoją wizytę w ${place}`, body: "Otwórz Chili, żeby zobaczyć swoją wizytę." },
   }, l),
   comment: (who: string, place: string, reply: boolean, quote: string, l: Lang) => ({
     title: reply
@@ -250,12 +269,40 @@ export const pushText = {
     "pt-PT": { title: `${who} também quer ir`, body: `${place}. Agora escolham um dia.` },
     pl: { title: `${who} też chce iść`, body: `${place}. Teraz wybierzcie dzień.` },
   }, l),
+  /** A yes to a day that's picked already. */
+  chatComing: (who: string, place: string, when: string, l: Lang) => ({
+    title: { en: `${who} is coming`, es: `${who} se apunta`, "pt-BR": `${who} vai`, "pt-PT": `${who} vai`, pl: `${who} też idzie` }[l],
+    body: `${place}, ${when}`,
+  }),
   chatDay: (who: string, place: string, when: string, l: Lang) => pick({
     en: { title: `${place}, ${when}`, body: `${who} picked the day. Change it if it doesn't suit you.` },
     es: { title: `${place}, ${when}`, body: `${who} ha elegido el día. Cámbialo si no te va bien.` },
     "pt-BR": { title: `${place}, ${when}`, body: `${who} escolheu o dia. Mude se não der para você.` },
     "pt-PT": { title: `${place}, ${when}`, body: `${who} escolheu o dia. Muda-o se não te der jeito.` },
     pl: { title: `${place}, ${when}`, body: `${who} proponuje ten dzień. Zmień go, jeśli ci nie pasuje.` },
+  }, l),
+  /** The plan is gone, so it says which one and when it would have been. */
+  chatOff: (who: string, place: string, when: string, l: Lang) => ({
+    title: { en: `${who} called off ${place}`, es: `${who} ha cancelado ${place}`, "pt-BR": `${who} cancelou ${place}`, "pt-PT": `${who} cancelou ${place}`, pl: `${who} odwołuje ${place}` }[l],
+    body: when,
+  }),
+  // Titles, or the words after a crew's name. Each starts with who, so a crew's alert never says the name twice.
+  chatVote: (who: string, when: string | null, l: Lang) => ({
+    en: when ? `${who} asks where to go on ${when}.` : `${who} asks where to go.`,
+    es: when ? `${who} pregunta adónde ir el ${when}.` : `${who} pregunta adónde ir.`,
+    "pt-BR": when ? `${who} pergunta aonde ir: ${when}.` : `${who} pergunta aonde ir.`,
+    "pt-PT": when ? `${who} pergunta onde ir: ${when}.` : `${who} pergunta onde ir.`,
+    pl: when ? `${who} pyta, dokąd idziecie: ${when}.` : `${who} pyta, dokąd idziecie.`,
+  })[l],
+  chatWon: (l: Lang) => ({ en: "The vote's in.", es: "Ya está decidido.", "pt-BR": "A votação acabou.", "pt-PT": "A votação acabou.", pl: "Głosy policzone." })[l],
+  chatTrip: (who: string, l: Lang) => ({ en: `${who} sent a trip`, es: `${who} ha enviado un viaje`, "pt-BR": `${who} mandou uma viagem`, "pt-PT": `${who} enviou uma viagem`, pl: `${who} przesyła podróż` })[l],
+  chatStop: (who: string, place: string, l: Lang) => ({ en: `${who} added ${place}`, es: `${who} ha añadido ${place}`, "pt-BR": `${who} adicionou ${place}`, "pt-PT": `${who} adicionou ${place}`, pl: `${who} dodaje: ${place}` })[l],
+  crewChat: (who: string, crew: string, l: Lang) => pick({
+    en: { title: `${who} started a chat in "${crew}"`, body: "Open the chat to read it." },
+    es: { title: `${who} ha abierto un chat en "${crew}"`, body: "Abre el chat para leerlo." },
+    "pt-BR": { title: `${who} abriu uma conversa em "${crew}"`, body: "Abra a conversa para ler." },
+    "pt-PT": { title: `${who} abriu uma conversa em "${crew}"`, body: "Abre a conversa para a leres." },
+    pl: { title: `${who} zaczyna rozmowę w „${crew}”`, body: "Otwórz rozmowę, żeby ją przeczytać." },
   }, l),
   crew: (who: string, crew: string, l: Lang) => pick({
     en: { title: `${who} put you in "${crew}"`, body: "Your crew's list, map and whose turn it is to pick, all in one place." },

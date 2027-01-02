@@ -83,19 +83,49 @@ class Nav {
 class MainActivity : ComponentActivity() {
     private var pendingInvite by mutableStateOf<String?>(null)
     private var startScreen: String? = null
+    /** Android's own question (location, calendar), put up by whatever screen needs it: Here.ask waits for the answer. */
+    private var asking: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
+    private val askFor = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        asking?.complete(r.values.any { it }); asking = null
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000), navigationBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000))
         readInvite(intent)
+        com.adityavaidya.chili.core.Here.ask = { perms ->
+            asking?.cancel()
+            val wait = kotlinx.coroutines.CompletableDeferred<Boolean>()
+            asking = wait
+            runCatching { askFor.launch(perms) }.onFailure { wait.complete(false) }
+            runCatching { wait.await() }.getOrDefault(false)
+        }
+        com.adityavaidya.chili.app.nudges.Trips.askPermission = { com.adityavaidya.chili.core.Here.ask(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS)) }
+        if (savedInstanceState == null) readAlert(intent)
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) if (!com.adityavaidya.chili.app.past.ImportDoor.open(this, intent)) com.adityavaidya.chili.app.chats.ShareIn.open(intent)
         // Debug builds only: `adb shell am start ... --ez demo true --es screen passport` for screenshots.
+        if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("calendarPro", false)) com.adityavaidya.chili.app.pro.FreeRules.testCalendar = false
         if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
             ChiliApp.store.loadDemo()
             startScreen = intent.getStringExtra("screen")
             com.adityavaidya.chili.ui.lastTab = when (startScreen) { "friends" -> 1; "passport" -> 2; else -> 0 }
             // "onboard-<step>": the onboarding at that step, with what the earlier steps would have brought in.
             if (startScreen?.startsWith("onboard") == true) ChiliApp.store.demoOnboarding()
+        }
+        // 1.3.6, the copy of the iPhone app, unless asked for the 1.3.1 screens (`--ez legacy true`) while they're replaced.
+        if (!intent.getBooleanExtra("legacy", false)) {
+            if (BuildConfig.DEMO_ALLOWED && intent.getBooleanExtra("demo", false)) {
+                com.adityavaidya.chili.core.AppConfig.demo = true
+                if (!intent.getBooleanExtra("maps", true)) com.adityavaidya.chili.kit.map.MapKitToken.closeForDemo()
+                com.adityavaidya.chili.core.Links.seedDemo()
+                com.adityavaidya.chili.app.profile.MineSetup.test(intent)
+                intent.getStringExtra("look")?.let { getSharedPreferences("chili.defaults", 0).edit().putInt("appearance", if (it == "light") 1 else 2).commit() }
+                if (savedInstanceState == null) intent.getStringExtra("open")?.let(com.adityavaidya.chili.app.friends.DemoOpen::go)
+            }
+            val tab = intent.getStringExtra("tab")
+            setContent { com.adityavaidya.chili.app.shell.ChiliRoot(startTab = tab) }
+            return
         }
         val prefs = getSharedPreferences("chili.settings", MODE_PRIVATE)
         setContent {
@@ -115,11 +145,29 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         readInvite(intent)
+        if (!com.adityavaidya.chili.app.past.ImportDoor.open(this, intent)) com.adityavaidya.chili.app.chats.ShareIn.open(intent)
+        readAlert(intent)
+    }
+
+    /** A note was tapped: what it's about opens. */
+    private fun readAlert(i: Intent?) {
+        if (i?.action != com.adityavaidya.chili.app.nudges.AlertLine.open) return
+        val id = i.getStringExtra("id") ?: return
+        val info = i.getStringExtra("info")?.let { runCatching { com.adityavaidya.chili.core.Api.json.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: emptyMap()
+        i.action = null
+        com.adityavaidya.chili.app.nudges.Trips.opened(id, i.getStringExtra("action") ?: "open", info)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        com.adityavaidya.chili.app.nudges.NudgeSetup.leaving()
     }
 
     private fun readInvite(i: Intent?) {
         val uri = i?.data ?: return
-        if (uri.path?.startsWith("/invite/") == true) pendingInvite = uri.toString()
+        // 1.3.6: every kind of link (a Showdown, a guest visit, a list, a guide, Hot Takes, an invite) goes to OpenLink.
+        if (i.getBooleanExtra("legacy", false)) { if (uri.path?.startsWith("/invite/") == true) pendingInvite = uri.toString() }
+        else com.adityavaidya.chili.app.shell.OpenLink.handle(uri)
     }
 }
 

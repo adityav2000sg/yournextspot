@@ -6,6 +6,7 @@ import { reportAlert } from "../server/src/lib/editors.ts";
 test("a report's push says what kind and how many wait, never who or what was written", () => {
   assert.deepEqual(reportAlert("comment", "spam", 1), { title: "Someone reported a comment", body: "1 report is waiting in Profile > Reports." });
   assert.deepEqual(reportAlert("message", "illegal", 3), { title: "Reported as illegal: look first", body: "It's a message. 3 reports are waiting in Profile > Reports." });
+  assert.deepEqual(reportAlert("person", "child", 1), { title: "A child may be in danger: look now", body: "It's a person. 1 report is waiting in Profile > Reports." });
 });
 
 test("only a report that has waited most of a day is reminded about", { skip: !process.env.DATABASE_URL }, async () => {

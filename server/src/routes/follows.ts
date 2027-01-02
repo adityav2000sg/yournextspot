@@ -2,7 +2,11 @@ import { NOT_REPORTED } from "../lib/moderation.js";
 import { Router, type Request } from "express";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
-import { acceptFollower, asAccount, closeness, endFollow, follow, followerIds, followingIds, relation, relations, requestIds } from "../lib/follows.js";
+import { acceptFollower, asAccount, closeness, endFollow, follow, followerIds, followingIds, relation, relations, requestIds, sharesTable } from "../lib/follows.js";
+import { hasR2 } from "../env.js";
+import { sendClean } from "../lib/cleanMedia.js";
+import { unmask } from "../lib/mask.js";
+import { readRange } from "../lib/r2.js";
 import { distinctPlaces } from "../lib/friendStats.js";
 import { pushFollowEvent, pushFriendEvent } from "../lib/push.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
@@ -21,6 +25,8 @@ const PAGE = 50;
 
 const followTries = slidingWindow(200, 24 * 3_600_000, "follows.followTries");
 const lookTries = slidingWindow(600, 3_600_000, "follows.lookTries");   // opening profiles: plenty for a person, slow for a scraper
+
+for (const p of ["visitId", "mediaId"]) followsRouter.param(p, (req, _res, next, v: string) => { req.params[p] = unmask(v); next(); });
 
 /** Someone `viewer` may know exists: not gone, banned or blocked either way. */
 async function someone(viewer: string, id: string) {
@@ -149,4 +155,22 @@ followsRouter.get("/people/:id/visits/:visitId", requireAuth, async (req, res) =
     ? await prisma.visitEntry.findFirst({ where: { id: String(req.params.visitId), userId: id, verdict: { not: null }, justMe: false, ...NOT_REPORTED } }) : null;
   if (!owner || !visit) return res.status(404).json({ error: "That visit isn't there any more." });
   res.set("Cache-Control", "private, no-store").json({ person: person(owner), sees: near, visit: await takeFor(viewer, owner, visit, near) });
+});
+
+const mediaTries = slidingWindow(3000, 3_600_000, "follows.mediaTries");   // a player asks for one video in many parts
+
+/** A photo or video on that visit, for someone who may see it, with where and when it was taken removed (lib/cleanMedia.ts). */
+followsRouter.get("/people/:id/visits/:visitId/media/:mediaId", requireAuth, async (req, res) => {
+  const viewer = me(req), id = String(req.params.id), gone = { error: "That photo isn't there any more." };
+  if (!mediaTries.take(viewer)) return res.status(429).json(TOO_MANY);
+  const owner = await someone(viewer, id);
+  const may = owner && hasR2 && (owner.shareVisits && owner.sharePhotos && (await closeness(viewer, id)) !== "none" || await sharesTable(viewer, id, String(req.params.visitId)));
+  if (!may) return res.status(404).json(gone);
+  const visit = await prisma.visitEntry.findFirst({ where: { id: String(req.params.visitId), userId: id, verdict: { not: null }, justMe: false, ...NOT_REPORTED }, select: { clientKey: true } });
+  const photo = visit?.clientKey ? await prisma.cloudPhoto.findFirst({ where: { id: String(req.params.mediaId), userId: id, visitClientKey: visit.clientKey, uploaded: true } }) : null;
+  if (!photo) return res.status(404).json(gone);
+  try { await sendClean(req, res, photo, readRange); } catch (e) {
+    console.warn("Media not sent:", (e as Error).message);
+    if (res.headersSent) res.destroy(); else res.status(502).json({ error: "Couldn't load that. Try again." });
+  }
 });

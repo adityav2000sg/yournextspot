@@ -20,13 +20,13 @@ export const WEB_KINDS: { key: Kind; label: string }[] = [
 ];
 
 export const WEB_WHYS = [
-  { key: "food", label: "The food" },
-  { key: "room", label: "The room" },
+  { key: "food", label: "The food or drinks" },
+  { key: "room", label: "How it looks" },
   { key: "back", label: "I always go back" },
-  { key: "secret", label: "Nobody knows it" },
+  { key: "secret", label: "Not many people know it" },
   { key: "late", label: "It's open late" },
-  { key: "cheap", label: "Cheap and perfect" },
-  { key: "mornings", label: "Weekend mornings" },
+  { key: "cheap", label: "It's cheap and good" },
+  { key: "mornings", label: "Weekend breakfast" },
   { key: "trip", label: "Found it on a trip" },
 ] as const;
 export type WebWhy = (typeof WEB_WHYS)[number]["key"];
@@ -36,6 +36,30 @@ export type WebPick = { kind: Kind; why: WebWhy; country?: string };
 const WHY_TYPE: Record<WebWhy, string> = {
   food: "connoisseur", room: "aesthete", back: "loyalist", secret: "gem", late: "night", cheap: "street", mornings: "brunch", trip: "globetrotter",
 };
+
+/**
+ * Why this page gave the type, in plain words: each is true of any three places that lead to it. The app's own lines
+ * (TYPES[key].line) are not used here. Written to "you"; a friend opening the link reads "they".
+ */
+const WEB_LINES: Record<string, string> = {
+  night: "You love places that stay open late.",
+  brunch: "You love a long weekend breakfast.",
+  ritual: "Your weekend mornings start at a café.",
+  cafe: "You love cafés more than anywhere else.",
+  cocktail: "You love a good bar more than anywhere else.",
+  aesthete: "You pick places for how they look.",
+  connoisseur: "You pick places for the food and drinks.",
+  street: "You love places that are cheap and good.",
+  gem: "You love places that not many people know.",
+  explorer: "You love restaurants, cafés and bars the same.",
+  globetrotter: "You find places you love when you travel.",
+  loyalist: "When you love a place, you keep going back.",
+  enthusiast: "You love restaurants, for all sorts of reasons.",
+};
+export function webLine(key: string, friend = false): string {
+  const line = WEB_LINES[key] ?? "";
+  return friend ? line.replace(/\bYour\b/g, "Their").replace(/\bYou\b/g, "They").replace(/\byou\b/g, "they") : line;
+}
 
 /** The types this page can show a card for: every eating type with a card, never First Edition. */
 export const webTypeKeys = Object.keys(TYPES).filter((k) => Object.hasOwn(CARD_2, k));
@@ -121,7 +145,7 @@ export function typePreview(key: string): Buffer | null {
 }
 
 /** The picture for the page's own link, before anyone has a type. */
-export const askPreview = () => preview("ask", "street", "Name three places you love", ["What's your", "eating type?"], "No download needed");
+export const askPreview = () => preview("ask", "street", "Search for three places you love", ["What's your", "eating type?"], "No app needed");
 
 function preview(id: string, art: string, top: string, lines: string[], bottom: string): Buffer | null {
   const had = previews.get(id);

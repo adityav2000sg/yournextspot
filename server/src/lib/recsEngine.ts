@@ -208,3 +208,14 @@ export function crowdLine(rating?: number, count?: number): string | null {
   if (!rating || !count || count < 150 || ratingBand(rating, count) !== "great") return null;
   return `${rating.toFixed(1)} on Google from ${count.toLocaleString("en")} people`;
 }
+
+/** How often Surprise me brings a friend's favourite when there are finds to be had as well. */
+export const FRIEND_SURPRISES = 0.2;
+/**
+ * Surprise me's order: places no friend has rated first, their favourites after, or the other way round one time in five.
+ * A friend's vote outscores nearly everything, so by score alone every surprise was a friend's favourite. `roll` is 0 to 1.
+ */
+export function surpriseOrder<T>(best: T[], friends: (x: T) => boolean, roll: number): T[] {
+  const theirs = best.filter(friends), finds = best.filter((x) => !friends(x));
+  return roll < FRIEND_SURPRISES ? [...theirs, ...finds] : [...finds, ...theirs];
+}

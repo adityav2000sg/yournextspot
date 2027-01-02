@@ -16,6 +16,8 @@ export const secretLooks = (s: string): "unset" | "short" | "fine" =>
 /** A whole number from 0. Anything else is a slip while typing, so it's as if it wasn't set. */
 export const proAskEvery = (v: string | undefined) => (v && /^\d{1,4}$/.test(v.trim()) ? Number(v) : 1);
 
+// Some of these can be changed while the server runs, on the /switches page (lib/switches.ts): read them from `env` each
+// time, never into a constant.
 export const env = {
   port: Number(process.env.PORT ?? 8080),
   databaseUrl: process.env.DATABASE_URL ?? "",
@@ -23,6 +25,9 @@ export const env = {
   clientOrigin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
   // Railway's production environment counts even if NODE_ENV was never set, so dev-only sign-ins and codes stay off there.
   isProd: process.env.NODE_ENV === "production" || process.env.RAILWAY_ENVIRONMENT_NAME === "production",
+
+  // Seconds between an open app's "anything new?" (lib/pulse.ts). Raise it to spend less; nothing else changes.
+  pulseEvery: Math.min(120, Math.max(3, Number(process.env.PULSE_EVERY ?? 6) || 6)),
 
   // Must-update (lib/appVersion.ts): older apps are asked to update once the App Store has a newer version.
   forceStoreUpdate: (process.env.FORCE_STORE_UPDATE ?? "on").toLowerCase() !== "off",
@@ -112,15 +117,23 @@ export const env = {
   placesSearchDailyCap: Number(process.env.PLACES_SEARCH_DAILY_CAP ?? 300),
   conciergeDailyCap: Number(process.env.CONCIERGE_DAILY_CAP ?? 200),
   // People whose Change cover pick is locked in for everyone (comma-separated sign-in emails).
+  // App Stores (Apple's three letters) with no chats: Boss, 30 Dec 2026, the UK for now. CHATS_CLOSED_IN in Railway replaces it; "none" opens all.
+  chatsClosedIn: (process.env.CHATS_CLOSED_IN ?? "GBR").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean),
   adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   // How often the app shows its own ask (Pro, or a rating) as it opens: 1 every opening, 3 every third, 0 never.
   proAskEvery: proAskEvery(process.env.PRO_ASK_EVERY),
   // The app may show photos from places' own websites, with whose they are beside them. Only SITE_PHOTOS=1 turns them on.
+  /** Following and public accounts (lib/follows.ts). FOLLOWS_OFF=1 closes every account to anyone but friends at once, and the app hides it. */
+  follows: (process.env.FOLLOWS_OFF ?? "").trim() !== "1",
+  /** Sharing your three with friends at the end of setup (lib/three.ts). SHARE_THREE_OFF=1 drops the step and turns those links into plain invites. */
+  shareThree: (process.env.SHARE_THREE_OFF ?? "").trim() !== "1",
   sitePhotos: (process.env.SITE_PHOTOS ?? "").trim() === "1",
   // Never in these countries, whatever SITE_PHOTOS says: SITE_PHOTOS_NOT_IN="AE,DE".
   sitePhotosNotIn: (process.env.SITE_PHOTOS_NOT_IN ?? "").toUpperCase().split(",").map((s) => s.trim()).filter((s) => /^[A-Z]{2}$/.test(s)),
   // The Pro card on Home: PRO_BANNER=0 hides it, PRO_BANNER_LINES changes its words (lib/proBanner.ts).
   proBanner: proBannerFrom(process.env.PRO_BANNER, process.env.PRO_BANNER_LINES),
+  /** What the apps are told at /native/switches. A name a phone doesn't know changes nothing there. Set on the switches page. */
+  appSwitches: { booking: true, chats: true, pastPlaces: true, trips: true, pickForMe: true, siteDishes: false },
   // Where a new report about a post or a person is emailed (falls back to ADMIN_EMAILS). Needs RESEND_API_KEY.
   reportsEmail: (process.env.REPORTS_EMAIL ?? "").trim(),
   // Where people write to us: the Support, Privacy and Press pages, and the reply address on ban and removal emails.

@@ -41,10 +41,10 @@ test("good-looking places make an Aesthete", () => {
   assert.equal(archetype(visits).key, "aesthete");
 });
 
-test("the usual night out is named by day and meal", () => {
+test("the usual night out is named by its day", () => {
   const fri = (d: number) => new Date(Date.UTC(2026, 10, d));   // 6, 13, 20 Nov 2026 are Fridays
   const visits = [6, 13, 20].map((d) => v({ date: fri(d), moment: "Dinner" })).concat([v({ moment: "Lunch" })]);
-  assert.equal(archetype(visits).peak, "Friday dinners");
+  assert.equal(archetype(visits).peak, "Fridays");
 });
 
 test("the strip is a valid PNG of the right size at each scale", () => {
@@ -94,24 +94,24 @@ test("every eating type has its card art drawn: the poster, the strip and Passpo
   }
 });
 
-test("Usually out skips visits with no moment instead of saying \"Friday s\"", () => {
-  // 2026-11-06 is a Friday.
-  const fri = (h: number) => new Date(Date.UTC(2026, 10, 6, h));
-  const visits = [v({ moment: "", date: fri(10) }), v({ moment: "", date: fri(11) }), v({ moment: "", date: fri(12) }), v({ moment: "Lunch", date: fri(4) }), v({ moment: "Lunch", date: fri(5) })];
-  const a = archetype(visits);
-  assert.equal(a.peak, "Friday lunches");
-  assert.ok(!a.facts.some((f) => / s$/.test(f)));
-  assert.equal(archetype([v({ moment: "" }), v({ moment: "" }), v({ moment: "" })]).peak, "", "no moments, no peak");
+test("Usually out is the day with the most visits, whatever the meal", () => {
+  const at = (d: number, moment = "Dinner") => v({ moment, date: new Date(Date.UTC(2026, 10, d, 9)) });   // 1 Nov 2026 is a Sunday
+  // Three Sunday dinners, but five Thursdays spread over meals.
+  const visits = [at(1), at(8), at(15), at(5, "Lunch"), at(12, "Lunch"), at(19, "Coffee"), at(26), at(5, "")];
+  assert.equal(archetype(visits).peak, "Thursdays");
+  assert.equal(archetype([at(1), at(8), at(15), at(5), at(12), at(19)]).peak, "Thursdays and Sundays");
+  assert.equal(archetype([at(1), at(8)]).peak, "", "two visits say nothing yet");
+  assert.equal(archetype([1, 2, 3].flatMap((d) => [at(d), at(d + 7), at(d + 14)])).peak, "", "three level days: no busiest one");
 });
 
 test("Usually out counts the weekday where the person is", () => {
   // Friday 15:30 UTC is Friday 23:30 in Singapore but already Saturday 04:30 in Auckland.
   const late = () => v({ moment: "Dinner", date: new Date(Date.UTC(2026, 10, 6, 15, 30)) });
   const visits = [late(), late(), late()];
-  assert.equal(archetype(visits).peak, "Friday dinners", "UTC by default");
-  assert.equal(archetype(visits, { timeZone: "Asia/Singapore" }).peak, "Friday dinners");
-  assert.equal(archetype(visits, { timeZone: "Pacific/Auckland" }).peak, "Saturday dinners");
-  assert.equal(archetype(visits, { timeZone: "Not/AZone" }).peak, "Friday dinners", "an unknown zone falls back to UTC");
+  assert.equal(archetype(visits).peak, "Fridays", "UTC by default");
+  assert.equal(archetype(visits, { timeZone: "Asia/Singapore" }).peak, "Fridays");
+  assert.equal(archetype(visits, { timeZone: "Pacific/Auckland" }).peak, "Saturdays");
+  assert.equal(archetype(visits, { timeZone: "Not/AZone" }).peak, "Fridays", "an unknown zone falls back to UTC");
   assert.equal(validTimeZone("America/Los_Angeles"), "America/Los_Angeles");
   assert.equal(validTimeZone("Mars/Olympus"), null);
   assert.equal(validTimeZone(42), null);

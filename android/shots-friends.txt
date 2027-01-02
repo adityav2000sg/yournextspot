@@ -1,6 +1,5 @@
-half light home half 1
-half-small dark home half 1 small
-halfall light home halfall 0
-halfall-small dark home halfall 1 small
-halfopen dark home halfopen 2
-halfopen-small light home halfopen 2 small
+home light home - 4
+home-small dark home - 4 small
+halfopen-small light home halfopen 0 small
+passport-small light passport - 1 small
+trips-small light trips - 1 small

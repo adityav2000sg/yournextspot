@@ -1,12 +1,12 @@
 // People to test with, on a Chili server on this Mac only: someone brand new, and someone with hundreds of visits in nine
 // currencies. Prints each sign-in token (-localToken) and what Money must say, worked out here and not by the app.
-//   node scripts/seed-people.mjs [http://localhost:8099] [visits]
-const api = process.argv[2] ?? "http://localhost:8099", many = Number(process.argv[3] ?? 420);
+//   node scripts/seed-people.mjs [http://localhost:8099] [visits] [friends, each with 12 visits of their own]
+const api = process.argv[2] ?? "http://localhost:8099", many = Number(process.argv[3] ?? 420), pals = Number(process.argv[4] ?? 0);
 if (!["localhost", "127.0.0.1"].includes(new URL(api).hostname)) throw new Error("Only a server on this Mac");
 const call = async (method, path, token, body) => {
   const r = await fetch(api + "/api/native" + path, { method, headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) }, body: body && JSON.stringify(body) });
   if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${await r.text()}`);
-  return r.json();
+  const t = await r.text(); return t ? JSON.parse(t) : null;
 };
 const person = (name) => call("POST", "/auth/dev", null, { name: `${name} ${Math.random().toString(36).slice(2, 7)}` });
 // city, area, country, lat, lng, how the app saves a cost there, decimals, typical spend
@@ -37,5 +37,16 @@ for (let i = 0; i < many; i++) {
     visitDate: when.toISOString(), verdict: 1 + ((n * 3 + (i % 2)) % 5), moment: "Dinner", vibes: n % 2 ? ["Cosy"] : [], answers, withNames: [], note: n % 4 ? "" : "Corner table.", justMe: me,
   });
 }
+for (let f = 0; f < pals; f++) {
+  const p = await person(["Maya", "Omar", "Leah", "Kofi", "Ines", "Ravi"][f % 6] + " " + String.fromCharCode(65 + (f % 26)));
+  await call("POST", `/friends/${p.user.id}/request`, heavy.token, {}); await call("POST", `/friends/${heavy.user.id}/accept`, p.token, {});
+  for (let i = 0; i < 12; i++) {
+    const [city, area, country, lat, lng] = cities[(f + i) % cities.length], n = (f * 5 + i * 3) % 30, kind = ["restaurant", "coffee", "bar"][n % 3], when = new Date(now - (f + i * 9) * 864e5 - 72e5);
+    await call("PUT", `/visits/${crypto.randomUUID()}`, p.token, {
+      place: { key: `seed-${country}-${n}`, name: `${["Casa", "The", "Little", "Old"][n % 4]} ${["Lantern", "Fig", "Anchor", "Pepper", "Orchard"][n % 5]} ${n} ${city}`, experience: kind, cuisine: kind === "restaurant" ? ["Italian", "Indian", "Japanese"][n % 3] : null, area, city, country, lat: lat + n * 0.0013, lng: lng + ((n * 7) % 30) * 0.0011 },
+      visitDate: when.toISOString(), verdict: 1 + ((f + i) % 5), moment: "Dinner", vibes: [], answers: { _day: when.toISOString().slice(0, 10) }, withNames: [], note: "",
+    });
+  }
+}
 const tidy = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Number(v.toFixed(2))]));
-console.log(JSON.stringify({ new: { token: fresh.token }, heavy: { token: heavy.token, visits: many, spots: spots.size, justMe, costed, everByCurrency: tidy(sum), thisYearByCurrency: tidy(year) } }, null, 2));
+console.log(JSON.stringify({ new: { token: fresh.token }, heavy: { token: heavy.token, visits: many, friends: pals, spots: spots.size, justMe, costed, everByCurrency: tidy(sum), thisYearByCurrency: tidy(year) } }, null, 2));

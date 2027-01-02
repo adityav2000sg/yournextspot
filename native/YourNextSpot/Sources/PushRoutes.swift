@@ -23,6 +23,11 @@ enum PushRoutes {
             router.tab = "friends"
             Task { await openFriendsVisit(id, owner: owner) }
             return true
+        case "outing" where info["event"] == "added":
+            // Somebody you tagged has rated it: your own visit, with what they added.
+            guard let id = info["outingId"], !id.isEmpty else { return false }
+            Task { await openShared(id) }
+            return true
         case "chat":
             // Friends, then what they said.
             router.tab = "friends"
@@ -68,6 +73,7 @@ enum PushRoutes {
         #if !APPCLIP
         case "tab":
             router.tab = "friends"
+            Task { await TabStore.shared.load() }
             router.openTab = true
             return true
         #endif
@@ -142,13 +148,26 @@ enum PushRoutes {
         }
     }
 
-    private static func openOwn(_ serverId: String) -> Bool {
+    /// Your own visit to somewhere you went together, as it is now. Not on this phone: what the server has of it.
+    static func openShared(_ outing: String) async {
         let store = Store.shared
-        guard let key = Reactions.shared.clientKey(forServerId: serverId), let v = store.visits.first(where: { $0.id == key }) else { return false }
+        async let now = OutingStore.shared.get(outing)
+        if !store.visits.contains(where: { $0.outingId == outing }) { await store.refresh() }
+        _ = await now
+        if let v = store.visits.first(where: { $0.outingId == outing }) { openOwn(v) } else { AppRouter.shared.openOuting = OutingRef(id: outing) }
+    }
+
+    private static func openOwn(_ serverId: String) -> Bool {
+        guard let key = Reactions.shared.clientKey(forServerId: serverId), let v = Store.shared.visits.first(where: { $0.id == key }) else { return false }
+        openOwn(v)
+        return true
+    }
+    private static func openOwn(_ v: Visit) {
+        let key = v.id
         guard Trips.shared.showPlace?.id == v.place.id else {
             AppRouter.shared.ownVisitToOpen = key
             Trips.shared.showPlace = v.place
-            return true
+            return
         }
         // That spot's page is already up, and a page only looks for its visit as it opens: nothing happened, and the visit
         // came up by itself some other time. So it closes and opens again, on the visit.
@@ -158,7 +177,6 @@ enum PushRoutes {
             AppRouter.shared.ownVisitToOpen = key
             Trips.shared.showPlace = v.place
         }
-        return true
     }
 
     private static func openFriends(_ serverId: String) -> Bool {

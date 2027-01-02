@@ -982,7 +982,7 @@ struct ExploreView: View {
             }
         }
         .sheet(isPresented: $filtering) {
-            ExploreFilters(m: m).presentationDetents(UIScreen.main.bounds.height < 700 ? [.large] : [.medium, .large]).presentationBackground(Theme.ground)
+            ExploreFilters(m: m).presentationDetents([.large]).presentationBackground(Theme.ground)
         }
         .sheet(item: $adding) { a in
             AddPlaceSheet(start: a) { p in

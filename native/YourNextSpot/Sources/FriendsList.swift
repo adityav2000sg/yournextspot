@@ -370,7 +370,7 @@ struct RequestRow: View {
     }
 }
 
-/// On Friends, only when there's someone waiting: the first two, and See all for the rest.
+/// On Friends, only when there's someone waiting: up to three, or the first two and See all for the rest.
 struct RequestsCard: View {
     var onOpen: (Friend) -> Void
     @EnvironmentObject var store: Store
@@ -385,8 +385,9 @@ struct RequestsCard: View {
     var body: some View {
         // Asking to follow you, then asking to be friends (an older app, or before you chose an account).
         let rows = yes.rows(store.incoming)
-        let asks = Array(follows.asking.prefix(2)), friends = rows.prefix(2 - asks.count)
-        let n = rows.count + follows.asking.count
+        // Three fit, so "3 people" is never two rows and a link. From four on: two, and See all.
+        let n = rows.count + follows.asking.count, cap = n <= 3 ? 3 : 2
+        let asks = Array(follows.asking.prefix(cap)), friends = rows.prefix(cap - asks.count)
         let wantFriends = rows.filter { yes.steps[$0.id] != .friends }.count, waiting = wantFriends + follows.waiting.count
         VStack(alignment: .leading, spacing: 4) {
             if n > 0 {
@@ -397,9 +398,9 @@ struct RequestsCard: View {
                 ForEach(Array(friends.enumerated()), id: \.element.id) { i, f in
                     RequestRow(friend: f, onOpen: onOpen).lineAbove(i > 0 || !asks.isEmpty)
                 }
-                if n > 2 || !store.outgoing.isEmpty { Hairline() }
+                if n > cap || !store.outgoing.isEmpty { Hairline() }
             }
-            if n > 2 || !store.outgoing.isEmpty {
+            if n > cap || !store.outgoing.isEmpty {
                 NavigationLink(value: RequestsPage()) {
                     HStack {
                         Text(n > 0 ? "See all requests" : "\(store.outgoing.count) requests sent")

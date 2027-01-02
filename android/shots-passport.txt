@@ -1,13 +1,2 @@
 light big passport 12 --es tab passport --ei down 0 --ez maps false
-dark small passport 12 --es tab passport --ei down 0 --ez maps false
-light small passport-1 12 --es tab passport --ei down 700 --ez maps false
-dark big passport-1 12 --es tab passport --ei down 700 --ez maps false
-dark big passport-2 12 --es tab passport --ei down 1400 --ez maps false
-light big passport-3 12 --es tab passport --ei down 2100 --ez maps false
-light big passport-4 12 --es tab passport --ei down 2900 --ez maps false
-light big going-out 9 --es page going-out
-dark small going-out 9 --es page going-out
-light big dishes 9 --es page dishes
-dark small dishes 9 --es page dishes
-light big by-area 9 --es page by-area
 dark big my-visit 9 --es page my-visit

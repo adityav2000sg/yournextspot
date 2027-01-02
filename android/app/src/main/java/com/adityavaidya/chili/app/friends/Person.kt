@@ -79,7 +79,7 @@ fun FriendProfileView(friend: Friend) {
         item(key = "places") { Column(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(16.dp)) {
             Text(L("Where %@ goes", first), Modifier.semantics { heading() }, style = TypoStep.Section.style, color = Ember.ink)
             if (s.visits.isEmpty()) Text(L("Nothing logged yet."), style = Typo.body, color = Ember.ink2)
-            else { Stats(s); if (com.adityavaidya.chili.kit.map.MapKitToken.on != false) TheirMap(s, city); if (s.cityRows.size > 1) CitiesRow(s, city) { city = it; showAll = false }; Recent(s, city, showAll) { showAll = true } }
+            else { Stats(s); if (com.adityavaidya.chili.kit.map.MapKitToken.on != false) TheirMap(s, city, first); if (s.cityRows.size > 1) CitiesRow(s, city) { city = it; showAll = false }; Recent(s, city, showAll) { showAll = true } }
         } }
         if (!isFriend && agreed != null) matchPart()
     }
@@ -177,8 +177,7 @@ private fun Header(friend: Friend, s: FriendSummary, page: PersonPage?, isFriend
             }
             if (t != null) Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) {
                 Text(loc(t.name), style = TypoStep.Group.style, color = Ember.ink)
-                // Their top cred, the same quiet way as yours.
-                Text(com.adityavaidya.chili.app.passport.Cred.also(remember(t) { t.creds.read<List<com.adityavaidya.chili.app.passport.Cred>>() }, 1) ?: L("%@'s eating type", FirstName.of(friend.name)), style = Typo.subheadline, color = Ember.ink2)
+                Text(L("%@'s eating type", FirstName.of(friend.name)), style = Typo.subheadline, color = Ember.ink2)
             }
             val since = s.since?.takeIf { !s.partial }; val by = page?.followedBy?.let(::followedBy); val n = s.friendCount.takeIf { page?.account == null && isFriend }
             if (since != null || by != null || n != null) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -214,12 +213,12 @@ private fun Locked(p: PersonPage, now: Relation) {
 private fun Stats(s: FriendSummary) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            listOf(s.spots to countLabel(L("%lld spots", s.spots)), s.cities to countLabel(L("%lld cities", s.cities)), s.monthSpots to L("this month")).forEachIndexed { i, (n, label) ->
+            listOfNotNull(s.spots to countLabel(L("%lld spots", s.spots)), s.cities to countLabel(L("%lld cities", s.cities)), (s.monthSpots to L("this month")).takeIf { s.monthSpots > 0 }).forEachIndexed { i, (n, label) ->
                 if (i > 0) Box(Modifier.size(1.dp, 40.dp).background(Ember.line))
                 Column(Modifier.weight(1f).padding(start = if (i > 0) 16.dp else 0.dp).semantics(mergeDescendants = true) {}) { Text(whole(n), style = TypoStep.Title.style, color = Ember.ink); Text(label, style = Typo.subheadline, color = Ember.ink2) }
             }
         }
-        if (s.partial) Text(L("From their latest posts"), style = Typo.footnote, color = Ember.ink2)
+        if (s.partial) Text(L("From their latest visits"), style = Typo.footnote, color = Ember.ink2)
     }
 }
 
@@ -256,7 +255,7 @@ private fun Recent(s: FriendSummary, city: String?, showAll: Boolean, more: () -
 
 /** Framed on the picked city, or on their busiest one, so one trip abroad doesn't zoom out to the planet. */
 @Composable
-private fun TheirMap(s: FriendSummary, city: String?) {
+private fun TheirMap(s: FriendSummary, city: String?, first: String) {
     val all = remember(s.visits) { s.visits.distinctBy { it.place.id } }
     fun framing(): MapRegion {
         val main = all.filter { city != null && inCity(it.place, city) }.ifEmpty { all.groupBy { it.place.cityKey }.maxWithOrNull(compareBy<Map.Entry<String, List<FriendVisit>>> { it.value.size }.thenByDescending { it.key })?.value ?: all }
@@ -273,7 +272,8 @@ private fun TheirMap(s: FriendSummary, city: String?) {
             control.show(MapRegion(at.lat, at.lng, 0.25, 0.25))
         } else control.show(framing())
     }
-    Box(Modifier.fillMaxWidth().height(200.dp).clip(corner(Corner.card)).background(Ember.wash)) {
+    com.adityavaidya.chili.app.map.OpensWhole(L("Where %@ goes", first), remember(all) { all.map { v -> com.adityavaidya.chili.app.map.WholePin(v.place, listOf(v.rating.word, v.`when`).filter { it.isNotEmpty() }.joinToString(", "), Route.TheirVisit(v)) } }, { framing() },
+        Modifier.fillMaxWidth().height(200.dp).clip(corner(Corner.card)).background(Ember.wash)) {
         AppleMap(all.map { v -> MapPin(v.id, v.place.lat, v.place.lng, PinFace.Been(v.place.experience), 30f, v.place.name, cluster = false) }.filter { p -> city == null || all.firstOrNull { it.id == p.id }?.let { inCity(it.place, city) } == true },
             LocalDark.current, Modifier.fillMaxSize(), control, start, topInset = 16.dp, still = true)
     }
@@ -346,7 +346,8 @@ fun TasteMatchPart(friend: Friend, taste: FriendProfile.Taste, both: List<Friend
                 CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, 1.1f))) { Box { Text("$a%", Modifier.alpha(0f), style = big, maxLines = 1, softWrap = false); Text("$shown%", style = big, color = Ember.ember, maxLines = 1, softWrap = false) } }
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                     Text(v.name, style = TypoStep.Group.style, color = Ember.ink)
-                    Text(if (rated.isEmpty()) L("Taste match, from %lld places you've both been", taste.shared) else if (t.same == taste.shared) L("Same verdict at all %lld places you've both been", taste.shared) else L("Same verdict at %lld of the %lld places you've both been", t.same, taste.shared),
+                    Text(if (rated.isEmpty()) L("Taste match, from %lld places you've both been", taste.shared) else if (t.same == taste.shared) L("Same verdict at all %lld places you've both been", taste.shared)
+                        else if (t.same > 0 && t.close > 0) L("Of %lld places you've both been, %lld got the same verdict and %lld a close one", taste.shared, t.same, t.close) else L("Same verdict at %lld of the %lld places you've both been", t.same, taste.shared),
                         style = Typo.subheadline, color = Ember.ink2)
                 }
             }
@@ -355,8 +356,9 @@ fun TasteMatchPart(friend: Friend, taste: FriendProfile.Taste, both: List<Friend
             Pairs(loved) { i, tall, m -> val p = remember(rated[i]) { rated[i].place.place }
                 com.adityavaidya.chili.app.passport.SpotTile(p, m.pressable { pages.push(Route.Place(p)) }, line = rated[i].place.city?.let(::locCity), height = maxOf(180.dp, tall), step = TypoStep.Group) } }
         if (apart.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { title(L("Where you disagree"))
+            t.lines.firstOrNull { it is TasteTalk.Line.Harder }?.let { Text(tasteWords(it, them).second, style = Typo.subheadline, color = Ember.ink2) }
             Column { apart.forEach { i -> key(i) { Lined(below = i != apart.last()) { BothBeenRow(friend, rated[i]) } } } } }
-        t.lines.forEach { l -> val (big, small) = tasteWords(l, them)
+        t.lines.filter { apart.isEmpty() || it !is TasteTalk.Line.Harder }.forEach { l -> val (big, small) = tasteWords(l, them)
             Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp)) { Text(big, style = TypoStep.Group.style, color = Ember.ink); Text(small, style = Typo.subheadline, color = Ember.ink2) } }
         if (rated.size > loved.size + apart.size) TextLink(L("All %lld places you've both been", rated.size)) { pages.push(BothBeenPage(friend, rated)) }
     }

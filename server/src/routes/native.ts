@@ -1340,6 +1340,8 @@ export async function takeFor(userId: string, friend: { id: string; sharePhotos:
     place: placeFor(serializeVisit(v).place, v, close),
     verdict: v.verdict,
     ...(close ? { visitDate: v.visitDate } : { month: monthOf(v.visitDate) }),
+    // Named while setting up, from before they had Chili: the date above only keeps it out of this year's counts.
+    ...(text("When") === "Before Chili" ? { undated: true } : {}),
     moment: v.moment,
     vibes: v.vibes,
     ...visitDishes(answers),

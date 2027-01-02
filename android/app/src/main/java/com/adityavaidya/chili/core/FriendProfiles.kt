@@ -59,7 +59,7 @@ data class FriendProfile(
         return Taste(int("shared") ?: 0, int("agreement"), lossyList(t.field("bothLoved")), lossyList(t.field("splits")))
     }
     /** The visits as the app's own type. */
-    fun friendVisits(): List<FriendVisit> = (visits ?: emptyList()).filter { it.sealed != true }.map {
+    fun friendVisits(): List<FriendVisit> = (visits ?: emptyList()).map {
         val day = it.visitDate ?: it.month?.let(VisitMonth::date) ?: Instant.now()
         FriendVisit(id = it.visitId, friend = who, place = it.place.place, visitDate = day, createdAt = it.createdAt ?: day,
             rating = Rating.of(it.verdict), note = it.note ?: "", month = if (it.visitDate == null) it.month else null)

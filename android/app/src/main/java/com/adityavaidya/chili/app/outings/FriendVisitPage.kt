@@ -38,7 +38,7 @@ import androidx.compose.ui.layout.positionInRoot
 @kotlinx.serialization.Serializable
 data class FriendVisitDetail(val visit: Body) {
     @kotlinx.serialization.Serializable data class Media(val id: String, val kind: String, val contentType: String? = null, val url: String)
-    @kotlinx.serialization.Serializable data class Dish(val name: String, val qty: Int? = null)
+    @kotlinx.serialization.Serializable data class Dish(val name: String, val qty: Int? = null, val star: Boolean? = null)
     @kotlinx.serialization.Serializable
     data class Body(
         val visitId: String, val place: PlaceDTO? = null, val verdict: Int? = null,
@@ -78,7 +78,7 @@ fun FriendVisitView(visit: FriendVisit, inSheet: Boolean = false) {
     // A shared visit you were at too: the page is about the two (or more) of you, not only their take.
     val outingId = visit.outingId ?: d?.outingId; val outing = outingId?.let { OutingStore.byId[it] }; val together = outingId != null
     LaunchedEffect(Unit) { load() }
-    LaunchedEffect(outingId) { outingId?.let { OutingStore.get(it) } }
+    LaunchedEffect(outingId) { outingId?.let { AskAgain.until { OutingStore.get(it) != null } } }
     HideTabBar()
 
     val name = FirstName.of(visit.friend.name); val rating = d?.verdict?.let { v -> Rating.entries.firstOrNull { it.raw == v } } ?: visit.rating
@@ -88,12 +88,10 @@ fun FriendVisitView(visit: FriendVisit, inSheet: Boolean = false) {
         if (together && !all.isNullOrEmpty()) mediaItems(all)
         else (d?.media ?: emptyList()).mapNotNull { m -> MediaFetch.resolve(m.url)?.let { MediaItem(m.id, if (m.kind == "video") MediaItem.Kind.Video else MediaItem.Kind.Photo, url = it) } }
     }
-    // Their verdict waits for yours. Once you've rated it, it doesn't, whatever this page loaded before.
-    val sealed = (d?.sealed ?: visit.sealed) == true && Store.visits.none { it.outingId != null && it.outingId == outingId }
-    val vibes = if (sealed) emptyList() else d?.vibes ?: emptyList()
+    val vibes = d?.vibes ?: emptyList()
     // "With friends" says nothing on a page that's already about who came.
     val words = vibes.filter { VibeWords.isOccasion(it) && !(together && it.equals("with friends", ignoreCase = true)) } + vibes.filter { !VibeWords.isOccasion(it) }
-    val dishes = (d?.dishes ?: emptyList()).map { OrderItem(it.name, maxOf(1, it.qty ?: 1)) }; val note = if (sealed) "" else d?.note ?: visit.note
+    val dishes = (d?.dishes ?: emptyList()).map { OrderItem(it.name, maxOf(1, it.qty ?: 1), star = it.star == true) }; val note = d?.note ?: visit.note
     val social = d?.social ?: visit.social
     val dateLine = run {
         val moment = d?.moment?.takeIf { it.isNotEmpty() }?.let(::loc); val month = (d?.month ?: visit.month)?.let(VisitMonth::text)
@@ -124,7 +122,7 @@ fun FriendVisitView(visit: FriendVisit, inSheet: Boolean = false) {
             // No photos of their own: the place's picture, with its name on it.
             else Box(Modifier.pressable(shrink = false, action = openPlace)) { PlaceHero(visit.place, visit.place.name, visit.place.kindLine, height = if (large) 460.dp else 300.dp, topInset = 80.dp) }
             Column(Modifier.padding(horizontal = Theme.margin.dp).padding(top = 20.dp, bottom = 48.dp).navigationBarsPadding(), Arrangement.spacedBy(24.dp)) {
-                if (together || sealed) Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (together) Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // Your face over theirs, overlapping: whose night it was, at a glance.
                         val me = Session.user?.let { Friend(it.id, it.displayName ?: L("You"), it.avatarVersion) }
@@ -141,7 +139,7 @@ fun FriendVisitView(visit: FriendVisit, inSheet: Boolean = false) {
                     placeRow(false)
                 } else Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(visit.friend, 36.dp); Text(L("%@'s take", name), Modifier.weight(1f), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink); socialButtons()
+                        Avatar(visit.friend, 36.dp); Text(L("%@'s visit", name), Modifier.weight(1f), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink); socialButtons()
                     }
                     if (media.isNotEmpty()) placeRow(true)
                     Row(Modifier.fillMaxWidth().background(rating.color.copy(alpha = 0.13f), corner(Corner.card)).padding(16.dp).clearAndSetSemantics { contentDescription = L("%@'s verdict: %@, %@", name, rating.word, dateLine) }, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
@@ -155,13 +153,14 @@ fun FriendVisitView(visit: FriendVisit, inSheet: Boolean = false) {
                     TakeGrid(all)
                     TableTake.agreement(all)?.let { Text(it, style = Typo.subheadline.copy(fontWeight = FontWeight.Medium), color = Ember.ink2) }
                     // You were tagged and haven't rated it: the page's one job is to get your take in.
-                    if (outing.invited) CreamButton(L("Add your take"), Modifier.fillMaxWidth(), "plus") { AppRouter.openOuting = outing.id }
-                } else if (together && !sealed) Row(Modifier.background(rating.color.copy(alpha = 0.14f), Capsule).padding(horizontal = 12.dp, vertical = 8.dp).clearAndSetSemantics { contentDescription = L("%@'s verdict: %@", name, rating.word) }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    if (outing.invited) CreamButton(L("Add your rating"), Modifier.fillMaxWidth(), "plus") { AppRouter.openOuting = outing.id }
+                } else if (together) Row(Modifier.clearAndSetSemantics { contentDescription = L("%@'s verdict: %@", name, rating.word) }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     RatingMark(rating, 18.dp); Text(rating.word, style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink)
                 }
                 // Their take on its way: a steady stand-in, not a spinner, so nothing jumps when it lands.
                 if (d == null && !failed) Box(Modifier.height(56.dp)) { PlaceholderLines(3) }
-                if (words.isNotEmpty()) Flow { words.forEach { Text(loc(it), Modifier.quiet(Capsule).padding(horizontal = 12.dp, vertical = 8.dp), style = Typo.subheadline.copy(fontWeight = FontWeight.Medium), color = Ember.ink) } }
+                // Plain words: a pill is something you tap.
+                if (words.isNotEmpty()) Text(words.joinToString(", ") { loc(it) }, style = Typo.subheadline.copy(fontWeight = FontWeight.Medium), color = Ember.ink2)
                 val ordered = d?.ordered?.trim() ?: ""
                 if (dishes.isNotEmpty()) VisitDishes(dishes, L("What %@ had", name))
                 else if (ordered.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(L("What %@ had", name), style = Typo.headline, color = Ember.ink); Text(ordered, Modifier.fillMaxWidth().emberSurface(corner(Corner.tile)).padding(16.dp), style = Typo.body, color = Ember.ink) }

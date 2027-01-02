@@ -16,6 +16,7 @@ object PushRoutes {
         when (kind) {
             "chili", "comment" -> {
                 val id = has("visitId") ?: run { AppRouter.tab = "friends"; return true }
+                if (kind == "comment") Reactions.expectComments(id)
                 // Someone you follow who isn't a friend: this phone doesn't keep their visits, so the push says whose it is.
                 val owner = has("ownerId")
                 if (Follows.on && owner != null && owner != Session.user?.id) { AppRouter.tab = "friends"; go { openFriendsVisit(id, owner) } } else go { openVisit(id) }

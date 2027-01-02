@@ -1592,6 +1592,7 @@ object Store {
             newBill = l.newBill, loggedAt = l.loggedAt ?: v.loggedAt)
         // A server that doesn't say: what you chose on this phone stands.
         if (o.justMe == null) v = v.copy(justMe = l.justMe)
+        v = v.copy(openTable = l.openTable)
         // Logged before the day went up with visits: this phone's day stands over one read from the instant.
         if (o.answers?.get(DAY_ANSWER) == null && l.day != null) v = v.pinned(l.day)
         return v
@@ -1699,7 +1700,7 @@ object Store {
             outgoing = (fr.outgoing ?: emptyList()).filter { it.id !in gone }
         }
         if (feed != null) {
-            friendVisits = lossyList<FeedItem>(feed.items).filter { it.sealed != true }.map { it.friendVisit }.filter { it.friend.id !in gone }
+            friendVisits = lossyList<FeedItem>(feed.items).map { it.friendVisit }.filter { it.friend.id !in gone }
             Links.feedArrived()
         }
         if (br != null) {

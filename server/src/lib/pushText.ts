@@ -168,15 +168,15 @@ export const pushText = {
     "pt-PT": { title: `${who} ligou visitas passadas contigo`, body: "Avalia-as e entram também no teu Passaporte." },
     pl: { title: `${who} połączył(a) z tobą dawne wizyty`, body: "Oceń je, a trafią też do twojego Paszportu." },
   }, l),
-  /** A friend you tagged has rated it. What they thought stays out of it. */
+  /** A friend you tagged has rated it. What they thought stays out of it. The place has its own line: in the title, iOS cut it off. */
   addedTo: (who: string, place: string, l: Lang) => {
-    const p = short(place, l);
+    const body = short(place, l);
     return pick({
-      en: { title: `${who} added to your visit to ${p}`, body: "Open the visit to see it." },
-      es: { title: `${who} ha añadido algo a tu visita a ${p}`, body: "Abre la visita para verlo." },
-      "pt-BR": { title: `${who} adicionou algo à sua visita a ${p}`, body: "Abra a visita para ver." },
-      "pt-PT": { title: `${who} acrescentou algo à tua visita a ${p}`, body: "Abre a visita para veres." },
-      pl: { title: `${who}: coś nowego w waszej wizycie, ${p}`, body: "Otwórz wizytę, żeby zobaczyć." },
+      en: { title: `${who} added to your visit`, body },
+      es: { title: `${who} ha añadido algo a tu visita`, body },
+      "pt-BR": { title: `${who} adicionou algo à sua visita`, body },
+      "pt-PT": { title: `${who} acrescentou algo à tua visita`, body },
+      pl: { title: `${who}: coś nowego w waszej wizycie`, body },
     }, l);
   },
   /** "Send Priya the tab", to Priya. */

@@ -80,6 +80,9 @@ fun PrivacyPage() {
                     row { SettingsSwitch(L("Friends see who you went with"), me.shareCompany ?: false) { v -> set { Session.update(shareCompany = v) } } }
                     row { SettingsSwitch(L("Friends see what you paid"), me.shareSpend ?: false) { v -> set { Session.update(shareSpend = v) } } }
                 }
+                if (me.asksMatches == true) section(L("Your lists"), com.adityavaidya.chili.app.friends.tellMatchesDetail + " " + L("When it's off, friends only hear about places on a list you've shared.")) {
+                    row { SettingsSwitch(L("Tell friends when you both want to try a place"), me.tellMatches ?: false) { v -> set { Session.update(tellMatches = v); Social.refresh() } } }
+                }
                 section(L("Sharing"), L("Friends see how many new spots, cities and best-of list spots you've logged. Never which ones. You still see the board either way.")) {
                     row { SettingsSwitch(L("Show me on friends' leaderboards"), me.leaderboards ?: true) { v -> set { Session.update(leaderboards = v) } } }
                 }

@@ -64,9 +64,6 @@ object FreeRules {
     /** How far back the calendar is read, of what was asked for. */
     fun monthsBack(asked: Int): Int = if (open) asked else minOf(asked, pastMonths)
 
-    /** One friend's tab is free for good, the rest are Pro. */
-    fun tabIsFree(key: String, free: String?): Boolean = tripTabIsFree || free == null || free == key
-    val tripTabIsFree: Boolean get() = Pro.works || !Pro.canBuy || AppConfig.demo
 }
 
 /** Lists that came from somebody else, kept on this phone so they never use up one of yours. */

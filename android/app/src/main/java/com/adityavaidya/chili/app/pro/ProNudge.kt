@@ -126,9 +126,11 @@ object ProNudge {
         set(v) { d.edit().putString("pro.nudge", Api.json.encodeToString(v)).apply() }
     /** How often, as the server last said. Kept with the account, so it holds without signal too. */
     private val every get() = Session.user?.proAskEvery ?: 1
-    private val turn get() = ProTiming.turn(seen, Store.spotCount, !Pro.works, ReviewAsk.due(Store.visits.size), every)
+    /** Different days they've logged on. Visits from before Chili kept that go by their own day. */
+    private val days: Int get() = ProTiming.days(Store.visits.map { it.loggedAt ?: it.visitDate })
+    private val turn get() = ProTiming.turn(seen, Store.spotCount, days, !Pro.works, ReviewAsk.due(Store.visits.size), every)
     /** Another place about to put up the price screen without being asked (a good answer in Ask) checks this first. */
-    val mayOffer: Boolean get() = !Pro.works && !AppConfig.demo && !shown && every > 0 && Store.spotCount >= ProTiming.places
+    val mayOffer: Boolean get() = !Pro.works && !AppConfig.demo && !shown && every > 0 && Store.spotCount >= ProTiming.places && days >= ProTiming.days
     /** The price screen is up, asked for or not. */
     fun priceShown() { shown = true }
     /** The friends discount is on screen: no rating for the rest of the day, so the two never look like a trade. */

@@ -16,8 +16,7 @@ import kotlin.math.abs
 /*
  * The tab: who owes whom, added up over shared bills (TheTab.swift). A bill counts once somebody has said who paid it. Whoever
  * paid ticks a share off when it arrives; whoever owes can say they've paid, and it's still owed until the other one agrees.
- * Chili only keeps the sums. Ticking off one bill is free, and so is the first friend's tab opened, for good; a tab with
- * everyone and a whole trip settled at once are Pro. Server: server/src/routes/tab.ts.
+ * Chili only keeps the sums. All of it is free, with everyone, whole trips too (Boss, 2 January 2027). Server: server/src/routes/tab.ts.
  */
 
 /** "u:<user id>" for somebody on Chili, "n:<name in small letters>" for a name typed in: the server's own spelling. */
@@ -50,8 +49,6 @@ data class TabPerson(
 
 object TabStore {
     var people by mutableStateOf(listOf<TabPerson>()); private set
-    /** Whose tab is free for good: the first one sent or settled. Looking uses nothing up. */
-    var free by mutableStateOf<String?>(null); private set
     var loaded by mutableStateOf(false); private set
     /** Nothing to show and no answer. */
     var failed by mutableStateOf(false); private set
@@ -71,7 +68,7 @@ object TabStore {
         }
         return by.values.filter { it.amount != 0.0 }.sortedByDescending { abs(it.amount) }
     }
-    fun reset() { people = emptyList(); free = null; loaded = false; failed = false }
+    fun reset() { people = emptyList(); loaded = false; failed = false }
 
     suspend fun load() {
         val me = Session.user?.id ?: ""
@@ -84,18 +81,9 @@ object TabStore {
         if (r == null) return
         val got = lossyList<TabPerson>(r.field("people"))
         FirstName.meet(got.filter { it.userId != null }.map { it.friend })
-        people = got; free = r.str("free"); loaded = true
+        people = got; loaded = true
     }
 
-    /** This one opens without Pro: theirs is the free one, there isn't one yet, or you're the one who owes. */
-    fun opens(key: String): Boolean = person(key)?.youOwe == true || ProGate.active() || !ProGate.canBuy() || free == null || free == key
-    fun used(key: String) {
-        if (free != null || ProGate.active() || !(ProGate.canBuy() || AppConfig.demo)) return
-        free = key
-        if (AppConfig.demo) return
-        Store.scope.launch { quiet { Api.call<JsonElement>("POST", "/tab/free", buildJsonObject { put("with", key) }) }?.let { free = it.str("free") } }
-    }
-    val freeName: String? get() = free?.let { person(it)?.first }
 
     // MARK: Changes
 

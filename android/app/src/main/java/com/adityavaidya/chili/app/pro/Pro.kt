@@ -259,7 +259,7 @@ object CardWear {
 
 // MARK: - Counting the Chili Pro screen (ProSeen.swift). A count on the server, never who.
 
-enum class ProFrom { trip, picks, guide, ask, hottakes, setup, settings, open, answer, home, friends, receipt, list, filter, past, tab, calendar, other }
+enum class ProFrom { trip, picks, guide, ask, hottakes, setup, settings, open, answer, home, friends, receipt, list, filter, past, calendar, other }
 
 object ProSeen {
     enum class Did { seen, trial, bought }
@@ -283,13 +283,17 @@ object ProTiming {
     enum class Turn { offer, rate }
     /** Nobody is asked for anything before they've logged this many places. */
     const val places = 3
+    /** Pro doesn't come up by itself before they've logged on this many different days (Boss, 2 January 2027). */
+    const val days = 2
+    /** The days somebody logged on, from when each visit was put in, not when it happened: three old dinners added in one evening are one day. */
+    fun days(logged: List<Instant>, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Int = logged.map { it.atZone(zone).toLocalDate() }.toSet().size
     /** Away for less than this, in seconds, it's still the same visit. */
     const val away = 5 * 60L
 
-    fun turn(s: Seen, places: Int, sells: Boolean, ratingDue: Boolean, every: Int): Turn? {
+    fun turn(s: Seen, places: Int, days: Int, sells: Boolean, ratingDue: Boolean, every: Int): Turn? {
         if (places < this.places || every <= 0 || s.openings % every != 0) return null
         if (ratingDue && (s.rating || !sells)) return Turn.rate
-        return if (sells) Turn.offer else null
+        return if (sells && days >= this.days) Turn.offer else null
     }
     fun next(s: Seen, did: Turn?): Seen = Seen(s.openings + 1, if (did == null) s.rating else did == Turn.offer)
 

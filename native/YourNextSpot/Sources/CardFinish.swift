@@ -17,7 +17,7 @@ struct CardFinish: Equatable {
     /// The one Chili card's colours (server: lib/cardColours2.ts): the card, its words, its quieter words, and the C.
     static let palette: [String: (UInt32, UInt32, UInt32, UInt32)] = [
         "newcomer": (0xF5E8DA, 0x211813, 0x7A6254, 0xFF6A4A),     // Spark
-        "night": (0x060303, 0xFFF2EE, 0xCF7A79, 0xFF2A29),        // Neon Noir
+        "night": (0x060303, 0xFFF2EE, 0xC9A48C, 0xFF2A29),        // Neon Noir
         "brunch": (0xF6CE94, 0x38200E, 0x80542A, 0xFF9A2A),       // Mimosa
         "ritual": (0x100905, 0xFBEFE2, 0xCDAC8C, 0xE0A25E),       // Crema
         "cafe": (0x140A03, 0xFFF5E8, 0xD9B78C, 0xFFAE2E),         // Honey

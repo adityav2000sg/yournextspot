@@ -1,5 +1,3 @@
-dark big find-no-pick 12 --es open explore --es off pickForMe --ez maps false
 light small find 12 --es open explore --ez maps false
 light big find 12 --es open explore --ez maps false
-dark big surprise 14 --es open surprise --ez maps false
-dark big ask-find 40 --es tab ask --es ask 'ramen'
+dark big find-no-pick 12 --es open explore --es off pickForMe --ez maps false

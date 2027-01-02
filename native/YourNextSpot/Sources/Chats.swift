@@ -191,6 +191,10 @@ final class Chats: ObservableObject {
     nonisolated static var isOn: Bool { !Launch.has("-noChats") && !ChatCountry.isClosed && Switches.chats.isOn }
     static let shared = Chats()
 
+    /// Messages reported from this phone: gone from view at once, and they don't come back with the next answer.
+    private var reported = Set(UserDefaults.standard.stringArray(forKey: "chats.reported") ?? [])
+    private func shown(_ all: [ChatMessage]?) -> [ChatMessage] { (all ?? []).filter { $0.what != nil && !reported.contains($0.id) } }
+
     struct Row: Decodable {
         struct Last: Decodable { let mine: Bool; var by: String? = nil; let kind: String; let text: String?; let createdAt: Date; let placeName: String?
             /// They said yes to a day that was picked already.
@@ -453,7 +457,7 @@ final class Chats: ObservableObject {
                                reads: Dictionary((p.reads ?? []).map { ($0.by, $0.at) }, uniquingKeysWith: { a, _ in a }))
             if seen[friendId] != now { withAnimation(Weight.fade) { seen[friendId] = now } }
             guard p.same != true else { return false }
-            let new = (p.messages?.items ?? []).filter { $0.what != nil }
+            let new = shown(p.messages?.items)
             var room = rooms[friendId] ?? Room(rev: 0, canChat: true, messages: [], cards: [:], more: p.more ?? false)
             // The newest page replaces what was there; anything older that was scrolled to stays above it.
             let older = p.more == true ? room.messages.filter { m in new.first.map { m.createdAt < $0.createdAt } ?? false } : []
@@ -491,7 +495,7 @@ final class Chats: ObservableObject {
         guard let p: Page = try? await API.call("GET", "/chats/with/\(friendId)", query: ["before": first.id]),
               Store.shared.owner == who, var now = rooms[friendId] else { return false }
         let have = Set(now.messages.map(\.id))
-        now.messages = (p.messages?.items ?? []).filter { $0.what != nil && !have.contains($0.id) } + now.messages
+        now.messages = shown(p.messages?.items).filter { !have.contains($0.id) } + now.messages
         p.add(to: &now, new: false)
         now.more = p.more ?? false
         rooms[friendId] = now
@@ -545,7 +549,7 @@ final class Chats: ObservableObject {
         if AppConfig.demo { return (rooms[friendId]?.messages ?? []).filter { $0.text?.localizedCaseInsensitiveContains(q) == true }.reversed() }
         struct R: Decodable { let messages: Lossy<ChatMessage> }
         let r: R? = try? await API.call("GET", "/chats/with/\(friendId)/search", query: ["q": String(q.prefix(80))])
-        return r?.messages.items
+        return (r?.messages.items).map { $0.filter { !reported.contains($0.id) } }
     }
 
     // MARK: Saying things
@@ -802,7 +806,11 @@ final class Chats: ObservableObject {
         let ok = AppConfig.demo ? true : await Store.shared.saving(String(localized: "Couldn't send your report.")) {
             let _: API.Empty = try await API.call("POST", "/reports", body: Body(messageId: m.id, reason: reason))
         }
-        if ok { Store.shared.banner = ReportReason.thanks(reason) }
+        guard ok else { return }
+        reported.insert(m.id)
+        if !AppConfig.demo { UserDefaults.standard.set(Array(reported), forKey: "chats.reported") }
+        withAnimation(Weight.fade) { for id in rooms.keys { rooms[id]?.messages.removeAll { $0.id == m.id } } }
+        Store.shared.banner = ReportReason.thanks(reason)
     }
 
     // MARK: On Friends

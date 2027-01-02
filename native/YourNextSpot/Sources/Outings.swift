@@ -274,8 +274,10 @@ extension Outing {
         // Only invited so far: they have nothing to keep, and the invitation goes with your visit.
         let others = o.people.filter(\.joined).map(\.first)
         if others.isEmpty { return plain }
-        return others.count == 1 ? String(localized: "Delete your visit? \(others[0]) keeps theirs.")
+        let q = others.count == 1 ? String(localized: "Delete your visit? \(others[0]) keeps theirs.")
             : String(localized: "Delete your visit? \(list(others)) keep theirs.")
+        // The server keeps a bill somebody paid on both tabs until it's settled, whoever deletes their visit.
+        return o.bill != nil && o.paidBy != nil ? q + " " + String(localized: "The bill stays on your tab until it's settled.") : q
     }
 }
 
@@ -1009,7 +1011,7 @@ struct TogetherSection: View {
             }
         }
         .task(id: visit.outingId) {
-            if let id = visit.outingId { _ = await outings.get(id) }
+            if let id = visit.outingId { await AskAgain.until { await outings.get(id) != nil } }
         }
     }
 

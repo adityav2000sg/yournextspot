@@ -724,11 +724,16 @@ struct SurpriseReveal: View {
 
     // MARK: Nothing to show
 
+    /// It doesn't know where you are because it may not: that's the reason, and Settings is the way on.
+    private var lost: Bool {
+        nearest == nil && skipped.isEmpty && among == nil && [.denied, .restricted].contains(CLLocationManager().authorizationStatus)
+    }
+
     private var nothing: some View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
             // Seen some already: they can come round again. Never a dead end.
-            Text(skipped.isEmpty ? (among == nil ? "Nothing new near you right now" : "Nothing new recommended for what you chose") : "You've seen every recommended place around here")
+            Text(lost ? "Location is off for Chili. Turn it on in Settings to find spots near you." : skipped.isEmpty ? (among == nil ? "Nothing new near you right now" : "Nothing new recommended for what you chose") : "You've seen every recommended place around here")
                 .typo(.title).foregroundStyle(Self.cream)
                 .fixedSize(horizontal: false, vertical: true)
             if let n = nearest {
@@ -736,7 +741,7 @@ struct SurpriseReveal: View {
                      : "Nearest recommended place: \(n.pick.place.name), \(n.minutes) min on foot.")
                     .font(Typo.body).foregroundStyle(Self.cream.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
-            } else {
+            } else if !lost {
                 Text(!net.online ? "You're offline, and picks need a signal." : among != nil ? "Try a wider area or another kind." : store.friends.isEmpty ? "Save a spot you want to try, and it can turn up here."
                      : "When a friend rates somewhere Obsessed or Go back, or you save a spot to your hit list, it can turn up here.")
                     .font(Typo.body).foregroundStyle(Self.cream.opacity(0.7))
@@ -751,7 +756,9 @@ struct SurpriseReveal: View {
                 .buttonStyle(HeavyPressStyle())
             }
             Button {
-                if let n = nearest {
+                if lost {
+                    if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+                } else if let n = nearest {
                     // That one, as the pick.
                     haptics.thud()
                     var p = n.pick
@@ -763,7 +770,7 @@ struct SurpriseReveal: View {
                     close { onSearch?() }
                 }
             } label: {
-                Label(nearest == nil ? "Search" : "Show me", systemImage: nearest == nil ? "magnifyingglass" : "arrow.right")
+                Label(lost ? "Open Settings" : nearest == nil ? "Search" : "Show me", systemImage: lost ? "location" : nearest == nil ? "magnifyingglass" : "arrow.right")
                     .font(Typo.headline).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .emberFill(Capsule())

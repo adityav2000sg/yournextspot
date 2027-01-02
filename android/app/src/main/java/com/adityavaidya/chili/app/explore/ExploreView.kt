@@ -392,8 +392,9 @@ private fun Ways(modifier: Modifier, surprise: () -> Unit, showdown: () -> Unit)
     val stacked = LocalDensity.current.fontScale >= 1.6f
     val a = @Composable { m: Modifier -> QuietButton(L("Pick for me"), m, icon = "dice", height = 44.dp) { feel(Feel.Selection); surprise() } }
     val b = @Composable { m: Modifier -> QuietButton(L("Pick with friends"), m, icon = "person.2", height = 44.dp) { feel(Feel.Selection); showdown() } }
-    if (stacked) Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { a(Modifier.fillMaxWidth()); b(Modifier.fillMaxWidth()) }
-    else Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { a(Modifier.weight(1f)); b(Modifier.weight(1f)) }
+    val door = com.adityavaidya.chili.core.Switches.pickForMe
+    if (stacked) Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { if (door) a(Modifier.fillMaxWidth()); b(Modifier.fillMaxWidth()) }
+    else Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { if (door) { a(Modifier.weight(1f)); b(Modifier.weight(1f)) } else b(Modifier) }
 }
 
 @Composable

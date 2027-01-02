@@ -133,6 +133,29 @@ export async function loggers(joinedBy = new Date()): Promise<Loggers> {
 }
 
 /**
+ * The first two weeks of whoever joined in the last `days` days, without us: can Chili reach them (a phone of theirs
+ * takes alerts), do they have a friend on Chili, and have they logged a place. Counts only.
+ */
+export type FirstWeeks = { people: number; alerts: number; friend: number; logged: number };
+
+export async function firstWeeks(days = 14, now = new Date()): Promise<FirstWeeks> {
+  const since = new Date(now.getTime() - days * 86_400_000);
+  const [row] = await prisma.$queryRaw<FirstWeeks[]>(Prisma.sql`
+    SELECT COUNT(*)::int AS people,
+           COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM "PushToken" t WHERE t."userId" = u.id))::int AS alerts,
+           COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM "Friendship" f WHERE f.status = 'accepted' AND (f."requesterId" = u.id OR f."addresseeId" = u.id)))::int AS friend,
+           COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM "VisitEntry" v WHERE v."userId" = u.id AND v.verdict IS NOT NULL))::int AS logged
+    FROM "User" u WHERE u."createdAt" > ${since} AND u."createdAt" <= ${now} AND ${notOurs()}`);
+  return row;
+}
+
+/** One plain line for the daily email. Nothing when nobody joined. */
+export function firstWeeksLine(f: FirstWeeks | undefined, days = 14): string {
+  if (!f || f.people === 0) return "";
+  return `New in the last ${days} days (without us): ${f.people}. Alerts on: ${f.alerts}. Has a friend: ${f.friend}. Logged a place: ${f.logged}.`;
+}
+
+/**
  * Do people keep opening Chili, week by week (Monday, Singapore time)? For everyone without Pro: how many opened it
  * that week, and how many of them the week after, split by how often they opened it (`often` is on 3 days or more,
  * so they met the ask on opening the most). `asks` is how many times that ask was shown. Finished weeks only.

@@ -89,6 +89,11 @@ sealed interface AskFound {
     data object NeverBeen : AskFound
 }
 
+/** "How many cafés this year?", asked of the year before. Null when they didn't ask about this whole year. */
+fun AskFilters.lastYear(today: java.time.LocalDate): AskFilters? =
+    if (intent != AskFilters.Intent.count || measure == AskFilters.Measure.money || from != "${today.year}-01-01") null
+    else copy(from = "${today.year - 1}-01-01", to = "${today.year - 1}-12-31")
+
 data class AskCount(
     val number: Int = 0,
     /** The place, or the city, that comes up most, when there's a clear winner. */

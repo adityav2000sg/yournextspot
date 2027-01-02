@@ -9,6 +9,8 @@ import com.adityavaidya.chili.core.*
 import com.adityavaidya.chili.kit.L
 import com.adityavaidya.chili.kit.map.MapKitToken
 import com.adityavaidya.chili.kit.map.MapRegion
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -92,15 +94,16 @@ private fun AskTalk.which(l: List<Pair<Place, String>>, note: BookingNote): AskR
     return AskReply(AskPose.Holding(AskForm.Pin), L("Which one?"), options = l.take(4).map { AskReply.Option(it.first.id, it.first.name, it.second, place = it.first) })
 }
 private suspend fun AskTalk.start(p: Place, note: BookingNote): AskReply {
-    BookCount.refresh()
+    // Both at once: how many are left this month, and how the place takes bookings.
+    val ways = coroutineScope { val left = async { BookCount.refresh() }; BookingWays.of(p).also { left.await() } }
     // One they already have there: that's the one they mean, unless it's for another day.
     Tables.at(p)?.let { t -> if (note.want.day == null || note.want.day == t.want.day) {
-        val talk = TableTalk(t, BookingWays.of(p), true); if (note.want.minutes != null || note.want.party > 0) talk.hear(note.want)
+        val talk = TableTalk(t, ways, true); if (note.want.minutes != null || note.want.party > 0) talk.hear(note.want)
         return reply(talk)
     } }
     // Started before and not finished: still the same booking.
     val was = Tables.tried?.takeIf { Outlet.same(it.place, p) }?.id
-    return reply(TableTalk(p, note.want, BookingWays.of(p), true, note.also, was ?: java.util.UUID.randomUUID().toString()))
+    return reply(TableTalk(p, note.want, ways, true, note.also, was ?: java.util.UUID.randomUUID().toString()))
 }
 
 /** A table they have: to see, change or cancel. */
@@ -174,7 +177,8 @@ private suspend fun named(name: String, city: String): List<Place> {
     fun add(p: Place) { if (out.none { it.id == p.id || it.name == p.name && metres(it.lat, it.lng, p.lat, p.lng) < 400 }) out += p }
     known.forEach(::add)
     val c = centre
-    if (MapKitToken.on != false) withTimeoutOrNull(8_000) { PastMap.use {
+    // One they know already is most likely the one they mean: the map gets less time to add another.
+    if (MapKitToken.on != false) withTimeoutOrNull(if (known.isEmpty()) 8_000 else 3_000) { PastMap.use {
         if (!PastMap.ready()) null else PastMap.control.search(if (city.isEmpty()) name else "$name, $city", if (c != null) MapRegion(c.first, c.second, 0.36, 0.36) else PlaceSearch.fallback, if (c != null) 0.36 else 0.0)
     } }?.forEach { i ->
         if (!AskDiary.sameName(i.name, name) && ListedName.similarity(name, i.name) < 0.6) return@forEach

@@ -96,9 +96,13 @@ private class ChatDesk(val key: String) {
     fun stopEditing() { if (editing == null) return; editing = null; why = null; put(Chats.draft(key)); takeBack(Chats.refused) }
 }
 
+/** A chat opened for one place: at its card, instead of the newest (Route.plan in YourNextSpotApp.swift). */
+data class ChatAt(val friend: Friend, val card: String) : com.adityavaidya.chili.kit.nav.Page
+
 @Composable
-fun ChatView(friend: Friend) {
-    val desk = remember(friend.id) { ChatDesk(friend.id) }; val pages = LocalPages.current; val c = LocalContext.current; val scope = rememberCoroutineScope()
+fun ChatView(friend: Friend, at: String? = null) {
+    // On the way to that card from the first moment, so nothing takes the page to its end.
+    val desk = remember(friend.id) { ChatDesk(friend.id).also { if (at != null) { it.going = true; it.following = false } } }; val pages = LocalPages.current; val c = LocalContext.current; val scope = rememberCoroutineScope()
     val isCrew = friend.crewId != null; val crew = Chats.crews[friend.id]
     // The friends list knows their newest name and photo; what opened this page may be older.
     val person = if (isCrew) Friend(friend.id, crew?.name ?: friend.name) else Store.friends.firstOrNull { it.id == friend.id } ?: friend
@@ -176,6 +180,23 @@ fun ChatView(friend: Friend) {
             if (at != null && at.isAttached) { desk.lit = id; scroll.animateScrollTo((at.positionInParent().y + at.size.height / 2f - scroll.viewportSize / 2f).toInt().coerceIn(0, scroll.maxValue), Weight.settle()); scope.launch { delay(1600); if (desk.lit == id) desk.lit = null } }
             delay(300); desk.going = false
         }
+    }
+    // Opened for one place: its card, wherever it is in the chat. Not there any more: the newest, as always.
+    var openedAt by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (at == null) return@LaunchedEffect
+        if (openedAt) { desk.going = false; return@LaunchedEffect }
+        openedAt = true
+        // The chat itself may still be on its way.
+        for (n in 0 until 40) { if (Chats.rooms[friend.id] != null) break; delay(250) }
+        fun here() = Chats.rooms[friend.id]?.let { r -> at in r.cards && r.messages.any { it.cardId == at && (it.what == ChatMessage.Kind.Place || it.what == ChatMessage.Kind.Day) } } == true
+        for (n in 0 until 40) { if (here()) break; desk.above = true; if (!Chats.older(friend.id)) { desk.above = false; break } }
+        if (!here()) { desk.going = false; desk.toEnd(false); return@LaunchedEffect }
+        for (wait in listOf(150L, 450L)) {
+            delay(wait); desk.above = false; if (!desk.going) return@LaunchedEffect
+            desk.places["card-$at"]?.takeIf { it.isAttached }?.let { scroll.scrollTo((it.positionInParent().y + it.size.height / 2f - scroll.viewportSize / 2f).toInt().coerceIn(0, scroll.maxValue)) }
+        }
+        delay(600); desk.going = false
     }
     fun open(u: String) { if (LinkTitles.isVideo(u)) Leave.app(c, u) else Leave.web(c, u) }
     fun quoted(id: String): Pair<String, String>? { val m = room?.messages?.firstOrNull { it.id == id } ?: return null; return (if (m.mine) L("You") else name(m.by)) to (m.text ?: m.cardId?.let { room.cards[it]?.place?.name } ?: "") }

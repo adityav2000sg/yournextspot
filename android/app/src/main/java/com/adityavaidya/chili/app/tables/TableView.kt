@@ -208,26 +208,3 @@ fun YourTableRow(place: Place, table: PlaceTable, modifier: Modifier = Modifier)
         EmberChevron()
     }
 }
-
-/** The tables they've booked, soonest first. Each opens its place, where the table can be changed or cancelled. */
-@Composable
-fun ComingTables() {
-    val soon = if (Tables.isOn) Tables.all.filter { it.ends > Instant.now() } else emptyList()
-    if (soon.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(L("Your tables"), Modifier.semantics { heading() }, style = TypoStep.Section.style, color = Ember.ink)
-        for (t in soon.take(3)) TableRow(t)
-    }
-}
-/** One booked table: its picture, when, and the name. */
-@Composable
-fun TableRow(t: BookedTable) {
-    val pages = LocalPages.current
-    Column(Modifier.rowPress { pages.push(Route.Place(t.place)) }.semantics(mergeDescendants = true) { }) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 76.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            PlaceThumb(t.place, Modifier.size(52.dp), side = 52.dp, cornerRadius = 12f)
-            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(TableTalk.whenIs(t), style = Typo.caption, color = Ember.ink2); Text(t.place.name, style = Typo.headline, color = Ember.ink) }
-            EmberChevron()
-        }
-        Hairline(Modifier.padding(start = 68.dp))
-    }
-}

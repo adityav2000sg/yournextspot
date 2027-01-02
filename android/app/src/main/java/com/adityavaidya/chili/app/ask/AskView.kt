@@ -116,7 +116,7 @@ fun AskView() {
     // The picture coming up through the metal, and whether the real one lies on it yet.
     var picture by remember { mutableStateOf<Bitmap?>(null) }; var landed by remember { mutableStateOf(false) }
     val stage = talk.stage; val reply = talk.reply; val resting = stage == AskTalk.Stage.Resting
-    val locked = reply?.counts == true && seen.paid != talk.turn && !Pro.canAsk(talk.question)
+    val locked = reply?.counts == true && seen.paid != talk.turn && !talk.mayAsk(talk.question)
     // Nothing is on top of it, so the shape may draw.
     val isBare = isOn && pages.isEmpty && !adding && !offering && !thanking && reply?.table?.offering != true
     val naming = writing && FriendTyping.fitting(text, false).isNotEmpty()
@@ -204,7 +204,7 @@ fun AskView() {
         val r = talk.reply ?: return@LaunchedEffect; val turn = talk.turn
         if (seen.landed != turn) {
             seen.landed = turn; feel(Feel.Medium)
-            if (locked) seen.limited = true else { seen.paid = turn; talk.opened(); if (r.counts) Pro.usedAsk(talk.question) }
+            if (locked) seen.limited = true else { seen.paid = turn; talk.opened(); if (r.counts && (Pro.active || !talk.isPaid)) talk.isPaid = Pro.usedAsk(talk.question) || talk.isPaid }
             val said = if (locked) listOf(L("You've had your three free ones this month.")) else if (r.picks.isEmpty()) listOf(r.title) + r.lines + r.rows.take(5).map { "${it.title}. ${it.line}" } else listOfNotNull(r.before) + r.picks.map { "${it.place.name}. ${it.spot.vote.line}" }
             @Suppress("DEPRECATION") view.announceForAccessibility(said.joinToString(" "))
         }
@@ -379,7 +379,7 @@ private fun Bubble(q: String) = Box(Modifier.fillMaxWidth().padding(start = 48.d
 /** An answer from before: its words and its places, still there to open. What it asked for or offered to do is over. */
 @Composable
 private fun Earlier(r: AskReply, t: AskTalk.Turn, seen: AskSeen, unplaced: (String) -> Unit) {
-    if (r.counts && !t.isOpen && !Pro.canAsk(t.question)) Line(L("You've had your three free ones this month."))
+    if (r.counts && !t.isOpen && !AskTalk.shared.mayAsk(t.question)) Line(L("You've had your three free ones this month."))
     else Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) { Told(r, false); if (r.picks.isNotEmpty()) Picks(r, unplaced) {}; if (r.rows.isNotEmpty()) Rows(r, t.id, seen) {} }
 }
 

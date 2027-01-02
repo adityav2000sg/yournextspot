@@ -15,7 +15,7 @@ enum WEmber {
     static let char = d(0x0B0807, 0xFFF5EA)
     static let ink = d(0xF7EEE6, 0x1E1A16)
     static let ink2 = d(0xF7EEE6, 0x1E1A16, 0.68)
-    static let kicker = d(0xFF9A9A, 0xA3172B)
+    static let kicker = d(0xFF5449, 0xA3172B)
     static let ember = LinearGradient(colors: [Color(red: 0.824, green: 0.212, blue: 0.271), Color(red: 0.702, green: 0.125, blue: 0.184), Color(red: 0.494, green: 0.059, blue: 0.125)],
                                       startPoint: .topLeading, endPoint: .bottomTrailing)
     private static let registered: Void = BrandFace.register()

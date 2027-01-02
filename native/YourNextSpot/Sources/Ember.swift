@@ -29,16 +29,17 @@ enum Ember {
     static let line = d(u(0xFFECDC, 0.10), u(inkL, 0.10), hcDark: u(0xFFECDC, 0.18), hcLight: u(inkL, 0.18))
     /// A breath of ink, for tracks, empty bars and quiet fills.
     static let wash = d(u(inkD, 0.06), u(inkL, 0.06))
-    static let kicker = d(u(0xFF9A9A), u(0xA3172B))
+    static let kicker = d(u(0xFF5449), u(0xA3172B))
     /// Words and icons you can tap, and the tint of every page: ink. Red words read as "delete", so red is only for what deletes,
     /// removes or blocks (`.red`, Apple's own). The main button is still a red plate with cream words.
     static let link = ink
     /// The chili red for what isn't a button: the day that stands out, a count, a note that something's wrong.
-    static let mark = d(u(0xFF8A8A), u(0xA3172B))
-    static let saffronText = d(u(0xFFC6C4), u(0xA3172B))
-    static let emberHi = c(0xF0707C)
+    /// A true red at night, never a light one: lightened red turns pink, and there's no pink in Chili (Boss, 2 Jan 2027).
+    static let mark = d(u(0xFF5449), u(0xA3172B))
+    static let saffronText = d(u(0xFF5449), u(0xA3172B))
+    static let emberHi = c(0xF0503A)
     /// The accent for small marks, ticks and switches: the same chili as `yes`, lifted at night so it reads on char.
-    static let ember = d(u(0xE04A55), u(0xA3172B))
+    static let ember = d(u(0xE5403F), u(0xA3172B))
     static let emberLo = c(0xA3172B)
     static let glow = c(0xC81E33)
     static let wine = c(0x8E0F1E)
@@ -76,8 +77,8 @@ enum Ember {
     }
     /// Only for the Hot Takes story pages and the year video. Everyday words and numbers are ink, or flat chili (`ember`).
     static var hotNight: LinearGradient {
-        LinearGradient(stops: [.init(color: c(0xFFE3DA), location: 0), .init(color: c(0xFFB0A4), location: 0.38),
-                               .init(color: c(0xFF7A74), location: 0.70), .init(color: c(0xF05560), location: 1)],
+        LinearGradient(stops: [.init(color: c(0xFFE3DA), location: 0), .init(color: c(0xFFB48E), location: 0.38),
+                               .init(color: c(0xFF6A4C), location: 0.70), .init(color: c(0xEA3F38), location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
     /// Only for the Hot Takes story pages. Everywhere else a special moment is flat chili (`yes`).

@@ -229,7 +229,7 @@ struct InviteAskCard: View {
                 if let c = crew?.crew {
                     Text("\(who) wants you in \(c.name)").typo(.section).foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
-                    Text(String(localized: "\(c.count) of you so far.") + " " + String(localized: "You'll be friends with \(who) and share a list, a map and whose turn it is to pick."))
+                    Text("A crew is a group of friends who eat out together. You share a list of places to try and take turns to pick. You and \(who) become friends too.")
                         .font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.center)
                 } else {
                     Text("\(who) wants to be friends on Chili").typo(.section).foregroundStyle(Theme.ink)

@@ -17,6 +17,9 @@ struct MomentView: View {
     @Environment(\.requestReview) private var requestReview
     @State private var stage = Stage.start
     @State private var sharing = false
+    /// Whether this card ends with the screen that offers to ask by itself next time (LeaveAsk), decided once as it opens.
+    @State private var leaveAsk: Bool?
+    @State private var asking = false
     /// How many best lists name it, known before this opened, and their page.
     @State private var guides: Int?
     @State private var toCritics = false
@@ -105,7 +108,7 @@ struct MomentView: View {
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tail = $0 }
                 // With plenty on the card the ask for alerts comes after it all: over the buttons it hid what you'd just been shown.
-                if full, !visit.isJustMe { NudgeAsk().padding(.top, 20).opacity(stage >= .done ? 1 : 0) }
+                if full, !visit.isJustMe, leaveAsk == false { NudgeAsk().padding(.top, 20).opacity(stage >= .done ? 1 : 0) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
@@ -124,9 +127,11 @@ struct MomentView: View {
         // Deep colour behind cream words in both modes, so the clock is light.
         .preferredColorScheme(.dark)
         // Undo waits while this is up. The share page covers it without closing it.
-        .onAppear { store.holdUndo() }
+        .onAppear { store.holdUndo(); if leaveAsk == nil { leaveAsk = LeaveAsk.due } }
         .onDisappear { if !sharing { store.releaseUndo() } }
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
+        // Answered either way, it's Done: the question, this card and the form go together.
+        .fullScreenCover(isPresented: $asking) { LeaveAskView(onClose: onDone).chosenAppearance() }
         #if !APPCLIP
         .sheet(isPresented: $toCritics) {
             NavigationStack {
@@ -417,20 +422,25 @@ struct MomentView: View {
 
     // MARK: Buttons
 
+    private func done() {
+        if leaveAsk == true, LeaveAsk.due { asking = true } else { onDone() }
+    }
+
     private var buttons: some View {
         VStack(spacing: 4) {
             // Just me: nothing here asks you to show it to anyone.
             if visit.isJustMe {
-                Button(action: onDone) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)
+                Button(action: done) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)
             } else {
                 // It talks about friends, so never after a visit you kept to yourself.
-                if !full { NudgeAsk() }
+                // Not when Done leads to the screen that asks for alerts and location together: never both.
+                if !full, leaveAsk == false { NudgeAsk() }
                 // Side by side on a short phone, which leaves the card a whole button's height.
                 let beside = UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize
                 let pair = beside ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
                 pair {
                     Button { sharing = true } label: { mainLabel(low ? store.friends.isEmpty ? String(localized: "Share it") : String(localized: "Share with friends") : String(localized: "Share your card")) }.buttonStyle(.pressable)
-                    Button(action: onDone) {
+                    Button(action: done) {
                         Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: beside ? 96 : .infinity, minHeight: 50).contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)

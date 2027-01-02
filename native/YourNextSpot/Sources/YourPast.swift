@@ -34,11 +34,12 @@ struct YourPastView: View {
     @State private var adding = false
     @State private var photos = false
     @State private var ask: ProAsk?
+    @State private var calendarAsked = false
     @State private var calendar = EKEventStore.authorizationStatus(for: .event)
 
     /// The whole calendar has been asked for.
     private var allTheWay: Bool { FreeRules.open && watch.monthsBack >= (CalendarWatch.ranges.last?.months ?? 60) }
-    private var allowed: Bool { calendar == .fullAccess || AppConfig.demo }
+    private var allowed: Bool { FreeRules.calendar && (calendar == .fullAccess || AppConfig.demo) }
     private var reading: Bool { watch.scanning && watch.searchesLeft > 0 }
 
     /// Every day you went somewhere: the visits on your map and what the calendar found.
@@ -85,7 +86,7 @@ struct YourPastView: View {
         .toolbar(.hidden, for: .tabBar)
         .task { await watch.scan(store: store) }
         .onChange(of: router.openCalendar) { calendar = EKEventStore.authorizationStatus(for: .event) }
-        .proAsk($ask, then: further)
+        .proAsk($ask, other: { calendarAsked = false; adding = true }, then: bought)
         .navigationDestination(item: $opened) { PlacePage(place: $0) }
         .fullScreenCover(isPresented: $walking) { WalkBackView().environmentObject(store) }
         .sheet(isPresented: $photos) { PastPhotosView().environmentObject(store) }
@@ -97,6 +98,8 @@ struct YourPastView: View {
         #endif
     }
 
+    /// The last ask was about connecting the calendar, not about going further back.
+    private func bought() { if calendarAsked { calendarAsked = false; router.openCalendar = true } else { further() } }
     private func further() { watch.monthsBack = CalendarWatch.ranges.last?.months ?? 60 }
 
     private func open(_ d: LitDay) {
@@ -146,9 +149,15 @@ struct YourPastView: View {
     @ViewBuilder private func ways(first: Bool) -> some View {
         if first {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Chili can find past visits in your calendar. It's read on this iPhone and stays here.").font(.system(.body)).foregroundStyle(Ember.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-                EmberButton(title: String(localized: "Look in your calendar")) { router.openCalendar = true }.accessibilityIdentifier("past.calendar")
+                HStack(alignment: .top, spacing: 12) {
+                    Text("Chili can find past visits in your calendar. It's read on this iPhone and stays here.").font(.system(.body)).foregroundStyle(Ember.ink2)
+                        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    if !FreeRules.calendar { ProPill() }
+                }
+                EmberButton(title: String(localized: "Look in your calendar")) {
+                    if FreeRules.calendar { router.openCalendar = true } else { calendarAsked = true; ask = .calendar(trip: false, other: String(localized: "Add a place by hand")) }
+                }
+                .accessibilityIdentifier("past.calendar")
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {
@@ -156,7 +165,7 @@ struct YourPastView: View {
                 VStack(spacing: 0) {
                     if allowed, !allTheWay {
                         row("clock.arrow.circlepath", String(localized: "Look further back"), String(localized: "Up to five years of your calendar"), pro: !FreeRules.open, id: "past.further") {
-                            if FreeRules.open { further() } else { ask = .past(nil) }
+                            if FreeRules.open { further() } else { calendarAsked = false; ask = .past(nil) }
                         }
                     }
                     if !queue.places.isEmpty {

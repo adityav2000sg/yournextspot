@@ -165,6 +165,8 @@ final class TripMaker: ObservableObject {
     @Published private(set) var known: [TripCity] = []
     @Published private(set) var fromCalendar = false
     @Published private(set) var refused = false
+    /// The calendar could have had the dates, with Chili Pro.
+    @Published private(set) var locked = false
     /// Named, and not in this trip: another country. Where they live isn't somewhere they expect it to plan.
     var leftOut: [TripCity] { ask.others.filter { $0.zone?.identifier != home.identifier } }
     @Published private(set) var trip: BuiltTrip?
@@ -344,6 +346,13 @@ final class TripMaker: ObservableObject {
     func useCalendar(_ yes: Bool) async {
         if yes, await CalendarWatch.shared.askForTrip() { await next() } else { calendarRead = true; refused = yes; if !yes { TripDesk.shared.noCalendar = true }; await next() }
     }
+    /// They got Pro while choosing the dates: the calendar may have them, so it starts where it would have with it.
+    func unlocked() async {
+        guard locked, step == .dates, CalendarWatch.tripAccess != .pro else { return }
+        locked = false; calendarRead = false; step = .reading
+        // They've just asked for it, whatever they answered another time.
+        if CalendarWatch.tripAccess == .ask { await useCalendar(true) } else { await next() }
+    }
     func choose(_ t: TripFound?) async { choices = []; if let t { take(t) } else { fromCalendar = false }; await next() }
     func mine(_ yes: Bool) async {
         if yes { for i in found?.rides.indices ?? 0..<0 { found?.rides[i].maybeNotYours = false } }
@@ -383,6 +392,7 @@ final class TripMaker: ObservableObject {
             switch CalendarWatch.tripAccess {
             case .ask: if !TripDesk.shared.noCalendar { step = .calendar; return }
             case .no: refused = true
+            case .pro: locked = true
             case .yes:
                 let r = TripCalendar.read(await CalendarWatch.shared.tripEvents(), home: home, also: known)
                 read = r

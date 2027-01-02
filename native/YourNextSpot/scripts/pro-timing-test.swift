@@ -7,9 +7,12 @@ var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: 
 func at(_ day: Int, _ hour: Int = 12) -> Date { cal.date(from: DateComponents(year: 2027, month: 1, day: day, hour: hour))! }
 typealias S = ProTiming.Seen
 
-func turn(_ s: S, _ n: Int = 9, sells: Bool = true, due: Bool = false, every: Int = 1) -> ProTiming.Turn? { ProTiming.turn(s, places: n, sells: sells, ratingDue: due, every: every) }
+func turn(_ s: S, _ n: Int = 9, days: Int = 2, sells: Bool = true, due: Bool = false, every: Int = 1) -> ProTiming.Turn? { ProTiming.turn(s, places: n, days: days, sells: sells, ratingDue: due, every: every) }
 check(turn(S(), 0) == nil && turn(S(), 2, due: true) == nil, "nobody before their third place")
 check(turn(S(), 3) == .offer, "the first opening after it")
+check(turn(S(), days: 1) == nil && turn(S(), 2, days: 5) == nil, "Pro waits for a second day of logging, and a third place")
+check(turn(S(rating: true), days: 1, due: true) == .rate, "the rating doesn't wait for it")
+check(ProTiming.days([at(1, 9), at(1, 20), at(1, 21)], calendar: cal) == 1 && ProTiming.days([at(1, 21), at(2, 9)], calendar: cal) == 2 && ProTiming.days([]) == 0, "days, not places")
 check(turn(S(rating: true)) == .offer, "the rating's turn, not due: Pro")
 check(turn(S(), every: 0) == nil && turn(S(), sells: false, due: true, every: 0) == nil, "switched off")
 

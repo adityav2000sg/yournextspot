@@ -60,7 +60,7 @@ private struct FinishPlate: View {
     }
 }
 
-/// The offer. Opened by tapping something Pro, and by itself right after setup (see RootView) and now and then (see ProNudge).
+/// The offer. Opened by tapping something Pro, and by itself when Chili opens (see ProNudge).
 struct ChiliProView: View {
     /// Straight after buying: put on the finish or the icon they were looking at.
     var onBought: () -> Void = {}
@@ -208,8 +208,8 @@ struct ChiliProView: View {
         case .list: String(localized: "As many lists as you like")
         case .filter: String(localized: "Filters that work together")
         case .past: String(localized: "Your past, further back than a year")
-        case .tab: String(localized: "A tab with every friend, and whole trips settled")
         case .hottakes: String(localized: "Hot Takes any time of the year")
+        case .calendar: String(localized: "Your calendar, for past visits and trips")
         default: nil
         }
     }
@@ -218,6 +218,7 @@ struct ChiliProView: View {
         var all = [String(localized: "Trip plans made for you"), String(localized: "Ask Chili as often as you like")]
         if let lead { all.insert(lead, at: 0) }
         if lead == nil || !short { all.append(String(localized: "As many picks as you like")) }
+        if lead == nil, !short { all.append(String(localized: "Your calendar, for past visits and trips")) }
         all.append(String(localized: "Your own guide, metal cards, new icons"))
         if lead == nil, !short { all.append(String(localized: "No limit on receipts, lists or filters")) }
         let spread = short && !flows

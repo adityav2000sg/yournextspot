@@ -25,6 +25,8 @@ struct TabPerson: Decodable, Identifiable, Hashable {
         /// + they owe you. `left` is what's still to pay of it.
         let amount: Double; let left: Double
         let youPaid: Bool; let claimed: Bool; let settled: Bool
+        /// The bill went down after it was paid back: the difference goes the other way.
+        var back: Bool? = nil
         var id: String { outingId }
         var words: String { (amount < 0 ? "−" : "") + plain }
         var plain: String { Money.exact(currency, abs(settled ? amount : left), country: country ?? "") }
@@ -383,7 +385,8 @@ struct TabPersonView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(b.place).font(.system(.body)).foregroundStyle(Ember.ink)
                         let day = b.visitDate.formatted(.dateTime.day().month(.wide))
-                        Text(b.youPaid ? "\(day), you paid" : "\(day), \(tab.person(key)?.first ?? "") paid").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                        let first = tab.person(key)?.first ?? ""
+                        Text(b.back == true ? (b.youPaid ? "\(day), \(first) paid too much" : "\(day), you paid too much") : b.youPaid ? "\(day), you paid" : "\(day), \(first) paid").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)

@@ -226,7 +226,8 @@ export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: 
     }, {
       thread: "friends", kind: "friends", collapseId: `friend-${ev}-${fromUserId}`,
       // 1.3.5 opens the right screen from these, not from the (now translated) title.
-      data: { event: ev, userId: fromUserId },
+      // "asks": it's about a visit they may have been on, which is answered on Friends. Without it, the app opens their page.
+      data: { event: ev, userId: fromUserId, ...(place ? { asks: "1" } : {}) },
       badge: waiting,
     });
   } catch (e) {

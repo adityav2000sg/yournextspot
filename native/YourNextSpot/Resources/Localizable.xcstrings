@@ -118750,31 +118750,31 @@
         }
       }
     },
-    "%@ is coming back to you": {
+    "Friends owe you %@ in all": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Te deben %@"
+            "value": "Te deben %@ en total"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Você tem %@ a receber"
+            "value": "Te devem %@ no total"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tens %@ a receber"
+            "value": "Devem-te %@ no total"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Do odebrania: %@"
+            "value": "Łącznie do odebrania: %@"
           }
         }
       }
@@ -154599,6 +154599,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gdy dotrą, stuknij „%@: oddane”."
+          }
+        }
+      }
+    },
+    "Your Hit list is the places you want to go to. You'll find it on Home.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu lista de antojos son los sitios a los que quieres ir. La tienes en Inicio."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A sua Lista de desejos são os lugares aonde você quer ir. Ela fica no Início."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tua Lista de desejos são os sítios aonde queres ir. Está no Início."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista życzeń to miejsca, do których chcesz pójść. Znajdziesz ją na ekranie Start."
           }
         }
       }

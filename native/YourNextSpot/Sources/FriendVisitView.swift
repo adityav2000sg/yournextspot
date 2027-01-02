@@ -436,6 +436,11 @@ struct FriendVisitView: View {
                 .animation(Weight.fade, value: on)
                 .sensoryFeedback(.selection, trigger: on)
                 .accessibilityHint(on ? "Takes it off your Hit list" : "Saves \(visit.place.name) to your Hit list")
+                // Until something is on it, what it is and where it lives.
+                if store.wantToGo.count <= (on ? 1 : 0) {
+                    Text("Your Hit list is the places you want to go to. You'll find it on Home.")
+                        .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                }
             }
             passportLink
         }

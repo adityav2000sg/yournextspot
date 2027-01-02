@@ -188,8 +188,12 @@ struct TabRow: View {
         }
     }
     private var line: String {
+        // One friend on it: who it is says more than a sum.
+        if tab.unsettled.count == 1, let p = tab.unsettled.first, p.totals.count == 1, let t = p.totals.first {
+            return t.amount > 0 ? String(localized: "\(p.first) owes you \(t.words)") : String(localized: "You owe \(p.first) \(t.words)")
+        }
         guard let s = tab.sums.first else { return tab.unsettled.isEmpty ? String(localized: "Everyone is settled up") : String(localized: "What's left from shared bills") }
-        return s.amount > 0 ? String(localized: "\(s.words) is coming back to you") : String(localized: "You owe \(s.words)")
+        return s.amount > 0 ? String(localized: "Friends owe you \(s.words) in all") : String(localized: "You owe \(s.words)")
     }
 }
 

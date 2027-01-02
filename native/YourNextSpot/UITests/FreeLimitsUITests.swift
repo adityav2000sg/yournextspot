@@ -71,7 +71,8 @@ final class FreeLimitsUITests: XCTestCase {
     /// Everybody's tab opens, after one is settled too, with no Pro label anywhere. Settling comes with Undo.
     func testEveryTabIsFree() {
         go(["-tab", "friends"])
-        reach(app.buttons["tab.row"], "The tab").tap()
+        let tabRow = reach(app.buttons["tab.row"], "The tab")
+        XCTAssertTrue(tabRow.label.contains("Friends owe you"), tabRow.label); tabRow.tap()
         XCTAssertTrue(app.descendants(matching: .any)["tab.sum"].waitForExistence(timeout: 8)); sleep(1); shot("tab everyone")
         XCTAssertFalse(app.descendants(matching: .any)["Chili Pro"].exists, "A Pro label on the tab")
         func row(_ n: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", n)).firstMatch }

@@ -304,6 +304,7 @@ struct TabPersonView: View {
                     head(p)
                     let left = p.bills.filter { !$0.settled }, done = p.bills.filter(\.settled)
                     if !left.isEmpty { rows(left) }
+                    if !p.steps.isEmpty { WhatToDo(steps: p.steps) }
                     if !p.square { actions(p) }
                     if !done.isEmpty {
                         VStack(alignment: .leading, spacing: 12) { EmberTitle(title: String(localized: "Settled")); rows(done) }

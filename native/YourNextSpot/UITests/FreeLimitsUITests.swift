@@ -85,6 +85,9 @@ final class FreeLimitsUITests: XCTestCase {
         sleep(1)
         reach(row("Priya"), "Priya").tap()
         XCTAssertTrue(person.waitForExistence(timeout: 8)); XCTAssertFalse(asked.exists, "Priya's tab asked for Pro"); sleep(1); shot("tab Priya")
+        // What to do is written out in order, above the buttons it names, and goes once there's nothing left to pay.
+        let todo = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Send Priya the tab, to show")).firstMatch
+        XCTAssertTrue(todo.waitForExistence(timeout: 5), "Nothing says how the tab gets settled")
         reach(app.buttons["tab.settle"], "Priya has paid").tap()
         XCTAssertTrue(app.staticTexts["You and Priya are all square."].waitForExistence(timeout: 6) || app.descendants(matching: .any)["tab.person"].label.contains("all square")); sleep(1); shot("tab square")
         app.buttons["Undo"].firstMatch.tap(); XCTAssertTrue(app.buttons["tab.settle"].waitForExistence(timeout: 6), "Undo did nothing")

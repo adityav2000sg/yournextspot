@@ -445,7 +445,7 @@ struct CrewCreateSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("The people you always end up eating with. You get a shared list, a map of where you've all been, and a fair rotation of who picks.")
+                    Text("The people you go out with most. You get a shared list, a map of where you've all been, and turns at who picks the place.")
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                     VStack(alignment: .leading, spacing: 12) {

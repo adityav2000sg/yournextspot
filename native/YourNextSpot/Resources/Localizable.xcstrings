@@ -72748,31 +72748,31 @@
         }
       }
     },
-    "The people you always end up eating with. You get a shared list, a map of where you've all been, and a fair rotation of who picks.": {
+    "The people you go out with most. You get a shared list, a map of where you've all been, and turns at who picks the place.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La gente con la que siempre acabas comiendo. Una lista compartida, un mapa de donde han estado todos y turnos justos para elegir."
+            "value": "La gente con la que más sales. Tienen una lista compartida, un mapa de donde han estado todos y turnos para elegir el sitio."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "As pessoas com quem você sempre acaba na mesa. Vocês ganham uma lista em comum, um mapa de onde todo mundo já foi e um rodízio justo de quem escolhe."
+            "value": "As pessoas com quem você mais sai. Vocês ganham uma lista em comum, um mapa de onde todo mundo já foi e um rodízio de quem escolhe o lugar."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "As pessoas com quem acabas sempre à mesa. Têm uma lista partilhada, um mapa de onde todos já foram e uma rotação justa de quem escolhe."
+            "value": "As pessoas com quem mais sais. Têm uma lista partilhada, um mapa de onde todos já foram e uma rotação de quem escolhe o sítio."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ludzie, z którymi zawsze kończysz przy stole. Macie wspólną listę, mapę waszych miejsc i sprawiedliwą kolejkę do wybierania."
+            "value": "Ludzie, z którymi najczęściej wychodzisz. Macie wspólną listę, mapę waszych miejsc i kolejkę do wybierania miejsca."
           }
         }
       }
@@ -154338,6 +154338,267 @@
           "stringUnit": {
             "state": "translated",
             "value": "Podział na osoby: %lld, ale bez kwoty za cały stolik nikt go nie zobaczy."
+          }
+        }
+      }
+    },
+    "Pay %@ the way you usually do. Chili doesn't move money.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paga a %@ como siempre. Chili no mueve dinero."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pague a %@ como de costume. O Chili não movimenta dinheiro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paga a %@ como de costume. O Chili não movimenta dinheiro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapłać tak jak zwykle: %@. Chili nie przesyła pieniędzy."
+          }
+        }
+      }
+    },
+    "Tap the button below, and it's settled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca el botón de abajo y queda saldado."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque no botão abaixo e está acertado."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca no botão abaixo e fica acertado."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij przycisk poniżej i rozliczone."
+          }
+        }
+      }
+    },
+    "Tap the button below.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca el botón de abajo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque no botão abaixo."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca no botão abaixo."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij przycisk poniżej."
+          }
+        }
+      }
+    },
+    "It's settled once %@ agrees.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queda saldado cuando %@ lo confirme."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fica acertado quando %@ confirmar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fica acertado quando %@ confirmar."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozliczone, gdy %@ potwierdzi."
+          }
+        }
+      }
+    },
+    "Check that the money has reached you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba que te ha llegado el dinero."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confira se o dinheiro chegou."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirma que o dinheiro chegou."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź, czy pieniądze dotarły."
+          }
+        }
+      }
+    },
+    "Tap “It arrived”, and it's settled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca «Ha llegado» y queda saldado."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em “Chegou” e está acertado."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca em “Chegou” e fica acertado."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij „Dotarło” i rozliczone."
+          }
+        }
+      }
+    },
+    "Send %@ the tab, to show what's left to pay.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envía la cuenta a %@ para que se vea lo que falta por pagar."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envie a conta para %@, para mostrar o que falta pagar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envia a conta a %@, para mostrar o que falta pagar."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyślij rozliczenie, żeby pokazać, ile zostało do zapłaty: %@."
+          }
+        }
+      }
+    },
+    "%@ pays you the way you usually do. Chili doesn't move money.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ te paga como siempre. Chili no mueve dinero."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ paga você como de costume. O Chili não movimenta dinheiro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ paga-te como de costume. O Chili não movimenta dinheiro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ płaci Ci tak jak zwykle. Chili nie przesyła pieniędzy."
+          }
+        }
+      }
+    },
+    "When it arrives, tap “%@ has paid”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando llegue, toca «%@ ya ha pagado»."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando chegar, toque em “%@ já pagou”."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando chegar, toca em “%@ já pagou”."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy dotrą, stuknij „%@: oddane”."
           }
         }
       }

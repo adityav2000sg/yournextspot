@@ -29,10 +29,10 @@ extension Ember {
     static let plateBack = d(UIColor(hex: 0x2B201D), UIColor(hex: 0xF6E9DD))
     static let plateBack2 = d(UIColor(hex: 0x211816), UIColor(hex: 0xEDDDCF))
     static let plateEdge = d(UIColor(white: 1, alpha: 0.15), UIColor(white: 1, alpha: 1), hcDark: UIColor(white: 1, alpha: 0.34))
-    static let plateLine = d(UIColor(white: 1, alpha: 0.07), UIColor(hex: 0x501E14).withAlphaComponent(0.12),
-                             hcDark: UIColor(white: 1, alpha: 0.22), hcLight: UIColor(hex: 0x501E14).withAlphaComponent(0.34))
-    static let plateContact = d(UIColor(white: 0, alpha: 0.8), UIColor(hex: 0x501E14).withAlphaComponent(0.12))
-    static let plateCast = d(UIColor(white: 0, alpha: 0.7), UIColor(hex: 0x501E14).withAlphaComponent(0.17))
+    static let plateLine = d(UIColor(white: 1, alpha: 0.07), UIColor(hex: 0x3A2A14).withAlphaComponent(0.12),
+                             hcDark: UIColor(white: 1, alpha: 0.22), hcLight: UIColor(hex: 0x3A2A14).withAlphaComponent(0.34))
+    static let plateContact = d(UIColor(white: 0, alpha: 0.8), UIColor(hex: 0x3A2A14).withAlphaComponent(0.12))
+    static let plateCast = d(UIColor(white: 0, alpha: 0.7), UIColor(hex: 0x3A2A14).withAlphaComponent(0.17))
 
     /// A tick: flat chili, so four in a list stay calm.
     static let yes = d(UIColor(hex: 0xB3202F), UIColor(hex: 0xA3172B))

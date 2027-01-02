@@ -881,7 +881,7 @@ struct TakeGrid: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
-        .background(t.rating?.color.opacity(0.13) ?? Ember.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+        .background(Ember.wash, in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(t.name): \(t.rating?.word ?? String(localized: "not rated yet"))")
     }

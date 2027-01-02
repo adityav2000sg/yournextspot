@@ -62,11 +62,11 @@ enum Ember {
     static let thumbText = d(u(0x2A060C), u(inkL))
     static let solidGlass = d(u(0x241A18), u(0xFFFFFF, 0.96))
     /// Drop shadows: black at night, warm brown by day (never grey).
-    static let shadow = d(u(0x000000), u(0x501E14))
+    static let shadow = d(u(0x000000), u(0x3A2A14))
     /// Rank numerals and other ghost numbers.
     static let ghost = d(u(inkD, 0.25), u(inkL, 0.25))
     /// Deck backs behind a stack of photos.
-    static let deckA = d(u(0x2A1A17), u(0xEADBD0)), deckB = d(u(0x3A2420), u(0xDCC6B8))
+    static let deckA = d(u(0x2A1A17), u(0xE9DFCF)), deckB = d(u(0x3A2420), u(0xDACDB8))
     /// The pressed highlight across a row.
     static let press = d(u(0xFFFFFF, 0.06), u(inkL, 0.05))
     /// Behind the clock on a spot's photo: dark at night, a cream veil by day, so the clock reads on any photo.

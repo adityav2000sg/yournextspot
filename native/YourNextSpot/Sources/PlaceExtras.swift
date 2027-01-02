@@ -903,15 +903,15 @@ struct SpotHero: View {
 
 /// A gentle moving highlight, for anything still loading.
 struct Shimmer: View {
-    var tint: Color = Theme.primary
+    var tint: Color = Ember.ink
     @State private var phase: CGFloat = -1
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         GeometryReader { g in
             ZStack {
-                tint.opacity(0.10)
-                // A warm sweep in the brand's colours, not a grey one.
-                LinearGradient(colors: [.clear, tint.opacity(0.10), Ember.cream.opacity(0.5), tint.opacity(0.10), .clear],
+                tint.opacity(0.06)
+                // Ink on the page's own ground, with a cream light passing over it.
+                LinearGradient(colors: [.clear, Ember.cream.opacity(0.5), .clear],
                                startPoint: .leading, endPoint: .trailing)
                     .frame(width: g.size.width * 0.6)
                     .offset(x: phase * g.size.width)

@@ -1862,9 +1862,9 @@ struct LogVisitView: View {
                                 .transition(.opacity)
                         }
                         ForEach(0..<(loadingPhotos + loadingVideos), id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).fill(tint.opacity(0.08))
+                            RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).fill(Ember.wash)
                                 .frame(width: 130, height: 150)
-                                .overlay(Shimmer(tint: tint).clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)))
+                                .overlay(Shimmer().clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)))
                                 .overlay { ProgressView().tint(Ember.ink2) }
                                 .accessibilityElement(children: .ignore).accessibilityLabel("Loading")
                                 .transition(.opacity)

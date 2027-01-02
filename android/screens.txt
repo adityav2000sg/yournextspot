@@ -150,3 +150,5 @@ light small import-beli 10 --es import beli
 light big import-done 10 --es import done
 light big import-rate 9 --ez rateQueue true
 dark small import-rate 9 --ez rateQueue true
+light big past-pro 10 --es page past --ez calendarPro true
+dark small setup-pro 8 --es tab home --es open setup --ez calendarPro true

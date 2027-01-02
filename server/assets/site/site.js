@@ -20,89 +20,38 @@ const seen = (el, fn, o) => new IntersectionObserver((es) => es.forEach((e) => f
   document.fonts.load("20px Marker").then(write, write);
 })();
 
-/* ---------- The demos ----------
-   A demo is a screen whose parts carry data-in / data-out: the step they arrive and leave on. SCENES says when each step
-   happens (milliseconds) and which button goes down for it. They run at the speed of someone who knows the app. Only the
-   phone nearest the middle of the window plays. */
-const SCENES = {
-  log: { slide: [450, 1250], at: [0, 0, 0, 0, 0, 1980, 2220, 0, 2750, 3150], press: { 5: ".f1", 6: ".f2", 8: ".done" }, end: 5400 },
-  map: { at: [0, 120, 175, 230, 285, 340, 395, 450, 850, 0, 1900], press: { 10: ".mk1" }, end: 4300 },
-  friends: { at: [0, 0, 800, 980, 1050, 1120, 0, 2100], press: { 2: ".first", 7: ".save" }, end: 4200 },
-  together: { at: [0, 500, 850, 0, 0, 1700, 2200], press: { 5: ".send" }, end: 4700 },
-  bill: { at: [0, 0, 700, 0, 1500, 0, 2100], press: { 2: ".split", 4: ".t1", 6: ".t2" }, end: 4200 },
-  plan: { at: [150, 500, 900, 0, 1600, 2000, 2700], press: { 4: ".d2", 6: ".book" }, end: 4800 },
-  showdown: { at: [0, 0, 750, 0, 1500, 0, 1850, 2050], press: { 2: ".no", 4: ".yes" }, end: 4500 },
-  trip: { at: [0, 250, 550, 800, 0, 1250, 1400, 1480, 1560, 1640], press: { 5: ".mk" }, end: 4700 },
-  type: { at: [0, 100, 160, 220, 0, 800, 950], count: true, end: 4200 },
-};
-// Until ticking people off is in the app, the bill stops at who owes what.
-if (!document.getElementById("s-bill").content.querySelector(".t1")) SCENES.bill = { at: [0, 0, 700, 1300], press: { 2: ".split" }, end: 3900 };
-
-/** The rating card, moved the way the app moves it. 0 is Never again, 4 is Obsessed; it snaps when let go. */
-class Rate {
-  constructor(el, held, left) {
-    this.el = el; this.words = [...el.querySelectorAll(".verdict b")]; this.lines = [...el.querySelectorAll(".vline p")]; this.x = 0;
-    const at = (e) => { const r = el.querySelector(".line").getBoundingClientRect(), t = r.height; return Math.min(4, Math.max(0, (e.clientX - r.left - t / 2) / (r.width - t) * 4)); };
-    let from = null;
-    el.addEventListener("click", (e) => e.stopPropagation());
-    el.addEventListener("pointerdown", (e) => { from = e.clientX; });
-    el.addEventListener("pointermove", (e) => { if (from === null) return; if (!this.mine && Math.abs(e.clientX - from) > 5) { this.mine = true; held(); el.setPointerCapture(e.pointerId); el.classList.add("held"); } if (this.mine) { cancelAnimationFrame(this.af); this.to(at(e)); } });
-    const up = (e) => { if (from === null) return; if (!this.mine) { if (e.type === "pointercancel") { from = null; return; } held(); this.to(at(e)); } from = null; this.mine = false; el.classList.remove("held"); this.glide(Math.round(this.x), 160); left(); };
-    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
-  }
-  to(x) {
-    this.x = x; const n = Math.round(x); this.say?.(n); this.el.style.setProperty("--x", x); this.el.classList.add("rated");
-    for (let i = 0; i < 5; i++) { this.el.classList.toggle("v" + (i + 1), i === n); this.words[i].classList.toggle("on", i === n); this.words[i].classList.toggle("past", i < n); this.lines[i].classList.toggle("on", i === n); }
-  }
-  glide(x, ms, then) {
-    cancelAnimationFrame(this.af); const a = this.x, t0 = performance.now();
-    const go = (t) => { const p = Math.min(1, Math.max(0, t - t0) / ms); this.to(a + (x - a) * (p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2)); if (p < 1) this.af = requestAnimationFrame(go); else then?.(); };
-    this.af = requestAnimationFrame(go);
-  }
-  reset() { cancelAnimationFrame(this.af); this.to(0); this.el.classList.remove("rated", "held"); }
-  stop() { cancelAnimationFrame(this.af); this.el.classList.remove("held"); }
-}
+/* ---------- The phones ----------
+   Everything in them is the app itself. A screen is one or more real pictures, each with the line that goes under the
+   phone (data-say), or a recording: <video data-say="0|First line;3.2|Next line">, the numbers being seconds into it.
+   Only the phone nearest the middle of the window plays. */
+const HOLD = 4200; // how long a picture stays when there's another to come
 class Demo {
-  constructor(scr) {
-    this.el = scr; this.k = SCENES[scr.dataset.scene]; scr.append(document.getElementById("s-" + scr.dataset.scene).content.cloneNode(true));
-    this.press = {}; for (const [n, q] of Object.entries(this.k.press ?? {})) { const b = scr.querySelector(q); b.classList.add("press"); this.press[n] = b; }
-    this.parts = [...scr.querySelectorAll("[data-in],[data-out]")].map((e) => [e, +(e.dataset.in ?? 0), +(e.dataset.out ?? 99)]); this.t = [];
-    const card = scr.querySelector(".rate");
-    // Anyone can take the slider themselves; once they let go, the rest of the visit follows from there.
-    if (card) this.rate = new Rate(card, () => { this.stop(); this.step(0); }, () => { if (!still) this.run(this.done, 5); });
-    // The logged card says whatever was picked.
-    if (card) this.rate.say = (n) => { scr.querySelector(".up .r use").setAttribute("href", ["#x", "#minus", "#thumb", "#back", "#heart"][n]); scr.querySelector(".up .r b").textContent = this.rate.words[n].textContent; };
-    this.step(still ? 98 : 0); if (still) this.rate?.to(4);
+  constructor(scr, cap) {
+    this.el = scr; this.cap = cap; this.shots = [...scr.children]; this.t = []; this.at = 0;
+    const v = this.film = scr.querySelector("video");
+    if (v) { v.muted = true; this.lines = v.dataset.say.split(";").map((l) => { const n = l.indexOf("|"); return [+l.slice(0, n), l.slice(n + 1)]; }); v.addEventListener("timeupdate", () => this.say(this.lines.findLast(([s]) => v.currentTime >= s)?.[1])); v.addEventListener("ended", () => this.go(1400, () => this.end())); }
+    this.show(still ? this.shots.length - 1 : 0);
   }
-  step(n) { for (const [e, a, b] of this.parts) e.classList.toggle("on", n >= a && n < b); }
+  say(text) { if (!text || !this.el.classList.contains("on") || this.cap.dataset.now === text) return; this.cap.dataset.now = text; this.cap.classList.add("off"); clearTimeout(this.cap.t); this.cap.t = setTimeout(() => { this.cap.textContent = text; this.cap.classList.remove("off"); }, this.cap.textContent ? 200 : 0); }
+  show(n) { this.at = n; this.shots.forEach((e, i) => e.classList.toggle("on", i === n)); this.say(this.film ? this.lines[0][1] : this.shots[n].dataset.say); }
   go(ms, fn) { this.t.push(setTimeout(fn, ms)); }
+  end() { if (this.done) this.done(); else if (this.film || this.shots.length > 1) this.play(); }
   play(done) {
-    if (this.rate?.mine) { this.done = done; return; }
-    this.stop(); if (still) return;
-    this.el.classList.add("cut"); this.rate?.reset(); this.step(-1); if (!this.k.at[0]) this.step(0); void this.el.offsetWidth; this.el.classList.remove("cut");
-    this.run(done, 0);
+    this.stop(); this.done = done; this.show(still ? this.shots.length - 1 : 0); if (still) return;
+    if (this.film) { this.film.currentTime = 0; this.film.play().catch(() => {}); return; }
+    for (let n = 1; n < this.shots.length; n++) this.go(HOLD * n, () => this.show(n));
+    this.go(HOLD * this.shots.length, () => this.end());
   }
-  /** Everything from step `first` on. */
-  run(done, first) {
-    this.done = done; const { at, slide, end, count } = this.k, early = first ? at[first] - 500 : 0;
-    if (slide && !first) this.go(slide[0], () => { this.rate.el.classList.add("held"); this.rate.to(0); this.rate.glide(4, slide[1], () => this.rate.el.classList.remove("held")); });
-    at.forEach((ms, n) => {
-      if (!ms || n < first) return; const b = this.press[n];
-      if (b) { this.go(ms - early - 110, () => b.classList.add("down")); this.go(ms - early + 40, () => b.classList.remove("down")); }
-      this.go(ms - early, () => this.step(n));
-    });
-    if (count) this.el.querySelectorAll("[data-n]").forEach((b, i) => { const to = +b.dataset.n; for (let j = 0; j <= 10; j++) this.go(at[i + 1] + j * 40, () => { b.textContent = Math.round(to * j / 10); }); });
-    this.go(end - early, () => (this.done ? this.done() : this.play()));
-  }
-  stop() { this.t.forEach(clearTimeout); this.t = []; this.rate?.stop(); Object.values(this.press).forEach((b) => b.classList.remove("down")); }
-  rest() { if (!this.t.length) return; this.stop(); this.step(98); this.rate?.to(4); this.el.querySelectorAll("[data-n]").forEach((b) => { b.textContent = b.dataset.n; }); }
+  stop() { this.t.forEach(clearTimeout); this.t = []; this.film?.pause(); }
+  rest() { this.stop(); }
 }
 
 const phones = [];
 document.querySelectorAll(".phone").forEach((p) => {
-  const demos = [...p.querySelectorAll("[data-scene]")].map((s) => new Demo(s)); if (!demos.length) return;
-  const o = { p, demos, now: 0, show(n) { if (n !== this.now) demos[this.now].rest(); this.now = n; demos.forEach((d, i) => d.el.classList.toggle("on", i === n)); p.setAttribute("data-now", n); }, play() { demos[this.now].play(this.next); }, rest() { demos[this.now].rest(); } };
-  demos[0].el.classList.add("on"); phones.push(o); p.addEventListener("click", () => { if (live === o) o.play(); });
+  const cap = document.createElement("p"); cap.className = "cap"; p.append(cap);
+  const demos = [...p.querySelectorAll("[data-scene]")].map((s, i) => { s.classList.toggle("on", !i); return new Demo(s, cap); }); if (!demos.length) return;
+  const o = { p, demos, now: 0, show(n) { if (n !== this.now) demos[this.now].rest(); this.now = n; demos.forEach((d, i) => d.el.classList.toggle("on", i === n)); demos[n].show(still ? demos[n].shots.length - 1 : 0); }, play() { demos[this.now].play(this.next); }, rest() { demos[this.now].rest(); } };
+  phones.push(o); p.addEventListener("click", () => { if (live === o) o.play(); });
 });
 
 // The friends section: four buttons, one phone. It moves on by itself until someone chooses.
@@ -132,27 +81,5 @@ addEventListener("scroll", soon, { passive: true }); addEventListener("resize", 
 // Free and Pro: what it costs by the year or by the month.
 document.querySelectorAll(".term button").forEach((b) => { b.onclick = () => {
   b.parentNode.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
-  const s = document.querySelector(".pro .sum"); s.querySelector("b").textContent = b.dataset.sum; s.querySelector("span").textContent = b.dataset.per;
+  const c = document.querySelector(".cost"); c.querySelector("b").textContent = b.dataset.sum; c.querySelector("span").textContent = b.dataset.per; c.querySelector(".note").textContent = b.dataset.note;
 }; });
-
-// Ask Chili: three questions, with the answers the app gives in its demo.
-(() => {
-  const sec = document.querySelector(".ask"); if (!sec) return;
-  const ASKS = [
-    { q: "Where’s good for a negroni?", v: 0, a: ["t|Jigger & Pony", "n|Priya had the negroni and loved it.", "r|Native|Priya had the negroni and loved it"] },
-    { q: "Is Den worth it?", v: 1, a: ["t|Yes, I’d go.", "n|Mei: “The fried chicken, in a takeaway box. Go.”"] },
-    { q: "How many bars have I been to?", v: 0, a: ["t|3 bars", "r|Bar Benfiddich|Sun, Dec 27", "r|Attaboy|Wed, Dec 23", "r|Bar Termini|Wed, Nov 11"] },
-  ];
-  const talk = sec.querySelector(".talk"), films = [...sec.querySelectorAll("video")], box = sec.querySelector(".asks"); let timers = [], now = 0, auto = !still;
-  const stop = () => { timers.forEach(clearTimeout); timers = []; films.forEach((f) => f.pause()); };
-  const play = (i) => {
-    stop(); now = i; const k = ASKS[i]; [...box.children].forEach((b, n) => b.setAttribute("aria-pressed", n === i));
-    talk.replaceChildren(...[`q|${k.q}`, ...k.a].map((l) => { const [c, a, b] = l.split("|"), d = document.createElement("div"); d.className = c === "r" ? "r0" : c; if (b) { const e = document.createElement("b"), s = document.createElement("span"); e.textContent = a; s.textContent = b; d.append(e, s); } else d.textContent = a; return d; }));
-    films.forEach((f, n) => f.classList.toggle("on", n === k.v)); films[k.v].currentTime = 0; films[k.v].playbackRate = 1.6; films[k.v].play()?.catch(() => {});
-    [...talk.children].forEach((d, n) => timers.push(setTimeout(() => d.classList.add("in"), n ? 620 + n * 90 : 100)));
-    if (auto) timers.push(setTimeout(() => play((i + 1) % ASKS.length), 4800));
-  };
-  ASKS.forEach((k, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = k.q; b.onclick = () => { auto = false; talk.setAttribute("aria-live", "polite"); play(i); near(sec.querySelector(".phone")); }; box.append(b); });
-  talk.removeAttribute("aria-live"); // only read out once someone asks
-  seen(sec.querySelector(".phone"), (v) => v ? play(now) : stop(), { threshold: .3 });
-})();

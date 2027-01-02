@@ -69,6 +69,10 @@ fun SetupPage() {
     var asked by remember { mutableIntStateOf(0) }
     val access = remember(asked, CalendarReader.asked) { CalendarReader.access }
     val signedIn = Session.user != null
+    var ask by remember { mutableStateOf<com.adityavaidya.chili.app.pro.ProAsk?>(null) }
+    // It leads while there's something in it to do. Without Pro it's one row, after what's free.
+    val calendarFirst = com.adityavaidya.chili.app.pro.FreeRules.calendar || CalendarWatch.unlogged.isNotEmpty()
+    fun connect() { scope.launch { CalendarWatch.connect(); asked++ } }
 
     @Composable fun row(icon: String, title: String, sub: String, enabled: Boolean = true, tap: () -> Unit) =
         Box(Modifier.rowPress(enabled = enabled) { tap() }) { EmberRowLabel(icon, title, sub) }
@@ -99,11 +103,12 @@ fun SetupPage() {
             Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Text(L("Get set up"), style = TypoStep.Large.style, color = Ember.ink, modifier = Modifier.semantics { heading() })
                 val left = CalendarWatch.unlogged.size
-                when {
+                // Found while it was connected: still theirs to answer.
+                if (calendarFirst) if (!com.adityavaidya.chili.app.pro.FreeRules.calendar) lead(L("%lld visits to check", left), L("From your calendar")) { sheet = "calendar" } else when {
                     access == CalendarReader.Access.yes && left == 0 -> row("calendar", L("Calendar connected"), L("No visits to check")) { sheet = "calendar" }
                     access == CalendarReader.Access.yes -> lead(L("%lld visits to check", left), L("Calendar connected")) { sheet = "calendar" }
                     access == CalendarReader.Access.ask -> lead(L("Connect your calendar"), L("Chili finds your bookings and reminds you to log them.")) {
-                        scope.launch { CalendarWatch.connect(); asked++ }
+                        connect()
                     }
                     else -> lead(L("Allow calendar access"), L("It's turned off in Settings.")) {
                         runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
@@ -122,6 +127,12 @@ fun SetupPage() {
                     row("doc", L("A file"), L("CSV, Excel or a Google Maps export")) { com.adityavaidya.chili.app.past.ImportDoor.now = com.adityavaidya.chili.app.past.ImportDoor.Open(com.adityavaidya.chili.app.past.ImportDoor.From.File) }
                 }
             }
+            if (!calendarFirst) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                EmberTitle(L("Calendar"))
+                Box(Modifier.rowPress { ask = com.adityavaidya.chili.app.pro.ProAsk.calendar(trip = false) }) {
+                    EmberRowLabel("calendar", L("Connect your calendar"), L("Chili finds your bookings and reminds you to log them.")) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { com.adityavaidya.chili.app.pro.ProPill(); EmberChevron() } }
+                }
+            }
             if ((ProfileParts.phoneFind != null)) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 EmberTitle(L("Friends"))
                 val note = when {
@@ -134,6 +145,7 @@ fun SetupPage() {
             if (skipped.isNotEmpty()) QuietButton(L("Show these on Home again"), height = 44.dp) { prefs.edit().putString("setup.skipped", "").apply(); skipped = "" }
         }
     }
+    com.adityavaidya.chili.app.pro.ProAsking(ask, { ask = null }) { connect() }
     Sheet(sheet == "phone", { sheet = null }) { ProfileParts.phoneFind?.invoke() }
     Sheet(sheet == "calendar", { sheet = null }) { com.adityavaidya.chili.app.past.WalkBackView() }
 }

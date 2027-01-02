@@ -427,7 +427,15 @@ struct RequestsCard: View {
 /// Never asked: iOS asks now. Said no before: Settings, the only place it can be changed.
 struct FriendAlertsRow: View {
     /// As last known, so the row is there from the start instead of pushing what's under it down a moment later.
-    private static var last: UNAuthorizationStatus?
+    /// Kept between openings too, and asked for as Chili starts.
+    private static var last: UNAuthorizationStatus? {
+        get { (UserDefaults.standard.object(forKey: "alerts.status") as? Int).flatMap(UNAuthorizationStatus.init) }
+        set { UserDefaults.standard.set(newValue?.rawValue, forKey: "alerts.status") }
+    }
+    static func learn() async {
+        guard !AppConfig.demo else { return }
+        last = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
     @State private var status = FriendAlertsRow.last
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
@@ -453,8 +461,8 @@ struct FriendAlertsRow: View {
 
     private func check() async {
         guard !AppConfig.demo else { return }
-        let now = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-        Self.last = now
+        await Self.learn()
+        let now = Self.last
         if now != status { withAnimation(Weight.fade) { status = now } }
     }
 

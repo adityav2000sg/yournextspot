@@ -40,7 +40,11 @@ final class Reactions: ObservableObject {
     static let shared = Reactions()
 
     /// Counts changed on this phone since the feed last came in (a chili given, a comment sent), so every row agrees.
-    @Published private(set) var counts: [String: VisitSocial] = [:]
+    @Published private(set) var counts: [String: VisitSocial] = [:] {
+        didSet { for (id, s) in counts where oldValue[id] != s { changed[id] = .now } }
+    }
+    /// When each count last changed here: a feed asked for before that doesn't know it yet.
+    private var changed: [String: Date] = [:]
     @Published private(set) var comments: [String: [VisitComment]] = [:]
     @Published private(set) var chiliPeople: [String: [Friend]] = [:]
     /// Visits whose comments couldn't be loaded (shown as a retry row, not as "no comments").
@@ -56,8 +60,16 @@ final class Reactions: ObservableObject {
 
     func social(_ visitId: String, fallback: VisitSocial?) -> VisitSocial { counts[visitId] ?? fallback ?? VisitSocial() }
 
-    /// The feed came in fresh: its counts win again, except for a chili still on its way.
-    func feedArrived() { counts = counts.filter { busy.contains($0.key) } }
+    /// The feed came in fresh: its counts win, except over what changed here after it was asked for. A visit that isn't in it
+    /// keeps what's known: dropped, a page that was open went back to the numbers it opened with, and your like seemed gone.
+    func feedArrived(_ feed: [FriendVisit], asked: Date) {
+        var now = counts
+        for v in feed {
+            guard now[v.id] != nil, let s = v.social, !busy.contains(v.id), (changed[v.id] ?? .distantPast) < asked else { continue }
+            now[v.id] = s
+        }
+        if now != counts { counts = now }
+    }
 
     func seed(_ visitId: String, _ s: VisitSocial) {
         guard !busy.contains(visitId) else { return }
@@ -75,7 +87,7 @@ final class Reactions: ObservableObject {
     func clientKey(forServerId id: String) -> String? { serverIds.first { $0.value == id }?.key }
 
     func reset() {
-        counts = [:]; comments = [:]; chiliPeople = [:]; failed = []; expected = []; serverIds = [:]
+        counts = [:]; changed = [:]; comments = [:]; chiliPeople = [:]; failed = []; expected = []; serverIds = [:]
         UserDefaults.standard.removeObject(forKey: "visit.serverIds")
     }
 

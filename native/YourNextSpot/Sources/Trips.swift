@@ -271,6 +271,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             NotificationArt.registerCategories()
             WalkPast.shared.wake()
             FriendWatch.register()
+            Task { await FriendAlertsRow.learn() }
             Pro.shared.start()
         }
         return true

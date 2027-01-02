@@ -2332,7 +2332,7 @@ final class Store: ObservableObject {
         struct FR: Decodable { let friends: [Friend]; let incoming: [Friend]; let outgoing: [Friend]? }
         struct Feed: Decodable { let items: Lossy<FeedItem> }
         struct BR: Decodable { let blocked: [Friend] }
-        let who = owner, asked = changeMark
+        let who = owner, asked = changeMark, askedAt = Date.now
         // All three at once: one after the other, a slow line took three times as long to show who's asking.
         async let friendsAnswer: FR? = try? await API.call("GET", "/friends")
         async let feedAnswer: Feed? = try? await API.call("GET", "/feed")
@@ -2363,7 +2363,7 @@ final class Store: ObservableObject {
         }
         if let feed {
             friendVisits = feed.items.items.map(\.friendVisit).filter { !gone.contains($0.friend.id) }
-            Reactions.shared.feedArrived()
+            Reactions.shared.feedArrived(friendVisits, asked: askedAt)
         }
         if let br {
             let unblocking = Set(pending.compactMap { op -> String? in if case .unblock(let id) = op { return id } else { return nil } })

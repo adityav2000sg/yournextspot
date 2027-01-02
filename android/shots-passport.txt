@@ -10,3 +10,4 @@ dark small going-out 9 --es page going-out
 light big dishes 9 --es page dishes
 dark small dishes 9 --es page dishes
 light big by-area 9 --es page by-area
+dark big my-visit 9 --es page my-visit

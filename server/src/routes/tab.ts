@@ -51,7 +51,9 @@ const nameOf = (bills: TabBill[], k: Key) => k.startsWith("u:")
 /** One line for each bill: what's still to pay on it, or what's owed back. Apps tell the lines apart by their bill. */
 function lines(b: TabBill, mine: Key, k: Key) {
   const ds = between(b, mine, k), back = ds.filter((d) => d.back && d.cents > 0);
-  return back.length ? back : ds.filter((d) => !d.back);
+  const share = ds.filter((d) => !d.back);
+  // Taken off the split and paid back: there's no share left to show, only that.
+  return back.length ? back : share.length ? share : ds;
 }
 
 function person(bills: TabBill[], mine: Key, k: Key) {
@@ -130,7 +132,7 @@ tabRouter.put("/outings/:id/payer", requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
-type Hit = { bill: TabBill; debtor: Key; payer: Key; had: number; full: number };
+type Hit = { bill: TabBill; debtor: Key; payer: Key; had: number; full: number; back?: true };
 /** Ticks them off in one go. Whoever is owed says it's paid; whoever owes only says so. A paid one is never turned back into a claim. */
 async function tick(userId: string, hits: Hit[], sure: (h: Hit) => boolean): Promise<string | null> {
   if (!hits.length) return null;
@@ -167,20 +169,13 @@ tabRouter.put("/outings/:id/paid", requireAuth, async (req, res) => {
   if (body.data.paid) await tick(id, d.cents ? [{ bill, debtor: d.debtor, payer: d.payer, had: d.had, full: d.full }] : [], (h) => h.payer === mine || h.payer.startsWith("n:"));
   else {
     // Whoever owes can take back what they said, not what the other one agreed.
-    const names = await aliases(bill.outingId, d.debtor);
-    if (d.payer === mine || d.payer.startsWith("n:")) await prisma.tabMark.deleteMany({ where: { outingId: bill.outingId, OR: [{ debtor: { in: names } }, { payer: { in: names }, debtor: d.payer }] } });
+    const names = bill.aliases(d.debtor);
+    if (d.payer === mine || d.payer.startsWith("n:")) await prisma.tabMark.deleteMany({ where: { outingId: bill.outingId, OR: [{ debtor: { in: names } }, { payer: { in: names }, debtor: { in: bill.aliases(d.payer) } }] } });
     else await takeBack({ outingId: bill.outingId, debtor: { in: names }, claimed: true });
   }
   res.json({ ok: true });
   if (body.data.paid && d.debtor === mine && d.payer.startsWith("u:")) void tell(d.payer.slice(2), id, showMoney(bill.currency, d.cents, bill.country));
 });
-
-/** A tick made under the typed name, before they joined. */
-async function aliases(outingId: string, k: Key): Promise<Key[]> {
-  if (!k.startsWith("u:")) return [k];
-  const links = await prisma.outingGuest.findMany({ where: { outingId, claimedById: k.slice(2) }, select: { name: true } });
-  return [k, ...links.map((l) => nameKey(l.name))];
-}
 
 async function tell(toId: string, fromId: string | null, amount: string, name?: string) {
   if (!claims.take(`${fromId ?? name}>${toId}`)) return;
@@ -189,7 +184,7 @@ async function tell(toId: string, fromId: string | null, amount: string, name?: 
     { thread: "tab", kind: "tab", collapseId: `tab-${fromId ?? "guest"}`, data: { tab: "1" }, ...(fromId ? { from: fromId } : {}) }).catch(() => undefined);
 }
 
-const open = (bills: TabBill[], a: Key, b: Key): Hit[] => bills.flatMap((bill) => between(bill, a, b).filter((d) => d.cents > 0).map((d) => ({ bill, debtor: d.debtor, payer: d.payer, had: d.had, full: d.full })));
+const open = (bills: TabBill[], a: Key, b: Key): Hit[] => bills.flatMap((bill) => between(bill, a, b).filter((d) => d.cents > 0).map((d) => ({ bill, debtor: d.debtor, payer: d.payer, had: d.had, full: d.full, back: d.back })));
 
 /** "Arjun has paid": everything between the two of you. The one who's owed says it's done; the one who owes says they've paid. */
 tabRouter.post("/tab/settle", requireAuth, async (req, res) => {
@@ -199,8 +194,10 @@ tabRouter.post("/tab/settle", requireAuth, async (req, res) => {
   const bills = await billsOf(id);
   const totals = totalsOf(bills, mine, them), owe = totals.filter((t) => t.cents < 0);
   // You owe them anything: only they can say it arrived. Someone who isn't on Chili can't, so there your word does.
-  const sure = !owe.length || them.startsWith("n:");
-  const batch = await tick(id, open(bills, mine, them), () => sure);
+  // Nor can someone who can't open that bill, for what they paid on it and get back: they've come off the visit, or never said yes.
+  const hits = open(bills, mine, them), alone = (h: Hit) => h.back === true && h.payer === them && !h.bill.sees.has(them);
+  const sure = !owe.length || them.startsWith("n:") || hits.every((h) => h.payer === mine || alone(h));
+  const batch = await tick(id, hits, (h) => sure || alone(h));
   res.json({ batch, claimed: !sure });
   if (!sure && batch) void tell(them.slice(2), id, owe.map((t) => showMoney(t.currency, -t.cents, t.country)).join(", "));
 });
@@ -279,7 +276,7 @@ tabPages.get("/t/:token", async (req, res: Response) => {
   const owed = totals.filter((t) => t.cents > 0), other = totals.filter((t) => t.cents < 0);
   const say = (ts: Total[]) => ts.map((t) => esc(showMoney(t.currency, Math.abs(t.cents), t.country))).join(" and ");
   const said = rows.length > 0 && rows.every(({ d }) => d.claimed);
-  const list = rows.length ? `<div class="rows">${rows.map(({ b, d }) => `<div class="row"><span>${esc(b.place || "A bill")}<small>${day(b.visitDate)}, ${d.back ? (d.payer === mine ? `${who} paid too much` : "you paid too much") : d.payer === mine ? `${who} paid` : "you paid"}</small></span><b>${esc(showMoney(b.currency, d.signed, b.country))}</b></div>`).join("")}</div>` : "";
+  const list = rows.length ? `<div class="rows">${rows.map(({ b, d }) => `<div class="row"><span>${esc((b.here.has(them) && b.place) || "A bill")}<small>${b.here.has(them) ? `${day(b.visitDate)}, ` : ""}${d.back ? (d.payer === mine ? `${who} paid too much` : "you paid too much") : d.payer === mine ? `${who} paid` : "you paid"}</small></span><b>${esc(showMoney(b.currency, d.signed, b.country))}</b></div>`).join("")}</div>` : "";
   const body = !totals.length ? `<h1>You and ${who} are all square</h1><p>Nothing left to pay.</p>`
     : `<h1>${owed.length ? "Your share comes to" : `${who} owes you`}</h1><div class="sum">${say(owed.length ? owed : other)}</div>${owed.length && other.length ? `<p>${who} owes you ${say(other)}.</p>` : ""}${list}
 ${owed.length ? said ? `<p role="status">You've said it's paid. ${who} will tick it off when it arrives.</p>`

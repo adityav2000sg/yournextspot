@@ -1,5 +1,6 @@
 import { GUIDE_CITY_PLACES } from "../data/guideCityPlaces.js";
-import { cityKey, guideFor, takeTurns } from "./guide.js";
+import { cityKey, guideFor, takeTurns, type GuidePlace } from "./guide.js";
+import type { GuideKind } from "../data/guides.js";
 import { brandKey, metres, type MatchPlace } from "./placeMatch.js";
 
 /**
@@ -100,4 +101,22 @@ export function citiesNear(at: { lat: number; lng: number }, within: number, not
     const [name, country, lat, lng] = row.split("|");
     return { name, country, lat: Number(lat), lng: Number(lng), metres: metres(at, { lat: Number(lat), lng: Number(lng) }) };
   }).filter((c) => c.metres <= within && cityKey(c.name) !== cityKey(not)).sort((a, b) => a.metres - b.metres);
+}
+
+/** How far the next city's middle may be: Gurugram to New Delhi is 27 km, Sharjah to Dubai 32. */
+const NEXT_DOOR_M = 50_000;
+
+/** For each kind, the best few of the nearest city in the same country whose lists have any. Never across a border. */
+export function neighbourPlaces(at: { lat: number; lng: number }, country: string, city: string, kinds: readonly GuideKind[], each = 6): (GuidePlace & { city: string })[] {
+  const around = citiesNear(at, NEXT_DOOR_M, city).filter((c) => c.country === country.toUpperCase());
+  const named = new Set<string>();
+  return kinds.flatMap((kind) => {
+    for (const c of around) {
+      // One on a restaurant list and a bar list is offered once.
+      const places = guideFor(c.name, kind).filter((p) => !named.has(p.name)).slice(0, each);
+      for (const p of places) named.add(p.name);
+      if (places.length) return places.map((p) => ({ ...p, city: c.name }));
+    }
+    return [];
+  });
 }

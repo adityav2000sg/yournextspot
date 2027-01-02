@@ -928,6 +928,15 @@ struct LogVisitView: View {
         return OutingStore.shared.byId[id]?.people.allSatisfy { !$0.joined } ?? false
     }
 
+    /// Somebody else's bill, there to change: one bill for the whole visit, so a change here is a change for all of them.
+    private var whoseBill: String? {
+        guard let o = outingNow, o.bill != nil else { return nil }
+        if let p = o.people.first(where: { o.paidBy == TabKey.of(userId: $0.id, name: nil) }), TabKey.of(userId: p.id, name: nil) != TabKey.me {
+            return String(localized: "\(FirstName.of(p.name)) paid this bill. If you change it, it changes for everyone on the visit.")
+        }
+        return joining == nil ? nil : String(localized: "This bill is already on the visit. If you change it, it changes for everyone.")
+    }
+
     /// There's a bill on the shared visit that "Just mine" leaves alone.
     private var billStays: Bool {
         !costIsTable && (tableBill != nil || hadBill && !billOnlyYours || joining != nil && openedBill != nil)
@@ -1412,6 +1421,9 @@ struct LogVisitView: View {
             if billStays {
                 Text("Only what you spent changes. The bill stays for everyone else.")
                     .font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+            }
+            if costIsTable, let whoseBill {
+                Text(whoseBill).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("bill.whose")
             }
             if costIsTable {
                 Stepper(value: Binding(get: { people }, set: { if $0 > people { addToSplit() } else if $0 < people { takeFromSplit() } }), in: fewest...20) {

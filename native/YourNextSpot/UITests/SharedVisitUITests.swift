@@ -43,7 +43,7 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Who came along?"].exists)
         shot("2 five verdicts")
         // Later keeps it.
-        app.buttons["Later"].tapWhenReady()
+        app.buttons["Ask me later"].tapWhenReady()
         app.buttons["Rate"].tapWhenReady()
         app.buttons["Obsessed"].tapWhenReady()
         until("Ben's visit saved") { self.visits(self.ben).count == 1 }
@@ -1012,6 +1012,7 @@ final class SharedVisitUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 15))
         reach(app.buttons.matching(identifier: "I was there")).tapWhenReady()
         reach(app.buttons.matching(identifier: "Add photos, dishes and the bill")).tapWhenReady()
+        XCTAssertTrue(app.staticTexts["bill.whose"].waitForExistence(timeout: 12), "Nothing says whose bill it is, or who sees a change")
         pickVerdict()   // at the top of the form, so before scrolling to the bill
         find(app.textFields["share.You"])
         XCTAssertEqual(share("You"), "70.00"); XCTAssertEqual(share(ana.name), "110.00")

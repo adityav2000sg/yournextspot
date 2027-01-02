@@ -154631,6 +154631,122 @@
           }
         }
       }
+    },
+    "Tap one and it's saved. You can add photos and dishes after.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca una y queda guardada. Después puedes añadir fotos y platos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em uma e está salva. Depois você pode adicionar fotos e pratos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca numa e fica guardada. Depois podes adicionar fotos e pratos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij jedną i jest zapisana. Zdjęcia i dania możesz dodać później."
+          }
+        }
+      }
+    },
+    "Ask me later": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregúntame luego"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perguntar depois"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perguntar mais tarde"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapytaj później"
+          }
+        }
+      }
+    },
+    "%@ paid this bill. If you change it, it changes for everyone on the visit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pagó esta cuenta. Si la cambias, cambia para todos los de la visita."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pagou esta conta. Se você mudar, muda para todos da visita."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pagou esta conta. Se a mudares, muda para todos os da visita."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rachunek opłaca: %@. Jeśli go zmienisz, zmieni się dla wszystkich z tej wizyty."
+          }
+        }
+      }
+    },
+    "This bill is already on the visit. If you change it, it changes for everyone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta cuenta ya está en la visita. Si la cambias, cambia para todos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conta já está na visita. Se você mudar, muda para todos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conta já está na visita. Se a mudares, muda para todos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten rachunek jest już w wizycie. Jeśli go zmienisz, zmieni się dla wszystkich."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

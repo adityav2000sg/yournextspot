@@ -75,6 +75,8 @@ export const visitSchema = z.object({
   outingId: z.string().min(1).max(40).nullable().optional(),
   // "Just me": hidden from everyone else. Left out keeps what it was, so an older app's edit can't expose a visit.
   justMe: z.boolean().optional(),
+  // After 1.3.6: saved on a form that says everyone on a shared visit sees all of it. Once said, it stays.
+  openTable: z.boolean().optional(),
   // From 1.3.6: the app tidied the place (its area, city or kind) by itself. Only that is taken: the rest of the copy it
   // was done on may be older than what another device saved.
   placeOnly: z.boolean().optional(),

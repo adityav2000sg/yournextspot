@@ -88,9 +88,9 @@ test("named before joining, joined through a plain invite link: asked, not lost"
     const { invites } = await m.waiting();
     assert.equal(invites.length, 1);
     assert.equal(invites[0].invitedBy.id, a.id);
-    // Still a question: the bill isn't theirs to see until they say yes.
+    // Still a question, with the bill on it.
     assert.equal(invites[0].you.accepted, false);
-    assert.equal(invites[0].bill ?? null, null);
+    assert.equal(invites[0].bill.total, 90);
     const o = (await a.call("GET", `/outings/${invites[0].id}`)).outing;
     assert.deepEqual(names(o), ["Meera Shah", "Priya Rao"]);
     assert.equal(o.bill.parts.find((p: Json) => p.userId === m.id).value, 40);
@@ -296,7 +296,7 @@ test("Is Meera Shah the mshah99 at your dinner? Yes: they're asked, with the bil
     const { invites } = await m.waiting();
     assert.equal(invites.length, 1);
     assert.equal(invites[0].you.accepted, false);
-    assert.equal(invites[0].bill ?? null, null);
+    assert.equal(invites[0].bill.total, 60);
     assert.equal((await a.call("GET", `/outings/${o.id}`)).outing.bill.parts.find((p: Json) => p.userId === m.id).value, 50);
     await say(a, q, true, 409);
     // It wasn't them after all: the name's back, and it isn't asked about them again.

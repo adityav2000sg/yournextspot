@@ -133,7 +133,7 @@ export const env = {
   // The Pro card on Home: PRO_BANNER=0 hides it, PRO_BANNER_LINES changes its words (lib/proBanner.ts).
   proBanner: proBannerFrom(process.env.PRO_BANNER, process.env.PRO_BANNER_LINES),
   /** What the apps are told at /native/switches. A name a phone doesn't know changes nothing there. Set on the switches page. */
-  appSwitches: { booking: true, chats: true, pastPlaces: true, siteDishes: false },
+  appSwitches: { booking: true, chats: true, pastPlaces: true, trips: true, pickForMe: true, siteDishes: false },
   // Where a new report about a post or a person is emailed (falls back to ADMIN_EMAILS). Needs RESEND_API_KEY.
   reportsEmail: (process.env.REPORTS_EMAIL ?? "").trim(),
   // Where people write to us: the Support, Privacy and Press pages, and the reply address on ban and removal emails.

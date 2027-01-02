@@ -6,7 +6,7 @@ import { appVersionStatus, newer } from "./appVersion.js";
 /**
  * Everything that can be switched without an app update or a deploy, for the /switches page (routes/switches.ts).
  *
- * Until something is changed on the page, Railway's setting counts (or the app's own, for the four the apps ask about).
+ * Until something is changed on the page, Railway's setting counts (or the app's own, for the ones the apps ask about).
  * A change is a row in SwitchChange, and the newest row for a name is its setting now. It's put straight into `env`, which
  * is where the rest of the server already looks, so nothing else has to know about this page.
  */
@@ -70,6 +70,16 @@ export const SWITCHES: Switch[] = [
     title: "Places from old photos", about: "Picking your own photos so Chili can work out where you ate.",
     on: "It comes back the next time people open Chili.",
     off: "The way in is hidden the next time people open Chili. Visits already added stay. iPhones on 1.3.6 (81) and older don't read this switch.",
+  }),
+  inApp("trips", {
+    title: "Planning trips", about: "Making a new trip and changing one. The Trips tab itself always stays.",
+    on: "People can make and change trips again the next time they open Chili.",
+    off: "The next time people open Chili, they can't make or change a trip. The page says \"Planning trips is off for now. We're fixing something. Trips you've already made are still here.\" iPhones on 1.3.6 (81) and older don't read this switch, and Android doesn't yet, so planning stays there.",
+  }),
+  inApp("pickForMe", {
+    title: "Pick for me", about: "The button that picks one place for you and keeps it behind a door.",
+    on: "The button comes back the next time people open Chili.",
+    off: "The button goes the next time people open Chili. Find a spot still suggests places, and Pick with friends stays. iPhones on 1.3.6 (81) and older don't read this switch, and Android doesn't yet, so the button stays there.",
   }),
   inApp("siteDishes", {
     title: "Dishes from restaurants' websites", about: "Showing a menu read from the place's own website. Leave this off: in the December test most of the menus it read were wrong, and Apple doesn't allow switching on a feature it hasn't seen in review.",

@@ -76,8 +76,8 @@ test("the page a friend's link opens, in every state", { skip: !process.env.DATA
     });
     await t.test("rated or not, photos or not, and what kind of place", async () => {
       assert.match((await get((await make({ photos: 3 })).path)).text, /has rated it and added 3 photos/);
-      assert.match((await get((await make({ photos: 1 })).path)).text, /added a photo\. Rate it in Chili to see it,/);
-      assert.match((await get((await make()).path)).text, /Maya has rated it\. Now it's your turn/);
+      assert.match((await get((await make({ photos: 1 })).path)).text, /added a photo\. Open it in Chili to see everything on it/);
+      assert.match((await get((await make()).path)).text, /Maya has rated it\. Open it in Chili to see what they said/);
       assert.doesNotMatch((await get((await make({ verdict: null })).path)).text, /has rated/);
       assert.match((await get((await make({ experience: "coffee", moment: "Morning" })).path)).text, /A morning with Maya.*Café in Jumeirah/);
       assert.match((await get((await make({ experience: "bar", moment: "Late night" })).path)).text, /A late night with Maya.*Bar in Jumeirah/);

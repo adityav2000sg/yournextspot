@@ -36,15 +36,25 @@ test("with nothing changed on the page, every setting is exactly what it was", {
   assert.ok(switchesNow().every((x) => !x.changed && JSON.stringify(x.value) === JSON.stringify(x.railway)));
 });
 
-test("the apps get four true or false answers, whoever asks", { skip }, async () => {
+test("the apps get a true or false answer for each, whoever asks", { skip }, async () => {
+  await clear();
+  await loadSwitches();
   const s = await serve();
   try {
     for (const headers of [{}, { authorization: "Bearer nonsense" }]) {
       const r = await fetch(`${s.base}/api/native/switches`, { headers });
       assert.equal(r.status, 200);
-      assert.deepEqual(await r.json(), { switches: { booking: true, chats: true, pastPlaces: true, siteDishes: false } });
+      assert.deepEqual(await r.json(), { switches: { booking: true, chats: true, pastPlaces: true, trips: true, pickForMe: true, siteDishes: false } });
     }
-  } finally { s.close(); }
+    // Each on its own: one going off leaves the others as they were.
+    for (const name of ["trips", "pickForMe"]) {
+      assert.equal(await change(name, false, true, "A"), null);
+      const said = (await (await fetch(`${s.base}/api/native/switches`)).json()).switches;
+      assert.deepEqual(said, { ...before.appSwitches, [name]: false });
+      assert.equal(await change(name, null, false, "A"), null);
+    }
+    assert.deepEqual({ ...env }, before);
+  } finally { await clear(); await loadSwitches(); s.close(); }
 });
 
 test("a change counts at once, is written down, lasts a restart, and goes back", { skip }, async () => {

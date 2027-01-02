@@ -403,7 +403,7 @@ struct RequestsCard: View {
             if n > cap || !store.outgoing.isEmpty {
                 NavigationLink(value: RequestsPage()) {
                     HStack {
-                        Text(n > 0 ? "See all requests" : "\(store.outgoing.count) requests sent")
+                        Text(n > cap ? "See all requests" : "\(store.outgoing.count) requests sent")
                             .font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
                         Spacer(minLength: 8)
                         EmberChevron()

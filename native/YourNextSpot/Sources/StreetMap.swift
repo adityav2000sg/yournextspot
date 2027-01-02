@@ -16,6 +16,8 @@ extension Place {
 extension EnvironmentValues {
     /// Pictures that get saved or sent, and full-screen art with shade over its foot, keep the kind's light instead of a map.
     @Entry var noStreet = false
+    /// The name already stands beside the picture, so it isn't written on it as well.
+    @Entry var noName = false
 }
 
 /// The street up where a photo would be is drawn: a page that waits for its picture can be shown.

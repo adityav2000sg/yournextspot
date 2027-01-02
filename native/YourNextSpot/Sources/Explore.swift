@@ -854,7 +854,7 @@ struct ExploreView: View {
     @State private var surprising = false
     /// The free pick this page has just counted, while nothing has been done with it.
     @State private var passing: Place?
-    /// The top pick whose name has been on the screen: until then it hasn't been given, and doesn't count.
+    /// The top pick whose picture has been on the screen: until then, or until you ask for another, it doesn't count.
     @State private var seen: String?
     @EnvironmentObject private var sd: Showdown
     @State private var opened: Place?
@@ -943,11 +943,8 @@ struct ExploreView: View {
             guard let top, !m.loading, top.vouched, seen == top.id else { return }
             try? await Task.sleep(for: .milliseconds(1200))
             // Today's again, with none left: that one place shows, but it doesn't open the rest.
-            guard !Task.isCancelled, !surprising, m.counted != m.look, pro.canPick else { return }
-            m.counted = m.look
-            let before = picks.used
-            pro.usedPick(top.place)
-            passing = picks.used > before ? top.place : nil
+            guard !Task.isCancelled else { return }
+            count(top)
         }
         .onChange(of: m.framing) { _, _ in frame() }
         // The spots are in: close enough to tell them apart, not all of them under one dot.
@@ -985,7 +982,7 @@ struct ExploreView: View {
             }
         }
         .sheet(isPresented: $filtering) {
-            ExploreFilters(m: m).presentationDetents([.medium, .large]).presentationBackground(Theme.ground)
+            ExploreFilters(m: m).presentationDetents(UIScreen.main.bounds.height < 700 ? [.large] : [.medium, .large]).presentationBackground(Theme.ground)
         }
         .sheet(item: $adding) { a in
             AddPlaceSheet(start: a) { p in
@@ -1332,6 +1329,15 @@ struct ExploreView: View {
     }
 
     private struct PickSeen: Equatable { let id: String?; let look: Int; let seen: Bool }
+    /// This look's pick has been given.
+    private func count(_ top: ExploreSpot) {
+        guard top.vouched, !surprising, m.counted != m.look, pro.canPick else { return }
+        m.counted = m.look
+        let before = picks.used
+        pro.usedPick(top.place)
+        passing = picks.used > before ? top.place : nil
+    }
+
     private func pickSeen(_ top: ExploreSpot?) -> PickSeen { PickSeen(id: m.loading ? nil : top?.id, look: m.look, seen: seen == top?.id) }
     /// Pick for me, out of what this page says it's showing, whether you chose it or it opened that way: "Restaurants,
     /// within 1.5 km" never gives a bar across town.
@@ -1371,7 +1377,7 @@ struct ExploreView: View {
                                            bottom: bottom,
                                            onSeen: { if $0 { seen = top.id } else if seen == top.id { seen = nil } },
                                            onOpen: { open(top.place) },
-                                           onAnother: { taps += 1; passing = nil; m.note = nil; m.another(after: top, in: list) },
+                                           onAnother: { taps += 1; count(top); passing = nil; m.note = nil; m.another(after: top, in: list) },
                                            onNotForMe: { why in taps += 1; m.notForMe(top, because: why, in: list) })
                                 .padding(.top, 16)
                                 // Not the bare id: its row in the list has that, and the list kept showing the old card for it.
@@ -1500,7 +1506,7 @@ struct ExploreTopPick: View {
     @Binding var article: WebPage?
     /// Each tap on refresh is one full turn of its arrow.
     @Binding var turns: Int
-    /// Where the screen ends, and told whether the photo with its name is above that.
+    /// Where the screen ends, and told whether the picture and the line under it are above that.
     var bottom: CGFloat = .infinity
     var onSeen: (Bool) -> Void = { _ in }
     var onOpen: () -> Void
@@ -1514,7 +1520,15 @@ struct ExploreTopPick: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                Text("Top pick").kicker()
+                Button(action: onOpen) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Top pick").kicker()
+                        Text(place.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityHint("Opens the spot's page")
                 Spacer(minLength: 8)
                 Button { turns += 1; onAnother() } label: {
                     Image(systemName: "arrow.clockwise").scaledFont(16, .bold, cap: 1.3).foregroundStyle(Ember.ink)
@@ -1534,13 +1548,14 @@ struct ExploreTopPick: View {
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 12) {
                     SpotHero(place: place, item: spot.item, size: CGSize(width: 900, height: 560))
-                        .frame(height: 200)
+                        .environment(\.noName, true)
+                        .frame(height: 160)
                         .frame(maxWidth: .infinity)
                         .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
-                        .onGeometryChange(for: Bool.self) { [bottom] in $0.frame(in: .global).maxY <= bottom + 1 } action: { onSeen($0) }
                     Text(ExploreRow.meta(spot, origin: origin)).font(Typo.secondary).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: Bool.self) { [bottom] in $0.frame(in: .global).maxY <= bottom + 1 } action: { onSeen($0) }
             }
             .buttonStyle(.pressable)
             .accessibilityHint("Opens the spot's page")

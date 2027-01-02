@@ -179,6 +179,8 @@ struct RootView: View {
     @Namespace private var zoomSpace
     @State private var zoomSources = ZoomSources()
     @State private var lastMeRefresh = Date.now
+    /// The icon you chose, for a moment as Home loads.
+    @State private var arriving = true
     /// The one look at Chili Pro after setup.
     @State private var offering = false
 
@@ -211,11 +213,16 @@ struct RootView: View {
                 } else if !firstRun, let kind = going.opening {
                     goingPro(kind).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1)
                 } else if !firstRun, let show = news.opening { whatsNew(show).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1) }
+                else if !firstRun, arriving { OpeningLook { arriving = false }.transition(.identity).zIndex(2) }
                 #if DEBUG
                 if Launch.has("-proAlerts") { ProAlertsLine().zIndex(3) }
                 #endif
                 #endif
             }
+            #if !APPCLIP
+            // Setup and what's new have their own way in, and Home comes in under them.
+            .onChange(of: firstRun || news.opening != nil || going.opening != nil, initial: true) { _, other in if other { arriving = false } }
+            #endif
         }
     }
 

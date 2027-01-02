@@ -698,14 +698,16 @@ struct PlaceThumb: View {
     var badge = false
     /// A big card: the photo on the spot's own website may show here, because this writes whose it is in its top corner.
     var credited = false
+    /// The words over this follow the look when there's no photo, so the street under them does too.
+    var bothLooks = false
     @State private var image: UIImage?
     /// We've looked on the phone. Until then the square is a breath of ink, so no colour flashes before a photo we already have.
     @State private var looked = false
     @Environment(\.noStreet) private var noStreet
     @Environment(\.colorScheme) private var scheme
 
-    init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 160, height: 160), corner: CGFloat = 14, hero: Bool = false, words: CGFloat? = nil, street: CGFloat? = nil, badge: Bool = false, credited: Bool = false) {
-        self.place = place; self.item = item; self.size = size; self.corner = corner; self.hero = hero; self.words = words; self.street = street; self.badge = badge; self.credited = credited
+    init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 160, height: 160), corner: CGFloat = 14, hero: Bool = false, words: CGFloat? = nil, street: CGFloat? = nil, badge: Bool = false, credited: Bool = false, bothLooks: Bool = false) {
+        self.bothLooks = bothLooks; self.place = place; self.item = item; self.size = size; self.corner = corner; self.hero = hero; self.words = words; self.street = street; self.badge = badge; self.credited = credited
         let c = PlaceImages.shared.ready(place, size: size, credited: credited)
         _image = State(initialValue: c); _looked = State(initialValue: c != nil)
     }
@@ -743,7 +745,7 @@ struct PlaceThumb: View {
                             StreetMap(place: place).frame(height: end)
                             if words != nil { Theme.card }   // a card's own ground: the page's would leave it without edges
                         }
-                        .environment(\.colorScheme, words == nil ? scheme : .dark)
+                        .environment(\.colorScheme, words == nil || bothLooks ? scheme : .dark)
                     } else {
                     KindLight(kind: place.experience, words: words.map { CGRect(x: 0, y: g.size.height * $0, width: g.size.width * 0.9, height: g.size.height * (1 - $0)) })
                     }

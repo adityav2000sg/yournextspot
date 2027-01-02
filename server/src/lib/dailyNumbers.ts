@@ -2,6 +2,7 @@ import { prisma } from "../prisma.js";
 import { addDays, cohorts, firstWeeks, firstWeeksLine, kFactor, loggers, numbersFor, PERSON_SOURCES, sgDay, type Cohort, type DayNumbers, type Loggers } from "./growth.js";
 import { shareLine, shareWeeks } from "./shares.js";
 import { eatLine, eatNumbers } from "./eat.js";
+import { habitLines, habitWeek } from "./habit.js";
 import { sendAdminEmail } from "./email.js";
 import { firstToday } from "./onceADay.js";
 
@@ -25,7 +26,7 @@ export function weakest(r: { d1: number | null; d7: number | null; d30: number |
   const gaps: [number, string][] = [];
   if (r.d1 != null && r.d1 < BARS.d1) gaps.push([(BARS.d1 - r.d1) / BARS.d1, `Day 1 is ${pct(r.d1)} (bar ${pct(BARS.d1)}): people don't come back after the first day. Fix the first 60 seconds and the first log.`]);
   if (r.d7 != null && r.d7 < BARS.d7) gaps.push([(BARS.d7 - r.d7) / BARS.d7, `Day 7 is ${pct(r.d7)} (bar ${pct(BARS.d7)}): the first week fades. Friends and reasons to open it again matter most.`]);
-  if (r.d30 != null && r.d30 < BARS.d30) gaps.push([(BARS.d30 - r.d30) / BARS.d30, `Day 30 is ${pct(r.d30)} (bar ${pct(BARS.d30)}): habits aren't forming. Lists, crews and the leaderboard are the levers.`]);
+  if (r.d30 != null && r.d30 < BARS.d30) gaps.push([(BARS.d30 - r.d30) / BARS.d30, `Day 30 is ${pct(r.d30)} (bar ${pct(BARS.d30)}): habits aren't forming. Friends are the lever so far: people with two or more keep logging, people with none don't.`]);
   if (r.k != null && r.k < BARS.k) gaps.push([(BARS.k - r.k) / BARS.k, `The invite rate is ${r.k} (bar ${BARS.k}): people stay but don't bring friends. Push sharing and invites.`]);
   gaps.sort((a, b) => b[0] - a[0]);
   return gaps[0]?.[1] ?? null;
@@ -54,7 +55,7 @@ export async function sendDailyNumbers(now = new Date()) {
   const day = addDays(sgDay(now), -1);
   const since30 = new Date(now.getTime() - 30 * 86_400_000);
   const since7 = new Date(now.getTime() - 7 * 86_400_000);
-  const [n, cs, broughtIn, crashes, log, shares, eat, first] = await Promise.all([
+  const [n, cs, broughtIn, crashes, log, shares, eat, first, habit] = await Promise.all([
     numbersFor(day),
     cohorts(12),
     prisma.user.count({ where: { createdAt: { gte: since30 }, source: { in: PERSON_SOURCES } } }),
@@ -63,8 +64,9 @@ export async function sendDailyNumbers(now = new Date()) {
     shareWeeks(1, day),
     eatNumbers(1, day),
     firstWeeks().catch(() => undefined),
+    habitWeek().catch(() => undefined),
   ]);
-  const mail = composeDaily(n, latestRates(cs), kFactor(broughtIn, n.mau), crashes.map((c) => ({ signature: c.signature, count: c._count._all })), log, [firstWeeksLine(first), shareLine(shares, day), eatLine(eat)].filter(Boolean).join("\n"));
+  const mail = composeDaily(n, latestRates(cs), kFactor(broughtIn, n.mau), crashes.map((c) => ({ signature: c.signature, count: c._count._all })), log, [firstWeeksLine(first), habitLines(habit), shareLine(shares, day), eatLine(eat)].filter(Boolean).join("\n"));
   await sendAdminEmail(mail.subject, mail.text);
 }
 

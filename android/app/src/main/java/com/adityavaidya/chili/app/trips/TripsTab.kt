@@ -184,7 +184,7 @@ private fun TripsView() {
                     TripConnectCard()
                     Column(Modifier.gapAbove(24.dp), Arrangement.spacedBy(12.dp)) {
                         TitleLine(if (works) L("Going somewhere?") else L("Change your trip"))
-                        say(if (works) L("I'm going to Italy next week. Make me a food trip.") else L("Make it five days, or start a day later."), if (works) L("Plan my trip") else L("Change my trip"))
+                        say(if (works) L("I'm going to Italy next week. Make me a food trip.") else L("Try “make it five days”"), if (works) L("Plan my trip") else L("Change my trip"))
                     }
                 } else {
                     if (offer == null) WorldMap(beenCities(), Modifier.fillMaxWidth().height(if (low) 184.dp else 300.dp))
@@ -265,7 +265,7 @@ fun ColumnScope.TripChangeSheet(trip: String, done: (String) -> Unit) {
     LaunchedEffect(Unit) { delay(300); runCatching { focus.requestFocus() } }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(horizontal = Theme.margin.dp).padding(top = 32.dp, bottom = 16.dp), Arrangement.spacedBy(20.dp)) {
         TripHead(L("What's changing?"), L("Chili plans it again and keeps everything you don't mention."))
-        TripField(L("Make it five days, or start a day later."), sentence, { sentence = it; TripDesk.changes[trip] = it }, focus) { go() }
+        TripField(L("Try “make it five days”"), sentence, { sentence = it; TripDesk.changes[trip] = it }, focus) { go() }
         EmberButton(L("Change my trip")) { go() }
         if (!Pro.works) Text(TripRules.line, style = Typo.secondary, color = Ember.ink2)
     }

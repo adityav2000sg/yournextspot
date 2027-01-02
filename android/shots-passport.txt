@@ -1,2 +1,9 @@
-light big passport 12 --es tab passport --ei down 0 --ez maps false
-dark big my-visit 9 --es page my-visit
+light big passport-1 12 --es tab passport --ei down 620 --ez maps false
+dark small passport-0 12 --es tab passport --ei down 60 --ez maps false
+light big going-out 9 --es page going-out
+dark big by-area 9 --es page by-area
+light small month-visits 9 --es page month-visits
+dark small hit-list 9 --es page hit-list
+light big ask 25 --es tab ask
+dark small ask 25 --es tab ask
+light big trips-many 8 --es tab trips --es tripsMade many --es tripAccess yes --ez maps false

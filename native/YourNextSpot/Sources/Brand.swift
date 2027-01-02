@@ -241,13 +241,12 @@ struct RatingSlider: View {
             Text(verbatim: "S").typo(.hero).hidden()
             HStack(spacing: 12) {
                 RatingMark(rating: rating, size: 40, inverted: true)
-                    .id("mark-\(rating.rawValue)")
-                    .transition(Self.oneAtATime())
+                    .contentTransition(.identity).animation(nil, value: rating)
             Text(rating.word)
                 .typo(.hero)
                 .lineLimit(1).minimumScaleFactor(0.35)   // shrinks to fit: a verdict is never cut
-                .id(rating)
-                .transition(Self.oneAtATime(rise: 8))
+                // The new words take the old ones' place at once: fading past each other, the two were read as one.
+                .contentTransition(.identity).animation(nil, value: rating)
                 .keyframeAnimator(initialValue: 1.0, trigger: pulse) { v, s in v.scaleEffect(s, anchor: .leading) } keyframes: { _ in
                     SpringKeyframe(1.06, duration: 0.1)
                     SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
@@ -258,8 +257,7 @@ struct RatingSlider: View {
             Text(rating.line).scaledFont(17, cap: 1.8).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.77)
                 .fixedSize(horizontal: false, vertical: true)   // only for width: a short card mustn't make it small
                 .opacity(0.85)
-                .id("line-\(rating.rawValue)")
-                .transition(Self.oneAtATime())
+                .contentTransition(.identity).animation(nil, value: rating)
             Spacer(minLength: 16)
             ZStack(alignment: .leading) {
                 Capsule().fill(rating.on.opacity(0.28)).frame(height: 6)
@@ -285,11 +283,6 @@ struct RatingSlider: View {
             RoundedRectangle(cornerRadius: corner, style: .continuous)
                 .fill(rating.color)
         )
-    }
-
-    /// The last verdict's words are gone the moment the next ones come: fading past each other, the two were read as one.
-    private static func oneAtATime(rise: CGFloat = 0) -> AnyTransition {
-        .asymmetric(insertion: .opacity.combined(with: .offset(y: rise)).animation(.easeOut(duration: 0.18)), removal: .identity)
     }
 
     private func move(to at: CGFloat, step: CGFloat, end: CGFloat) {

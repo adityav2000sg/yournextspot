@@ -289,7 +289,8 @@ struct RatingSlider: View {
         let nx = min(max(at - 20 - 15, 0), end)
         withAnimation(.interactiveSpring) { drag = nx }
         let r = Rating(rawValue: Int((nx / step).rounded()) + 1) ?? .solid
-        if r != rating { withAnimation(.easeInOut(duration: 0.2)) { rating = r }; pulse += 1 }
+        // The question gives way at once: fading, it was read through the first verdict.
+        if r != rating { withAnimation(rating == nil ? nil : .easeInOut(duration: 0.2)) { rating = r }; pulse += 1 }
     }
 }
 

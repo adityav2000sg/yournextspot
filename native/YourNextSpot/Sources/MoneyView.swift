@@ -75,7 +75,7 @@ struct MoneyView: View {
         let cur = currency.flatMap { p in d.pots.first { $0.code == p } } ?? (all == nil ? d.pots.first : nil)
         let pot = showAll ? all.map { MoneyData.Pot(code: d.home, spends: $0.spends) } : cur
         let today = Facts.today
-        let p = period ?? Self.start(lastBy, today)
+        let p = period ?? Self.start(lastBy, today, pot?.spends.map(\.visit.ownDay) ?? [])
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 pills(p, today)
@@ -112,9 +112,14 @@ struct MoneyView: View {
         }
     }
 
-    private static func start(_ by: String, _ today: TripDay) -> Period {
-        let by = Period.By(rawValue: by) ?? .month
-        return .of(by == .dates ? .month : by, today)
+    /// This month (or week, or year) once it has a bill in it. On the first days of one it opens on the last that had any:
+    /// a page that opens on nothing looks broken. The arrow goes on to now.
+    private static func start(_ by: String, _ today: TripDay, _ days: [TripDay]) -> Period {
+        var by = Period.By(rawValue: by) ?? .month
+        if by == .dates { by = .month }
+        let now = Period.of(by, today)
+        guard !days.contains(where: now.holds), let last = days.filter({ $0 <= today }).max() else { return now }
+        return .of(by, last)
     }
     private func show(_ p: Period) {
         withAnimation(Weight.settle) { period = p; bar = nil }
@@ -220,7 +225,7 @@ struct MoneyView: View {
                 Text(pre + (mine.count == 1 ? Money.paid(pot.symbol, sum) : Money.format(pot.symbol, sum))).typo(.hero).foregroundStyle(Ember.ember)
                     .lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText(value: sum))
                 VStack(alignment: .leading, spacing: 4) {
-                    if mine.isEmpty { Text("Nothing with a price on it.") } else {
+                    if mine.isEmpty { Text("No bills logged for these days.") } else {
                         if mine.count == 1 { Text("One visit with a price.") } else { Text("\(mine.count) visits with a price, \(pre + Money.format(pot.symbol, sum / Double(mine.count))) a go.") }
                         if let c = compared(pot, sum, p, today) { Text(c) }
                     }
@@ -290,7 +295,8 @@ struct MoneyView: View {
     private func nothing(_ pot: MoneyData.Pot, _ p: Period) -> some View {
         Group {
             if let last = pot.spends.map(\.visit.ownDay).filter({ $0 < p.first }).max() ?? pot.spends.map(\.visit.ownDay).filter({ $0 <= Facts.today }).max() {
-                Button("Go to the last one") { show(.of(p.by == .dates ? .month : p.by, last)) }
+                let to = Period.of(p.by == .dates ? .month : p.by, last)
+                Button("See \(PeriodWords.title(to, today: Facts.today))") { show(to) }
                     .buttonStyle(QuietButtonStyle())
             }
         }

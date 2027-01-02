@@ -80518,35 +80518,6 @@
         }
       }
     },
-    "Make it five days, or start a day later.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Que sean cinco días, o empieza un día después."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Que sejam cinco dias, ou comece um dia depois."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Que sejam cinco dias, ou começa um dia depois."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Niech będzie pięć dni albo zacznij dzień później."
-          }
-        }
-      }
-    },
     "Change my trip": {
       "extractionState": "manual",
       "localizations": {
@@ -91616,35 +91587,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wybierz swoją"
-          }
-        }
-      }
-    },
-    "Your username, for good": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu nombre de usuario, para siempre"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seu nome de usuário, para sempre"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O teu nome de utilizador, para sempre"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoja nazwa użytkownika, na zawsze"
           }
         }
       }
@@ -135727,35 +135669,6 @@
         }
       }
     },
-    "Go to the last one": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ir a la última"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ir para a última"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ir para a última"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przejdź do ostatniej"
-          }
-        }
-      }
-    },
     "Last 30 days": {
       "extractionState": "manual",
       "localizations": {
@@ -135839,35 +135752,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ostatnie 90 dni"
-          }
-        }
-      }
-    },
-    "Nothing with a price on it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada con precio."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada com preço."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada com preço."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nic z podaną ceną."
           }
         }
       }
@@ -153448,6 +153332,122 @@
           "stringUnit": {
             "state": "translated",
             "value": "Z ostatnich wizyt"
+          }
+        }
+      }
+    },
+    "Your username": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu nombre de usuario"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu nome de usuário"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu nome de utilizador"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoja nazwa użytkownika"
+          }
+        }
+      }
+    },
+    "No bills logged for these days.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay cuentas registradas en estos días."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma conta registrada nesses dias."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma conta registada nestes dias."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak zapisanych rachunków z tych dni."
+          }
+        }
+      }
+    },
+    "Try “make it five days”": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba “que sean cinco días”"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimente “quero cinco dias”"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimenta “quero cinco dias”"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spróbuj „zrób z tego pięć dni”"
+          }
+        }
+      }
+    },
+    "%lld visits to %lld spots": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld visitas a %2$lld sitios"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld visitas a %2$lld lugares"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld visitas a %2$lld sítios"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wizyty: %1$lld, miejsca: %2$lld"
           }
         }
       }

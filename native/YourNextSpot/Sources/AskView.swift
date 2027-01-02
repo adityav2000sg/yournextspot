@@ -513,16 +513,28 @@ struct AskView: View {
 
     @ViewBuilder private var followUps: some View {
         if !more.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(Array(more.enumerated()), id: \.element) { i, q in
-                        Button { send(q) } label: { AskSuggestion(text: q) }
-                            .buttonStyle(.pressable).accessibilityIdentifier("ask.more.\(i)")
+            Group {
+                // At rest, three under each other, each read in full: something you had, where to go now, a whole trip.
+                // In a row all but the first were off the screen, and nobody new could tell what to ask.
+                if resting {
+                    ViewThatFits(in: .horizontal) {
+                        VStack(alignment: .leading, spacing: 8) { suggestions(Array(more.prefix(3))) }.padding(.horizontal, Theme.margin).padding(.vertical, 4)
+                        sideways
                     }
-                }
-                .padding(.horizontal, Theme.margin).padding(.vertical, 4)
+                } else { sideways }
             }
             .transition(.opacity)
+        }
+    }
+    private var sideways: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) { suggestions(more) }.padding(.horizontal, Theme.margin).padding(.vertical, 4)
+        }
+    }
+    private func suggestions(_ all: [String]) -> some View {
+        ForEach(Array(all.enumerated()), id: \.element) { i, q in
+            Button { send(q) } label: { AskSuggestion(text: q) }
+                .buttonStyle(.pressable).accessibilityIdentifier("ask.more.\(i)")
         }
     }
 

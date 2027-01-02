@@ -126,6 +126,9 @@ fun ChatView(friend: Friend, at: String? = null) {
     }
     LaunchedEffect(Chats.refused) { desk.takeBack(Chats.refused) }
     // Signed out with a chat open: there's nothing left to load, so the page goes instead.
+    // Blocked here or on their profile, opened from here: nobody is left in the chat with them.
+    val gone = !isCrew && Store.blocked.any { it.id == friend.id }; val wasGone = remember(friend.id) { gone }
+    LaunchedEffect(gone) { if (gone && !wasGone) pages.pop() }
     LaunchedEffect(Session.user == null) { if (Session.user == null && !AppConfig.demo) { delay(500); pages.pop() } }
     suspend fun bills() = coroutineScope { launch { OutingStore.load() }; TabStore.load() }
     LaunchedEffect(friend.id) { bills() }
@@ -189,7 +192,7 @@ fun ChatView(friend: Friend, at: String? = null) {
         openedAt = true
         // The chat itself may still be on its way.
         for (n in 0 until 40) { if (Chats.rooms[friend.id] != null) break; delay(250) }
-        fun here() = Chats.rooms[friend.id]?.let { r -> at in r.cards && r.messages.any { it.cardId == at && (it.what == ChatMessage.Kind.Place || it.what == ChatMessage.Kind.Day) } } == true
+        fun here() = Chats.rooms[friend.id]?.let { r -> at in r.cards && r.messages.any { it.cardId == at && (it.what == ChatMessage.Kind.Place || it.what == ChatMessage.Kind.Day || it.what == ChatMessage.Kind.Off) } } == true
         for (n in 0 until 40) { if (here()) break; desk.above = true; if (!Chats.older(friend.id)) { desk.above = false; break } }
         if (!here()) { desk.going = false; desk.toEnd(false); return@LaunchedEffect }
         for (wait in listOf(150L, 450L)) {
@@ -278,7 +281,7 @@ fun ChatView(friend: Friend, at: String? = null) {
     TableChooser(desk.booking) { desk.booking = null }
     Choice(desk.leaving, { desk.leaving = false }, L("Leave the chat?"), L("You're still in the crew, and you can join the chat again. You won't see what's said while you're out."), listOf(DialogButton(L("Leave the chat"), ButtonKind.Destructive) { Store.scope.launch { Chats.leaveChat(person) } }))
     Choice(desk.reporting, { desk.reporting = false }, if (isCrew) L("What's wrong with this crew?") else L("What's wrong with %@'s account?", person.name), buttons = reportButtons { r -> Store.scope.launch { val id = friend.crewId; if (id != null) Chats.report(id, r) else Store.report(null, person, r) } })
-    Choice(desk.blocking, { desk.blocking = false }, L("Block %@? You'll stop being friends and won't see each other's visits.", person.name), buttons = listOf(DialogButton(L("Block"), ButtonKind.Destructive) { Store.block(person); pages.pop() }))
+    Choice(desk.blocking, { desk.blocking = false }, L("Block %@? You'll stop being friends and won't see each other's visits.", person.name), buttons = listOf(DialogButton(L("Block"), ButtonKind.Destructive) { Store.block(person) }))
     ChoiceFor(desk.reportingWords, { desk.reportingWords = null }, { L("Report message") }) { m -> reportButtons(words = true) { r -> Store.scope.launch { Chats.report(m, r) } } }
 }
 
@@ -296,7 +299,7 @@ private fun entriesOf(room: Chats.Room?, person: Friend, crew: CrewChat?, tab: L
     if (room == null) return emptyList()
     val isCrew = person.crewId != null; val K = ChatMessage.Kind.Text; val latest = HashMap<String, String>(); val tripAt = HashMap<String, String>()
     for (m in room.messages) {
-        if (m.what == ChatMessage.Kind.Place || m.what == ChatMessage.Kind.Day) m.cardId?.let { if (it in room.cards) latest[it] = m.id }
+        if (m.what == ChatMessage.Kind.Place || m.what == ChatMessage.Kind.Day || m.what == ChatMessage.Kind.Off) m.cardId?.let { if (it in room.cards) latest[it] = m.id }
         if (m.what == ChatMessage.Kind.Trip || m.what == ChatMessage.Kind.TripNew) m.tripId?.let { if (it in room.trips) tripAt[it] = m.id }
     }
     // Whose words or card came last, so a name isn't said twice in a row.
@@ -306,7 +309,9 @@ private fun entriesOf(room: Chats.Room?, person: Friend, crew: CrewChat?, tab: L
         if (!isCrew || m.mine || by == null || by == was) return null
         return Chats.face(by, person) ?: Friend(by, L("Someone"))
     }
-    fun note(m: ChatMessage, at: String) = m.what?.let { Chats.happened(it, m.mine, name(m.by), at) } ?: ""
+    /** A yes to a day that stood already. A day picked after it has its line further down. */
+    fun coming(m: ChatMessage) = m.what == ChatMessage.Kind.Want && m.cardId?.let { room.cards[it] }?.day != null && room.messages.none { it.what == ChatMessage.Kind.Day && it.cardId == m.cardId && it.createdAt > m.createdAt }
+    fun note(m: ChatMessage, at: String) = m.what?.let { Chats.happened(it, m.mine, name(m.by), at, coming(m)) } ?: ""
     val out = ArrayList<ChatEntry>(); var last: Instant? = null; var stops = listOf<ChatMessage>(); val since = room.messages.firstOrNull()?.createdAt
     val bills = ArrayDeque(if (isCrew) emptyList() else ChatBills.loose(person.id, room.cards.values, since)); val shared = ArrayDeque(if (isCrew) ChatBills.crew(crew, room.cards.values, since) else emptyList())
     fun bill(b: TabPerson.Bill) { out.add(ChatEntry("bill-" + b.outingId, show = ChatWhat.Bill(b))) }
@@ -319,8 +324,8 @@ private fun entriesOf(room: Chats.Room?, person: Friend, crew: CrewChat?, tab: L
         last = m.createdAt; val card = m.cardId?.let { room.cards[it] }
         when (m.what) {
             K -> out.add(ChatEntry(m.id, from(m), ChatWhat.Said(m)))
-            ChatMessage.Kind.Place, ChatMessage.Kind.Day -> if (card != null) { val whole = latest[card.id] == m.id
-                if (m.what == ChatMessage.Kind.Day || !whole) { out.add(ChatEntry("note-" + m.id, show = ChatWhat.Note(note(m, card.place.name)))); before = null }
+            ChatMessage.Kind.Place, ChatMessage.Kind.Day, ChatMessage.Kind.Off -> if (card != null) { val whole = latest[card.id] == m.id
+                if (m.what != ChatMessage.Kind.Place || !whole) { out.add(ChatEntry("note-" + m.id, show = ChatWhat.Note(note(m, card.place.name)))); before = null }
                 if (whole) out.add(ChatEntry("card-" + card.id, if (m.what == ChatMessage.Kind.Place) from(m) else null, ChatWhat.Card(card)))
             }
             ChatMessage.Kind.Want -> if (card != null) { out.add(ChatEntry(m.id, show = ChatWhat.Note(note(m, card.place.name)))); before = null }
@@ -369,7 +374,8 @@ private fun SaidLine(m: ChatMessage, by: String, desk: ChatDesk, quoting: Pair<S
 private fun Bubble(text: String, mine: Boolean, by: String, quoting: Pair<String, Pair<String, String>?>?, edited: Boolean, lit: Boolean, go: (String) -> Unit, open: (String) -> Unit) {
     val ink = if (mine) Ember.paper else Ember.ink; val soft = if (mine) Ember.paper.copy(alpha = 0.85f) else Ember.ink2; val old = quoting?.second
     val about = listOfNotNull(quoting?.let { if (old != null) L("Answers %@: %@", old.first, old.second) else L("An earlier message") }, if (edited) L("Edited") else null).joinToString(", ")
-    Column(Modifier.background(if (mine) Ember.yes else Ember.wash, corner(Corner.tile)).then(if (lit) Modifier.border(2.dp, Ember.mark, corner(Corner.tile)) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp)
+    // Held, it's lifted off the page: without the page's colour under it, the chat behind shows through the words.
+    Column(Modifier.background(Theme.ground, corner(Corner.tile)).background(if (mine) Ember.yes else Ember.wash, corner(Corner.tile)).then(if (lit) Modifier.border(2.dp, Ember.mark, corner(Corner.tile)) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp)
         .semantics(mergeDescendants = true) { contentDescription = if (mine) L("You: %@", text) else "$by: $text"; if (about.isNotEmpty()) stateDescription = about }, Arrangement.spacedBy(8.dp)) {
         if (quoting != null) Column(Modifier.clickable(rememberPress(), null) { go(quoting.first) }.drawBehind { drawRoundRect(soft, Offset.Zero, Size(4.dp.toPx(), size.height), CornerRadius(2.dp.toPx())) }.padding(start = 12.dp), Arrangement.spacedBy(4.dp)) {
             if (old != null) { Text(old.first, style = Typo.footnote.copy(fontWeight = FontWeight.SemiBold), color = soft); Text(old.second, style = Typo.footnote, color = soft, maxLines = 2, overflow = TextOverflow.Ellipsis) } else Text(L("An earlier message"), style = Typo.footnote, color = soft)

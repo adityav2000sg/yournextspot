@@ -51,16 +51,19 @@ fun CrewChatDoor(chat: Friend) {
 
 /** Who's in the crew, and which of them read this chat. */
 @Composable
-fun CrewChatPeople(show: Boolean, chat: Friend, onDismiss: () -> Unit) = Sheet(show, onDismiss, Detent.Medium) {
+fun CrewChatPeople(show: Boolean, chat: Friend, onDismiss: () -> Unit) = Sheet(show, onDismiss, Detent.Medium) { SheetPages { Column(Modifier.fillMaxSize()) {
+    val pages = LocalPages.current
     val all = Chats.crews[chat.id]?.others ?: emptyList()
     SheetBar(L("Who's in the chat"), onDismiss)
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
-        all.sortedBy { !it.isIn }.forEach { p -> key(p.id) { Lined(below = true) { Row(Modifier.fillMaxWidth().padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        all.sortedBy { !it.isIn }.forEach { p -> key(p.id) { Lined(below = true) { Row(Modifier.fillMaxWidth().rowPress { pages.push(Route.Person(p.friend)) }.padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Avatar(p.friend, 40.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(p.name, style = Typo.headline, color = Ember.ink); if (!p.isIn) Text(L("Not in the chat"), style = Typo.subheadline, color = Ember.ink2) }
+            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(p.name, style = Typo.headline, color = Ember.ink); if (!p.isIn) Text(L("Not in the chat"), style = Typo.subheadline, color = Ember.ink2) }
+            EmberChevron()
         } } } }
         if (all.any { !it.isIn }) Text(L("Someone who isn't in the chat hasn't joined it, or can't: their Chili may need an update, or chats aren't open in their country yet."), Modifier.padding(top = 16.dp), style = Typo.footnote, color = Ember.ink2)
     }
+} }
 }
 
 // MARK: - "Where on Thursday?": two to five places, one voice each, and the winner becomes the plan

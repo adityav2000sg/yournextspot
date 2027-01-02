@@ -23,6 +23,9 @@ data class VisitComment(val id: String, val by: Friend, val text: String, @Seria
 }
 
 object Reactions {
+    /** Visits opened from "… commented": there's a comment to come, so the page says so while it's on its way. */
+    var expected by mutableStateOf(setOf<String>()); private set
+    fun expectComments(visitId: String) { expected = expected + visitId }
     /** Counts changed on this phone since the feed last came in (a like given, a comment sent), so every row agrees. */
     var counts by mutableStateOf(mapOf<String, VisitSocial>()); private set
     var comments by mutableStateOf(mapOf<String, List<VisitComment>>()); private set
@@ -49,7 +52,7 @@ object Reactions {
     }
     fun clientKey(forServerId: String): String? = serverIds.entries.firstOrNull { it.value == forServerId }?.key
     fun reset() {
-        counts = emptyMap(); comments = emptyMap(); chiliPeople = emptyMap(); failed = emptySet(); serverIds = emptyMap()
+        counts = emptyMap(); comments = emptyMap(); chiliPeople = emptyMap(); failed = emptySet(); expected = emptySet(); serverIds = emptyMap()
         prefs.edit().remove(idsKey).apply()
     }
 
@@ -147,4 +150,11 @@ object Reactions {
         Triple(Friend("me", L("You")), "Book ahead. The counter goes first.", true),
         Triple(Friend("f-mei", "Mei Tan"), "Adding it to my list. Thank you.", false),
     ).take(count).mapIndexed { i, l -> VisitComment("$visitId-c$i", l.first, l.second, Instant.now().plusSeconds((i - 3) * 3600L), l.third, l.third) }
+}
+
+/** Asks again when a page's first question got no answer. Opened from a notification with Chili closed, the phone may still be finding its signal: the page asked once, got nothing, and stayed without its comments and its tab. */
+object AskAgain {
+    suspend fun until(there: suspend () -> Boolean) {
+        for (wait in listOf(0L, 1500L, 4000L, 10_000L, 30_000L)) { if (wait > 0) kotlinx.coroutines.delay(wait); if (there()) return }
+    }
 }

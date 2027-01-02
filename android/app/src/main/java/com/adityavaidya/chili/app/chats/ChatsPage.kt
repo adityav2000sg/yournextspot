@@ -33,7 +33,7 @@ import com.adityavaidya.chili.app.trips.*
 import java.time.Instant
 import java.time.ZoneId
 
-// Where chats live: a row at the top of Friends, the page behind it, and Message on somebody's profile (ChatsPage.swift).
+// Where chats live: a button at the top of Friends, the page behind it, and Message on somebody's profile (ChatsPage.swift).
 
 data object ChatsPage : Page
 
@@ -49,21 +49,9 @@ private fun TalkRow(face: @Composable () -> Unit, name: String, line: String, ne
         end()
     }
 
-/** At the top of Friends: every chat is behind it, with what was said last and how much of it is new. */
+/** Beside Activity at the top of Friends, as messages are everywhere else, with how many chats have something new. */
 @Composable
-fun ChatsRow(modifier: Modifier = Modifier) {
-    val pages = LocalPages.current; val latest = Chats.talks.firstOrNull(); val new = Chats.unreadCount
-    val line = latest?.let { f -> Chats.line(f.id, null, always = true)?.words?.let { if (f.crewId != null || Chats.rows[f.id]?.last?.mine == true) it else "${f.short}: $it" } } ?: L("Message a friend or a crew")
-    Column(modifier.fillMaxWidth()) {
-        Box(Modifier.rowPress { pages.push(ChatsPage) }.semantics(mergeDescendants = true) { if (new > 0) stateDescription = L("%lld new", new) }) {
-            TalkRow({ if (latest != null) ChatFace(latest, 48.dp) else Box(Modifier.width(48.dp), Alignment.Center) { IconTile("bubble.left") } }, L("Chats"), line, new > 0, between = 16.dp) {
-                if (new > 0) UnreadCount(new)
-                EmberChevron()
-            }
-        }
-        Hairline()
-    }
-}
+fun ChatsButton() { val pages = LocalPages.current; HeaderIcon("bubble.left.and.bubble.right", L("Chats"), Chats.unreadCount) { pages.push(ChatsPage) } }
 
 /** How many you haven't read. */
 @Composable
@@ -113,6 +101,7 @@ private fun Talk(f: Friend) {
                     r?.let { Text(whenSaid(it.last.createdAt), style = Typo.footnote, color = Ember.ink2, maxLines = 1) }
                     if (new > 0) UnreadCount(new)
                 }
+                EmberChevron()
             }
         }
     }

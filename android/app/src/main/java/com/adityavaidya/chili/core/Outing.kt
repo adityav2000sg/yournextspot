@@ -56,9 +56,19 @@ data class Outing(
         val verdict: Int? = null,
         /** The name they were typed in under, when they came through a link: "Zed", who turned out to be Cleo. */
         val was: String? = null,
-        /** Their verdict is in, whether or not you may see it yet. */
+        /** They've rated it. */
         val rated: Boolean? = null,
+        /** What they had and wrote down, when their visit is open to everyone on it. */
+        val dishes: List<Dish>? = null,
+        val ordered: String? = null,
+        val note: String? = null,
     ) {
+        @Serializable data class Dish(val name: String, val qty: Int? = null)
+        /** "Burrata, 2 Negroni" */
+        val had: String? get() = (dishes ?: emptyList()).joinToString(", ") { if ((it.qty ?: 1) > 1) "${it.qty} ${it.name}" else it.name }.ifEmpty { ordered?.ifEmpty { null } }
+        val wrote: String? get() = note?.takeIf { it.isNotBlank() }
+        /** For TalkBack: "Ana: Obsessed. Had Burrata. Sit by the window" */
+        val saidAloud: String get() = listOfNotNull(rating?.let { "$first: ${it.word}" } ?: first, had?.let { L("Had %@", it) }, wrote).joinToString(". ")
         /** A name typed on the visit that means them. */
         fun answers(typed: String): Boolean = PastVisits.sameName(typed, name) || (was != null && was.equals(typed.trim(), ignoreCase = true))
         val friend: Friend get() = Friend(id = id, name = name, avatarVersion = avatarVersion)
@@ -88,8 +98,6 @@ data class Outing(
     val youSaid: Rating? get() = yourVerdict?.let { v -> Rating.entries.firstOrNull { it.raw == v } }
     fun ratingOfGuest(name: String): Rating? =
         guestVerdicts?.firstOrNull { it.name.equals(name, ignoreCase = true) }?.let { g -> Rating.entries.firstOrNull { it.raw == g.verdict } }
-    /** First names of whoever has rated it already, for "Priya's rating is in". */
-    val alreadyRated: List<String> get() = people.filter { it.rated == true || it.rating != null }.map { it.first }
 
     val invited: Boolean get() = you.status == "invited"
     /** You've said you were there: all that's left is your rating, if you want to give one. */
@@ -157,14 +165,11 @@ object OutingStore {
             get() = state.value ?: (prefs.getStringSet(key, emptySet())!!.toSet())
             set(v) { state.value = v; prefs.edit().putStringSet(key, v).apply() }
     }
-    /** The ones you've said yes to on this phone, the ones you don't want to rate, and the ones whose verdicts are still to turn over. Each with whose account it was. */
+    /** The ones you've said yes to on this phone, and the ones you don't want to rate. Each with whose account it was. */
     private val yes = Kept("outing.invites.yes")
     private val skipped = Kept("outing.invites.skipped")
-    private val toTurn = Kept("outing.reveal.waiting")
     private fun mine(id: String) = (Session.user?.id ?: "") + "|" + id
     fun saidYes(id: String): Boolean = mine(id) in yes.all
-    /** Shown once by itself, once your rating is in (Reveal). */
-    var reveal: (Outing) -> Unit = {}
 
     /** Sign-out: visits the last person was tagged on. What they answered stays, under their own account. */
     fun reset() { invites = emptyList(); byId = emptyMap(); who = emptyList(); whoSent = emptySet() }
@@ -187,12 +192,7 @@ object OutingStore {
         for (o in ins) if (o.you.accepted == false && saidYes(o.id)) sendYes(o.id)
         FirstName.meet((ins + outs).flatMap { it.faces })
         byId = byId + (ins + outs).associateBy { it.id }
-        for (o in ins + outs) { Store.nameGuests(o); Store.takeShare(o, asked); turnOver(o) }
-    }
-    private fun turnOver(o: Outing) {
-        if (o.invited || mine(o.id) !in toTurn.all) return
-        toTurn.all = toTurn.all - mine(o.id)
-        reveal(o)
+        for (o in ins + outs) { Store.nameGuests(o); Store.takeShare(o, asked) }
     }
 
     /** The shared visit as the server has it now, with what follows from it on this phone. */
@@ -210,10 +210,12 @@ object OutingStore {
     }
 
     /** The bill on a visit you've said yes to, for the form. The yes goes along again: until it's there the bill isn't shown. */
-    suspend fun billAfterYes(id: String): OutingBill? {
-        if (AppConfig.demo) return byId[id]?.bill
+    suspend fun billAfterYes(id: String): OutingBill? = afterYes(id)?.bill
+    /** The visit as the server shows it once you've said yes. */
+    suspend fun afterYes(id: String): Outing? {
+        if (AppConfig.demo) return byId[id]
         val account = Store.owner
-        return quiet { Api.call<OutingAnswer>("POST", "/outings/$id/accept") }?.takeIf { Store.owner == account }?.outing?.bill
+        return quiet { Api.call<OutingAnswer>("POST", "/outings/$id/accept") }?.takeIf { Store.owner == account }?.outing
     }
     private fun sendYes(id: String) { if (!AppConfig.demo) Store.scope.launch { quiet { Api.send("POST", "/outings/$id/accept") } } }
 
@@ -238,7 +240,7 @@ object OutingStore {
         val names = o.people.map { m -> Store.friends.firstOrNull { it.id == m.id }?.name ?: m.name } + o.guestNames
         val place = o.place.place
         Store.log(Visit.make(java.util.UUID.randomUUID().toString(), place, o.visitDate, o.moment?.takeIf { it.isNotEmpty() } ?: place.experience.moment(o.visitDate),
-            r, null, emptyList(), emptyMap(), "", names, outingId = o.id, withIds = o.people.map { it.id }), null)
+            r, null, emptyList(), emptyMap(), "", names, outingId = o.id, withIds = o.people.map { it.id }).copy(openTable = true /* the page they rate it on says so */), null)
         joined(o.id)
     }
 
@@ -281,15 +283,14 @@ object OutingStore {
     fun joined(id: String) {
         invites = invites.filter { it.id != id }; forget(id)
         if (AppConfig.demo) return
-        toTurn.all = toTurn.all + mine(id)
-        // What the others said was held back until yours was in: once it's sent, their visits come back to the feed.
+        // Once yours is sent, the page and the feed have the two of you on it.
         Store.scope.launch {
             for (n in 0 until 16) {
                 val v = Store.visits.firstOrNull { it.outingId == id } ?: return@launch
                 if (!Store.visitWaiting(v.id)) break
                 delay(500)
             }
-            get(id)?.let { turnOver(it) }
+            get(id)
             Store.pullFriends()
         }
     }
@@ -343,14 +344,17 @@ object OutingStore {
 
     // MARK: Demo
 
+    /** The demo invite comes with a bill (-inviteBill). */
+    var inviteBill = false
     private fun loadDemo() {
         if (byId.isNotEmpty()) return
         fun place(id: String) = PlaceDTO.of(DemoSpots.place(id))
         val day = Instant.now().minusSeconds(86_400)
         val invite = Outing("demo-invite", place("burnt-ends"), day, "Dinner", listOf("Sam"), Outing.You("invited"), Friend("f-arjun", "Arjun"),
             listOf(Outing.Member("f-arjun", "Arjun", status = "joined"), Outing.Member("f-mei", "Mei", status = "invited")))
+            .let { if (inviteBill) it.copy(bill = OutingBill(DemoSpots.money, 90.0, OutingBill.Mode.Even, listOf(OutingBill.Part("me"), OutingBill.Part("f-arjun"))), yourShare = 45.0, paidBy = "u:f-arjun") else it }
         val shared = Outing("demo-outing", place("cicheti"), day.minusSeconds(86_400), "Dinner", listOf("Sam"), Outing.You("joined", "demo-cicheti-2"),
-            people = listOf(Outing.Member("f-priya", "Priya", status = "joined", visitId = "fv-priya", verdict = 5), Outing.Member("f-arjun", "Arjun", status = "joined", visitId = "fv-arjun", verdict = 4)),
+            people = listOf(Outing.Member("f-priya", "Priya", status = "joined", visitId = "fv-priya", verdict = 5, dishes = listOf(Outing.Member.Dish("Burrata", 1), Outing.Member.Dish("Negroni", 2)), note = "Ask for the table by the window."), Outing.Member("f-arjun", "Arjun", status = "joined", visitId = "fv-arjun", verdict = 4)),
             media = emptyList(), bill = OutingBill(DemoSpots.money, 186.0, OutingBill.Mode.Percent, listOf(OutingBill.Part("me", value = 40.0), OutingBill.Part("f-priya", value = 30.0), OutingBill.Part("f-arjun", value = 30.0))),
             shares = listOf(Outing.Share("me", amount = 74.4), Outing.Share("f-priya", amount = 55.8), Outing.Share("f-arjun", amount = 55.8)), yourShare = 74.4,
             edited = Outing.Edited(Friend("f-priya", "Priya"), day, listOf("date")))
@@ -370,7 +374,9 @@ fun deleteQuestion(v: Visit): String {
     // Only invited so far: they have nothing to keep, and the invitation goes with your visit.
     val others = o.people.filter { it.joined }.map { it.first }
     if (others.isEmpty()) return plain
-    return if (others.size == 1) L("Delete your visit? %@ keeps theirs.", others[0]) else L("Delete your visit? %@ keep theirs.", Outing.list(others))
+    val q = if (others.size == 1) L("Delete your visit? %@ keeps theirs.", others[0]) else L("Delete your visit? %@ keep theirs.", Outing.list(others))
+    // The server keeps a bill somebody paid on both tabs until it's settled, whoever deletes their visit.
+    return if (o.bill != null && o.paidBy != null) q + " " + L("The bill stays on your tab until it's settled.") else q
 }
 
 /** Shared-visit tags that have already opened by themselves, so each one does it only once. */

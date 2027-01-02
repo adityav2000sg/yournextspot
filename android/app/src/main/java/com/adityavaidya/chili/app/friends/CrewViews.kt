@@ -205,7 +205,7 @@ fun CrewView(id: String) {
             // Framed on the crew's busiest city, so one trip abroad doesn't zoom out to the planet.
             val region = remember(pins.size) { val main = pins.groupBy { it.first.city }.maxBy { it.value.size }.value.map { it.first }; val la = main.map { it.lat }; val lo = main.map { it.lng }
                 val s = (maxOf(la.max() - la.min(), lo.max() - lo.min()) * 1.4).coerceIn(0.04, 40.0); MapRegion((la.max() + la.min()) / 2, (lo.max() + lo.min()) / 2, s, s) }
-            Box(Modifier.fillMaxWidth().height(200.dp).clip(corner(Corner.card)).background(Ember.wash).semantics { contentDescription = L("Map of %lld places the crew has been", pins.size) }) {
+            com.adityavaidya.chili.app.map.OpensWhole(L("Where you've been"), pins.map { (p, who) -> com.adityavaidya.chili.app.map.WholePin(p, who.name, Route.Place(p)) }, { region }, Modifier.fillMaxWidth().height(200.dp).clip(corner(Corner.card)).background(Ember.wash).semantics { contentDescription = L("Map of %lld places the crew has been", pins.size) }) {
                 AppleMap(pins.map { (p, _) -> MapPin(p.id, p.lat, p.lng, PinFace.Been(p.experience), 32f, p.name) }, LocalDark.current, Modifier.fillMaxSize(), start = region, topInset = 16.dp, still = true)
             }
         } }

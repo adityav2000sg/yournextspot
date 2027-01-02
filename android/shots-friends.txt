@@ -1,5 +1,16 @@
-home light home - 4
-home-small dark home - 4 small
-halfopen-small light home halfopen 0 small
-passport-small light passport - 1 small
-trips-small light trips - 1 small
+askmatches light friends askmatches 1
+friends-small dark friends - 1 small
+add light friends add 1
+chats-small dark friends chats 0 small
+chatplan light friends chatplan 1
+chatplan-small dark friends chatplan 1 small
+crewchat dark friends crewchat 1
+outing light friends outing 1
+outingbill-small dark friends outingbill 2 small
+visit light friends visit 1
+together-small dark friends together 1 small
+friend light friends friend 2
+friend-small dark friends friend 1 small
+activity light friends activity 0
+tabperson dark friends tabperson 0
+money-small light friends money 1 small

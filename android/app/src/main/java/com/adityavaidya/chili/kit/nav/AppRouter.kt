@@ -41,7 +41,6 @@ object AppRouter {
     /** The weekly "worth sharing" note: that visit's card. */
     var shareVisit by mutableStateOf<String?>(null)
     /** Everyone's verdicts, turned over together once yours is in: the shared visit's id. */
-    var reveal by mutableStateOf<String?>(null)
     /** The full card from a Waiting on you row. */
     var fullCard by mutableStateOf<FullCard?>(null)
     var openList by mutableStateOf<String?>(null)

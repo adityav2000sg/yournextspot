@@ -263,6 +263,8 @@ data class Visit(
     val day: String? = null,
     /** "Just me": friends never see this visit. */
     val justMe: Boolean? = null,
+    /** Saved on a form that says everyone on a shared visit sees all of it. Null: saved before the form said so, and the server keeps to what it said then. */
+    val openTable: Boolean? = null,
     /** Logging this visit ticked the place off your Hit list. */
     val fromHitList: Boolean? = null,
     /** When it was written down. */
@@ -437,7 +439,7 @@ data class FriendVisit(
     /** A shared visit you were at too. */
     val withYou: Boolean? = null,
     val outingId: String? = null,
-    /** You were there and haven't rated it: their verdict waits for yours. */
+    /** You were there and haven't rated it: no alert says what they thought before you have. */
     val sealed: Boolean? = null,
     val social: VisitSocial? = null,
     /** "2026-12": somebody who isn't a friend, so only the month is known. */

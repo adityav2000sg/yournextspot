@@ -32,7 +32,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 
 // Likes and comments on a visit (Reactions.swift).
 
-/** The like button: a heart and a count. Filled when it's yours. `whose`: who it belongs to, read aloud ("Like Priya's take"). */
+/** The like button: a heart and a count. Filled when it's yours. `whose`: who it belongs to, read aloud ("Like Priya's"). */
 @Composable
 fun ChiliToggle(visitId: String, fallback: VisitSocial?, modifier: Modifier = Modifier, whose: String = "") {
     val s = Reactions.social(visitId, fallback)
@@ -63,10 +63,12 @@ fun VisitConversation(visitId: String, fallback: VisitSocial?, modifier: Modifie
     val list = Reactions.comments[visitId] ?: emptyList(); val social = Reactions.social(visitId, fallback)
     LaunchedEffect(visitId) {
         if (fallback != null && Reactions.counts[visitId] == null) Reactions.seed(visitId, fallback)
-        coroutineScope { launch { Reactions.loadComments(visitId) }; launch { Reactions.loadChiliPeople(visitId) } }
+        coroutineScope { launch { AskAgain.until { Reactions.loadComments(visitId); visitId !in Reactions.failed } }; launch { Reactions.loadChiliPeople(visitId) } }
         loaded = true
     }
-    if (own && list.isEmpty() && social.chilis == 0) return
+    // A notification said there's a comment, and it isn't here yet. Your own visit said nothing at all about it meanwhile.
+    val awaited = own && list.isEmpty() && visitId in Reactions.expected && (!loaded || visitId in Reactions.failed)
+    if (own && list.isEmpty() && social.chilis == 0 && !awaited) return
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         val words = likedBy(social, Reactions.chiliPeople[visitId] ?: emptyList(), own)
         if (words.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -75,6 +77,7 @@ fun VisitConversation(visitId: String, fallback: VisitSocial?, modifier: Modifie
         }
         Text(L("Comments"), Modifier.padding(top = 12.dp).semantics { heading() }, style = TypoStep.Group.style, color = Ember.ink)
         if (visitId in Reactions.failed && list.isEmpty()) LoadFailedRow(title = L("Couldn't load the comments.")) { Reactions.loadComments(visitId) }
+        else if (awaited) Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = L("Comments") }, Alignment.Center) { Spinner() }
         else Column(Modifier.fillMaxWidth().plate(corner(Corner.card)).padding(horizontal = 16.dp, vertical = 4.dp)) {
             if (list.isEmpty() && loaded) { Quiet(if (own) L("Nobody's said anything yet.") else L("Nothing yet. Ask what to order."), Modifier.padding(vertical = 16.dp)); Hairline() }
             list.forEach { c -> key(c.id) { Lined(below = true) { CommentRow(c, visitId) } } }

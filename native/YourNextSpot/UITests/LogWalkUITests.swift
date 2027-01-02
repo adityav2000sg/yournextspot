@@ -421,7 +421,11 @@ final class LogWalkUITests: XCTestCase {
         reach(app.buttons.matching(identifier: "Log it")).tapWhenReady()
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 30), "No card at the end: \(words())"); sleep(3)
         // The form is still counted behind the card, with a Done of its own.
-        reach(app.buttons.matching(identifier: "Done")).tapWhenReady(); sleep(2)
+        reach(app.buttons.matching(identifier: "Done")).tapWhenReady()
+        // Once on a phone, Done is followed by "Want Chili to ask how it was after each place?", over everything else.
+        let no = app.buttons["leaveAskNo"].firstMatch
+        if no.waitForExistence(timeout: 5) { no.tapWhenReady(); XCTAssertTrue(no.waitForNonExistence(timeout: 8), "Not now did nothing") }
+        sleep(2)
     }
     private func closed(_ add: () -> Void, check: () -> Void) {
         open(ana); start("Solid"); add(); shut()

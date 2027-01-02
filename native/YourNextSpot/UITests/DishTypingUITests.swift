@@ -83,7 +83,10 @@ final class DishTypingUITests: XCTestCase {
 
     /// Misspelt, so the keyboard changes the word itself on Return or space.
     func testAutocorrect() {
-        field(); tap("choclate cake\nmiso corn\nstrawbery tart\nblack cod rice\n", 0.11); sleep(2); shot("autocorrect")
+        field(); tap("choclate cake\nmiso corn\nstrawbery tart\nblack cod rice\n", 0.11); sleep(2)
+        // As with the thumbs: a busy Mac is still taking the last touches.
+        for _ in 0..<8 where rows().count < 4 { sleep(1) }
+        shot("autocorrect")
         let got = rows(); print("DISHES autocorrect:", got)
         XCTAssertEqual(got.count, 4, "\(got)")
         for (word, dish) in zip(["cake", "corn", "tart", "rice"], got) { XCTAssertTrue(dish.hasSuffix(word), "\(dish) has lost \(word)") }
@@ -100,7 +103,11 @@ final class DishTypingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 20))
         let f = app.textFields.matching(NSPredicate(format: "label IN {'Your favourite dish', 'Add a dish', 'The dish'} OR label CONTAINS 'dish'")).firstMatch
         for _ in 0..<8 where !(f.exists && f.isHittable && f.frame.maxY < app.frame.height * 0.8) { app.swipeUp(velocity: .slow) }
-        f.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8)); sleep(1)
+        // A touch on a page that's still moving only stops it, so the field has to be still first.
+        var last = CGRect.null
+        for _ in 0..<12 { let now = f.frame; if now == last { break }; last = now; usleep(400_000) }
+        f.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 12), "No keyboard. The field is at \(f.frame), it was touched at \(last), in reach: \(f.isHittable), Log it at \(app.buttons["Log it"].firstMatch.frame)"); sleep(1)
     }
 
     /// The dishes on the list, top to bottom: a row's field has no name of its own, only what's in it.

@@ -1734,7 +1734,7 @@ struct LogVisitView: View {
 
     private func face(_ avatar: Avatar, name: String, on: Bool) -> some View {
         VStack(spacing: 8) {
-            avatar.pickedFace(on)
+            avatar
                 .overlay(Circle().strokeBorder(on ? tint : .clear, lineWidth: 3).padding(-4))
                 .overlay(alignment: .bottomTrailing) {
                     if on {

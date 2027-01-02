@@ -242,12 +242,12 @@ struct RatingSlider: View {
             HStack(spacing: 12) {
                 RatingMark(rating: rating, size: 40, inverted: true)
                     .id("mark-\(rating.rawValue)")
-                    .transition(.opacity)
+                    .transition(Self.oneAtATime())
             Text(rating.word)
                 .typo(.hero)
                 .lineLimit(1).minimumScaleFactor(0.35)   // shrinks to fit: a verdict is never cut
                 .id(rating)
-                .transition(.push(from: .bottom))
+                .transition(Self.oneAtATime(rise: 8))
                 .keyframeAnimator(initialValue: 1.0, trigger: pulse) { v, s in v.scaleEffect(s, anchor: .leading) } keyframes: { _ in
                     SpringKeyframe(1.06, duration: 0.1)
                     SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
@@ -259,7 +259,7 @@ struct RatingSlider: View {
                 .fixedSize(horizontal: false, vertical: true)   // only for width: a short card mustn't make it small
                 .opacity(0.85)
                 .id("line-\(rating.rawValue)")
-                .transition(.opacity)
+                .transition(Self.oneAtATime())
             Spacer(minLength: 16)
             ZStack(alignment: .leading) {
                 Capsule().fill(rating.on.opacity(0.28)).frame(height: 6)
@@ -287,11 +287,16 @@ struct RatingSlider: View {
         )
     }
 
+    /// The last verdict's words are gone the moment the next ones come: fading past each other, the two were read as one.
+    private static func oneAtATime(rise: CGFloat = 0) -> AnyTransition {
+        .asymmetric(insertion: .opacity.combined(with: .offset(y: rise)).animation(.easeOut(duration: 0.18)), removal: .identity)
+    }
+
     private func move(to at: CGFloat, step: CGFloat, end: CGFloat) {
         let nx = min(max(at - 20 - 15, 0), end)
         withAnimation(.interactiveSpring) { drag = nx }
         let r = Rating(rawValue: Int((nx / step).rounded()) + 1) ?? .solid
-        if r != rating { withAnimation(.easeInOut(duration: 0.35)) { rating = r }; pulse += 1 }
+        if r != rating { withAnimation(.easeInOut(duration: 0.2)) { rating = r }; pulse += 1 }
     }
 }
 

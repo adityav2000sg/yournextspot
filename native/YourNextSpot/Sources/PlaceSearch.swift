@@ -176,7 +176,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         liveTask?.cancel(); slowTask?.cancel()
         slow = false; unheard = false
         let q = query.trimmingCharacters(in: .whitespaces)
-        guard q.count >= 2 else { items = []; loading = false; return }
+        guard q.count >= 2 else { items = []; somewhere = nil; loading = false; return }
         loading = true
         slowTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(6))
@@ -225,31 +225,52 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         func away(_ i: MKMapItem) -> Double { i.placemark.location?.distance(from: origin) ?? .infinity }
         func close(_ i: MKMapItem) -> Bool { away(i) < 50_000 }
         func named(_ i: MKMapItem) -> Bool { SearchWords.nameMatches(i.name ?? "", expanded) }
-        if found == nil, !all.contains(where: { named($0) && close($0) }) {
+        var spoken: Somewhere?
+        if let f = found, inZone.contains(where: { SearchWords.nameMatches($0.name ?? "", f.rest) }) {
+            spoken = Somewhere(name: f.area.name, rest: f.rest, center: f.area.center, radius: f.area.radius * 1.5)
+        }
+        // "din tai fung ion orchard" isn't a "din tai fung ion" in Orchard: an area from our own list that came to nothing is a guess like any other.
+        if spoken == nil, !all.contains(where: { named($0) && close($0) }) {
             // "Odette Singapore" is Odette, in Singapore: the town the results are in is never the name of the place.
             let towns = Set(all.flatMap { [$0.placemark.locality, $0.placemark.administrativeArea, $0.placemark.country] }.compactMap { $0.map(Self.plain) })
-            for (spot, rest) in await anchors(expanded).filter({ !towns.contains(Self.plain($0.1)) }).prefix(3) {
-                let there = await run(rest, region: MKCoordinateRegion(center: spot, latitudinalMeters: 3000, longitudinalMeters: 3000))
-                guard text == query.trimmingCharacters(in: .whitespaces) else { return }
-                let c = CLLocation(latitude: spot.latitude, longitude: spot.longitude)
-                let hits = there.filter { SearchWords.nameMatches($0.name ?? "", rest) && ($0.placemark.location?.distance(from: c) ?? .infinity) <= 2000 }
-                guard !hits.isEmpty else { continue }
-                all = Self.merged(hits + there + all)
-                zone = (spot, 1500)
-                break
+            let there = await around(expanded, near: point, towns: towns)
+            guard text == query.trimmingCharacters(in: .whitespaces) else { return }
+            if let there {
+                // Found: a place by another name in another country is no help any more.
+                all = Self.merged(there.hits + all.filter { close($0) || SearchWords.nameMatches($0.name ?? "", there.place.rest) })
+                spoken = there.place
+                zone = (there.place.center, there.place.radius)
             }
+        }
+        // Apple's suggestions know branches its search leaves out: "Din Tai Fung @ ION Orchard" was only ever a suggestion. One
+        // that carries the name and the somewhere typed is the place meant.
+        func inMall(_ i: MKMapItem) -> Bool {
+            guard let w = spoken, w.holds(i) else { return false }
+            Self.settle(i, asked: false)
+            return Self.mall(of: Place(item: i).id).map { SearchWhere.match(w.name, name: $0) > 1 } == true
+        }
+        if spoken?.wish != true, !all.contains(where: { inMall($0) || (named($0) && close($0)) }),
+           let c = completions.first(where: { c in
+               SearchWords.nameMatches(c.title, expanded)
+                   || spoken.map { SearchWords.nameMatches(c.title, $0.rest) && SearchWhere.match($0.name, name: c.title, address: [c.title, c.subtitle]) > 0 } == true
+           }), let hit = await resolve(c) {
+            guard text == query.trimmingCharacters(in: .whitespaces) else { return }
+            if close(hit) || spoken?.holds(hit) == true { all = Self.merged([hit] + all) }
         }
         // New spots reach Google weeks or months before Apple Maps (Beans & Brews in Dubai, two months open, wasn't on
         // Apple at all). When nothing Apple found carries the name typed, ask Google through our server, and put its
         // matches first. Apple stays the free first try; this costs nothing while it's inside Google's free tier.
         // "Nearby" is 50 km: a Beans N Brews in India doesn't count when you're searching in Dubai.
-        var namedNearby = all.contains { named($0) && close($0) }
+        // "Nala, Mall of Emirates" is found once there's a Nala at the mall, though no name has all those words in it.
+        var namedNearby = spoken != nil || all.contains { named($0) && close($0) }
         // The same name across town isn't the one on your street: 鱼汤•板面 is 298 m away, another one is 10 km away.
         // (And a namesake 1 km off isn't the Kemuri 10 m away.)
-        let onYourStreets = found != nil || here == nil || all.contains { named($0) && away($0) < 300 }
+        let onYourStreets = found != nil || spoken != nil || here == nil || all.contains { named($0) && away($0) < 300 }
         // Not yet: show what there is, and look harder once the typing stops (Apple limits how often a phone can ask, and
         // Google's day is capped per person, so half a name shouldn't use either up).
         if !namedNearby || !onYourStreets {
+            somewhere = spoken
+            if let spoken { for i in all where spoken.holds(i) { Self.settle(i, asked: false) } }
             items = ordered(all, for: expanded, from: origin)
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled, text == query.trimmingCharacters(in: .whitespaces) else { return }
@@ -291,9 +312,33 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
             all = Self.merged(byName + other + all + extra)
         }
         guard text == query.trimmingCharacters(in: .whitespaces) else { return }
+        // Apple leaves branches out of a short name: "Nala" gave two of the four in Dubai and not the one in the mall, and
+        // "Nala cafe" gave them all.
+        if spoken == nil, text.count >= 3 {
+            let mine = all.filter { named($0) && close($0) }
+            if (1...8).contains(mine.count), let word = Self.kindWord(mine[0]), !SearchWhere.tokens(expanded).contains(word) {
+                let more = await run(expanded + " " + word, region: MKCoordinateRegion(center: point, latitudinalMeters: 45_000, longitudinalMeters: 45_000))
+                guard text == query.trimmingCharacters(in: .whitespaces) else { return }
+                all = Self.merged(all + more.filter { named($0) && close($0) })
+            }
+        }
+        somewhere = spoken
+        // The mall just looked up is known, so its places say so at once.
+        if let spoken { for i in all where spoken.holds(i) { Self.settle(i, asked: false) } }
         items = ordered(all, for: expanded, from: origin)
         unheard = all.isEmpty && Self.failed >= began && Self.gotThrough < began
         loading = false; slow = false
+        await nameMalls(Array(items.prefix(8)), for: text)
+    }
+
+    private static func kindWord(_ i: MKMapItem) -> String? {
+        switch i.pointOfInterestCategory {
+        case .cafe: "cafe"
+        case .restaurant: "restaurant"
+        case .bakery: "bakery"
+        case .nightlife: "bar"
+        default: nil
+        }
     }
 
     /// The places called what was typed go first: on your own streets, then the exact name, then the nearest. Everything
@@ -366,46 +411,160 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     /// The area being searched in, when the query named one: its outlets go first.
     private(set) var zone: (center: CLLocationCoordinate2D, radius: Double)?
 
-    /// Every way to read the query as "a place, in an area": the last 1-3 words as the area, then the first
-    /// 1-3, longest first. Each area is looked up at once; the ones found within 50 km come back in that order.
-    private func anchors(_ q: String) async -> [(CLLocationCoordinate2D, String)] {
-        let words = q.split(separator: " ").map(String.init)
-        guard words.count >= 2 else { return [] }
-        var splits: [(area: String, rest: String)] = []
-        for n in stride(from: min(3, words.count - 1), through: 1, by: -1) {
-            splits.append((words.suffix(n).joined(separator: " "), words.dropLast(n).joined(separator: " ")))
+    /// The somewhere in "Nala, Mall of Emirates", once the place really turned up there.
+    @MainActor struct Somewhere {
+        let name: String, rest: String
+        let center: CLLocationCoordinate2D, radius: Double
+        /// Nothing by that name was there: this is the closest one.
+        var closest = false
+        /// "coffee near Burj Khalifa": anything that serves, whatever it's called.
+        var wish = false
+
+        func holds(_ c: CLLocationCoordinate2D) -> Bool {
+            CLLocation(latitude: c.latitude, longitude: c.longitude).distance(from: CLLocation(latitude: center.latitude, longitude: center.longitude)) <= radius
         }
-        for n in stride(from: min(3, words.count - 1), through: 1, by: -1) {
-            splits.append((words.prefix(n).joined(separator: " "), words.dropFirst(n).joined(separator: " ")))
+        func holds(_ i: MKMapItem) -> Bool { holds(i.placemark.coordinate) && (wish ? PlaceSearch.serves(i) : SearchWords.nameMatches(i.name ?? "", rest)) }
+    }
+    @Published private(set) var somewhere: Somewhere?
+
+    private struct Anchor { let at: CLLocationCoordinate2D, name: String, sure: Int }
+
+    /// People search by what's around a place, not by its address line. Reads the query as a place and somewhere, looks the
+    /// somewhere up, and searches around it. The first one where the place really turns up wins.
+    private func around(_ q: String, near centre: CLLocationCoordinate2D, towns: Set<String>) async -> (place: Somewhere, hits: [MKMapItem])? {
+        let read = SearchWhere.readings(q)
+        var closest: (place: Somewhere, hits: [MKMapItem])?
+        var asked = 0
+        // What was said outright first, then the last words as the somewhere, then the first ones. Apple limits how often a
+        // phone can ask, so a later group is only tried when the one before it came to nothing.
+        for group in [read.said, Array(read.ends.prefix(4)), Array(read.starts.prefix(3))] {
+            let group = group.filter { !towns.contains(Self.plain($0.area)) && !towns.contains(Self.plain($0.rest)) }
+            guard !group.isEmpty else { continue }
+            let found = await withTaskGroup(of: (Int, [Anchor]).self) { g in
+                for (i, r) in group.enumerated() { g.addTask { @MainActor in (i, await Self.anchors(r, near: centre)) } }
+                return await g.reduce(into: [Int: [Anchor]]()) { $0[$1.0] = $1.1 }
+            }
+            guard !Task.isCancelled else { return nil }
+            let tries = group.indices.flatMap { i in (found[i] ?? []).map { (group[i], $0) } }
+            // The ones whose name is what was typed, before the ones only their address fits.
+            for (r, a) in tries.filter({ $0.1.sure > 1 }) + tries.filter({ $0.1.sure <= 1 }) where asked < 4 {
+                asked += 1
+                let c = CLLocation(latitude: a.at.latitude, longitude: a.at.longitude), wish = SearchWhere.isWish(r.rest)
+                func off(_ i: MKMapItem) -> Double { i.placemark.location?.distance(from: c) ?? .infinity }
+                // Asked about 3 km around the mall, Apple gave the Nala across town and left out the one in the mall; asked about
+                // 800 m, it gave both.
+                async let wider = run(r.rest, region: MKCoordinateRegion(center: a.at, latitudinalMeters: 3000, longitudinalMeters: 3000))
+                async let closer = run(r.rest, region: MKCoordinateRegion(center: a.at, latitudinalMeters: 800, longitudinalMeters: 800))
+                let (w, n) = await (wider, closer)
+                let there = Self.merged(n + w)
+                    .filter { wish ? Self.serves($0) : SearchWords.nameMatches($0.name ?? "", r.rest) }.sorted { off($0) < off($1) }
+                guard !Task.isCancelled else { return nil }
+                let hits = there.filter { off($0) <= (wish ? 1200 : 2000) }
+                if !hits.isEmpty { return (Somewhere(name: a.name, rest: r.rest, center: a.at, radius: wish ? 1200 : 2000, wish: wish), hits) }
+                if closest == nil, r.said ? a.sure > 1 : (a.sure == 3 && SearchWhere.tokens(r.area).count > 1), !wish, let first = there.first, off(first) < 15_000 {
+                    closest = (Somewhere(name: a.name, rest: r.rest, center: a.at, radius: off(first) + 30, closest: true), there)
+                }
+            }
+            if asked >= 4 { break }
         }
-        splits = splits.filter { $0.area.count >= 2 && $0.rest.count >= 2 }
-        let centre = here?.coordinate ?? region.center
-        let found = await withTaskGroup(of: (Int, CLLocationCoordinate2D?).self) { group in
-            for (i, s) in splits.enumerated() { group.addTask { (i, await Self.anchor(s.area, near: centre)) } }
-            var out: [Int: CLLocationCoordinate2D] = [:]
-            for await (i, c) in group { if let c { out[i] = c } }
-            return out
-        }
-        return splits.indices.compactMap { i in found[i].map { ($0, splits[i].rest) } }
+        return closest
     }
 
-    /// Where an area word points: a neighbourhood or street, or a mall or landmark (Jewel, ION Orchard), within
-    /// 50 km. Never a whole city or country, and never another restaurant, café or bar.
-    private nonisolated static func anchor(_ area: String, near centre: CLLocationCoordinate2D) async -> CLLocationCoordinate2D? {
-        let r = MKLocalSearch.Request()
-        r.naturalLanguageQuery = area
-        r.resultTypes = [.address, .pointOfInterest]
-        r.pointOfInterestFilter = MKPointOfInterestFilter(excluding: [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket])
-        r.region = MKCoordinateRegion(center: centre, latitudinalMeters: 100_000, longitudinalMeters: 100_000)
+    private static var anchored: [String: [Anchor]] = [:]
+    /// Where an area word points: a neighbourhood or street, or a mall or landmark (Jewel, ION Orchard). What's near you first;
+    /// further away only when it's called exactly that. Never another restaurant, café or bar, unless it's "next to" one.
+    private static func anchors(_ r: SearchWhere.Reading, near centre: CLLocationCoordinate2D) async -> [Anchor] {
+        let area = SearchWhere.spelled(r.area, lat: centre.latitude, lng: centre.longitude)
+        let key = String(format: "%.1f,%.1f,", centre.latitude, centre.longitude) + "\(r.beside),\(area.lowercased())"
+        if let k = anchored[key] { return k }
+        let ask = MKLocalSearch.Request()
+        ask.naturalLanguageQuery = SpotNames.typed(area)
+        ask.resultTypes = [.address, .pointOfInterest]
+        if !r.beside { ask.pointOfInterestFilter = MKPointOfInterestFilter(excluding: [.restaurant, .cafe, .bakery, .brewery, .winery, .nightlife, .foodMarket]) }
+        ask.region = MKCoordinateRegion(center: centre, latitudinalMeters: 100_000, longitudinalMeters: 100_000)
+        guard let items = await answer({ MKLocalSearch(request: ask) }) else { return [] }
         let origin = CLLocation(latitude: centre.latitude, longitude: centre.longitude)
-        guard let items = try? await MKLocalSearch(request: r).start().mapItems else { return nil }
-        for hit in items.prefix(3) {
-            guard let loc = hit.placemark.location, loc.distance(from: origin) < 50_000 else { continue }
-            if hit.pointOfInterestCategory != nil { return loc.coordinate }
-            let pm = hit.placemark
-            if pm.subLocality != nil || pm.thoroughfare != nil || pm.areasOfInterest?.isEmpty == false { return loc.coordinate }
+        var out: [(anchor: Anchor, far: Bool)] = []
+        for i in items.prefix(10) {
+            guard let loc = i.placemark.location else { continue }
+            let pm = i.placemark, name = i.name ?? ""
+            // A whole city or country is no landmark.
+            guard i.pointOfInterestCategory != nil || pm.subLocality != nil || pm.thoroughfare != nil || pm.areasOfInterest?.isEmpty == false else { continue }
+            let address = [pm.subLocality, pm.thoroughfare, pm.locality].compactMap { $0 } + (pm.areasOfInterest ?? [])
+            let sure = SearchWhere.match(area, name: name, address: address), far = loc.distance(from: origin) > 50_000
+            // Apple's only answer is worth a look even when it's called something else.
+            guard sure > 0 || (items.count == 1 && !far), !far || (sure == 3 && SearchWhere.tokens(area).count > 1) else { continue }
+            out.append((Anchor(at: loc.coordinate, name: SearchWhere.shown(area, name: name, sure: sure), sure: sure), far))
+            if sure > 1, i.pointOfInterestCategory == .store { keep(mall: i) }
         }
-        return nil
+        let best = out.enumerated().sorted { ($0.element.far ? 1 : 0, -$0.element.anchor.sure, $0.offset) < ($1.element.far ? 1 : 0, -$1.element.anchor.sure, $1.offset) }.map(\.element.anchor)
+        // Two at most, and not two doors of the same mall.
+        var two: [Anchor] = []
+        for a in best where two.count < 2 {
+            if let f = two.first, CLLocation(latitude: f.at.latitude, longitude: f.at.longitude).distance(from: CLLocation(latitude: a.at.latitude, longitude: a.at.longitude)) < 1500 { continue }
+            two.append(a)
+        }
+        if anchored.count > 80 { anchored = [:] }
+        anchored[key] = two
+        return two
+    }
+
+    // MARK: Which mall it's in
+
+    /// Apple's address for a shop in a mall is the mall's street ("783 Sheikh Zayed Rd"), which nobody knows it by. Each place's
+    /// mall, by the place's ID; empty when it isn't in one.
+    private static var mallOf: [String: String] = [:]
+    static func mall(of id: String) -> String? { mallOf[id].flatMap { $0.isEmpty ? nil : $0 } }
+    private static var malls: [(spot: SearchWhere.Spot, at: CLLocation)] = []
+    private static var mallsAsked: [CLLocation] = []
+
+    private static func spot(_ i: MKMapItem) -> SearchWhere.Spot {
+        SearchWhere.Spot(name: i.name ?? "", street: i.placemark.thoroughfare, number: i.placemark.subThoroughfare, address: i.placemark.title)
+    }
+    private static func keep(mall i: MKMapItem) {
+        guard let at = i.placemark.location, let name = i.name, SearchWhere.isMall(name), !malls.contains(where: { $0.spot.name == name && $0.at.distance(from: at) < 300 }) else { return }
+        if malls.count > 400 { malls = []; mallsAsked = [] }
+        malls.append((spot(i), at))
+    }
+
+    /// Works out a place's mall from the malls known so far. `asked`: Apple was asked about the malls here, so none means none.
+    @discardableResult private static func settle(_ i: MKMapItem, asked: Bool) -> (done: Bool, new: Bool) {
+        guard let at = i.placemark.location else { return (true, false) }
+        let id = Place(item: i).id
+        if mallOf[id] != nil { return (true, false) }
+        let me = spot(i)
+        let best = malls.map { ($0.spot, $0.at.distance(from: at)) }.filter { SearchWhere.inside(me, $0.0, metres: $0.1) }.min { $0.1 < $1.1 }
+        guard best != nil || asked else { return (false, false) }
+        if mallOf.count > 3000 { mallOf = [:] }
+        // "First Avenue Mall - Jumeira" is First Avenue Mall.
+        mallOf[id] = best.map { $0.0.name.components(separatedBy: " - ")[0] } ?? ""
+        return (true, best != nil)
+    }
+
+    /// Finds the malls these places are in, with a question or two to Apple, and then says so on their rows.
+    private func nameMalls(_ items: [MKMapItem], for text: String) async {
+        var changed = false
+        var questions = 0
+        for i in items {
+            guard let at = i.placemark.location else { continue }
+            let known = Self.mallsAsked.contains { $0.distance(from: at) < 1500 }
+            let one = Self.settle(i, asked: known)
+            changed = changed || one.new
+            // Six: "Nala" has four branches in Dubai, and the one in the mall was the fourth.
+            if one.done || questions >= 6 { continue }
+            questions += 1
+            let r = MKLocalSearch.Request()
+            r.naturalLanguageQuery = "shopping mall"
+            r.region = MKCoordinateRegion(center: at.coordinate, latitudinalMeters: 3000, longitudinalMeters: 3000)
+            r.resultTypes = .pointOfInterest
+            r.pointOfInterestFilter = MKPointOfInterestFilter(excluding: [.restaurant, .cafe, .bakery, .nightlife, .foodMarket])
+            guard let found = await Self.answer({ MKLocalSearch(request: r) }) else { return }
+            Self.mallsAsked.append(at)
+            found.forEach(Self.keep(mall:))
+            guard text == query.trimmingCharacters(in: .whitespaces) else { return }
+            changed = Self.settle(i, asked: true).new || changed
+        }
+        if changed { objectWillChange.send() }
     }
 
     /// Apple sometimes lists one venue twice (two map entries, or once from each search), one with a full
@@ -743,3 +902,7 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     }
 }
 
+extension Place {
+    /// For a row among search results: the mall it's in, when it's in one, tells two branches apart better than the district.
+    @MainActor var searchLine: String { PlaceSearch.mall(of: id).map { "\(loc(experience.single)), \($0)" } ?? kindLine }
+}

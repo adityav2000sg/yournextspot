@@ -82,6 +82,7 @@ import com.adityavaidya.chili.kit.LinkLabel
 import com.adityavaidya.chili.kit.LocalDark
 import com.adityavaidya.chili.kit.RoundAction
 import com.adityavaidya.chili.kit.Theme
+import com.adityavaidya.chili.kit.TidyStack
 import com.adityavaidya.chili.kit.Typo
 import com.adityavaidya.chili.kit.TypoStep
 import com.adityavaidya.chili.kit.art.ExperienceIcon

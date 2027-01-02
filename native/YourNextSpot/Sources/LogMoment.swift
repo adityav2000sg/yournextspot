@@ -32,7 +32,7 @@ struct MomentView: View {
     @State private var rows = 0
     /// The photo you picked for the cover.
     @State private var cover: String?
-    @ScaledMetric(relativeTo: .body) private var artBase: CGFloat = UIScreen.main.bounds.height < 700 ? 168 : 190
+    @ScaledMetric(relativeTo: .body) private var artBase: CGFloat = UIScreen.main.bounds.height < 700 ? 168 : 216
     /// The screen's height above the buttons, and the three parts around the picture: the words above it, what's written
     /// under it on the card, and the numbers. Measured apart from the picture, so its own height never feeds back into them.
     @State private var room: CGFloat = 0
@@ -46,7 +46,7 @@ struct MomentView: View {
     /// With more on the card it gives up a little instead, when that's all it takes to show the numbers whole.
     private var artHeight: CGFloat {
         guard room > 0, head > 0, note > 0, tail > 0 else { return artBase }
-        let short = UIScreen.main.bounds.height < 700, least = artBase * (short ? 0.65 : 0.85)
+        let short = UIScreen.main.bounds.height < 700, least = artBase * (short ? 0.65 : 0.9)
         let all = (room - head - note - tail - 40).rounded(.down)
         // The year's goal can be scrolled to, and on a big phone with a full card so can the numbers: squeezed to a strip,
         // the place's own name was smaller than what was written under it.
@@ -55,8 +55,8 @@ struct MomentView: View {
         return spare >= artBase ? min(340, spare) : spare >= least ? spare : artBase
     }
 
-    /// A short phone with plenty on the card: the numbers need the room. The verdict's own words were under the slider a moment ago.
-    private var tight: Bool { UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize && entries.count >= 3 }
+    /// Plenty on the card: the picture and the numbers need the room. The verdict's own words were under the slider a moment ago.
+    private var tight: Bool { !type.isAccessibilitySize && full }
 
     /// Three lines or more on the card: there's no room to spare above the buttons.
     private var full: Bool { entries.count >= 3 }
@@ -94,6 +94,8 @@ struct MomentView: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
                 // Solid from its first frame: it comes up from below the screen, never through a fade.
                 card.padding(.top, 16)
+                    // The ask for alerts waved away leaves the picture more room: it grows into it.
+                    .animation(stage == .done ? Weight.settle : nil, value: artHeight)
                     // Moves as one piece: nothing inside it lags behind on the way up.
                     .geometryGroup()
                     .offset(y: stage >= .card ? dip : UIScreen.main.bounds.height)
@@ -435,8 +437,8 @@ struct MomentView: View {
                 // It talks about friends, so never after a visit you kept to yourself.
                 // Not when Done leads to the screen that asks for alerts and location together: never both.
                 if !full, leaveAsk == false { NudgeAsk() }
-                // Side by side on a short phone, which leaves the card a whole button's height.
-                let beside = UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize
+                // Side by side on a short phone and under a full card, which leaves the card a whole button's height.
+                let beside = (UIScreen.main.bounds.height < 700 || full) && !type.isAccessibilitySize
                 let pair = beside ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
                 pair {
                     Button { sharing = true } label: { mainLabel(low ? store.friends.isEmpty ? String(localized: "Share it") : String(localized: "Share with friends") : String(localized: "Share your card")) }.buttonStyle(.pressable)
@@ -461,8 +463,9 @@ struct MomentView: View {
                 foot
             }
                 .ignoresSafeArea()
-                // There before the buttons are: what they'd cover is never shown first and then taken away.
-                .opacity(stage >= .card ? 1 : 0)
+                // There before the buttons and the card's lines are: what they'd cover is never shown first and then taken away.
+                // Once the card has landed, or it slid up across the edge.
+                .opacity(stage >= .badge ? 1 : 0)
         }
     }
     private func mainLabel(_ t: String) -> some View {

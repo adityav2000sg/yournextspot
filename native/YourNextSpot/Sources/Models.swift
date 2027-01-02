@@ -1653,7 +1653,7 @@ final class Store: ObservableObject {
             InviteWaiting.clear(code: code)
             PersonColour.became(r.friend.id, from: code)
             let name = FirstName.of(r.friend.name), friends = r.status != "requested"
-            if friends { self.nowFriends(r.friend) } else { Push.askForFriends(); await self.pullFriends() }
+            if friends { await FriendProfiles.shared.meet(r.friend); self.nowFriends(r.friend) } else { Push.askForFriends(); await self.pullFriends() }
             if let then { then(r.friend, friends); return }
             self.banner = friends ? String(localized: "You and \(name) are friends now.")
                                   : String(localized: "Request sent. \(name) gets it in Chili and just says yes.")
@@ -1689,6 +1689,7 @@ final class Store: ObservableObject {
         if demo { try? await Task.sleep(for: .milliseconds(500)); FriendYes.shared.done(f); nowFriends(f); return true }
         let ok = await saving {
             _ = try await API.call("POST", "/friends/\(f.id)/accept", as: API.Empty.self)
+            await FriendProfiles.shared.meet(f)
             // By Retry, perhaps long after the first tap.
             FriendYes.shared.done(f)
             self.nowFriends(f)

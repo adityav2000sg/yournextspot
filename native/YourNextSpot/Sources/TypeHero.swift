@@ -18,7 +18,8 @@ struct TypeArt: View {
     @State private var image: UIImage?
 
     private static var cache: [String: (image: UIImage, dark: Bool)] = [:]
-    private var url: URL? {
+    private var url: URL? { Self.address(card, scheme) }
+    private static func address(_ card: TypeCard?, _ scheme: ColorScheme) -> URL? {
         // Light mode never borrows the dark art: a card saved before light art existed has no heroLight, so it's
         // worked out from the dark one's address (the server names them side by side).
         let light = card?.heroLight ?? card?.hero?.replacingOccurrences(of: "-hero@", with: "-herolight@")
@@ -44,17 +45,29 @@ struct TypeArt: View {
         .accessibilityHidden(true)
     }
 
+    /// Fetched ahead, for a page that's about to open: its art is there as it slides in.
+    static func warm(_ card: TypeCard?) async {
+        let scheme: ColorScheme = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.traitCollection.userInterfaceStyle == .light ? .light : .dark
+        if let url = address(card, scheme) { _ = await fetch(url) }
+    }
+
+    private static func fetch(_ url: URL) async -> (image: UIImage, dark: Bool)? {
+        if let hit = cache[url.absoluteString] { return hit }
+        guard let (data, resp) = try? await URLSession.shared.data(from: url), (resp as? HTTPURLResponse)?.statusCode == 200,
+              let img = UIImage(data: data) else { return nil }
+        let got = (image: img, dark: isDark(img))
+        cache[url.absoluteString] = got
+        return got
+    }
+
     private func load() async {
         guard let url else { image = nil; onTone?(nil); return }
         if let hit = Self.cache[url.absoluteString] { image = hit.image; onTone?(hit.dark); return }
         image = nil
         onTone?(nil)
-        guard let (data, resp) = try? await URLSession.shared.data(from: url), (resp as? HTTPURLResponse)?.statusCode == 200,
-              let img = UIImage(data: data) else { return }
-        let dark = Self.isDark(img)
-        Self.cache[url.absoluteString] = (img, dark)
-        image = img
-        onTone?(dark)
+        guard let got = await Self.fetch(url), !Task.isCancelled else { return }
+        image = got.image
+        onTone?(got.dark)
     }
 
     /// The average brightness of where the words sit (the left of the art, from a quarter of the way down), shrunk to

@@ -162,6 +162,7 @@ final class Follows: ObservableObject {
             var now = self.known[p.id] ?? Relation()
             now.youFollow = r.status == "requested" ? .requested : .following
             now.friends = r.status == "friends"
+            if now.friends { await FriendProfiles.shared.meet(p) }
             if now.friends { now.followsYou = .following }
             withAnimation(Weight.fade) {
                 self.known[p.id] = now
@@ -219,6 +220,7 @@ final class Follows: ObservableObject {
             defer { sending.remove(p.id) }
             return await Store.shared.saving(String(localized: "That didn't go through.")) {
                 let r: R = try await API.call("POST", "/followers/\(p.id)/accept", body: [String: String]())
+                if r.status == "friends" { await FriendProfiles.shared.meet(p) }
                 self.said(yesTo: p, friends: r.status == "friends")
                 if r.status == "friends" { Store.shared.nowFriends(p) }
                 Task { await Session.shared.refresh() }

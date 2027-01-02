@@ -232,7 +232,8 @@ struct FriendsView: View {
         }
     }
 
-    private var feedShows: Bool { !store.friendVisits.isEmpty || followsMore }
+    /// Also from a friend's own page, which is here before the feed is: the row comes in with them, not after.
+    private var feedShows: Bool { !store.friendVisits.isEmpty || followsMore || store.friends.contains { profiles.loaded[$0.id]?.visits.isEmpty == false } }
     private var feedRow: some View {
         NavigationLink(value: FriendFeedPage()) {
             PlainRowLabel(title: Follows.on ? String(localized: "Everyone you follow") : String(localized: "Everything from friends"), subtitle: String(localized: "Where they've been, as they log it"))

@@ -224,7 +224,7 @@ final class FriendProfiles: ObservableObject {
     func forget(_ id: String) { loaded[id] = nil; fetchedAt[id] = nil }
 
     /// The same for anyone, friend or not (GET /people/:id). Says whether it worked.
-    func loadPage(_ f: Friend) async -> Bool {
+    func loadPage(_ f: Friend, learn: Bool = true) async -> Bool {
         guard API.token != nil else { return false }
         struct Whole: Decodable {
             let page: PersonPage, profile: FriendProfile?
@@ -236,13 +236,25 @@ final class FriendProfiles: ObservableObject {
             guard Store.shared.owner == who, API.token != nil else { return false }
             if status == 404 { gone.insert(f.id); return true }
             guard (200..<300).contains(status), let w = try? JSONDecoder.api.decode(Whole.self, from: data) else { return false }
-            Follows.shared.learn(f.id, w.page.relation)
+            if learn { Follows.shared.learn(f.id, w.page.relation) }
             gone.remove(f.id)
             pages[f.id] = w.page
             if let p = w.profile, w.page.open { loaded[f.id] = FriendSummary(p); bothCounts[f.id] = p.bothBeenCount } else { loaded[f.id] = nil }
             fetchedAt[f.id] = .now
             return true
         } catch { return false }
+    }
+
+    /// The server has just said you're friends: their latest spot and their page, asked for before anything on screen says so,
+    /// so their row comes in whole. It never holds up the answer for longer than a moment.
+    func meet(_ f: Friend) async {
+        guard API.token != nil, !AppConfig.demo else { return }
+        let before = fetchedAt[f.id]
+        Task {
+            if Follows.on { _ = await loadPage(f, learn: false) } else { await load(f, force: true) }
+            await TypeArt.warm(loaded[f.id]?.type?.card)
+        }
+        for _ in 0..<20 where fetchedAt[f.id] == before { try? await Task.sleep(for: .milliseconds(25)) }
     }
 
     /// Something about your friends changed on the server: whatever is on screen is asked for again, the rest when it's opened.

@@ -168,6 +168,7 @@ struct RootView: View {
     @ObservedObject private var news = AppNews.shared
     #if !APPCLIP
     @ObservedObject private var going = GoingPro.shared
+    @ObservedObject private var alert = LaunchAlert.shared
     @ObservedObject private var shareIn = ShareIn.shared
     #endif
     @Environment(\.scenePhase) private var phase
@@ -213,6 +214,7 @@ struct RootView: View {
                 } else if !firstRun, let kind = going.opening {
                     goingPro(kind).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1)
                 } else if !firstRun, let show = news.opening { whatsNew(show).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1) }
+                if alert.holding { LaunchLook().transition(.opacity).zIndex(4) }
                 #if DEBUG
                 if Launch.has("-proAlerts") { ProAlertsLine().zIndex(3) }
                 #endif

@@ -48,6 +48,12 @@ final class ActivityStore: ObservableObject {
     /// Friends is on screen: at most every 20 seconds, unless you pulled to refresh or opened the page.
     func load(force: Bool = false) async {
         if AppConfig.demo { if items == nil { items = Launch.early ? [] : Self.demo; unseen = Launch.early ? 0 : 2 }; return }
+        // The page opened while Friends was still asking: leaving Friends calls that one off, and with nobody asking again
+        // the page kept spinning. So it waits for that answer, and asks for itself when there wasn't one.
+        if force {
+            while loading { guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return } }
+            if let loadedAt, items != nil, Date.now.timeIntervalSince(loadedAt) < 1 { return }
+        }
         guard API.token != nil, !loading, force || loadedAt.map({ Date.now.timeIntervalSince($0) > 20 }) ?? true else { return }
         loading = true
         defer { loading = false }

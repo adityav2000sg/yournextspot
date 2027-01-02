@@ -80,6 +80,9 @@ final class FirstOpenUITests: XCTestCase {
         return app.buttons.matching(identifier: "pin").count + crowds.reduce(0) { $0 + (Int($1.label.prefix { $0.isNumber }) ?? 0) }
     }
 
+    /// For a failure on a Mac nobody can see.
+    private var onScreen: String { "On screen: \((app.staticTexts.allElementsBoundByIndex.prefix(14) + app.buttons.allElementsBoundByIndex.prefix(20)).map(\.label))" }
+
     private func homeAnswers() {
 
         let log = app.buttons["Log it"]
@@ -100,8 +103,9 @@ final class FirstOpenUITests: XCTestCase {
         goBack()
 
         XCTAssertTrue(log.waitForExistence(timeout: 8))
-        app.tabBars.buttons["Passport"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Passport"].isSelected)
+        sleep(1)   // the tab bar is still on its way back in when Home's button is already there
+        app.tabBars.buttons["Passport"].tap(); sleep(1)
+        XCTAssertTrue(app.tabBars.buttons["Passport"].isSelected, "Passport didn't open. \(onScreen)")
         app.tabBars.buttons["Home"].tap()
 
         XCTAssertTrue(log.waitForExistence(timeout: 8))
@@ -200,7 +204,7 @@ final class FirstOpenUITests: XCTestCase {
         sleep(1)
         XCTAssertEqual(title(), "Your Passport shows everywhere you've been.")
         app.buttons["how.leave"].tap()
-        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "Start logging didn't lead anywhere")
+        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "Start logging didn't lead anywhere. \(onScreen)")
     }
 
     /// Sent by a friend: their button is still the first one, and Done on the cards comes back to it.

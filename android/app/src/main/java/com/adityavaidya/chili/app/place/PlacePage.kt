@@ -157,6 +157,7 @@ object SpotsSetup {
             put("visitpage") { v()?.let { com.adityavaidya.chili.app.log.VisitDoors.open(it) } }
             put("place") { com.adityavaidya.chili.core.Store.visits.firstOrNull { it.place.experience == com.adityavaidya.chili.core.Experience.Restaurant }?.let { com.adityavaidya.chili.kit.nav.AppRouter.open(com.adityavaidya.chili.kit.nav.Route.Place(it.place), "home") } }
             put("explore") { com.adityavaidya.chili.app.explore.ExploreDoors.open() }
+            put("search") { com.adityavaidya.chili.kit.nav.AppRouter.openSearch = true }
             put("surprise") { com.adityavaidya.chili.app.surprise.SurpriseDoors.open(null) }
             // `--es open showdown-lobby|showdown-swipe|showdown-finals|showdown-done` (plus `showdown-away`: Mei is in Dubai).
             for (stage in listOf("lobby", "swipe", "finals", "done", "away")) put("showdown-$stage") {

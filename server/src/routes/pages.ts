@@ -467,7 +467,7 @@ function guestMoney(link: GuestLink): { label: "owe" | "share" | "paid"; sum: st
   const show = (cents: number) => showMoney(bill.currency, cents, country);
   if (o.paidBy === mine) return bill.total > 0 ? { label: "paid", sum: show(toCents(bill.total)) } : null;
   if (o.paidBy) {
-    const d = debtsOf(bill, country, o.paidBy, o.tabMarks).find((x) => x.debtor === mine);
+    const d = debtsOf(bill, country, o.paidBy, o.tabMarks).find((x) => x.debtor === mine && !x.back);
     if (!d) return null;
     if (d.cents === 0) return { label: "share", sum: show(d.share), small: "All settled" };
     return { label: o.paidBy === userKey(link.invitedById) ? "owe" : "share", sum: show(d.cents), ...(d.claimed ? { small: "You've said it's paid" } : {}) };
@@ -573,15 +573,15 @@ const GUEST_STYLE = `<style>
 
 pagesRouter.get("/showdown/:code", (req, res) => {
   const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase();
-  res.type("html").send(brandPage("Showdown", `
-<p class="kick">A Chili Showdown</p>
+  res.type("html").send(brandPage("Pick a place with friends", `
+<p class="kick">Pick with friends</p>
 <h1>Where are we <span class="hot">going?</span></h1>
-<p>You've been pulled into a Showdown. Swipe on the spots, vote in the face-offs, and the group lands on a winner in about two minutes.</p>
+<p>Your friend wants to pick a place with you. Everyone swipes on the same spots, and the group lands on a winner in about two minutes.</p>
 <a class="btn ember" href="yournextspot://showdown/${code}">Join the game</a>
 <a class="btn glass" href="${storeLink("showdown")}">Get Chili on the App Store</a>
 <ol class="how">
 <li><span>No Chili yet? Get it from the App Store. It's free.</span></li>
-<li><span>Come back and tap this link again, or type <span class="code">${code}</span> in Showdown.</span></li>
+<li><span>Come back and tap this link again, or type <span class="code">${code}</span> under "Got a code?" in Chili.</span></li>
 </ol>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=yournextspot://showdown/${code}${APP_CLIP_BUNDLE_ID ? `, app-clip-bundle-id=${APP_CLIP_BUNDLE_ID}, app-clip-display=card` : ""}">`));
 });
 

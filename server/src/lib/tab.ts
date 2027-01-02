@@ -11,7 +11,7 @@ export const userKey = (id: string): Key => `u:${id}`;
 export const nameKey = (name: string): Key => `n:${name.trim().toLowerCase().replace(/\s+/g, " ")}`;
 export const isKey = (k: string) => /^u:[^\s]{1,40}$/.test(k) || /^n:.{1,60}$/.test(k);
 
-export type Mark = { debtor: Key; payer: Key; cents: number; claimed: boolean; createdAt: Date };
+export type Mark = { debtor: Key; payer: Key; cents: number; claimed: boolean; before?: number | null; createdAt: Date };
 export type Debt = {
   debtor: Key; payer: Key;
   /** Their whole share, and what of it is still to pay. */
@@ -20,6 +20,10 @@ export type Debt = {
   claimed: boolean;
   /** When it was last settled, once nothing's left. */
   settledAt: Date | null;
+  /** What had been agreed so far, and what a tick for all of it writes down. */
+  had: number; full: number;
+  /** Paid too much, because the bill went down afterwards or they came off the split: whoever paid the bill owes the difference back. */
+  back?: true;
 };
 
 export const toCents = (n: number) => Math.round(n * 100);
@@ -59,11 +63,23 @@ export function debtsOf(bill: Bill, country: string | null | undefined, paidBy: 
   if (!paidBy) return [];
   const each = new Map<Key, number>();
   for (const s of shares(bill, country)) each.set(shareKey(s), (each.get(shareKey(s)) ?? 0) + toCents(s.amount));
-  return [...each].filter(([k, c]) => k !== paidBy && c > 0).map(([k, share]) => {
-    // Ticked under a typed name and again once they'd joined: the later one.
-    const m = marks.filter((x) => x.debtor === k && x.payer === paidBy).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-    const cents = m && !m.claimed ? Math.max(0, share - m.cents) : share;
-    return { debtor: k, payer: paidBy, share, cents, claimed: Boolean(m?.claimed), settledAt: cents === 0 && m ? m.createdAt : null };
+  // Ticked under a typed name and again once they'd joined: the later one.
+  const latest = (debtor: Key, payer: Key) => marks.filter((x) => x.debtor === debtor && x.payer === payer).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  const agreed = (m?: Mark) => (!m ? 0 : m.claimed ? m.before ?? 0 : m.cents);
+  // Taken off the split after paying: no share any more, and what they paid is theirs again.
+  for (const m of marks) if (m.payer === paidBy && !each.has(m.debtor)) each.set(m.debtor, 0);
+  return [...each].filter(([k]) => k !== paidBy).flatMap(([k, share]): Debt[] => {
+    // Sent back only if it came after what it's sent back from. Without that, putting right who paid would turn an old tick
+    // the other way into money owed twice. A new tick writes down what it all comes to, so older ones are in it already.
+    const m = latest(k, paidBy), sent = latest(paidBy, k), b = m && sent && sent.createdAt > m.createdAt ? sent : undefined;
+    const paid = agreed(m), returned = agreed(b), left = share - (paid - returned);
+    const cents = Math.max(0, left);
+    const debt: Debt = { debtor: k, payer: paidBy, share, cents, claimed: Boolean(m?.claimed), settledAt: cents === 0 && m ? m.createdAt : null, had: paid - returned, full: share };
+    // A cent either way is an even split falling differently, not money to send back.
+    const over = paid - share, still = over - returned > 1 ? over - returned : 0;
+    const theirs = share > 0 ? [debt] : [];
+    if (cents > 0 || over <= 1) return theirs;
+    return [...theirs, { debtor: paidBy, payer: k, share: over, cents: still, claimed: Boolean(b?.claimed), settledAt: still === 0 && b ? b.createdAt : null, had: returned, full: over, back: true }];
   });
 }
 

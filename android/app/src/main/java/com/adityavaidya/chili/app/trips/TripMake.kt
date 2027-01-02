@@ -92,7 +92,8 @@ fun TripMakeView(order: TripOrder) {
     var picked by remember { mutableStateOf<Set<TripDay>>(emptySet()) }; var asking by remember { mutableStateOf(false) }
     var calendarAsk by remember { mutableStateOf<com.adityavaidya.chili.app.pro.ProAsk?>(null) }
     val step = maker.step
-    val on = Switches.trips
+    // As it was when the page opened: an answer that comes in later never takes a trip away half made.
+    val on = remember { Switches.trips }
     LaunchedEffect(Unit) { if (on && step == TripMaker.Step.Reading && !maker.started) maker.start(order) }
     // Back stops it. Another tab doesn't: it's still being built when they return.
     DisposableEffect(Unit) { onDispose { if (TripDesk.order?.id != order.id && maker.trip == null) maker.stop() } }

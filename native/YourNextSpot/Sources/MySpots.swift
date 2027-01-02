@@ -306,7 +306,7 @@ struct MySpotsView: View {
                         }
                     }
                 } else {
-                    if !store.visits.isEmpty { header(summary(visits.count)) }
+                    if !store.visits.isEmpty { header(summary(visits.count, spots: Set(visits.map { Outlet.key($0.place) }).count)) }
                     if visits.isEmpty { empty } else { visitList(visits) }
                 }
             }
@@ -317,6 +317,7 @@ struct MySpotsView: View {
             .animation(Weight.fade, value: country)
             .readableColumn()
         }
+        .groundTabEdge()
         .pullToRefresh { await store.refresh() }
         // Out here, where it outlives the empty page: the first log ends that one.
         .fullScreenCover(isPresented: $adding) { SearchAddView().environmentObject(store).chosenAppearance() }
@@ -347,21 +348,9 @@ struct MySpotsView: View {
                 if selecting {
                     Button("Done") { endSelecting() }.fontWeight(.semibold)
                 } else {
-                    // A mark, not the word: beside the filter the word was so wide it pushed the title off centre.
-                    Button { withAnimation(Weight.fade) { selecting = true } } label: { Image(systemName: "checkmark.circle").foregroundStyle(Ember.ink) }
-                        .accessibilityLabel("Select")
+                    Button("Select") { withAnimation(Weight.fade) { selecting = true } }.tint(Ember.ink)
                         .disabled(store.visits.isEmpty)
                 }
-            }
-            if !selecting {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { filtering = true } label: {
-                    Image(systemName: filter.isEmpty && picked == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
-                        .foregroundStyle(Ember.ink)
-                }
-                .sensoryFeedback(.impact(weight: .light), trigger: filtering) { _, new in new }
-                .accessibilityLabel(filter.isEmpty && picked == nil ? "Filter and sort" : "Filter and sort, \(filter.count + (picked == nil ? 0 : 1)) on")
-            }
             }
         }
         .sheet(isPresented: $filtering) {
@@ -453,20 +442,43 @@ struct MySpotsView: View {
         .sensoryFeedback(.impact(weight: .light), trigger: searching) { _, new in new }
     }
 
-    /// Spots or visits, then how many: the segment on the left, the count on the right.
+    /// Spots or visits, the filters, then how many.
     private func header(_ count: String) -> some View {
-        // Large text: the count goes under the switch rather than into a sliver beside it.
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 12) { modes; Spacer(minLength: 8); howMany(count, .trailing).lineLimit(1) }
-            VStack(alignment: .leading, spacing: 8) { modes; howMany(count, .leading) }
+        VStack(alignment: .leading, spacing: 12) {
+            // Large text: the filters go under the switch.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 12) { modes; Spacer(minLength: 8); filterChip }
+                VStack(alignment: .leading, spacing: 8) { modes; filterChip }
+            }
+            howMany(count)
         }
         .padding(.top, 4)
     }
 
+    /// The same button as on Find a spot, with its name on it. Three lines alone in the corner said nothing.
+    private var filterChip: some View {
+        let on = !filter.isEmpty || picked != nil
+        return Button { filtering = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "line.3.horizontal.decrease").scaledFont(12, .bold, cap: 1.35)
+                Text("Filters").lineLimit(1)
+            }
+            .font(.system(.subheadline, weight: .semibold))
+            .padding(.horizontal, 16).frame(minHeight: 34)
+            .foregroundStyle(on ? Ember.selectedText : Ember.ink)
+            .background(on ? Ember.selectedFill : Ember.wash, in: Capsule())
+            .contentShape(Capsule()).tapTarget()
+        }
+        .buttonStyle(.pressable)
+        .sensoryFeedback(.impact(weight: .light), trigger: filtering) { _, new in new }
+        .accessibilityLabel(on ? "Filter and sort, \(filter.count + (picked == nil ? 0 : 1)) on" : "Filter and sort")
+        .accessibilityIdentifier("spots.filters")
+    }
+
     private var modes: some View { Segment(options: Mode.allCases.map { ($0, loc($0.rawValue)) }, selection: $mode) }
 
-    private func howMany(_ count: String, _ side: TextAlignment) -> some View {
-        Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2).multilineTextAlignment(side).fixedSize(horizontal: false, vertical: true)
+    private func howMany(_ count: String) -> some View {
+        Text(count).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             .contentTransition(.numericText())
     }
 
@@ -566,8 +578,9 @@ struct MySpotsView: View {
     }
 
     /// "3 spots in Singapore": how many, and which country's ranking this is.
-    private func summary(_ n: Int) -> String {
-        if mode == .visits { return String(localized: "\(n) visits") }
+    private func summary(_ n: Int, spots: Int = 0) -> String {
+        // "13 visits to 12 spots": what the two sides of the switch are.
+        if mode == .visits { return n > 1 && spots > 1 ? String(localized: "\(n) visits to \(spots) spots") : String(localized: "\(n) visits") }
         return country.map { String(localized: "\(n) spots in \(Store.countryName($0))") } ?? String(localized: "\(n) spots")
     }
 

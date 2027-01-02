@@ -63,7 +63,7 @@ final class NextUp: ObservableObject {
             switch s {
             case .saved: return beenTo(store) != nil
             // After your first log, before anything else: the alert that names the place is what brings the second one.
-            case .howWasIt: return store.visits.contains { !$0.isUndated } && !WalkPast.shared.enabled
+            case .howWasIt: return store.visits.contains { !$0.isUndated } && !WalkPast.shared.enabled && !LeaveAsk.seen
             case .signIn: return !session.signedIn
             case .lists: return store.visits.count + store.wantToGo.count < 8 && RateQueue.shared.places.isEmpty
             case .friend: return session.signedIn && store.friends.isEmpty

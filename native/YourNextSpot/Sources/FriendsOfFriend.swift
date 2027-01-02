@@ -167,16 +167,14 @@ struct FriendOfFriendRow: View {
         case "requested":
             RequestedButton(friend: person.person) { onStatus("none") }
         case "incoming":
-            EmberButton(title: String(localized: "Accept"), height: 44, wide: false) { accept() }
-                .disabled(working)
+            EmberButton(title: String(localized: "Accept"), height: 44, wide: false, working: working) { accept() }
                 .accessibilityLabel("Accept \(person.name)")
         case "friend", "friends":
             // Friends on the server, not on this phone yet: no Passport to open until it has caught up.
             Label("Friends", systemImage: "checkmark").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink2)
                 .task { if !AppConfig.demo { await store.pullFriends() } }
         default:
-            EmberButton(title: String(localized: "Add"), height: 44, wide: false) { add() }
-                .disabled(working)
+            EmberButton(title: String(localized: "Add"), height: 44, wide: false, working: working) { add() }
                 .accessibilityLabel("Add \(person.name)")
         }
     }
@@ -200,8 +198,7 @@ struct FriendOfFriendRow: View {
             if !store.incoming.contains(where: { $0.id == person.id }) { await store.pullFriends() }
             if store.friends.contains(where: { $0.id == person.id }) { onStatus("friend"); return }
             if await store.acceptRequest(store.incoming.first { $0.id == person.id } ?? person.person) {
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                onStatus("friend")
+                withAnimation(Weight.fade) { onStatus("friend") }
             } else if !store.incoming.contains(where: { $0.id == person.id }) {
                 onStatus("none")   // they took it back: you can ask them instead
             }

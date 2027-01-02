@@ -7,6 +7,7 @@ struct FriendsView: View {
     @ObservedObject private var past = PastVisits.shared
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var follows = Follows.shared
+    @ObservedObject private var yes = FriendYes.shared
     @ObservedObject private var chats = Chats.shared
     /// People you follow who don't follow you: they're in the feed though they aren't friends.
     private var followsMore: Bool { Follows.on && (session.user?.followingCount ?? 0) > store.friends.count }
@@ -48,8 +49,8 @@ struct FriendsView: View {
                     } else {
                         UsernameCard().padding(.horizontal, Theme.margin).gapAbove(24)
                         // Nobody here yet: a crew is the quickest way in, one link for the whole group chat.
-                        if !store.incoming.isEmpty || !store.outgoing.isEmpty || !follows.asking.isEmpty {
-                            RequestsCard(onAccepted: { f in path.append(Route.friend(f)) })
+                        if RequestsCard.shows(store) {
+                            RequestsCard(onOpen: { f in path.append(Route.friend(f)) })
                                 .padding(.horizontal, Theme.margin).gapAbove(24)
                         }
                         if store.friends.isEmpty && store.friendsLoadFailed {
@@ -141,6 +142,7 @@ struct FriendsView: View {
             }
             #endif
             }
+            .groundTabEdge()
             .pullToRefresh {
                 // All at once: one after the other kept the spinner going for as long as you have friends.
                 async let news: Void = ActivityStore.shared.load(force: true)
@@ -230,7 +232,8 @@ struct FriendsView: View {
         }
     }
 
-    private var feedShows: Bool { !store.friendVisits.isEmpty || followsMore }
+    /// Also from a friend's own page, which is here before the feed is: the row comes in with them, not after.
+    private var feedShows: Bool { !store.friendVisits.isEmpty || followsMore || store.friends.contains { profiles.loaded[$0.id]?.visits.isEmpty == false } }
     private var feedRow: some View {
         NavigationLink(value: FriendFeedPage()) {
             PlainRowLabel(title: Follows.on ? String(localized: "Everyone you follow") : String(localized: "Everything from friends"), subtitle: String(localized: "Where they've been, as they log it"))

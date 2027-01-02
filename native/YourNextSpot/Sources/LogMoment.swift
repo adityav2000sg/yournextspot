@@ -17,6 +17,9 @@ struct MomentView: View {
     @Environment(\.requestReview) private var requestReview
     @State private var stage = Stage.start
     @State private var sharing = false
+    /// Whether this card ends with the screen that offers to ask by itself next time (LeaveAsk), decided once as it opens.
+    @State private var leaveAsk: Bool?
+    @State private var asking = false
     /// How many best lists name it, known before this opened, and their page.
     @State private var guides: Int?
     @State private var toCritics = false
@@ -40,15 +43,15 @@ struct MomentView: View {
     @State private var counts: CGFloat = 0
     /// The picture takes the room a short visit leaves, so the card and its numbers end just above the button. A long visit
     /// keeps the usual height and scrolls.
-    /// On a short phone it gives up a little instead, when that's all it takes to show the numbers whole.
+    /// With more on the card it gives up a little instead, when that's all it takes to show the numbers whole.
     private var artHeight: CGFloat {
         guard room > 0, head > 0, note > 0, tail > 0 else { return artBase }
-        let short = UIScreen.main.bounds.height < 700
+        let short = UIScreen.main.bounds.height < 700, least = artBase * 0.65
         let all = (room - head - note - tail - 40).rounded(.down)
-        // The goal can be scrolled to on a short phone. Numbers cut off from their words can't be read.
-        let spare = short && all < artBase * 0.65 && counts > 0 ? min(artBase, (room - head - note - counts - 40).rounded(.down)) : all   // 40: 8 over the words, 16 over the card, 8 each side of the picture
-        // A short phone gives up more: the ask for alerts (NudgeAsk) and what the critics said each take a row there.
-        return spare >= artBase ? min(340, spare) : spare >= artBase * (short ? 0.65 : 0.78) ? spare : artBase
+        // The year's goal can be scrolled to. Numbers cut off from their words can't be read, on any phone.
+        let spare = all < artBase * (short ? 0.65 : 0.78) && counts > 0 ? min(artBase, (room - head - note - counts - 40).rounded(.down)) : all   // 40: 8 over the words, 16 over the card, 8 each side of the picture
+        // What the critics said and the ask for alerts (NudgeAsk) each take a row too.
+        return spare >= artBase ? min(340, spare) : spare >= least ? spare : artBase
     }
 
     /// A short phone with plenty on the card: the numbers need the room. The verdict's own words were under the slider a moment ago.
@@ -118,9 +121,11 @@ struct MomentView: View {
         // Deep colour behind cream words in both modes, so the clock is light.
         .preferredColorScheme(.dark)
         // Undo waits while this is up. The share page covers it without closing it.
-        .onAppear { store.holdUndo() }
+        .onAppear { store.holdUndo(); if leaveAsk == nil { leaveAsk = LeaveAsk.due } }
         .onDisappear { if !sharing { store.releaseUndo() } }
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
+        // Answered either way, it's Done: the question, this card and the form go together.
+        .fullScreenCover(isPresented: $asking) { LeaveAskView(onClose: onDone).chosenAppearance() }
         #if !APPCLIP
         .sheet(isPresented: $toCritics) {
             NavigationStack {
@@ -412,20 +417,25 @@ struct MomentView: View {
 
     // MARK: Buttons
 
+    private func done() {
+        if leaveAsk == true, LeaveAsk.due { asking = true } else { onDone() }
+    }
+
     private var buttons: some View {
         VStack(spacing: 4) {
             // Just me: nothing here asks you to show it to anyone.
             if visit.isJustMe {
-                Button(action: onDone) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)
+                Button(action: done) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)
             } else {
                 // It talks about friends, so never after a visit you kept to yourself.
-                NudgeAsk()
+                // Not when Done leads to the screen that asks for alerts and location together: never both.
+                if leaveAsk == false { NudgeAsk() }
                 // Side by side on a short phone, which leaves the card a whole button's height.
                 let beside = UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize
                 let pair = beside ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
                 pair {
                     Button { sharing = true } label: { mainLabel(low ? store.friends.isEmpty ? String(localized: "Share it") : String(localized: "Share with friends") : String(localized: "Share your card")) }.buttonStyle(.pressable)
-                    Button(action: onDone) {
+                    Button(action: done) {
                         Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: beside ? 96 : .infinity, minHeight: 50).contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)

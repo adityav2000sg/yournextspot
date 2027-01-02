@@ -41,13 +41,13 @@ enum PushRoutes {
             return true
         case "friends" where info["event"] == "followed" || info["event"] == "followYes":
             router.tab = "friends"
-            // The push says who by id: their name and face come with their page.
-            if let id = info["userId"], !id.isEmpty {
-                Task {
-                    _ = await FriendProfiles.shared.loadPage(Friend(id: id, name: ""))
-                    if let p = FriendProfiles.shared.pages[id]?.person { router.openPerson = p } else { router.openActivity = true }
-                }
-            }
+            if let id = info["userId"], !id.isEmpty { openPerson(id) }
+            return true
+        // They said yes, or came in on your link: their page, which is what the alert is about. One that asks whether they
+        // were with you somewhere stays on Friends, where that question is.
+        case "friends" where (info["event"] == "yes" || info["event"] == "added") && info["asks"] == nil:
+            router.tab = "friends"
+            if let id = info["userId"], !id.isEmpty { openPerson(id) } else { Task { await Store.shared.pullFriends() } }
             return true
         case "friends" where info["event"] == "request" || title.localizedCaseInsensitiveContains("wants to be friends"):
             router.tab = "friends"
@@ -98,6 +98,19 @@ enum PushRoutes {
             return true
         default:
             return false
+        }
+    }
+
+    /// Somebody's page. The push says who by id: a friend this phone knows opens at once, anyone else once their name is here.
+    private static func openPerson(_ id: String) {
+        let router = AppRouter.shared, store = Store.shared
+        if let f = store.friends.first(where: { $0.id == id }) { router.openPerson = f; Task { await store.pullFriends() }; return }
+        Task {
+            async let friends: Void = store.pullFriends()
+            if Follows.on { _ = await FriendProfiles.shared.loadPage(Friend(id: id, name: "")) } else { await friends }
+            if let p = store.friends.first(where: { $0.id == id }) ?? FriendProfiles.shared.pages[id]?.person { router.openPerson = p }
+            else if Follows.on { router.openActivity = true }
+            await friends
         }
     }
 
@@ -153,8 +166,7 @@ enum PushRoutes {
         // That spot's page is already up, and a page only looks for its visit as it opens: nothing happened, and the visit
         // came up by itself some other time. So it closes and opens again, on the visit.
         Trips.shared.showPlace = nil
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(700))
+        NextSheet.once {
             AppRouter.shared.ownVisitToOpen = key
             Trips.shared.showPlace = v.place
         }
@@ -178,7 +190,12 @@ struct JoinedSheet: View {
     @State private var sending = false
 
     private var person: Friend { Friend(id: ref.id, name: ref.name.isEmpty ? String(localized: "Someone you know") : ref.name) }
-    private var already: Friend? { store.friends.first { $0.id == ref.id } }
+    /// Friends before this opened. Becoming friends here doesn't swap the card for a whole page under your thumb.
+    @State private var already: Friend?
+    init(ref: JoinedRef) {
+        self.ref = ref
+        _already = State(initialValue: Store.shared.friends.first { $0.id == ref.id })
+    }
 
     var body: some View {
         if let f = already {
@@ -212,14 +229,11 @@ struct JoinedSheet: View {
                         Text("They get your request and say yes.").font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }
                 case "following":
-                    Label("You follow them now.", systemImage: "checkmark").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                        .frame(minHeight: 50)
+                    settled(String(localized: "You follow them now."))
                 case "friends":
-                    Label("You're friends now.", systemImage: "checkmark").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                        .frame(minHeight: 50)
+                    settled(String(localized: "You're friends now."))
                 default:
-                    EmberButton(title: sending ? String(localized: "Adding…") : Follows.on ? String(localized: "Follow \(person.name)") : String(localized: "Add \(person.name)")) { Task { await add() } }
-                        .disabled(sending)
+                    EmberButton(title: Follows.on ? String(localized: "Follow \(person.name)") : String(localized: "Add \(person.name)"), working: sending) { Task { await add() } }
                 }
             }
             .transition(.opacity)
@@ -227,6 +241,19 @@ struct JoinedSheet: View {
         .padding(.horizontal, Theme.margin).padding(.top, 20).padding(.bottom, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(Weight.fade, value: state)
+    }
+
+    /// Done, and the way on: where they've been, which is why you said yes.
+    private func settled(_ words: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(words, systemImage: "checkmark").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+            EmberButton(title: String(localized: "See \(person.name)'s spots")) {
+                AppRouter.shared.tab = "friends"
+                let them = person
+                NextSheet.once { AppRouter.shared.openPerson = them }
+                dismiss()
+            }
+        }
     }
 
     private func add() async {

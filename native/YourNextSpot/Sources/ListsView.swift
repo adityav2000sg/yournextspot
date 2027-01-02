@@ -381,9 +381,8 @@ struct ListDetailView: View {
                     if selecting {
                         Button("Done") { endSelecting() }.fontWeight(.semibold)
                     } else {
-                        // The same mark as on Your spots.
-                        Button { withAnimation(Weight.fade) { selecting = true } } label: { Image(systemName: "checkmark.circle").foregroundStyle(Ember.ink) }
-                            .accessibilityLabel("Select")
+                        // The word, as on Your spots: a tick on its own read as "done".
+                        Button("Select") { withAnimation(Weight.fade) { selecting = true } }.tint(Ember.ink)
                     }
                 }
             }

@@ -15,6 +15,8 @@ struct QuickLogStart: Identifiable {
     var date: Date? = nil
     /// A verdict given with no signal: the name is all that's missing.
     var unnamed: UnnamedLog? = nil
+    /// An earlier stop with several places around (Stops.swift): which one it was is asked, never guessed.
+    var stop: Stop? = nil
 }
 
 /// A verdict given where nothing could be looked up: how it was, when, and the spot on the map. Kept on this phone until it
@@ -108,6 +110,19 @@ enum PlacesHere {
         #endif
         guard let fix = await Here.shared.fix() else { return Found() }
         return await look(at: fix)
+    }
+
+    /// What's around a stop Chili asked about. It was asked because one place couldn't be told from the next.
+    static func look(stop s: Stop) async -> Found {
+        #if DEBUG
+        // -stop cicheti,odette: as if the alert had been tapped with both on one spot.
+        if let ids = Launch.value("-stop")?.split(separator: ",").map(String.init) {
+            let there = ids.compactMap { id in Store.shared.place(id) ?? [DemoSpots.place(id)].first { $0.id == id } }
+            return Found(fix: there.first.map { CLLocation(latitude: $0.lat, longitude: $0.lng) }, guess: there.isEmpty ? .none : .which(there.map(\.id)),
+                         places: Dictionary(there.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }))
+        }
+        #endif
+        return await look(at: CLLocation(coordinate: .init(latitude: s.lat, longitude: s.lng), altitude: 0, horizontalAccuracy: 65, verticalAccuracy: -1, timestamp: s.at))
     }
 
     /// What's around a point. Used for where you are, and for a verdict given there with no signal.
@@ -293,10 +308,10 @@ struct QuickLogView: View {
 
     @ViewBuilder private var which: some View {
         if !near.isEmpty || start.unnamed != nil {
-            title(start.unnamed == nil ? String(localized: "Which one are you at?") : String(localized: "Which one was it?"))
+            title(start.unnamed == nil && start.stop == nil ? String(localized: "Which one are you at?") : String(localized: "Which one was it?"))
             rows(near)
         }
-        if start.unnamed == nil, fix != nil, near.isEmpty || !net.online || unanswered {
+        if start.unnamed == nil, start.stop == nil, fix != nil, near.isEmpty || !net.online || unanswered {
             // No signal: how it was can't wait, its name can.
             VStack(alignment: .leading, spacing: 8) {
                 Text("You're offline, but you can still log").typo(.title).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
@@ -310,12 +325,35 @@ struct QuickLogView: View {
         if let u = start.unnamed {
             Button("Forget it") { UnnamedLogs.shared.remove(u.id); dismiss() }.buttonStyle(.textLink).frame(minHeight: 44)
         }
+        if let s = start.stop { notOut(s) }
+    }
+
+    /// The way out when the alert was wrong, and what it changes: a button like "Find another place", with its note on it.
+    private func notOut(_ s: Stop) -> some View {
+        Button { Stops.leaveAlone(s); dismiss() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "xmark").scaledFont(17, .medium, cap: 1.35).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("I wasn't at any of them").font(.system(.body)).foregroundStyle(Ember.ink)
+                    Text("Chili won't ask at this spot again.").font(.system(.subheadline))
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Ember.ink2)
+            .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 52)
+            .quiet(Corner.shape(Corner.tile))
+            .contentShape(Corner.shape(Corner.tile))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityIdentifier("notOut")
     }
 
     @ViewBuilder private var earlier: some View {
         title(String(localized: "Where were you?"))
         earlierRows(earlierSpots)
         findAnother
+        if let s = start.stop { notOut(s) }
     }
 
     private func title(_ t: String) -> some View {
@@ -325,8 +363,9 @@ struct QuickLogView: View {
     private func rows(_ places: [Place]) -> some View {
         VStack(spacing: 0) {
             ForEach(places) { p in
-                Button { there = start.unnamed == nil; choose(p, on: start.unnamed?.date) } label: {
-                    row(p, line: store.wantToGo.contains(p) ? String(localized: "On your Hit list") : p.kindLine)
+                Button { there = start.unnamed == nil && start.stop == nil; choose(p, on: start.unnamed?.date ?? start.stop?.at) } label: {
+                    // What it is and where, for every one: that's what tells two places apart.
+                    row(p, line: p.kindLine)
                 }
                 .buttonStyle(.row)
             }
@@ -366,6 +405,7 @@ struct QuickLogView: View {
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
+                Image(systemName: "chevron.right").scaledFont(13, .bold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityHidden(true)
             }
             .padding(.vertical, 12)
             Hairline()
@@ -447,6 +487,8 @@ struct QuickLogView: View {
         let found: PlacesHere.Found
         if let u = start.unnamed {
             found = await PlacesHere.look(at: CLLocation(coordinate: .init(latitude: u.lat, longitude: u.lng), altitude: 0, horizontalAccuracy: 100, verticalAccuracy: -1, timestamp: u.date))
+        } else if let s = start.stop {
+            found = await PlacesHere.look(stop: s)
         } else {
             found = await PlacesHere.look()
         }
@@ -462,7 +504,7 @@ struct QuickLogView: View {
         withAnimation(Weight.fade) {
             unanswered = found.unanswered
             switch found.guess {
-            case .sure(let id, let others) where start.unnamed == nil:
+            case .sure(let id, let others) where start.unnamed == nil && start.stop == nil:
                 near = ([id] + others).compactMap { found.places[$0] }
                 there = true
                 if let p = found.places[id] { choose(p, on: nil) }
@@ -470,7 +512,7 @@ struct QuickLogView: View {
                 near = names(found)
                 step = .which
             case .none:
-                if start.unnamed != nil || (!net.online || found.unanswered) && found.fix != nil { step = .which }
+                if start.unnamed != nil || start.stop == nil && (!net.online || found.unanswered) && found.fix != nil { step = .which }
                 else if !earlierSpots.isEmpty { step = .earlier }
                 // Nothing to offer: the search is the screen, and closing it closes Log it.
                 else if searched { dismiss() }
@@ -481,7 +523,7 @@ struct QuickLogView: View {
 
     /// Back in Chili a good while later: you may be somewhere else by now. Nothing you picked yourself is touched.
     private func lookAgain() {
-        guard start.place == nil, start.unnamed == nil, picked == nil, there || step == .which, step != .search, step != .form || !OpenLog.unfinished else { return }
+        guard start.place == nil, start.unnamed == nil, start.stop == nil, picked == nil, there || step == .which, step != .search, step != .form || !OpenLog.unfinished else { return }
         withAnimation(Weight.fade) { step = .finding; there = false; place = nil; near = [] }
         Task {
             let found = await PlacesHere.look()

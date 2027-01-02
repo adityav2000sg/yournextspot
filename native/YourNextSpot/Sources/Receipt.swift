@@ -870,7 +870,7 @@ struct ReceiptSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(step == 1 ? "Back" : "Cancel") { if step == 1 { withAnimation { draft.step = 0 } } else if draft.changed { leaving = true } else { dismiss() } }
+                    Button(step == 1 ? "Back" : "Cancel") { if step == 1 { draft.step = 0 } else if draft.changed { leaving = true } else { dismiss() } }
                         .confirmationDialog("Discard your changes?", isPresented: $leaving, titleVisibility: .visible) {
                             Button("Discard changes", role: .destructive) { dismiss() }
                             Button("Keep editing", role: .cancel) {}
@@ -894,7 +894,7 @@ struct ReceiptSheet: View {
             .safeAreaInset(edge: .bottom) {
                 if !typing {
                 PrimaryButton(title: shared && step == 0 ? String(localized: "Next: your share") : String(localized: "Save")) {
-                    if shared && step == 0 { withAnimation { draft.step = 1 } } else { save() }
+                    if shared && step == 0 { draft.step = 1 } else { save() }   // at once: fading, the receipt and your share were read through each other
                 }
                 .disabled((items.isEmpty && total == nil) || (step == 1 && pickMine && mine.isEmpty))
                 .padding(.horizontal, Theme.margin).padding(.vertical, 12).bottomGround()

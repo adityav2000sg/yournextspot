@@ -49,16 +49,17 @@ fun CountBar(n: Int, top: Int, height: Float, modifier: Modifier = Modifier, tin
     Box(modifier.fillMaxWidth().height((4 + (whole - 4) * grown).coerceAtLeast(1f).dp).background(if (n == 0) Ember.ink.copy(alpha = 0.16f) else tint, corner(r)))
 }
 
-/** The chart is always the same height: the most fills it and the rest are to that scale, so three visits and sixty take the same room. */
+/** The chart is always the same height: the most fills it and the rest are to that scale, so three visits and sixty take the same room. [open]: what each bar opens; without it the whole chart is one picture. */
 @Composable
-fun CountBars(counts: List<Int>, names: List<String>, label: String, modifier: Modifier = Modifier, full: List<String>? = null, on: (Int) -> Boolean = { false }, height: Float = 150f) {
+fun CountBars(counts: List<Int>, names: List<String>, label: String, modifier: Modifier = Modifier, full: List<String>? = null, on: (Int) -> Boolean = { false }, height: Float = 150f, open: ((Int) -> Page)? = null) {
     val top = max(1, counts.maxOrNull() ?: 1); var up by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { up = true }
     val grown by animateFloatAsState(if (up) 1f else 0f, Weight.settle(), label = "bars")
-    val d = LocalDensity.current; val said = counts.indices.joinToString("; ") { "${(full ?: names)[it]}, ${counts[it]}" }
+    val pages = LocalPages.current; val d = LocalDensity.current; val said = counts.indices.joinToString("; ") { "${(full ?: names)[it]}, ${counts[it]}" }
     CompositionLocalProvider(LocalDensity provides Density(d.density, min(d.fontScale, 1.2f))) {
-        Row(modifier.fillMaxWidth().heightIn(min = (height + 60).dp).clearAndSetSemantics { contentDescription = label; stateDescription = said }, Arrangement.spacedBy(8.dp), Alignment.Bottom) {
+        Row(modifier.fillMaxWidth().heightIn(min = (height + 60).dp).then(if (open == null) Modifier.clearAndSetSemantics { contentDescription = label; stateDescription = said } else Modifier), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
             counts.indices.forEach { i ->
-                Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+                val one = "${(full ?: names)[i]}, ${counts[i]}"
+                Column(Modifier.weight(1f).then(if (open != null && counts[i] > 0) Modifier.pressable { pages.push(open(i)) } else Modifier).then(if (open != null) Modifier.clearAndSetSemantics { contentDescription = one } else Modifier), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                     Text("${counts[i]}", style = TypoStep.Group.style.copy(fontFeatureSettings = "tnum"), color = if (counts[i] == 0) Ember.ink2 else Ember.ink, maxLines = 1, softWrap = false)
                     CountBar(counts[i], top, height, tint = if (on(i)) Ember.yes else quietBar, grown = grown)
                     Text(names[i], style = scaled(13f, if (on(i)) FontWeight.SemiBold else FontWeight.Normal, 1.25f), color = if (on(i)) Ember.ink else Ember.ink2, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)

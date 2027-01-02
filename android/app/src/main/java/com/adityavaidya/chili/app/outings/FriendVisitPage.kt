@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import com.adityavaidya.chili.app.passport.VisitDishes
 import com.adityavaidya.chili.core.*
 import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.art.*

@@ -251,6 +251,6 @@ fun DietarySettingsView() = SettingsGround(L("What you eat"), 16.dp) {
 }
 /** On a place page, under its name, when the place itself says it suits what you eat. */
 @Composable
-fun FitsYouChip() = Row(Modifier.heightIn(min = 26.dp).background(Ember.ink.copy(alpha = 0.08f), Capsule).padding(horizontal = 12.dp).clearAndSetSemantics { contentDescription = L("Fits what you eat") }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+fun FitsYouChip() = Row(Modifier.clearAndSetSemantics { contentDescription = L("Fits what you eat") }, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
     Icon(sf("checkmark.seal.fill"), null, Modifier.size(16.dp), tint = Ember.ink); Text(L("Fits you"), style = Typo.footnote.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink)
 }

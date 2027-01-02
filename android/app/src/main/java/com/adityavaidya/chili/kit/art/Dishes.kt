@@ -1,35 +1,7 @@
 package com.adityavaidya.chili.kit.art
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.adityavaidya.chili.core.Experience
-import com.adityavaidya.chili.core.OrderItem
 import com.adityavaidya.chili.core.Rating
-import com.adityavaidya.chili.kit.*
-
-/** What someone had, one dish a row with how many on the right (VisitDishes in VisitView.swift). */
-@Composable
-fun VisitDishes(items: List<OrderItem>, title: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-        Text(title, Modifier.semantics { heading() }, style = TypoStep.Group.style, color = Ember.ink)
-        Column(Modifier.fillMaxWidth().emberSurface(corner(Corner.tile))) {
-            items.forEachIndexed { i, d ->
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Text(d.name, Modifier.weight(1f), style = Typo.body, color = Ember.ink)
-                    if (d.qty > 1) Text("×${d.qty}", style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink2)
-                }
-                if (i < items.size - 1) Hairline(Modifier.padding(start = 16.dp))
-            }
-        }
-    }
-}
 
 /** The words offered on the log screen (VibeWords in LogVisitView.swift). Praise only shows on a good visit, the let-downs only on a bad one. */
 object VibeWords {

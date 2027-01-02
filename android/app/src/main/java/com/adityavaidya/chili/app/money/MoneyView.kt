@@ -271,21 +271,23 @@ private fun ColumnScope.DatesSheet(today: LocalDate, now: Period, trips: List<Pa
 
 // MARK: - On your Passport
 
-/** Passport's way in: shown once three visits have a cost. */
+/** Passport's way in: shown once a visit has a cost. */
 @Composable
 fun MoneyEntryCard(modifier: Modifier = Modifier) {
-    val pages = LocalPages.current; val d = remember(Store.visits, FXRates.table, MoneyData.homePick) { MoneyData.make() }; val first = d.pots.firstOrNull(); if (d.costed < 3 || first == null) return
+    val pages = LocalPages.current; val d = remember(Store.visits, FXRates.table, MoneyData.homePick) { MoneyData.make() }; val first = d.pots.firstOrNull(); if (d.costed < 1 || first == null) return
     LaunchedEffect(Unit) { FXRates.load() }
-    val year = Facts.thisYear; val inYear = { s: MoneyData.Spend -> s.visit.ownDay.year == year }; val codes = d.pots.filter { it.code.isNotEmpty() && it.spends.any(inYear) }.map { it.code }.toSet()
+    // January, before anything has a price: last year's, not a big zero.
+    val now = Facts.thisYear; val years = d.pots.flatMap { p -> p.spends.map { it.visit.ownDay.year } }.toSet(); val year = if (now in years) now else years.filter { it < now }.maxOrNull() ?: now
+    val inYear = { s: MoneyData.Spend -> s.visit.ownDay.year == year }; val codes = d.pots.filter { it.code.isNotEmpty() && it.spends.any(inYear) }.map { it.code }.toSet()
     val all = d.converted; val main = d.pots.firstOrNull { it.code == d.home } ?: first; val spends = (all ?: main.spends).filter(inYear); val total = spends.sumOf { it.value }; val sym = if (all != null) Currency.symbol(d.home) else main.symbol
     val approx = all != null && codes.any { it != d.home }; val months = (1..12).map { m -> spends.filter { it.visit.ownDay.monthValue == m }.sumOf { it.value } }; val most = maxOf(1.0, months.max()); val peak = months.indexOf(months.max())
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
         EmberTitle(L("Money"))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            FitText((if (approx) "≈ " else "") + Money.format(sym, total), TypoStep.Poster.style, Modifier.weight(1f, fill = false), color = Ember.ember, minScale = 0.4f)
+            FitText((if (approx) "≈ " else "") + Money.format(sym, total), TypoStep.Hero.style, Modifier.weight(1f, fill = false), color = Ember.ember, minScale = 0.4f)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (total <= 0) L("nothing yet") else if (all != null && codes.size > 1) L("this year, %lld currencies", codes.size) else L("this year"), style = scaled(15f, FontWeight.Normal, 1.8f), color = Ember.ink2)
-                if (total > 0) Text(L("%@ a go", Money.format(sym, total / spends.size)), style = scaled(15f, FontWeight.Normal, 1.8f), color = Ember.ink2)
+                Text(if (year != now) L("in %@", "$year") else if (total <= 0) L("nothing yet") else if (all != null && codes.size > 1) L("this year, %lld currencies", codes.size) else L("this year"), style = scaled(15f, FontWeight.Normal, 1.8f), color = Ember.ink2)
+                if (total > 0 && spends.size > 1) Text(L("%@ a go", Money.format(sym, total / spends.size)), style = scaled(15f, FontWeight.Normal, 1.8f), color = Ember.ink2)
             }
         }
         Row(Modifier.fillMaxWidth().height(110.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) { months.forEachIndexed { i, m -> val on = i == peak
@@ -294,10 +296,9 @@ fun MoneyEntryCard(modifier: Modifier = Modifier) {
                 Text(PeriodWords.letter(Month.of(i + 1)), style = scaled(11f, if (on) FontWeight.SemiBold else FontWeight.Normal, 1.3f), color = if (on) Ember.mark else Ember.ink2, maxLines = 1)
             }
         } }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (months[peak] > 0) L("You spent the most in %@: %@.", PeriodWords.month(LocalDate.of(year, peak + 1, 1)), Money.format(sym, months[peak])) else "", Modifier.weight(1f).alignByBaseline(), style = scaled(15f, FontWeight.Normal, 1.8f), color = Ember.ink2)
-            TextLink(L("See all"), Modifier.alignByBaseline()) { pages.push(MoneyPage) }
-        }
+        // One month is the whole year's number again.
+        if (months.count { it > 0 } > 1) Text(L("You spent the most in %@: %@.", PeriodWords.month(LocalDate.of(year, peak + 1, 1)), Money.format(sym, months[peak])), style = scaled(15f, FontWeight.Normal, 1.8f), color = Ember.ink2)
+        Column { Hairline(); Box(Modifier.rowPress { pages.push(MoneyPage) }) { PlainRowLabel(L("See all your spending")) } }
     }
 }
 

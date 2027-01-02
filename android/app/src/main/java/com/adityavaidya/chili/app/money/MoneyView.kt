@@ -127,14 +127,15 @@ fun MoneyView() {
                 if (mine.isEmpty()) {
                     val days = pot.spends.map { it.visit.ownDay }; (days.filter { it < p.first }.maxOrNull() ?: days.filter { it <= today }.maxOrNull())?.let { l -> QuietButton(L("Go to the last one")) { show(Period.of(if (p.by == Period.By.Dates) Period.By.Month else p.by, l)) } }
                 } else {
-                    @Composable fun row(place: Place, line: String?, much: String, last: Boolean) = Lined(below = !last) { Row(Modifier.fillMaxWidth().rowPress { pages.push(Route.Place(place)) }.heightIn(min = 60.dp).padding(vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    @Composable fun row(place: Place, line: String?, much: String, last: Boolean, visit: Visit? = null) = Lined(below = !last) { Row(Modifier.fillMaxWidth().rowPress { if (visit != null) com.adityavaidya.chili.app.log.VisitDoors.open(visit) else pages.push(Route.Place(place)) }.heightIn(min = 60.dp).padding(vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(place.name, style = Typo.body, color = Ember.ink); if (line != null) Text(line, style = Typo.subheadline, color = Ember.ink2) }
                         Text(much, style = Typo.headline, color = Ember.ink, maxLines = 1, softWrap = false)
+                        EmberChevron()
                     } }
                     // A handful: each visit. More than that: the spots that took the most.
                     val part = p.parts.firstOrNull { it.id == bar }; val here = if (part == null) mine else mine.filter { part.days.holds(it.visit.ownDay) }
                     if (here.size <= 8) { val rows = here.sortedWith { a, b -> Facts.newestFirst.compare(a.visit, b.visit) }
-                        Section(part?.let { PeriodWords.full(it, p) } ?: L("Every visit")) { rows.forEachIndexed { i, s -> key(s.visit.id) { row(s.visit.place, PeriodWords.day(s.visit.ownDay), Money.format(pot.symbol, s.value), i == rows.size - 1) } } }
+                        Section(part?.let { PeriodWords.full(it, p) } ?: L("Every visit")) { rows.forEachIndexed { i, s -> key(s.visit.id) { row(s.visit.place, PeriodWords.day(s.visit.ownDay), Money.paid(pot.symbol, s.value), i == rows.size - 1, s.visit) } } }
                     } else { val rows = perSpot(here).sortedWith(compareByDescending<SpotSum> { it.sum }.thenBy { it.name }).take(5)
                         Section(part?.let { PeriodWords.full(it, p) } ?: L("Where it went")) { rows.forEachIndexed { i, s -> key(s.place.id) { row(s.place, L("%lld visits", s.n), Money.format(pot.symbol, s.sum), i == rows.size - 1) } } }
                     }
@@ -191,7 +192,7 @@ private fun Total(pot: MoneyData.Pot, mine: List<MoneyData.Spend>, p: Period, to
     }
     Column(Modifier.fillMaxWidth().plate(corner(Corner.card)).padding(Theme.cardPad.dp), Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AnimatedContent(pre + Money.format(pot.symbol, sum), transitionSpec = { fadeIn(Weight.settle()) togetherWith fadeOut(Weight.settle()) }, label = "sum") { FitText(it, TypoStep.Hero.style, color = Ember.ember, minScale = 0.5f) }
+            AnimatedContent(pre + if (mine.size == 1) Money.paid(pot.symbol, sum) else Money.format(pot.symbol, sum), transitionSpec = { fadeIn(Weight.settle()) togetherWith fadeOut(Weight.settle()) }, label = "sum") { FitText(it, TypoStep.Hero.style, color = Ember.ember, minScale = 0.5f) }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (mine.isEmpty()) L("Nothing with a price on it.") else if (mine.size == 1) L("One visit with a price.") else L("%lld visits with a price, %@ a go.", mine.size, pre + Money.format(pot.symbol, sum / mine.size)), style = Typo.subheadline, color = Ember.ink2)
                 if (mine.isNotEmpty()) compared()?.let { Text(it, style = Typo.subheadline, color = Ember.ink2) }

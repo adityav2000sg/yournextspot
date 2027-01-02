@@ -32,8 +32,7 @@ import kotlinx.serialization.json.*
 import com.adityavaidya.chili.app.friends.*
 
 /*
- * What shared visits do on the app's root (YourNextSpotApp.swift): a tag opens by itself once, a guest link becomes a visit, everyone's
- * verdicts turn over once yours is in, and friends' news arrives within seconds.
+ * What shared visits do on the app's root (YourNextSpotApp.swift): a tag opens by itself once, a guest link becomes a visit, and friends' news arrives within seconds.
  */
 object GuestVisit {
     private const val key = "outing.waiting"
@@ -84,7 +83,6 @@ private suspend fun openNewOutingInvite() {
 fun OutingsHost(resumed: Boolean) {
     val r = AppRouter
     OutingInviteSheet(r.openOuting) { r.openOuting = null }
-    RevealSheet(r.reveal) { r.reveal = null }
     com.adityavaidya.chili.app.friends.InviteAskHost()
     com.adityavaidya.chili.app.chats.ShareInSheet()
     com.adityavaidya.chili.app.chats.SendPlaceSheet(ChatStage.sending) { ChatStage.sending = null }

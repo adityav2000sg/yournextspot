@@ -83,6 +83,7 @@ import com.adityavaidya.chili.kit.LinkLabel
 import com.adityavaidya.chili.kit.LocalDark
 import com.adityavaidya.chili.kit.RoundAction
 import com.adityavaidya.chili.kit.Theme
+import com.adityavaidya.chili.kit.TidyStack
 import com.adityavaidya.chili.kit.Typo
 import com.adityavaidya.chili.kit.TypoStep
 import com.adityavaidya.chili.kit.art.ExperienceIcon
@@ -159,7 +160,8 @@ fun HomeView() {
     SideEffect { HomeDoors.search = { f -> searchFilter = f; searching = true }; HomeDoors.profile = { profile = true } }
     com.adityavaidya.chili.kit.Sheet(profile, { profile = false }) { com.adityavaidya.chili.kit.nav.Slots.profile?.invoke() }
     Box(Modifier.fillMaxSize().background(Theme.ground)) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 32.dp + 90.dp)) {
+        // A tidy stack, or the cards' own gaps (gapAbove) count for nothing.
+        TidyStack(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 32.dp + 90.dp), spacing = 0.dp) {
             if (empty) {
                 HomeTopBar(L("Your spots"), LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.forLanguageTag(L10n.language))),
                     Modifier.padding(horizontal = Theme.margin.dp).padding(top = top + 8.dp))

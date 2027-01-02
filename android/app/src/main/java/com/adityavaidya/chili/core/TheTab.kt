@@ -34,7 +34,9 @@ data class TabPerson(
     /** `amount`: + they owe you. `left` is what's still to pay of it. */
     @Serializable
     data class Bill(val outingId: String, val clientKey: String? = null, val place: String, val country: String? = null, @Serializable(with = InstantSerializer::class) val visitDate: Instant,
-                    val currency: String, val amount: Double, val left: Double, val youPaid: Boolean, val claimed: Boolean = false, val settled: Boolean = false) {
+                    val currency: String, val amount: Double, val left: Double, val youPaid: Boolean, val claimed: Boolean = false, val settled: Boolean = false,
+                    /** The bill went down after it was paid back: the difference goes the other way. */
+                    val back: Boolean? = null) {
         val words: String get() = (if (amount < 0) "−" else "") + plain
         val plain: String get() = Money.exact(currency, abs(if (settled) amount else left), country ?: "")
     }
@@ -63,7 +65,8 @@ object TabStore {
     val sums: List<TabPerson.Total> get() {
         val by = LinkedHashMap<String, TabPerson.Total>()
         for (t in people.flatMap { it.totals }) {
-            val k = t.currency + if (Currency.digits(t.currency, t.country ?: "") == 0) "0" else "2"
+            // By what the money is, not how it's written: "$" in New York and "USD" in Singapore are one sum, yen and yuan two.
+            val k = Currency.code(t.currency, t.country ?: "") ?: t.currency
             by[k] = TabPerson.Total(t.currency, t.country, (((by[k]?.amount ?: 0.0) + t.amount) * 100).swRounded() / 100)
         }
         return by.values.filter { it.amount != 0.0 }.sortedByDescending { abs(it.amount) }

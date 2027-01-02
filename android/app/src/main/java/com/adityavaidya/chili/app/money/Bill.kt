@@ -86,7 +86,7 @@ fun CostField(text: String, onText: (String) -> Unit, country: String, modifier:
     var code by remember { mutableStateOf(local) }; var amount by remember { mutableStateOf("") }; var choosing by remember { mutableStateOf(false) }
     // What this box last sent out itself.
     var sent by remember { mutableStateOf<String?>(null) }
-    val composed = { a: String, c: String -> a.toDoubleOrNull()?.takeIf { it > 0 }?.let { Money.precise(Currency.symbol(c), it) } ?: "" }
+    val composed = { a: String, c: String -> a.toDoubleOrNull()?.takeIf { it > 0 }?.let { Money.precise(Currency.written(c, country), it) } ?: "" }
     // Something else filled it in (a receipt): show that. Not what this box sent a moment ago.
     LaunchedEffect(text) {
         if (text == sent || (text == composed(amount, code) && text.isNotEmpty())) return@LaunchedEffect
@@ -107,7 +107,7 @@ fun CostField(text: String, onText: (String) -> Unit, country: String, modifier:
         NumberField(amount, { amount = CostText.entered(it, amount, digits); push() }, if (digits == 0) "0" else "0.00", Modifier.fillMaxWidth(), TypoStep.Section.style, onFocus = onFocus) } }
     if (large) Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { money(); box(Modifier.fillMaxWidth()) } else Row(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { money(); box(Modifier.weight(1f)) }
     CurrencyPicker(choosing, { choosing = false }, code, Currency.code(forCountry = country)) { c ->
-        code = c; Currency.prefer(c, country); amount = CostText.clean(amount, Currency.digitsOfCode(c)); push(); onCurrency(Currency.symbol(c)) }
+        code = c; Currency.prefer(c, country); amount = CostText.clean(amount, Currency.digitsOfCode(c)); push(); onCurrency(Currency.written(c, country)) }
 }
 
 /** The spot's currency, your recent ones, then every currency, searchable. */
@@ -185,9 +185,9 @@ fun BillSplitEditor(
             people.forEachIndexed { i, p -> key(p.id) { Column {
                 if (large) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) { who(p, Modifier.fillMaxWidth()); share(i, p) }
                 else Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { who(p, Modifier.weight(1f)); share(i, p) }
-                if (i < people.size - 1) Hairline(Modifier.padding(start = 16.dp))
+                if (i < people.size - 1) Hairline(Modifier.padding(horizontal = 16.dp))
             } } }
-            if (people.size < 20) { Hairline(Modifier.padding(start = 16.dp))
+            if (people.size < 20) { Hairline(Modifier.padding(horizontal = 16.dp))
                 Row(Modifier.fillMaxWidth().rowPress { feel(Feel.Selection); onAdd() }.heightIn(min = 48.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(sf("plus"), null, Modifier.size(18.dp), tint = Ember.link); Text(L("Add someone"), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.link) } }
         }
         if (mode != OutingBill.Mode.Even) {

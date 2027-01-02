@@ -280,6 +280,8 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                     }
                 }
                 com.adityavaidya.chili.app.tables.YourTableRow(place, table, Modifier.padding(top = 20.dp))
+                // Your plan for it, or a way to make one. A place that has closed leaves it out.
+                if (!com.adityavaidya.chili.core.ClosedPlaces.isClosed(place)) Box(Modifier.padding(top = 12.dp)) { com.adityavaidya.chili.app.chats.PlanRow(place) }
                 if (take != null) FriendLead(take, Modifier.padding(top = 32.dp))
                 Standing(history, Modifier.padding(top = 32.dp))
                 val friends = latestFriends(place)

@@ -53,6 +53,7 @@ import com.adityavaidya.chili.app.money.ReceiptButton
 import com.adityavaidya.chili.app.outings.GuestLinkMenu
 import com.adityavaidya.chili.app.outings.PeopleFaces
 import com.adityavaidya.chili.app.outings.WhoWasThereSheet
+import com.adityavaidya.chili.app.friends.fillBleed
 import com.adityavaidya.chili.core.*
 import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.nav.PageBar
@@ -552,7 +553,8 @@ private fun WithRow(f: LogForm, tint: Color, add: () -> Unit) {
     val large = LocalDensity.current.fontScale >= 1.6f
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val rowFriends = Store.friends.filter { it.id in f.firstInRow } + Store.friends.filter { it.id !in f.firstInRow }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+        // As wide as the page, so nothing is cut at its margin. Each column is 5 wider than its face: the first face starts at the margin.
+        Row(Modifier.fillBleed().horizontalScroll(rememberScrollState()).padding(start = Theme.margin.dp - 5.dp, end = Theme.margin.dp).padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
             // The + to add anyone else comes before them all.
             Column(Modifier.widthIn(min = 62.dp, max = if (large) 400.dp else 62.dp).pressable { add() }.semantics(mergeDescendants = true) { contentDescription = L("Add a friend") },

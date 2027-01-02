@@ -49,8 +49,9 @@ data class ChatMessage(
     val edited: Boolean = false,
     val reactions: List<ChatReaction> = emptyList(),
 ) {
-    /** tripnew: the trip changed; stop: a place was added to it; list: one went on the crew's list; in: somebody came into the crew's chat. */
-    enum class Kind(val raw: String) { Text("text"), Place("place"), Want("want"), Day("day"), Vote("vote"), Trip("trip"), TripNew("tripnew"), Stop("stop"), OnList("list"), In("in");
+    /** tripnew: the trip changed; stop: a place was added to it; list: one went on the crew's list; in: somebody came into the crew's chat;
+     *  off: the day was taken off again: the plan is off, the place stays. */
+    enum class Kind(val raw: String) { Text("text"), Place("place"), Want("want"), Day("day"), Vote("vote"), Trip("trip"), TripNew("tripnew"), Stop("stop"), OnList("list"), In("in"), Off("off");
         companion object { fun of(s: String) = entries.firstOrNull { it.raw == s } } }
     /** Null for something this version doesn't know yet: left out. */
     val what: Kind? get() = Kind.of(kind)
@@ -255,8 +256,10 @@ object Chats {
      */
     val isOn: Boolean get() = Switches.chats && !ChatCountry.isClosed
 
-    data class Last(val mine: Boolean, val by: String? = null, val kind: String, val text: String? = null, val createdAt: Instant, val placeName: String? = null) {
-        companion object { fun of(e: JsonElement?): Last? { val o = e.obj() ?: return null; return Last(o.yes("mine"), o.str("by"), o.str("kind") ?: return null, o.str("text"), o.at("createdAt") ?: return null, o.str("placeName")) } }
+    data class Last(val mine: Boolean, val by: String? = null, val kind: String, val text: String? = null, val createdAt: Instant, val placeName: String? = null,
+                    /** They said yes to a day that was picked already. */
+                    val coming: Boolean = false) {
+        companion object { fun of(e: JsonElement?): Last? { val o = e.obj() ?: return null; return Last(o.yes("mine"), o.str("by"), o.str("kind") ?: return null, o.str("text"), o.at("createdAt") ?: return null, o.str("placeName"), o.yes("coming")) } }
     }
     data class Row(val friend: Friend, val unread: Int, val last: Last)
     data class Room(val rev: Int, val canChat: Boolean, val messages: List<ChatMessage>, val cards: Map<String, ChatCard> = emptyMap(), val votes: Map<String, ChatVote> = emptyMap(), val trips: Map<String, ChatTrip> = emptyMap(), val more: Boolean)
@@ -284,12 +287,25 @@ object Chats {
     var refused by mutableStateOf<Refused?>(null)
     /** "Make a plan" was tapped: the place waits above the box in that chat, and goes when you send it. */
     var ready by mutableStateOf(mapOf<String, Place>())
-    /** Opens the chat with a friend about a place. One they've already got in there isn't offered again. */
+    /** Opens the chat with a friend about a place. */
     fun plan(p: Place, f: Friend) {
-        val there = rooms[f.id]?.cards?.values?.any { it.place.id == p.id && !ChatDay.over(it) } == true
-        ready = if (there) ready - f.id else ready + (f.id to p)
+        offer(p, f)
         com.adityavaidya.chili.kit.nav.AppRouter.tab = "friends"; com.adityavaidya.chili.kit.nav.AppRouter.openChat = f
     }
+
+    /** The place above the box in that chat. One they've already got in there isn't offered again. */
+    fun offer(p: Place, to: Friend) {
+        val there = rooms[to.id]?.cards?.values?.any { it.place.id == p.id && !ChatDay.over(it) } == true
+        ready = if (there) ready - to.id else ready + (to.id to p)
+    }
+    /** Soonest first, and gone once it's over. */
+    val coming: List<ChatPlan> get() = agreed.filter { !ChatDay.over(it.card) }.sortedWith(compareBy({ it.card.day ?: "" }, { it.card.time ?: "" }, { it.id }))
+    /** The plan you're in for this place, the soonest, and whose chat it's in. */
+    fun planned(p: Place): Pair<ChatCard, Friend>? = coming.filter { it.card.place.id == p.id }.firstNotNullOfOrNull { a -> partner(a.chat)?.let { a.card to it } }
+
+    /** Messages reported from this phone: gone from view at once, and they don't come back with the next answer. */
+    private var reported: Set<String> = prefs.getStringSet("chats.reported", null)?.toSet() ?: emptySet()
+    private fun shown(all: List<JsonElement>) = all.mapNotNull(ChatMessage::of).filter { it.what != null && it.id !in reported }
 
     /** That chat's plans, as its room has them now. */
     private fun keepPlans(chat: String) {
@@ -467,11 +483,13 @@ object Chats {
         val s = ChatSeen(p.yes("typing"), p.at("got"), p.at("read"), p.words("typers"), p.rows("reads").mapNotNull { r -> val by = r.str("by"); val at = r.at("at"); if (by != null && at != null) by to at else null }.toMap())
         if (seen[friendId] != s) seen = seen + (friendId to s)
         if (p.yes("same")) return false
-        val new = p.rows("messages").mapNotNull(ChatMessage::of).filter { it.what != null }; val more = p.yes("more")
+        val new = shown(p.rows("messages")); val more = p.yes("more")
         val room = rooms[friendId] ?: Room(0, true, emptyList(), more = more)
         // The newest page replaces what was there; anything older that was scrolled to stays above it.
         val older = if (more) room.messages.filter { m -> new.firstOrNull()?.let { m.createdAt < it.createdAt } == true } else emptyList()
         val now = room.copy(rev = p.num("rev")?.toInt() ?: 0, canChat = p.field("canChat") !is JsonPrimitive || p.yes("canChat"), messages = older + new, more = if (older.isEmpty()) more else room.more).add(p, true)
+        // They called it off: nothing here asks how it was.
+        rooms[friendId]?.cards?.values?.filter { !ChatDay.over(it) && now.cards[it.id]?.day == null }?.forEach(ChatPlans::forget)
         rooms = rooms + (friendId to now); keepPlans(friendId)
         now.trips.values.forEach { t -> if (t.mine) t.tripId?.let(ChatTrips::wasSent) }
         // A crew's plan is only yours when you're going.
@@ -526,7 +544,7 @@ object Chats {
     suspend fun search(words: String, friendId: String): List<ChatMessage>? {
         val q = words.trim(); if (q.length < 2) return emptyList()
         if (AppConfig.demo) return (rooms[friendId]?.messages ?: emptyList()).filter { it.text?.let { t -> FriendTyping.fold(q) in FriendTyping.fold(t) } == true }.reversed()
-        return quiet { Api.call<JsonElement>("GET", "/chats/with/$friendId/search", query = mapOf("q" to q.take(80))) }?.rows("messages")?.mapNotNull(ChatMessage::of)
+        return quiet { Api.call<JsonElement>("GET", "/chats/with/$friendId/search", query = mapOf("q" to q.take(80))) }?.rows("messages")?.mapNotNull(ChatMessage::of)?.filter { it.id !in reported }
     }
 
     // MARK: Saying things
@@ -648,7 +666,7 @@ object Chats {
         val new = card.copy(day = day, time = time, wants = if (at != null && me !in card.wants) card.wants + me else card.wants)
         ChatPlans.forget(card)
         // Null, not left out: that's what takes a day off.
-        change(card, new, friend, if (at == null) null else ChatMessage.Kind.Day) { Api.empty("PUT", "/chats/places/${card.id}/day", buildJsonObject { put("day", day); put("time", time) }) }
+        change(card, new, friend, if (at != null) ChatMessage.Kind.Day else if (ChatDay.over(card)) null else ChatMessage.Kind.Off) { Api.empty("PUT", "/chats/places/${card.id}/day", buildJsonObject { put("day", day); put("time", time) }) }
         // What's kept, not what was asked for: if it didn't save, the old day stands.
         rooms[friend.id]?.cards?.get(card.id)?.let(ChatPlans::remind)
     }
@@ -688,13 +706,19 @@ object Chats {
         if (!ok && before != null) room(friendId) { it.copy(messages = before) }
         refresh(friendId); load(force = true)
     }
-    private suspend fun sendReport(reason: String, what: JsonObject) {
+    private suspend fun sendReport(reason: String, what: JsonObject): Boolean {
         val ok = AppConfig.demo || Store.saving(L("Couldn't send your report.")) { Api.empty("POST", "/reports", JsonObject(what + ("reason" to JsonPrimitive(reason)))) }
         if (ok) Store.banner = ReportReason.thanks(reason)
+        return ok
     }
-    suspend fun report(m: ChatMessage, reason: String) = sendReport(reason, buildJsonObject { put("messageId", m.id) })
+    suspend fun report(m: ChatMessage, reason: String) {
+        if (!sendReport(reason, buildJsonObject { put("messageId", m.id) })) return
+        reported = reported + m.id
+        if (!AppConfig.demo) prefs.edit().putStringSet("chats.reported", reported).apply()
+        rooms = rooms.mapValues { (_, r) -> if (r.messages.any { it.id == m.id }) r.copy(messages = r.messages.filter { it.id != m.id }) else r }
+    }
     /** The whole crew: its name, who's in it and what's been said lately go to Chili's editors. */
-    suspend fun report(crew: String, reason: String) = sendReport(reason, buildJsonObject { put("crewId", crew) })
+    suspend fun report(crew: String, reason: String) { sendReport(reason, buildJsonObject { put("crewId", crew) }) }
 
     // MARK: On Friends
 
@@ -710,8 +734,9 @@ object Chats {
         return when (ChatMessage.Kind.of(l.kind)) {
             ChatMessage.Kind.Text -> if (m) L("You: %@", t) else "\u201C$t\u201D"
             ChatMessage.Kind.Place -> if (m) L("You sent %@", at) else L("Sent you %@", at)
-            ChatMessage.Kind.Want -> if (m) L("You want to go to %@ too", at) else L("Wants to go to %@ too", at)
+            ChatMessage.Kind.Want -> if (l.coming) (if (m) L("You're going to %@", at) else L("Is coming to %@", at)) else if (m) L("You want to go to %@ too", at) else L("Wants to go to %@ too", at)
             ChatMessage.Kind.Day -> if (m) L("You picked a day for %@", at) else L("Picked a day for %@", at)
+            ChatMessage.Kind.Off -> if (m) L("You called off %@", at) else L("Called off %@", at)
             ChatMessage.Kind.Trip -> if (m) L("You sent the trip to %@", at) else L("Sent you a trip to %@", at)
             ChatMessage.Kind.TripNew -> if (m) L("You changed the trip to %@", at) else L("Changed the trip to %@", at)
             ChatMessage.Kind.Stop -> if (m) L("You added %@", at) else L("Added %@", at)
@@ -721,14 +746,15 @@ object Chats {
     private fun crewWords(l: Last, key: String): String? {
         val who = crews[key]?.people?.firstOrNull { it.id == l.by }?.first ?: L("Someone"); val kind = ChatMessage.Kind.of(l.kind) ?: return null
         if (kind == ChatMessage.Kind.Text) return if (l.mine) L("You: %@", l.text ?: "") else "$who: ${l.text ?: ""}"
-        return happened(kind, l.mine, who, l.placeName ?: L("a place"))
+        return happened(kind, l.mine, who, l.placeName ?: L("a place"), l.coming)
     }
     /** One line saying what somebody did, in a chat or on a row. */
-    fun happened(kind: ChatMessage.Kind, mine: Boolean, who: String, at: String): String = when (kind) {
+    fun happened(kind: ChatMessage.Kind, mine: Boolean, who: String, at: String, coming: Boolean = false): String = when (kind) {
         ChatMessage.Kind.Text -> ""
         ChatMessage.Kind.Place -> if (mine) L("You sent %@", at) else L("%@ sent %@", who, at)
-        ChatMessage.Kind.Want -> if (mine) L("You want to go to %@ too", at) else L("%@ wants to go to %@ too", who, at)
+        ChatMessage.Kind.Want -> if (coming) (if (mine) L("You're going to %@", at) else L("%@ is coming to %@", who, at)) else if (mine) L("You want to go to %@ too", at) else L("%@ wants to go to %@ too", who, at)
         ChatMessage.Kind.Day -> if (mine) L("You picked a day for %@", at) else L("%@ picked a day for %@", who, at)
+        ChatMessage.Kind.Off -> if (mine) L("You called off %@", at) else L("%@ called off %@", who, at)
         ChatMessage.Kind.Vote -> if (mine) L("You asked where to go") else L("%@ asked where to go", who)
         ChatMessage.Kind.Trip -> if (mine) L("You sent the trip to %@", at) else L("%@ sent a trip to %@", who, at)
         ChatMessage.Kind.TripNew -> if (mine) L("You changed the trip to %@", at) else L("%@ changed the trip to %@", who, at)
@@ -750,8 +776,8 @@ object Chats {
     }
     /** Every chat with something in it, newest first. */
     val talks: List<Friend> get() = rows.values.sortedByDescending { it.last.createdAt }.map { r -> crews[r.friend.id]?.let { Friend(r.friend.id, it.name) } ?: Store.friends.firstOrNull { it.id == r.friend.id } ?: r.friend }
-    /** What you haven't read, without the ones you've muted. */
-    val unreadCount: Int get() { val quiet = Store.friends.filter { it.muted == true }.map { it.id }.toSet() + crews.filter { it.value.muted }.keys; return rows.values.filter { it.friend.id !in quiet }.sumOf { it.unread } }
+    /** Chats with something you haven't read, without the ones you've muted: the number the Friends tab and the app icon count too. How many messages that is stands on each chat's own row. */
+    val unreadCount: Int get() { val quiet = Store.friends.filter { it.muted == true }.map { it.id }.toSet() + crews.filter { it.value.muted }.keys; return rows.values.count { it.unread > 0 && it.friend.id !in quiet } }
     /** Friends and crews you could write to and haven't. */
     val fresh: List<Friend> get() = (Store.friends.filter { rows[it.id] == null && canChat?.contains(it.id) != false } + crews.filter { rows[it.key] == null }.map { Friend(it.key, it.value.name) }).sortedBy { FirstName.fold(it.name) }
     /** Friends whose Chili can't show a chat. Nobody until the server has said. */

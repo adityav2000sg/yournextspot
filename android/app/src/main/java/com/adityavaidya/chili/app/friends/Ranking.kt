@@ -62,6 +62,11 @@ fun FriendsRanking(ask: FriendQuestions, modifier: Modifier = Modifier, actions:
     // The board only has people who show on it. Friends who don't are still your friends.
     known.filter { it.friend.id !in there }.forEach { r -> out += RankRow(r.friend, false, null, if (period == BoardPeriod.All && metric == BoardMetric.NewSpots && r.summary.sharing) r.summary.spots else null, r.line) }
 
+    // Nobody has a number yet, on the first of the month say: no column for it, and a line that says why. Your own visits say a number is
+    // on its way, so its room is there before the board is and nobody's face jumps sideways.
+    val today = java.time.LocalDate.now()
+    val ranked = out.any { it.rank != null } || (board == null && period !in Leaderboards.failed && Store.visits.any { v -> period == BoardPeriod.All || v.ownDay.let { it.year == today.year && (period == BoardPeriod.Year || it.month == today.month) } })
+    val nobody = when (period) { BoardPeriod.Month -> L("Nobody is ranked yet this month. Log somewhere new and you're first."); BoardPeriod.Year -> L("Nobody is ranked yet this year. Log somewhere new and you're first."); else -> null }
     val still = LocalReduceMotion.current
     val faded by androidx.compose.animation.core.animateFloatAsState(if (loading) 0.45f else 1f, if (still) androidx.compose.animation.core.snap() else Weight.fade(), label = "board")
     Column(modifier.fillMaxWidth()) {
@@ -70,12 +75,13 @@ fun FriendsRanking(ask: FriendQuestions, modifier: Modifier = Modifier, actions:
                 Row(Modifier.heightIn(min = 44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Text(metric.label, style = Typo.headline, color = Ember.link, maxLines = 1); Icon(sf("chevron.down"), null, Modifier.size(17.dp), tint = Ember.link) }
             }
         }
+        if (nobody != null && board != null && !loading && !ranked) Text(nobody, Modifier.padding(top = 12.dp), style = Typo.subheadline, color = Ember.ink2)
         Column(Modifier.graphicsLayer { alpha = faded }) {
             out.take(most).forEach { r -> key(if (r.me) "me" else r.friend.id) { Lined(below = true) {
                 val name = if (r.me) L("You") else r.friend.name
-                val said = listOfNotNull(r.rank?.let { L("Number %lld", it) } ?: if (board == null) null else L("Not on the board yet"), name, r.count?.let(metric::count), r.line.ifEmpty { null }).joinToString(", ")
+                val said = listOfNotNull(if (!ranked) null else r.rank?.let { L("Number %lld", it) } ?: if (board == null) null else L("Not on the board yet"), name, r.count?.takeIf { ranked }?.let(metric::count), r.line.ifEmpty { null }).joinToString(", ")
                 val row: @Composable () -> Unit = {
-                    FriendRankRow(r.rank, r.count, name, r.line, r.me || r.rank == 1, Modifier.clearAndSetSemantics { contentDescription = said }) { if (r.me) MyFace(48.dp) else Avatar(r.friend, 48.dp) }
+                    FriendRankRow(r.rank, r.count.takeIf { ranked }, name, r.line, r.me || r.rank == 1, ranked = ranked, modifier = Modifier.clearAndSetSemantics { contentDescription = said }) { if (r.me) MyFace(48.dp) else Avatar(r.friend, 48.dp) }
                 }
                 if (r.me) Box(Modifier.rowPress { AppRouter.tab = "passport" }) { row() }
                 else HoldMenu(actions(r.friend)) { Box(Modifier.rowPress { pages.push(Route.Person(r.friend)) }) { row() } }
@@ -89,12 +95,12 @@ fun FriendsRanking(ask: FriendQuestions, modifier: Modifier = Modifier, actions:
     FriendQuestionDialogs(ask)
 }
 
-/** Rank, face, name with what they did last, and the count. The ranks share a left edge and the counts a right one. */
+/** Rank, face, name with what they did last, and the count. The ranks share a left edge and the counts a right one. `ranked`: somebody on the list has a place. Without one there's no column for it; with one, whoever hasn't shows a dash. */
 @Composable
-fun FriendRankRow(rank: Int?, count: Int?, name: String, line: String, top: Boolean, modifier: Modifier = Modifier, face: @Composable () -> Unit) {
+fun FriendRankRow(rank: Int?, count: Int?, name: String, line: String, top: Boolean, modifier: Modifier = Modifier, ranked: Boolean = true, face: @Composable () -> Unit) {
     val room = 27.dp * LocalDensity.current.fontScale
     Row(modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 52.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Text(rank?.toString() ?: "", Modifier.widthIn(min = room), style = TypoStep.Group.style, color = if (top) Ember.ink else Ember.ink2, maxLines = 1)
+        if (ranked) Text(rank?.toString() ?: "–", Modifier.widthIn(min = room), style = TypoStep.Group.style, color = if (top && rank != null) Ember.ink else Ember.ink2, maxLines = 1)
         face()
         Column(Modifier.weight(1f).words(), Arrangement.spacedBy(4.dp)) {
             Text(name, style = Typo.headline, color = Ember.ink)
@@ -103,6 +109,29 @@ fun FriendRankRow(rank: Int?, count: Int?, name: String, line: String, top: Bool
         if (count != null) Text("$count", style = TypoStep.Section.style, color = Ember.ink, maxLines = 1)
     }
 }
+
+/** Asked once, where the matches would be: lists are private until you say yes. The answer can be changed in Privacy. */
+@Composable
+fun TellMatchesQuestion(modifier: Modifier = Modifier) {
+    val me = Session.user
+    val due = if (AppConfig.demo) Social.demoAsk && me?.tellMatches == null
+        // Nothing saved yet, nothing to ask about.
+        else me != null && me.asksMatches == true && me.tellMatches == null && me.shareVisits && (Store.wantToGo.isNotEmpty() || Store.lists.any { it.places.isNotEmpty() })
+    fun answer(yes: Boolean) { Store.scope.launch { Session.update(tellMatches = yes); if (yes) Social.refresh(); Social.demoAsk = false } }
+    AnimatedVisibility(due, enter = fadeIn(Weight.fade()), exit = fadeOut(Weight.fade()) + shrinkVertically(Weight.settle())) {
+        Column(modifier.fillMaxWidth().emberSurface(corner(Corner.card)).padding(16.dp), Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tellMatchesTitle, Modifier.semantics { heading() }, style = Typo.headline, color = Ember.ink)
+                Text(tellMatchesDetail, style = Typo.subheadline, color = Ember.ink2)
+            }
+            val yes: @Composable () -> Unit = { TextLink(L("Yes, tell them"), Modifier.heightIn(min = 44.dp), chevron = false) { answer(true) } }
+            val no: @Composable () -> Unit = { TextLink(L("Keep private"), Modifier.heightIn(min = 44.dp), chevron = false) { answer(false) } }
+            com.adityavaidya.chili.app.outings.FirstThatFits(Modifier.fillMaxWidth(), { Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) { yes(); no() } }, { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { yes(); no() } })
+        }
+    }
+}
+val tellMatchesTitle: String get() = L("Tell friends when you both want to try a place?")
+val tellMatchesDetail: String get() = L("Chili looks at your hit list and your own lists. Friends only hear about places they've saved too.")
 
 /** Only spots a friend wants too: a match with nobody else on it isn't "both". */
 @Composable

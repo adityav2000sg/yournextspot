@@ -233,7 +233,7 @@ final class MenuUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Menu"].wait(for: \.isEnabled, toEqual: true, timeout: 10), "The menu button never came on")
         shot("1-top")
         find(has("What you've had"), "What you've had")
-        find(has("Your standout"), "Your standout")
+        find(has("Your favourite"), "Your favourite")
         find(has("last changed"), "How old the menu is"); fits(); shot("2-menu")
         find(app.buttons["Visit options"].firstMatch, "A visit"); shot("3-visits")
         find(has("Address"), "The address"); shot("4-details")

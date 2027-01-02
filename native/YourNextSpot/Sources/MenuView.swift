@@ -136,14 +136,14 @@ struct HadDish: Identifiable, Hashable {
     var id: String { MenuReading.key(name) }
     var line: String {
         switch (star, times > 1) {
-        case (true, true): String(localized: "Your standout. Had it \(times) times.")
-        case (true, false): String(localized: "Your standout")
+        case (true, true): String(localized: "Your favourite. Had it \(times) times.")
+        case (true, false): String(localized: "Your favourite")
         case (false, true): String(localized: "Had it \(times) times")
         case (false, false): ""
         }
     }
 
-    /// Standouts first, then what you keep ordering, then the latest.
+    /// Favourites first, then what you keep ordering, then the latest.
     static func of(_ history: [Visit]) -> [HadDish] {
         var out: [HadDish] = []
         for v in history {

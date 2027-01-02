@@ -178,12 +178,12 @@ struct DishRow: View {
 
 /// The star with its meaning beside it, never on its own.
 struct StarredLine: View {
-    /// Which of several it was.
-    var what: String? = nil
+    /// Not one of a friend's.
+    var mine = true
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "star.fill").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ember).accessibilityHidden(true)
-            Group { if let what { Text("You starred \(what)") } else { Text("You starred it") } }
+            Text(mine ? "Your favourite" : "Favourite")
                 .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -194,7 +194,6 @@ struct OncePlace: Identifiable {
     let id: String
     let place: Place
     var dishes: [String]
-    var starred: [String]
 
     /// In the order the list has the dishes: the place with the first of them first.
     static func make(_ all: [BestDish]) -> [OncePlace] {
@@ -202,15 +201,14 @@ struct OncePlace: Identifiable {
         for d in all where d.times < 2 {
             guard let s = d.spots.first else { continue }
             let i = at[s.id] ?? out.count
-            if i == out.count { at[s.id] = i; out.append(OncePlace(id: s.id, place: s.place, dishes: [], starred: [])) }
+            if i == out.count { at[s.id] = i; out.append(OncePlace(id: s.id, place: s.place, dishes: [])) }
             out[i].dishes.append(d.name)
-            if s.star { out[i].starred.append(d.name) }
         }
         return out
     }
 }
 
-/// The place's picture and name, what you had there, and what you starred of it.
+/// The place's picture and name, and what you had there.
 private struct OnceRow: View {
     let once: OncePlace
     var body: some View {
@@ -219,7 +217,6 @@ private struct OnceRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(once.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Text(once.dishes.joined(separator: ", ")).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                if !once.starred.isEmpty { StarredLine(what: once.dishes.count > 1 ? once.starred.formatted(.list(type: .and)) : nil) }
             }
             .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             EmberChevron()
@@ -263,13 +260,17 @@ struct DishesView: View {
                 } else {
                     // What you've had again is the list. The rest, each had once, goes under the place it was at: 37 dishes
                     // one under another were "just a massive list" (Boss, 1 Jan 2027).
-                    let again = all.filter { $0.times > 1 }, once = OncePlace.make(all)
+                    let again = all.filter { $0.times > 1 }, loved = all.filter { $0.times < 2 && $0.starred }, rest = all.filter { $0.times < 2 && !$0.starred }, once = OncePlace.make(rest)
                     if !again.isEmpty {
                         EmberTitle(title: String(localized: "More than once"), count: "\(again.count)").padding(.bottom, 4)
                         DishRows(dishes: again, filter: filter, lead: true)
                     }
+                    if !loved.isEmpty {
+                        EmberTitle(title: String(localized: "Your favourites"), count: "\(loved.count)").padding(.top, again.isEmpty ? 0 : 32).padding(.bottom, 4)
+                        DishRows(dishes: loved, filter: filter)
+                    }
                     if !once.isEmpty {
-                        EmberTitle(title: String(localized: "Had once"), count: "\(all.count - again.count)").padding(.top, again.isEmpty ? 0 : 32).padding(.bottom, 4)
+                        EmberTitle(title: String(localized: "Had once"), count: "\(rest.count)").padding(.top, again.isEmpty && loved.isEmpty ? 0 : 32).padding(.bottom, 4)
                         ForEach(Array(once.enumerated()), id: \.element.id) { i, p in
                             if i > 0 { Hairline() }
                             NavigationLink(value: Route.place(p.place)) { OnceRow(once: p) }.buttonStyle(.row)

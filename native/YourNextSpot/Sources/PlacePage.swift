@@ -450,7 +450,7 @@ struct PlacePage: View {
 
     // MARK: What to eat
 
-    /// What you've had, your standout first, with today's price beside it when the menu says.
+    /// What you've had, your favourite first, with today's price beside it when the menu says.
     @ViewBuilder private var hadSection: some View {
         let had = HadDish.of(history)
         if !had.isEmpty {

@@ -7,7 +7,7 @@ import AVKit
 struct FriendVisitDetail: Decodable {
     struct Who: Decodable { let id: String; let name: String; let avatarVersion: Int64? }
     struct Media: Decodable { let id: String; let kind: String; let contentType: String?; let url: String }
-    struct Dish: Decodable { let name: String; let qty: Int? }
+    struct Dish: Decodable { let name: String; let qty: Int?; let star: Bool? }
     struct Body: Decodable {
         let visitId: String
         let place: PlaceDTO?
@@ -110,7 +110,7 @@ struct FriendVisitView: View {
     private var occasions: [String] { vibes.filter { VibeWords.isOccasion($0) && !(together && $0.lowercased() == "with friends") } }
     private var otherVibes: [String] { vibes.filter { !VibeWords.isOccasion($0) } }
     private var dishes: [OrderItem] {
-        if let d = detail?.dishes, !d.isEmpty { return d.map { OrderItem(name: $0.name, qty: max(1, $0.qty ?? 1)) } }
+        if let d = detail?.dishes, !d.isEmpty { return d.map { OrderItem(name: $0.name, qty: max(1, $0.qty ?? 1), star: $0.star == true) } }
         return []
     }
     private var note: String { detail?.note ?? visit.note }

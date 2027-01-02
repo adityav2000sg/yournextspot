@@ -14,7 +14,7 @@ let sara = Say.Quote("Sara", "sit at the counter, get the spicy miso.")
 same(Say.nearby("Kinoya", minutes: 4, saved: "August", note: sara), "Kinoya is 4 minutes' walk away", "On your hit list since August. Sara's note says “sit at the counter, get the spicy miso”.")
 same(Say.nearby("Kinoya", minutes: 0, saved: nil, note: nil), "Kinoya is a minute's walk away", "It's on your hit list.")
 let march = Say.Last(when: "March", who: "Omar", dish: "corn bomb", verdict: "Obsessed")
-same(Say.table("Orfali Bros", at: "8:00 PM", evening: true, last: march, note: sara), "Orfali Bros tonight at 8:00 PM", "You were there in March with Omar. You starred the corn bomb.")
+same(Say.table("Orfali Bros", at: "8:00 PM", evening: true, last: march, note: sara), "Orfali Bros tonight at 8:00 PM", "You were there in March with Omar. Your favourite was the corn bomb.")
 same(Say.table("Kinoya", at: "1:00 PM", evening: false, last: nil, note: sara), "Kinoya today at 1:00 PM", "Sara's note says “sit at the counter, get the spicy miso”.")
 check(Say.table("Kinoya", at: "8:00 PM", evening: true, last: nil, note: nil) == nil, "nothing to add to your calendar")
 same(Say.friendsIn("Tokyo", place: "Fuglen", names: ["Omar"], obsessed: true, kind: .cafe, area: "Shibuya", note: Say.Quote("Omar", "Go before ten and sit outside!"), more: 6),

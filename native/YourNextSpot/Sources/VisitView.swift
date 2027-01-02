@@ -596,6 +596,7 @@ struct VisitDishes: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(d.name).font(.system(.body)).foregroundStyle(Ember.ink)
+                if d.star { StarredLine(mine: yours) }
                 if let mine, mine.times > 1 || !yours {
                     Text(yours ? mine.reason : String(localized: "You've had this too")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }

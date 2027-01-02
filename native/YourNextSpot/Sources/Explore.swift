@@ -797,6 +797,7 @@ final class ExploreModel: NSObject, ObservableObject, MKLocalSearchCompleterDele
 
     func notForMe(_ s: ExploreSpot, because why: TastePrefs.NotForMe, in shown: [ExploreSpot]) {
         TastePrefs.shared.notForMe(s.place, because: why)
+        store.banner = String(localized: "\(s.place.name) won't be suggested again. Your next picks take this into account.")
         another(after: s, in: shown)
         spots.removeAll { $0.id == s.id }
     }

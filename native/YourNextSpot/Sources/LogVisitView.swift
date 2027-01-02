@@ -1345,6 +1345,8 @@ struct LogVisitView: View {
                 ForEach(vibes.sorted().filter { !VibeWords.isOccasion($0) && !VibeWords.vibes(spot.experience, rating: rating).contains($0) }, id: \.self) { v in vibeChip(v) }
                 AddOwnChip { w in withAnimation(Weight.settle) { _ = vibes.insert(w) } }
             }
+            Text("You can filter your spots by the occasion and the vibe later.")
+                .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
         }
         .onChange(of: rating) { _, r in
             // Praise on a bad score (or gripes on a good one) no longer fits, so it comes off.
@@ -1454,7 +1456,7 @@ struct LogVisitView: View {
                     PickFromMenu(place: spot, dishes: $dishes) { sum, code in
                         if let c = costRow { answers[c] = Money.precise(Currency.written(code, in: spot.country), sum) }
                     }
-                    DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "What you wouldn't order again") : q.placeholder, tint: Ember.ember,
+                    DishListEditor(items: $dishes, placeholder: VibeWords.low(rating) ? String(localized: "What you wouldn't order again") : q.placeholder, tint: Ember.ember, friendsSee: notesOpen != nil,
                                    onNext: { withAnimation(Weight.settle) { proxy.scrollTo(DishListEditor.nextField, anchor: UnitPoint(x: 0.5, y: 0.8)) } },
                                    onTyping: {
                                                    keeper.typing = $0; keeper.soon(draftKey, snap)
@@ -1478,6 +1480,19 @@ struct LogVisitView: View {
                 .font(Typo.body)
                 .padding(16)
                 .quiet(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
+            Text(notesOpen ?? String(localized: "Only you can read this."))
+                .font(Typo.caption).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("log.notes.who")
+        }
+    }
+
+    /// Who reads your note, or nil when it's only you.
+    private var notesOpen: String? {
+        if justMe == true { return nil }
+        guard Session.shared.user?.shareVisits == true else { return tableSees ? String(localized: "Everyone on this visit can read this.") : nil }
+        switch Session.shared.user?.account {
+        case "public": return String(localized: "Everyone can read this.")
+        case "private": return String(localized: "Your followers can read this.")
+        default: return String(localized: "Your friends can read this.")
         }
     }
 

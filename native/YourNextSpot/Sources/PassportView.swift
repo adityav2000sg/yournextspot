@@ -71,6 +71,8 @@ struct PassportView: View {
                         EmptyPassport(filter: filter, accent: accent) { showSearch = true }.padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
                         EmberHeroNumbers(filter: filter, d: d).padding(.horizontal, Theme.margin).gapAbove(types.current != nil ? 24 : 32)
+                        // What the bills came to, near the top: at the foot of the page nobody found it.
+                        if filter == nil { MoneyEntryCard().padding(.horizontal, Theme.margin).gapAbove(32) }
                         #if !APPCLIP
                         // Hot Takes, the top five, the video, last year and before Chili: one row for all of it.
                         if filter == nil { YourYearsRow().padding(.horizontal, Theme.margin).gapAbove(24) }
@@ -99,7 +101,6 @@ struct PassportView: View {
                             if sent > 0 { SentLine(places: sent).padding(.horizontal, Theme.margin).gapAbove(Self.section) }
                             #endif
                             TasteTwinCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
-                            MoneyEntryCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
                         }
                     }
                 }
@@ -130,10 +131,10 @@ struct PassportView: View {
                 dishes = (dataKey, BestDish.make(store.visits.filter { filter == nil || $0.place.experience == filter }, store: store))
             }
             .task(id: store.spotCount) { await types.load() }
-            #if DEBUG
-            // -demo -tab passport -habits: Year on year (add -pro for all of it).
             // Asked for here: a task on the card itself never ran, because the card is nothing until there's a twin.
             .task(id: session.user?.id) { if session.user != nil { await TasteTwins.shared.load() } }
+            #if DEBUG
+            // -demo -tab passport -habits: Year on year (add -pro for all of it).
             .task { if Launch.once("-passportShare") { choosing = true }; if Launch.has("-finalOpen") || Launch.once("-yourYears") { path.append(Route.yourYears) }; if Launch.once("-habits") { path.append(Route.yearHabits) }; if Launch.once("-hotTakesShelf") { path.append(Route.hotTakes) }; if Launch.once("-yourPast") { path.append(Route.yourPast) } }
             #endif
             .task(id: "\(ArchetypeStore.shared.current?.key ?? "")|\(store.spotCount)|\(finishKey)|\(pro.active)") { renderShare() }

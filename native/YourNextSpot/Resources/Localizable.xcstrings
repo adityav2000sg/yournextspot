@@ -151778,6 +151778,702 @@
           }
         }
       }
+    },
+    "Change place": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar sitio"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudar lugar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudar sítio"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmień miejsce"
+          }
+        }
+      }
+    },
+    "Everything below is optional.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo lo de abajo es opcional."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo abaixo é opcional."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo o que está abaixo é opcional."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wszystko poniżej jest opcjonalne."
+          }
+        }
+      }
+    },
+    "What was the occasion?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cuál era la ocasión?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qual foi a ocasião?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qual foi a ocasião?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jaka to była okazja?"
+          }
+        }
+      }
+    },
+    "Nobody is ranked yet this month. Log somewhere new and you're first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay nadie en la clasificación este mes. Registra un sitio nuevo y serás la primera persona."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém está no ranking este mês ainda. Registre um lugar novo e você fica em primeiro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda ninguém está na classificação este mês. Regista um sítio novo e ficas em primeiro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W tym miesiącu nikogo jeszcze nie ma w rankingu. Zapisz nowe miejsce, a będziesz na pierwszym miejscu."
+          }
+        }
+      }
+    },
+    "Nobody is ranked yet this year. Log somewhere new and you're first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay nadie en la clasificación este año. Registra un sitio nuevo y serás la primera persona."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém está no ranking este ano ainda. Registre um lugar novo e você fica em primeiro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda ninguém está na classificação este ano. Regista um sítio novo e ficas em primeiro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W tym roku nikogo jeszcze nie ma w rankingu. Zapisz nowe miejsce, a będziesz na pierwszym miejscu."
+          }
+        }
+      }
+    },
+    "Who came, your photos, what you had and the bill are on one page. Only how it was is needed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién vino, tus fotos, qué pediste y la cuenta están en una sola página. Solo hace falta decir qué tal."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem foi, suas fotos, o que você pediu e a conta ficam em uma só página. Só é preciso dizer como foi."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem foi, as tuas fotos, o que pediste e a conta ficam numa só página. Só é preciso dizer como foi."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kto był, Twoje zdjęcia, zamówienie i rachunek są na jednej stronie. Wystarczy powiedzieć, jak było."
+          }
+        }
+      }
+    },
+    "Tap Find a spot on Home for one good place near you, and who's behind it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca Busca un sitio en Inicio: un buen sitio cerca de ti, y quién lo respalda."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em Achar um lugar no Início: um bom lugar perto de você, e quem indica."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca em Procurar um sítio no Início: um bom sítio perto de ti, e quem o recomenda."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dotknij Znajdź miejsce na ekranie Start: jedno dobre miejsce blisko Ciebie i kto je poleca."
+          }
+        }
+      }
+    },
+    "Everyone on this visit sees all of it: photos, what you ordered, notes and the bill.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quienes están en esta visita lo ven todo: fotos, lo que pediste, notas y la cuenta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo mundo nesta visita vê tudo: fotos, o que você pediu, notas e a conta."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem está nesta visita vê tudo: fotos, o que pediste, notas e a conta."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wszyscy na tej wizycie widzą całość: zdjęcia, zamówienie, notatki i rachunek."
+          }
+        }
+      }
+    },
+    "Everyone on this visit sees all of it: ratings, photos, what you ordered, notes and the bill.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quienes están en esta visita lo ven todo: valoraciones, fotos, lo que pediste, notas y la cuenta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo mundo nesta visita vê tudo: avaliações, fotos, o que você pediu, notas e a conta."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem está nesta visita vê tudo: avaliações, fotos, o que pediste, notas e a conta."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wszyscy na tej wizycie widzą całość: oceny, zdjęcia, zamówienie, notatki i rachunek."
+          }
+        }
+      }
+    },
+    "Everyone on this visit and your followers can see these photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quienes están en esta visita y tus seguidores pueden ver estas fotos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo mundo nesta visita e seus seguidores podem ver estas fotos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem está nesta visita e os teus seguidores podem ver estas fotos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te zdjęcia widzą wszyscy na tej wizycie i twoi obserwujący."
+          }
+        }
+      }
+    },
+    "Everyone on this visit can see these photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quienes están en esta visita pueden ver estas fotos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo mundo nesta visita pode ver estas fotos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem está nesta visita pode ver estas fotos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te zdjęcia widzą wszyscy na tej wizycie."
+          }
+        }
+      }
+    },
+    "%@'s visit": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La visita de %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A visita de %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A visita de %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wizyta: %@"
+          }
+        }
+      }
+    },
+    "%@'s visit to %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La visita de %1$@ a %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A visita de %1$@ a %2$@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A visita de %1$@ a %2$@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, wizyta: %2$@"
+          }
+        }
+      }
+    },
+    "%@: %@. See their visit": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@. Ver su visita"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@. Veja a visita"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@. Ver a visita"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@. Zobacz wizytę"
+          }
+        }
+      }
+    },
+    "Opens %@'s visit and its comments": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre la visita de %@ y sus comentarios"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre a visita de %@ e os comentários"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre a visita de %@ e os comentários"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwiera wizytę: %@ i komentarze"
+          }
+        }
+      }
+    },
+    "Every spot, visit and city, what you spent, and what kind of eater they make you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada sitio, visita y ciudad, lo que gastaste y qué tipo de comensal eres."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada lugar, visita e cidade, quanto você gastou e que tipo de pessoa à mesa você é."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada sítio, visita e cidade, quanto gastaste e que tipo de pessoa és à mesa."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Każde miejsce, wizyta i miasto, twoje wydatki i to, jakim typem smakosza jesteś."
+          }
+        }
+      }
+    },
+    "Somewhere you are now, or somewhere you went before. Say how it was, and add your photos, what you had and the bill if you like.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un sitio donde estás ahora o donde ya estuviste. Di qué tal fue y, si quieres, añade tus fotos, lo que tomaste y la cuenta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um lugar onde você está agora ou aonde já foi. Diga como foi e, se quiser, adicione suas fotos, o que pediu e a conta."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um sítio onde estás agora ou onde já foste. Diz como foi e, se quiseres, junta as tuas fotos, o que pediste e a conta."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miejsce, w którym jesteś teraz albo byłeś wcześniej. Oceń je, a jeśli chcesz, dodaj zdjęcia, zamówienie i rachunek."
+          }
+        }
+      }
+    },
+    "Help": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayuda"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajuda"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajuda"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pomoc"
+          }
+        }
+      }
+    },
+    "Log another visit": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apuntar otra visita"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrar outra visita"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registar outra visita"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisz kolejną wizytę"
+          }
+        }
+      }
+    },
+    "within %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a menos de %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a até %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a menos de %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "w promieniu %@"
+          }
+        }
+      }
+    },
+    "Tap a bar to see those places.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca una barra para ver esos sitios."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque em uma barra para ver esses lugares."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca numa barra para ver esses locais."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij słupek, aby zobaczyć te miejsca."
+          }
+        }
+      }
+    },
+    "Tap the bar again to see all of them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca la barra otra vez para verlos todos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque na barra de novo para ver todos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca novamente na barra para ver todos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij słupek ponownie, aby zobaczyć wszystkie."
+          }
+        }
+      }
+    },
+    "Everyone on a shared visit sees all of it: photos, what you ordered, ratings, notes and the bill.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quienes comparten una visita contigo la ven entera: fotos, lo que pediste, valoraciones, notas y la cuenta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos em uma visita compartilhada veem tudo: fotos, o que você pediu, avaliações, notas e a conta."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos numa visita partilhada veem tudo: fotos, o que pediste, avaliações, notas e a conta."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wszyscy na wspólnej wizycie widzą całość: zdjęcia, zamówienia, oceny, notatki i rachunek."
+          }
+        }
+      }
+    },
+    "Recent searches": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Búsquedas recientes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscas recentes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesquisas recentes"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ostatnie wyszukiwania"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

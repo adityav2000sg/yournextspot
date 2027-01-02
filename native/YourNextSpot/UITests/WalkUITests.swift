@@ -155,7 +155,7 @@ final class WalkUITests: XCTestCase {
         search(ana, as: follower, "Following"); openPerson(ana)
         noJustMe("a follower")
         find(says("Tanjong Beans")).tapWhenReady()
-        XCTAssertTrue(app.staticTexts["Ana's take"].waitForExistence(timeout: 12)); sleep(3)
+        XCTAssertTrue(app.staticTexts["Ana's visit"].waitForExistence(timeout: 12)); sleep(3)
         XCTAssertTrue(says("Photo 1 of 2").exists, "A follower doesn't get her photos")
         lookThrough { self.nothing(of: ["777", "Companyword"], "a follower"); self.noDay("a follower") }
 
@@ -166,7 +166,7 @@ final class WalkUITests: XCTestCase {
         XCTAssertTrue(button("Friends", ana).waitForExistence(timeout: 12))
         noJustMe("a friend")
         find(says("Tanjong Beans")).tapWhenReady()
-        XCTAssertTrue(app.staticTexts["Ana's take"].waitForExistence(timeout: 12)); sleep(3)
+        XCTAssertTrue(app.staticTexts["Ana's visit"].waitForExistence(timeout: 12)); sleep(3)
         XCTAssertTrue(says("Photo 1 of 2").exists, "A friend doesn't get her photos")
         find(says("777")); XCTAssertTrue(says("Companyword").exists)
     }
@@ -240,12 +240,12 @@ final class WalkUITests: XCTestCase {
         open(as: ben, "-visits")
         openVisit("Tanjong Beans")
         // Her note is one tap away, on her own take.
-        find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'See their take'", ana.first)).firstMatch).tapWhenReady()
+        find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'See their visit'", ana.first)).firstMatch).tapWhenReady()
         XCTAssertTrue(find(says("Go early.")).exists, "They were there together, and he doesn't see her note")
         log(ana, Self.cafe, note: "Go early.", justMe: true, key: key)
         relaunch("-localToken", ben.token, "-visits")
         openVisit("Tanjong Beans"); sleep(5)
-        lookThrough { self.nothing(of: ["Go early.", "See their take"], "Ben, on the visit they shared") }
+        lookThrough { self.nothing(of: ["Go early.", "See their visit"], "Ben, on the visit they shared") }
         XCTAssertEqual(visits(ben).count, 1, "Ben lost his own")
         relaunch("-localToken", ben.token, "-tab", "friends")
         // His own place is on the board here. With nothing of hers left there's no feed to open either.

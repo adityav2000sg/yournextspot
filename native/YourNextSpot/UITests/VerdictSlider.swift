@@ -17,6 +17,13 @@ extension XCUIApplication {
         return false
     }
 
+    /// The one button that saves the form. Home and the place's page have one of a like name behind it.
+    func saveLog(file: StaticString = #filePath, line: UInt = #line) {
+        let all = buttons.matching(identifier: "Log it")
+        XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10), "No Log it on the form", file: file, line: line)
+        (all.allElementsBoundByIndex.last(where: \.isHittable) ?? all.firstMatch).tap()
+    }
+
     /// Where that verdict sits on the slider, or its button.
     func verdictSpot(_ word: String, wait seconds: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) -> XCUICoordinate {
         let end = Date.now.addingTimeInterval(seconds)

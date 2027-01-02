@@ -22,9 +22,6 @@ struct FriendsView: View {
     @State private var reportingFriend: Friend?
     @State private var clinking = Launch.has("-clink")
     @State private var startingCrew = Launch.has("-crewNew")
-    @State private var codingShowdown = false
-    @State private var showdownCode = ""
-    @EnvironmentObject var sd: Showdown
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -34,6 +31,7 @@ struct FriendsView: View {
                     HStack(alignment: .center, spacing: 12) {
                         Text("Friends").typo(.large).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1).accessibilityAddTraits(.isHeader)
                         Spacer()
+                        if session.signedIn, Chats.isOn, !store.friends.isEmpty || !chats.crews.isEmpty { ChatsButton() }
                         if session.signedIn { ActivityButton() }
                         if session.signedIn {
                             Button { adding = true } label: { IconCircleLabel(icon: "plus", size: 44, ember: true) }
@@ -48,8 +46,6 @@ struct FriendsView: View {
                                      button: String(localized: "Sign in")) { showProfile = true }
                             .padding(.horizontal, Theme.margin).gapAbove(24)
                     } else {
-                        // Chats first: one row, always in the same place. What's said is behind it, not on people's own rows.
-                        if Chats.isOn, !store.friends.isEmpty || !chats.crews.isEmpty { ChatsRow().padding(.horizontal, Theme.margin).gapAbove(12) }
                         UsernameCard().padding(.horizontal, Theme.margin).gapAbove(24)
                         // Nobody here yet: a crew is the quickest way in, one link for the whole group chat.
                         if !store.incoming.isEmpty || !store.outgoing.isEmpty || !follows.asking.isEmpty {
@@ -76,14 +72,12 @@ struct FriendsView: View {
                             if followsMore { feedRow.padding(.horizontal, Theme.margin).gapAbove(32) }
                             CrewsSection(creating: $startingCrew) { id in path.append(Route.crew(id)) }
                                 .padding(.horizontal, Theme.margin).gapAbove(32)
-                            clinkCard.gapAbove(24)
                         } else {
                             // Once, and where it's seen: under Crews it was two screens down.
                             TellMatchesQuestion().padding(.horizontal, Theme.margin).gapAbove(12)
                             // Everyone once, ranked, with what they did last. Then the quickest way to add someone.
                             FriendsRanking(blocking: $blocking, removing: $removing, reporting: $reportingFriend) { f in friendActions(f) }
                                 .padding(.horizontal, Theme.margin).gapAbove(12).id("board")
-                            clinkCard.gapAbove(24)
                             VStack(spacing: 0) {
                                 // Only while there's something left to link (nothing skipped or linked comes back).
                                 if !past.open.isEmpty {
@@ -103,10 +97,7 @@ struct FriendsView: View {
                                 .padding(.horizontal, Theme.margin).gapAbove(32)
                             BothWantSection().gapAbove(32)
                         }
-                        PhoneFindCard().padding(.horizontal, Theme.margin).gapAbove(24)
-                        // The invite ladder, one card: 1 friend a Host seal, 3 Ember and Saffron, 10 the Scoville finish.
-                        InviteLadderCard().padding(.horizontal, Theme.margin).gapAbove(24).id("unlock")
-                        ShowdownEntryCard(onCode: { codingShowdown = true }).padding(.horizontal, Theme.margin).gapAbove(24)
+                        // Everything that brings in somebody new (codes, contacts, phones together, what an invite earns) is behind the plus.
                     }
                 }
                 .padding(.bottom, 32)
@@ -114,10 +105,10 @@ struct FriendsView: View {
             }
             #if DEBUG
             // -board (with -tab friends): opens scrolled to the leaderboard, for screenshots.
-            // -invited N, -unlockReveal or -unlockLocked (with -tab friends): opens scrolled to the invite ladder.
+            // -invited N, -unlockReveal or -unlockLocked (with -tab friends): opens Add friends, scrolled to the invite ladder.
             .task {
                 if Launch.has("-invited") || Launch.has("-unlockReveal") || Launch.has("-unlockLocked") {
-                    try? await Task.sleep(for: .seconds(1)); proxy.scrollTo("unlock", anchor: .center)
+                    try? await Task.sleep(for: .seconds(1)); adding = true
                 }
             }
             .task { if Launch.once("-board") { try? await Task.sleep(for: .seconds(1)); proxy.scrollTo("board", anchor: .top) } }
@@ -169,7 +160,7 @@ struct FriendsView: View {
                 #endif
             }
             #if !APPCLIP
-            .fullScreenCover(isPresented: $clinking) { ClinkView().zoomFrom("clink").environmentObject(store).environmentObject(session) }
+            .fullScreenCover(isPresented: $clinking) { ClinkView().environmentObject(store).environmentObject(session) }
             #endif
             .task(id: store.friends.map(\.id)) {
                 await Chats.shared.load()
@@ -236,11 +227,6 @@ struct FriendsView: View {
             .sheet(isPresented: $showProfile) { ProfileView() }
             .sheet(isPresented: $startingCrew) { CrewCreateSheet { id in path.append(Route.crew(id)) }.environmentObject(store) }
             .sheet(isPresented: $adding, onDismiss: { Task { await store.pullFriends() } }) { AddFriendsSheet() }
-            .alert("Join a Showdown", isPresented: $codingShowdown) {
-                TextField("Game code", text: $showdownCode).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                Button("Join") { let c = showdownCode; showdownCode = ""; if !c.isEmpty { sd.open(code: c) } }
-                Button("Cancel", role: .cancel) { showdownCode = "" }
-            } message: { Text("Type the code from whoever started it.") }
         }
     }
 
@@ -255,16 +241,12 @@ struct FriendsView: View {
 
     private func first(_ name: String) -> String { FirstName.of(name) }
 
-    private var clinkCard: some View {
-        ClinkEntry { clinking = true }.zoomTile("clink", corner: Corner.hero).padding(.horizontal, Theme.margin)
-    }
-
     /// Held on a friend's row: their Passport, their latest spot, then mute, remove, report and block.
     @ViewBuilder private func friendActions(_ f: Friend) -> some View {
         Button("See \(first(f.name))'s profile", systemImage: "person.crop.circle") { path.append(Route.friend(f)) }
         if Chats.isOn { Button("Message \(first(f.name))", systemImage: "bubble.left") { path.append(Route.chat(f)) } }
         if let v = store.friendVisits.filter({ $0.friend.id == f.id }).max(by: { $0.createdAt < $1.createdAt }) {
-            Button("\(first(f.name))'s take on \(v.place.name)", systemImage: "text.bubble") { path.append(FriendTake(visit: v)) }
+            Button("\(first(f.name))'s visit to \(v.place.name)", systemImage: "text.bubble") { path.append(FriendTake(visit: v)) }
         }
         MuteButton(friend: f)
         Button("Report", systemImage: "flag") { reportingFriend = f }

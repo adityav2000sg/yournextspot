@@ -1080,10 +1080,11 @@ struct ExploreView: View {
             .padding(.horizontal, -Theme.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    filterChips
+                    filterChip
                     toggle(String(localized: "Open now"), on: $m.openNow)
-                    toggle(String(localized: "Hit list"), on: $m.hitListOnly)
-                    toggle(String(localized: "Friends loved"), on: $m.friendsOnly)
+                    // Not offered while they could only ever give an empty page.
+                    if m.hitListOnly || !store.wantToGo.isEmpty { toggle(String(localized: "Hit list"), on: $m.hitListOnly) }
+                    if m.friendsOnly || !store.friends.isEmpty { toggle(String(localized: "Friends loved"), on: $m.friendsOnly) }
                 }
                 .padding(.horizontal, Theme.margin)
             }
@@ -1095,27 +1096,24 @@ struct ExploreView: View {
         .overlay(alignment: .bottom) { Hairline() }
     }
 
-    /// How far, what cuisine and what price, each saying what's set. All three open the same sheet.
-    @ViewBuilder private var filterChips: some View {
+    /// One door to how far, what cuisine and what price. Once something is set, it says what.
+    private var filterChip: some View {
         let price = m.maxPrice.map { $0 == 1 ? String(localized: "Budget") : String(localized: "Up to \(ExploreFilters.prices[$0 - 1])") }
-        ForEach([(String(localized: "Within \(ExploreFilters.label(m.radius))"), "point.topleft.down.to.point.bottomright.curvepath", false),
-                 (m.cuisine.map(loc) ?? String(localized: "Cuisine"), "fork.knife", m.cuisine != nil),
-                 (price ?? String(localized: "Price"), "creditcard", price != nil)], id: \.1) { title, icon, on in
-            Button { taps += 1; filtering = true } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: icon).font(.system(.caption, weight: .bold))
-                    Text(title).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.system(.caption2, weight: .bold))
-                }
-                .font(.system(.subheadline, weight: .semibold))
-                .padding(.horizontal, 16).frame(minHeight: 34)
-                .foregroundStyle(on ? Ember.selectedText : Ember.ink)
-                .background { if on { Capsule().fill(Ember.selectedFill) } else { GlassFill(shape: Capsule(), dark: true, shadow: false) } }
-                .contentShape(Capsule())
+        let set = [m.cuisine.map(loc), price].compactMap(\.self), on = !set.isEmpty
+        return Button { taps += 1; filtering = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "line.3.horizontal.decrease").font(.system(.caption, weight: .bold))
+                Text(on ? set.joined(separator: ", ") : String(localized: "Filters")).lineLimit(1)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Opens the filters")
+            .font(.system(.subheadline, weight: .semibold))
+            .padding(.horizontal, 16).frame(minHeight: 34)
+            .foregroundStyle(on ? Ember.selectedText : Ember.ink)
+            .background { if on { Capsule().fill(Ember.selectedFill) } else { GlassFill(shape: Capsule(), dark: true, shadow: false) } }
+            .contentShape(Capsule())
         }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the filters")
+        .accessibilityIdentifier("explore.filters")
     }
 
     private var areaChip: some View {
@@ -1350,7 +1348,8 @@ struct ExploreView: View {
                     Spacer(minLength: 8)
                 }
                 Text(m.loading ? String(localized: "Looking around…")
-                     : [String(localized: "\(list.count) spots"), voted == 0 ? nil : String(localized: "\(voted) recommended")].compactMap(\.self).joined(separator: ", "))
+                     : [String(localized: "\(list.count) spots"), voted == 0 ? nil : String(localized: "\(voted) recommended"),
+                        String(localized: "within \(ExploreFilters.label(m.radius))")].compactMap(\.self).joined(separator: ", "))
                     .font(Typo.secondary).foregroundStyle(Ember.ink2)
             }
             .padding(.horizontal, Theme.margin).padding(.bottom, 12)

@@ -244,11 +244,13 @@ final class WelcomeUITests: XCTestCase {
     func testAFirstPlace() {
         toTheEnd("Tom " + letters()); keepAndGoOn(); home()
         sleep(2); shot("24 an empty Home")
-        let cafe = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Last café'")).firstMatch
-        XCTAssertTrue(cafe.waitForExistence(timeout: 8))
-        XCTAssertLessThan(cafe.frame.maxY, app.tabBars.firstMatch.frame.minY, "Hidden behind the tab bar")
-        cafe.tap(); sleep(2); shot("25 the last café")
-        XCTAssertTrue(app.buttons["Cafés"].firstMatch.isSelected, "Asked for a café, shown everything")
+        // The same two buttons as on every other day, and both in reach.
+        for name in ["Log it", "Find a spot"] {
+            let b = app.buttons[name].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 8), "No \(name) on an empty Home")
+            XCTAssertLessThan(b.frame.maxY, app.tabBars.firstMatch.frame.minY, "\(name) is behind the tab bar")
+        }
+        app.buttons["Search and add"].firstMatch.tap(); sleep(2); shot("25 the search")
         app.textFields.firstMatch.tap(); app.typeText("Arabica"); sleep(5); shot("26 looking for it")
         // No location and nothing logged: the city this Mac's clock is in comes first.
         let first = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'In ' OR label == 'Near you'")).firstMatch

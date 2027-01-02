@@ -24,7 +24,7 @@ final class LinksUITests: XCTestCase {
     func testAVisitOpensTheVisitAndEverythingOnIt() {
         open("-place", "cicheti", "-visit")
         XCTAssertTrue(onVisit.waitForExistence(timeout: 20), "The visit didn't open"); sleep(1); shot("links visit")
-        find(button("label CONTAINS 'Priya' AND NOT (label CONTAINS 'take')"), "Priya's name").tap(); sleep(2); shot("links friend")
+        find(button("label CONTAINS 'Priya' AND NOT (label CONTAINS 'their visit')"), "Priya's name").tap(); sleep(2); shot("links friend")
         XCTAssertFalse(onVisit.isHittable, "Her name opened nothing")
     }
 

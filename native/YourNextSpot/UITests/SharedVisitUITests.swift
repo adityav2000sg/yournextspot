@@ -1320,7 +1320,7 @@ final class SharedVisitUITests: XCTestCase {
         let rows = mine.allElementsBoundByIndex.map(\.label).filter { $0.contains("Been") }
         XCTAssertEqual(rows.count, 1, "In search: \(mine.allElementsBoundByIndex.map(\.label))")
         mine.firstMatch.tapWhenReady()
-        app.buttons["Log round 2"].tapWhenReady()
+        app.buttons["Log another visit"].tapWhenReady()
         XCTAssertTrue(app.buttons["Kind of place: Café. Change"].waitForExistence(timeout: 8))
         pickVerdict()
         app.buttons.matching(identifier: "Log it").allElementsBoundByIndex.first(where: \.isHittable)!.tapWhenReady()   // Home has one too, behind this
@@ -1394,8 +1394,7 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coffee run'")).firstMatch.tapWhenReady()
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tanjong Beans'")).firstMatch.tapWhenReady()
         app.buttons["I've been! Log it"].tapWhenReady()
-        app.say("Would go back")
-        app.buttons["Done"].firstMatch.tapWhenReady()
+        app.say("Would go back"); sleep(1); app.saveLog()
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20)); sleep(4)
         app.buttons["Done"].firstMatch.tapWhenReady()
         until("the visit") { self.visits(self.ana).count == 1 }
@@ -1558,7 +1557,7 @@ final class SharedVisitUITests: XCTestCase {
     private func onceEach(_ names: [String]) {
         find(app.staticTexts["Together"])
         for n in names {
-            let q = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND (label CONTAINS 'See their take' OR label CONTAINS 'rated it yet')", n))
+            let q = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND (label CONTAINS 'See their visit' OR label CONTAINS 'rated it yet')", n))
             XCTAssertTrue(q.firstMatch.waitForExistence(timeout: 8)); XCTAssertEqual(q.count, 1, "\(n) is there \(q.count) times")
         }
     }

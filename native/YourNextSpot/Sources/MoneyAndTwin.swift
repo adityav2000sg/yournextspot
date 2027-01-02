@@ -114,7 +114,7 @@ struct MoneyEntryCard: View {
     @ObservedObject private var fx = FXRates.shared
     var body: some View {
         let d = MoneyData.make(store)
-        if d.costed >= 3, let first = d.pots.first {
+        if d.costed >= 1, let first = d.pots.first {
             let cal = Calendar.current
             // January, before anything has a price: last year's, not a big zero.
             let years = Set(d.pots.flatMap(\.spends).map(\.visit.year)), now = Facts.thisYear

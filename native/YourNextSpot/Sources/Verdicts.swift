@@ -37,7 +37,7 @@ struct VerdictsView: View {
             .opacity(shown ? 1 : 0)
         }
         .background(Theme.ground)
-        .navigationTitle("")
+        .navigationTitle("Your verdicts")
         .navigationBarTitleDisplayMode(.inline)
         .groundBar()
         .toolbar(.hidden, for: .tabBar)
@@ -140,7 +140,7 @@ struct VerdictsView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Rating.allCases.map { "\($0.word): \(counts[$0.rawValue - 1])" }.joined(separator: ", "))
 
-            Text(focus == nil ? "Hold and slide along the bars, or tap one to keep it." : locked != nil && scrubbed == nil ? "Tap the bar again to see everything." : " ")
+            Text(focus == nil ? "Tap a bar to see those places." : locked != nil && scrubbed == nil ? "Tap the bar again to see all of them." : " ")
                 .font(Typo.secondary).foregroundStyle(Ember.ink2)
         }
         .padding(.top, 4)

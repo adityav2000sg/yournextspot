@@ -701,6 +701,7 @@ struct OutingInviteSheet: View {
             PlaceHero(place: o.place.place, title: o.place.name, subtitle: when(o), height: typeSize.isAccessibilitySize ? 180 : 260) {
                 if !o.faces.isEmpty { PeopleFaces(people: o.faces, size: 36) }
             }
+            .background(Theme.card)   // not on a plate here, so it brings its own ground
             .clipShape(Corner.shape(Corner.hero))
             // Not for the moment it takes to close after you've picked.
             if !o.invited, picked == nil {

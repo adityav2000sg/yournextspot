@@ -743,7 +743,9 @@ struct PlaceThumb: View {
                         // Words in cream sit under it, so it's the street at night, whatever the mode.
                         VStack(spacing: 0) {
                             StreetMap(place: place).frame(height: end)
-                            if words != nil { Theme.card }   // a card's own ground: the page's would leave it without edges
+                            // On a plate (bothLooks) the plate itself shows: any colour of its own leaves a seam halfway down the card.
+                            // Elsewhere a card's own ground, since the page's would leave it without edges.
+                            if words != nil { bothLooks ? Color.clear : Theme.card }
                         }
                         .environment(\.colorScheme, words == nil || bothLooks ? scheme : .dark)
                     } else {

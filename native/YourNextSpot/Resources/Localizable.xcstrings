@@ -37294,35 +37294,6 @@
         }
       }
     },
-    "Explore spots near you or in any area, with a top pick": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Explora sitios cerca de ti o en cualquier zona, con una recomendación estrella"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Explore lugares perto de você ou em qualquer área, com uma sugestão principal"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Explora sítios perto de ti ou em qualquer zona, com uma escolha de topo"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odkrywaj miejsca w pobliżu lub w dowolnej okolicy, z typem numer jeden"
-          }
-        }
-      }
-    },
     "Export and sync": {
       "extractionState": "manual",
       "localizations": {
@@ -74812,35 +74783,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Szczyt twojej listy życzeń"
-          }
-        }
-      }
-    },
-    "Top pick": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La mejor opción"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Melhor sugestão"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolha de topo"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Najlepszy typ"
           }
         }
       }
@@ -153120,6 +153062,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Przypomnienie o ocenie po wizycie: po wyznaczeniu trasy, rezerwacji w kalendarzu albo samej wizycie, jeśli powiadomienia mogą używać twojej lokalizacji."
+          }
+        }
+      }
+    },
+    "Spots near you or in any area, with the best match for you first": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitios cerca de ti o en cualquier zona, con el que mejor te va primero"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lugares perto de você ou em qualquer região, com o que mais combina com você primeiro"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sítios perto de ti ou em qualquer zona, com o que mais combina contigo primeiro"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miejsca w pobliżu lub w dowolnej okolicy, z najlepiej dopasowanym na początku"
           }
         }
       }

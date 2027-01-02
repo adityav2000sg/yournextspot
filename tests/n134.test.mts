@@ -68,3 +68,15 @@ test("the daily email says how many new people Chili can reach, in one plain lin
   assert.equal(firstWeeksLine({ people: 0, alerts: 0, friend: 0, logged: 0 }), "");
   assert.equal(firstWeeksLine(undefined), "");
 });
+
+test("the daily email says what friends did for each other and what came of the alert, and stays quiet when nothing did", async () => {
+  const { habitLines } = await import("../server/src/lib/habit.ts");
+  assert.equal(habitLines(undefined), "");
+  assert.equal(habitLines({ likes: 0, comments: 0, tagged: 0, rated: 0 }), "");
+  assert.equal(habitLines({ likes: 0, comments: 0, tagged: 0, rated: 0, asked: { kind: "howWasIt", sent: 0, opened: 0, logged: 0, off: 0 } }), "");
+  assert.equal(
+    habitLines({ likes: 3, comments: 1, tagged: 4, rated: 2, asked: { kind: "howWasIt", sent: 5, opened: 2, logged: 1, off: 0 } }),
+    'Between friends, last 7 days (without us): 3 likes, 1 comments. Tagged on a friend\'s visit: 4, of whom 2 added their own rating.\n"How was it?" alerts, last 7 days (everyone, us included): 5 sent, 2 opened, 1 logged, 0 switched off.',
+  );
+  assert.match(weakest({ d1: 0.9, d7: 0.9, d30: 0.05, k: 0.9 }) ?? "", /Friends are the lever/);
+});

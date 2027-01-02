@@ -1457,9 +1457,9 @@ struct ExploreView: View {
             Text(net.online ? "Nothing here yet. Try a wider area or another kind." : "You're offline, and picks need a signal.")
                 .typo(.group).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
-                if m.openNow || m.hitListOnly || m.friendsOnly || m.maxPrice != nil || m.cuisine != nil {
+                if m.openNow || m.hitListOnly || m.friendsOnly || m.maxPrice != nil || m.cuisine != nil || !m.withFriends.isEmpty {
                     GlassButton(title: String(localized: "Clear filters"), icon: "line.3.horizontal.decrease") {
-                        taps += 1; m.openNow = false; m.hitListOnly = false; m.friendsOnly = false; m.maxPrice = nil; m.setCuisine(nil)
+                        taps += 1; m.openNow = false; m.hitListOnly = false; m.friendsOnly = false; m.maxPrice = nil; m.withFriends.forEach(m.toggle); m.setCuisine(nil)
                     }
                 } else if m.radius < 40_000 {
                     GlassButton(title: String(localized: "Wider area"), icon: "arrow.up.left.and.arrow.down.right") { taps += 1; m.widen() }

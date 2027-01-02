@@ -1589,13 +1589,7 @@ struct LogVisitView: View {
         .padding(.horizontal, Theme.margin).padding(.vertical, 12)
         .bottomGround()
         } else {
-            HStack {
-                Spacer()
-                Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
-                    .font(Typo.headline).buttonStyle(.textLink).frame(minWidth: 60, minHeight: 44).contentShape(Rectangle())
-            }
-            .padding(.horizontal, Theme.margin)
-            .background(Theme.ground)
+            NumberPadBar()
         }
     }
 

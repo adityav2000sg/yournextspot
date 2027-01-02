@@ -47,6 +47,23 @@ final class SmallFixesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 15), "Not logged")
     }
 
+    /// The number pad has a bar of its own: Done closes it, pulling it down does too, and the form stays.
+    func testTheNumberPadClosesBothWays() {
+        open(["-place", "cicheti", "-log"])
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 25))
+        let cost = app.textFields["cost"], keys = app.keyboards.firstMatch, done = app.buttons["Done"]
+        for _ in 0..<10 where !(cost.exists && cost.isHittable) { app.swipeUp(velocity: .slow) }
+        cost.tap(); XCTAssertTrue(keys.waitForExistence(timeout: 8), "No number pad"); cost.typeText("112"); sleep(1); shot("number pad")
+        XCTAssertTrue(done.isHittable, "No Done over the keys"); XCTAssertLessThanOrEqual(cost.frame.maxY, done.frame.minY, "The bar covers the number")
+        done.tap(); XCTAssertTrue(keys.waitForNonExistence(timeout: 5), "Done leaves it up")
+        XCTAssertTrue(app.buttons["Log it"].waitForExistence(timeout: 5), "Log it didn't come back")
+        cost.tap(); XCTAssertTrue(keys.waitForExistence(timeout: 8)); sleep(1)
+        let handle = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: done.frame.minY + 4))
+        handle.press(forDuration: 0.05, thenDragTo: handle.withOffset(CGVector(dx: 0, dy: 160)))
+        XCTAssertTrue(keys.waitForNonExistence(timeout: 5), "Pulling it down leaves it up")
+        XCTAssertTrue(cost.exists, "The form went with it"); XCTAssertEqual(cost.value as? String, "112")
+    }
+
     /// A place's name goes into the bar as it scrolls up, and comes out of it again.
     func testTheNameGoesIntoTheBar() {
         open(["-place", "cicheti"])

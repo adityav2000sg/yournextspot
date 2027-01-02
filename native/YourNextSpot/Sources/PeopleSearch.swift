@@ -236,9 +236,9 @@ struct UsernamePage: View {
                         .focused($typing)
                         .onChange(of: text) { problem = nil }
                         .disabled(checking)
-                    EmberButton(title: checking ? String(localized: "Checking…") : String(localized: "Continue")) { check() }
+                    EmberButton(title: String(localized: "Continue"), working: checking) { check() }
                         .padding(.vertical, 12)
-                    .disabled(checking || !Username.valid(name) || answer == .taken || answer == .refused)
+                    .disabled(!Username.valid(name) || answer == .taken || answer == .refused)
                     .accessibilityIdentifier("pickUsername")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
@@ -297,11 +297,10 @@ private struct UsernameConfirm: View {
                         .font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 }
                 VStack(spacing: 12) {
-                    EmberButton(title: saving ? String(localized: "Saving…") : String(localized: "Confirm")) { confirm() }
+                    EmberButton(title: String(localized: "Confirm"), working: saving) { confirm() }
                     Button { dismiss() } label: { Text("Go back").frame(maxWidth: .infinity) }
-                        .buttonStyle(.glass(height: 52))
+                        .buttonStyle(.glass(height: 52)).disabled(saving)
                 }
-                .disabled(saving)
             }
             .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)

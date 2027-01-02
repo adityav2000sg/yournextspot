@@ -499,8 +499,8 @@ private struct GuideShare: View {
     @State private var problem: String?
     @State private var offering = false
     var body: some View {
-        EmberButton(title: sending ? String(localized: "Getting the link…") : String(localized: "Share the link")) { if second { offering = true } else { share() } }
-            .disabled(sending || places.isEmpty)
+        EmberButton(title: String(localized: "Share the link"), working: sending) { if second { offering = true } else { share() } }
+            .disabled(places.isEmpty)
             .padding(.horizontal, Theme.margin).padding(.vertical, 12).readableColumn().bottomGround()
             .alert(problem ?? "", isPresented: .init(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} }
             .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .guide) }

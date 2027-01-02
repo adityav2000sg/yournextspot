@@ -1422,6 +1422,10 @@ struct LogVisitView: View {
             if let i = spot.experience.questions.firstIndex(where: { $0.key == "cost" }), i < answers.count {
                 Text(spot.experience.questions[i].label).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.ink2).padding(.top, 4)
                 CostField(text: $answers[i], country: spot.country, tint: tint, onCurrency: { costSymbol = $0 })
+                // Opened with no signal: only your own part is on this phone, and that isn't the whole bill.
+                if joining == nil, let id = editing?.outingId, OutingStore.shared.byId[id] == nil {
+                    Text("How this bill is split hasn't loaded yet.").font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                }
                 if costIsTable {
                     // Evenly, by % or by amount: a row per person, and whether it adds up. Your share is what you paid.
                     BillSplitEditor(people: splitPeople, currency: billSymbol,

@@ -101,7 +101,7 @@ fun FriendVisitView(visit: FriendVisit, inSheet: Boolean = false) {
     val openPlace = { pages.push(Route.Place(visit.place)) }
     val top = if (inSheet) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val scrolled by remember { derivedStateOf { scroll.value > with(density) { (if (media.isEmpty()) 200 else 240).dp.toPx() } } }
-    val onStreet = media.isEmpty() && hasOwnPhoto(visit.place).not() && visit.place.hasStreet
+    val onStreet = media.isEmpty() && hasOwnPhoto(visit.place).not() && visit.place.hasStreet && com.adityavaidya.chili.kit.map.MapKitToken.on != false   // no Maps key yet: the photo-less hero is dark, not a street map
     if (!inSheet) WhiteClock(!scrolled && !onStreet)
     val quietHero = media.isEmpty() && !hasOwnPhoto(visit.place)
 

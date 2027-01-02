@@ -86,7 +86,7 @@ struct MoneyView: View {
                     total(pot, mine, p, today, approx: approx)
                     if mine.isEmpty { nothing(pot, p) } else {
                         went(pot, mine, p)
-                        kinds(pot, mine)
+                        if mine.count > 1 { kinds(pot, mine) }   // the average of one bill is that bill
                         if showAll { countries(d, p) }
                         value(pot, mine)
                     }
@@ -239,8 +239,11 @@ struct MoneyView: View {
                     }
                 }
                 .sensoryFeedback(.selection, trigger: bar)
-                Text(under(parts, peak, pot, p)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).contentTransition(.opacity)
-                    .fixedSize(horizontal: false, vertical: true)
+                // With one bar, the dearest one only says the total again.
+                if bar != nil || parts.filter({ $0.value > 0 }).count > 1 {
+                    Text(under(parts, peak, pot, p)).font(.system(.subheadline)).foregroundStyle(Ember.ink2).contentTransition(.opacity)
+                        .fixedSize(horizontal: false, vertical: true).transition(.opacity)
+                }
             }
         }
         .padding(Theme.cardPad).frame(maxWidth: .infinity, alignment: .leading)

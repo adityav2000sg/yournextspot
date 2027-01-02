@@ -216,9 +216,6 @@ struct HomeView: View {
 
                     // What the city's food press is writing about (hides itself when we have nothing for this city).
                     TalkedAboutShelf().scrollReveal().gapAbove(Self.section)
-
-                    // Suggestions last: bring your history in, find bookings, get walk-past nudges.
-                    if !store.justStarted { MakeItYoursPills(onImport: { showImport = true }).padding(.horizontal, Theme.margin).scrollReveal().gapAbove(Self.section) }
                     }
                 }
                 .padding(.bottom, 32)   // the tab view already lifts content above the tab bar
@@ -279,6 +276,8 @@ struct HomeView: View {
                 withoutSlide { showSurprise = true }
             }
             .sheet(isPresented: $showImport) { ImportHistoryView() }
+            // The third friend unlocks two card colours for good; they're tried on from Friends.
+            .onChange(of: store.friends.count, initial: true) { _, _ in InviteReward.note() }
             .fullScreenCover(isPresented: $showRate) { QuickRateView() }
             .onChange(of: router.openSearch) { _, open in if open { showSearch = true; router.openSearch = false } }
         }

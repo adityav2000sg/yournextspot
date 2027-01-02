@@ -1,0 +1,1 @@
+ALTER TABLE "TabMark" ADD COLUMN "before" INTEGER;

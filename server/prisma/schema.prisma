@@ -834,6 +834,8 @@ model TabMark {
   payer     String
   cents     Int
   claimed   Boolean  @default(false)
+  // What had already been agreed when this was written: a claim or an undo on a bill that went up kept nothing of it.
+  before    Int?
   // Everything ticked off in one go, so one undo takes it all back.
   batch     String
   byId      String?

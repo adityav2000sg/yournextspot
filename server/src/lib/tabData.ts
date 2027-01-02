@@ -17,7 +17,7 @@ export async function billTab(o: OutingRow, bill: Bill) {
   ]);
   const now = joined(links);
   const debts = debtsOf(claimShares(bill, links), countryOf(o), now(o.paidBy), marks.map((m) => ({ ...m, debtor: now(m.debtor), payer: now(m.payer) })));
-  return { paidBy: now(o.paidBy), paid: debts.filter((d) => d.cents === 0).map((d) => d.debtor), claimed: debts.filter((d) => d.claimed && d.cents > 0).map((d) => d.debtor) };
+  return { paidBy: now(o.paidBy), paid: debts.filter((d) => !d.back && d.cents === 0).map((d) => d.debtor), claimed: debts.filter((d) => !d.back && d.claimed && d.cents > 0).map((d) => d.debtor) };
 }
 
 /** A typed name that has since joined through its link is that person, on old bills and old ticks too. */

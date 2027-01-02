@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
@@ -47,8 +48,14 @@ const nameOf = (bills: TabBill[], k: Key) => k.startsWith("u:")
   ? bills.flatMap((b) => b.people).find((p) => userKey(p.id) === k)?.displayName ?? null
   : bills.flatMap((b) => b.names).find((n) => nameKey(n) === k) ?? k.slice(2);
 
+/** One line for each bill: what's still to pay on it, or what's owed back. Apps tell the lines apart by their bill. */
+function lines(b: TabBill, mine: Key, k: Key) {
+  const ds = between(b, mine, k), back = ds.filter((d) => d.back && d.cents > 0);
+  return back.length ? back : ds.filter((d) => !d.back);
+}
+
 function person(bills: TabBill[], mine: Key, k: Key) {
-  const rows = bills.flatMap((b) => between(b, mine, k).map((d) => ({ b, d })));
+  const rows = bills.flatMap((b) => lines(b, mine, k).map((d) => ({ b, d })));
   const u = bills.flatMap((b) => b.people).find((p) => userKey(p.id) === k);
   return {
     key: k, userId: u?.id ?? null, name: nameOf(bills, k), avatarVersion: u?.avatarAt?.getTime() ?? null,
@@ -59,7 +66,9 @@ function person(bills: TabBill[], mine: Key, k: Key) {
     bills: rows.map(({ b, d }) => ({
       outingId: b.outingId, clientKey: b.clientKey, place: b.place, country: b.country, visitDate: b.visitDate, currency: b.currency,
       // What it was, whichever way it goes: + they owe you.
-      amount: (d.payer === mine ? d.share : -d.share) / 100, left: d.signed / 100, youPaid: d.payer === mine, claimed: d.claimed && d.cents > 0, settled: d.cents === 0,
+      amount: (d.payer === mine ? d.share : -d.share) / 100, left: d.signed / 100, youPaid: (d.payer === mine) !== Boolean(d.back), claimed: d.claimed && d.cents > 0, settled: d.cents === 0,
+      // They paid too much (or you did), before the bill went down.
+      ...(d.back ? { back: true } : {}),
     })),
   };
 }
@@ -121,17 +130,28 @@ tabRouter.put("/outings/:id/payer", requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
-type Hit = { bill: TabBill; debtor: Key; payer: Key; share: number };
+type Hit = { bill: TabBill; debtor: Key; payer: Key; had: number; full: number };
 /** Ticks them off in one go. Whoever is owed says it's paid; whoever owes only says so. A paid one is never turned back into a claim. */
 async function tick(userId: string, hits: Hit[], sure: (h: Hit) => boolean): Promise<string | null> {
   if (!hits.length) return null;
   const batch = newBatch();
   for (const h of hits) {
     const id = { outingId_debtor_payer: { outingId: h.bill.outingId, debtor: h.debtor, payer: h.payer } };
-    const data = { cents: h.share, claimed: !sure(h), batch, byId: userId, createdAt: new Date() };
+    const data = { cents: h.full, before: h.had || null, claimed: !sure(h), batch, byId: userId, createdAt: new Date() };
     await prisma.tabMark.upsert({ where: id, create: { ...id.outingId_debtor_payer, ...data }, update: data });
   }
   return batch;
+}
+
+/** Gone again, down to what had been agreed before it. */
+async function takeBack(where: Prisma.TabMarkWhereInput): Promise<number> {
+  const marks = await prisma.tabMark.findMany({ where });
+  for (const m of marks) {
+    const id = { outingId_debtor_payer: { outingId: m.outingId, debtor: m.debtor, payer: m.payer } };
+    if (m.before) await prisma.tabMark.update({ where: id, data: { cents: m.before, before: null, claimed: false, batch: newBatch() } });
+    else await prisma.tabMark.delete({ where: id });
+  }
+  return marks.length;
 }
 
 /** One person's share of one bill: the tick beside their name. */
@@ -140,14 +160,16 @@ tabRouter.put("/outings/:id/paid", requireAuth, async (req, res) => {
   if (!body.success) return res.status(400).json({ error: "Whose share?" });
   const id = me(req), mine = userKey(id);
   const bill = (await billsOf(id, [String(req.params.id)]))[0];
-  const d = bill?.debts.find((x) => x.debtor === body.data.who);
+  const d = bill?.debts.find((x) => x.debtor === body.data.who && !x.back);
   if (!bill || !d) return res.status(404).json({ error: "That share isn't on the bill any more." });
   // Whoever paid the bill, or whoever owes it. When a name without Chili paid, there's nobody else to say so.
   if (d.payer !== mine && d.debtor !== mine && !d.payer.startsWith("n:")) return res.status(403).json({ error: "Only they can say that." });
-  if (body.data.paid) await tick(id, d.cents ? [{ bill, debtor: d.debtor, payer: d.payer, share: d.share }] : [], (h) => h.payer === mine || h.payer.startsWith("n:"));
+  if (body.data.paid) await tick(id, d.cents ? [{ bill, debtor: d.debtor, payer: d.payer, had: d.had, full: d.full }] : [], (h) => h.payer === mine || h.payer.startsWith("n:"));
   else {
     // Whoever owes can take back what they said, not what the other one agreed.
-    await prisma.tabMark.deleteMany({ where: { outingId: bill.outingId, debtor: { in: await aliases(bill.outingId, d.debtor) }, ...(d.payer === mine || d.payer.startsWith("n:") ? {} : { claimed: true }) } });
+    const names = await aliases(bill.outingId, d.debtor);
+    if (d.payer === mine || d.payer.startsWith("n:")) await prisma.tabMark.deleteMany({ where: { outingId: bill.outingId, OR: [{ debtor: { in: names } }, { payer: { in: names }, debtor: d.payer }] } });
+    else await takeBack({ outingId: bill.outingId, debtor: { in: names }, claimed: true });
   }
   res.json({ ok: true });
   if (body.data.paid && d.debtor === mine && d.payer.startsWith("u:")) void tell(d.payer.slice(2), id, showMoney(bill.currency, d.cents, bill.country));
@@ -167,7 +189,7 @@ async function tell(toId: string, fromId: string | null, amount: string, name?: 
     { thread: "tab", kind: "tab", collapseId: `tab-${fromId ?? "guest"}`, data: { tab: "1" }, ...(fromId ? { from: fromId } : {}) }).catch(() => undefined);
 }
 
-const open = (bills: TabBill[], a: Key, b: Key): Hit[] => bills.flatMap((bill) => between(bill, a, b).filter((d) => d.cents > 0).map((d) => ({ bill, debtor: d.debtor, payer: d.payer, share: d.share })));
+const open = (bills: TabBill[], a: Key, b: Key): Hit[] => bills.flatMap((bill) => between(bill, a, b).filter((d) => d.cents > 0).map((d) => ({ bill, debtor: d.debtor, payer: d.payer, had: d.had, full: d.full })));
 
 /** "Arjun has paid": everything between the two of you. The one who's owed says it's done; the one who owes says they've paid. */
 tabRouter.post("/tab/settle", requireAuth, async (req, res) => {
@@ -187,7 +209,7 @@ tabRouter.post("/tab/settle", requireAuth, async (req, res) => {
 tabRouter.post("/tab/undo", requireAuth, async (req, res) => {
   const body = z.object({ batch: z.string().min(6).max(20) }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Nothing to undo." });
-  res.json({ undone: (await prisma.tabMark.deleteMany({ where: { batch: body.data.batch, byId: me(req) } })).count });
+  res.json({ undone: await takeBack({ batch: body.data.batch, byId: me(req) }) });
 });
 
 /** Every bill from a trip, settled in as few payments as possible. Bills with nobody down as paying are only counted. */
@@ -199,7 +221,7 @@ tabRouter.post("/tab/trip", requireAuth, async (req, res) => {
   let batch: string | null = null;
   if (body.data.settle) {
     // Payments between two people cover debts between others, so the whole trip is ticked off together.
-    batch = await tick(id, bills.flatMap((bill) => bill.debts.filter((d) => d.cents > 0).map((d) => ({ bill, debtor: d.debtor, payer: d.payer, share: d.share }))), () => true);
+    batch = await tick(id, bills.flatMap((bill) => bill.debts.filter((d) => d.cents > 0).map((d) => ({ bill, debtor: d.debtor, payer: d.payer, had: d.had, full: d.full }))), () => true);
   }
   const pots = new Map<string, TabBill[]>();
   if (!body.data.settle) for (const b of bills) pots.set(b.pot, [...(pots.get(b.pot) ?? []), b]);
@@ -257,7 +279,7 @@ tabPages.get("/t/:token", async (req, res: Response) => {
   const owed = totals.filter((t) => t.cents > 0), other = totals.filter((t) => t.cents < 0);
   const say = (ts: Total[]) => ts.map((t) => esc(showMoney(t.currency, Math.abs(t.cents), t.country))).join(" and ");
   const said = rows.length > 0 && rows.every(({ d }) => d.claimed);
-  const list = rows.length ? `<div class="rows">${rows.map(({ b, d }) => `<div class="row"><span>${esc(b.place || "A bill")}<small>${day(b.visitDate)}, ${d.payer === mine ? `${who} paid` : "you paid"}</small></span><b>${esc(showMoney(b.currency, d.signed, b.country))}</b></div>`).join("")}</div>` : "";
+  const list = rows.length ? `<div class="rows">${rows.map(({ b, d }) => `<div class="row"><span>${esc(b.place || "A bill")}<small>${day(b.visitDate)}, ${d.back ? (d.payer === mine ? `${who} paid too much` : "you paid too much") : d.payer === mine ? `${who} paid` : "you paid"}</small></span><b>${esc(showMoney(b.currency, d.signed, b.country))}</b></div>`).join("")}</div>` : "";
   const body = !totals.length ? `<h1>You and ${who} are all square</h1><p>Nothing left to pay.</p>`
     : `<h1>${owed.length ? "Your share comes to" : `${who} owes you`}</h1><div class="sum">${say(owed.length ? owed : other)}</div>${owed.length && other.length ? `<p>${who} owes you ${say(other)}.</p>` : ""}${list}
 ${owed.length ? said ? `<p role="status">You've said it's paid. ${who} will tick it off when it arrives.</p>`

@@ -467,7 +467,7 @@ function guestMoney(link: GuestLink): { label: "owe" | "share" | "paid"; sum: st
   const show = (cents: number) => showMoney(bill.currency, cents, country);
   if (o.paidBy === mine) return bill.total > 0 ? { label: "paid", sum: show(toCents(bill.total)) } : null;
   if (o.paidBy) {
-    const d = debtsOf(bill, country, o.paidBy, o.tabMarks).find((x) => x.debtor === mine);
+    const d = debtsOf(bill, country, o.paidBy, o.tabMarks).find((x) => x.debtor === mine && !x.back);
     if (!d) return null;
     if (d.cents === 0) return { label: "share", sum: show(d.share), small: "All settled" };
     return { label: o.paidBy === userKey(link.invitedById) ? "owe" : "share", sum: show(d.cents), ...(d.claimed ? { small: "You've said it's paid" } : {}) };

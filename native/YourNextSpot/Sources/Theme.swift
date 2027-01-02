@@ -329,8 +329,10 @@ struct NumberPadBar: View {
                 .ignoresSafeArea(.all, edges: .bottom)
         }
         .contentShape(Rectangle())
+        .accessibilityElement(children: .contain)   // Done is the button, not the whole bar
         // Pulled down by its handle, it goes, and only it: the sheet behind stays where it is.
         .highPriorityGesture(DragGesture(minimumDistance: 8).onChanged { if $0.translation.height > 16 { close() } })
+        .padding(.top, 12)   // the number being typed stops clear of the bar, not against it
     }
 }
 

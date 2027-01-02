@@ -579,7 +579,8 @@ struct LogVisitView: View {
                 .padding(.bottom, 24)
             }
             .background(Theme.ground)
-            .scrollDismissesKeyboard(.interactively)
+            // The number pad has no place in the middle of a scroll: the first pull on the form puts it away.
+            .scrollDismissesKeyboard(numberPad ? .immediately : .interactively)
             .navigationTitle(isEdit ? "Edit visit" : joining != nil ? "Your rating" : "Log it")
             .navigationBarTitleDisplayMode(.inline)
             // A solid bar: nothing on the form shows through the title as it scrolls under.

@@ -165,7 +165,7 @@ struct EatingTypeView: View {
                                 // The visits behind the number.
                                 NavigationLink(value: Route.visitsWith(c.name, nil)) {
                                     HStack(spacing: 12) {
-                                        Avatar(friend: store.friends.first { "u:" + $0.id == c.key } ?? Friend(id: c.name, name: c.name), size: 32)
+                                        Avatar(friend: store.friends.first { "u:" + $0.id == c.key } ?? Friend(id: "contact-" + c.name, name: c.name), size: 32)
                                         Text(c.name).font(Typo.body).foregroundStyle(Ember.ink)
                                         Spacer()
                                         Text(tied ? "\(c.n) (tied)" : "\(c.n)").font(Typo.secondary).foregroundStyle(Ember.ink2)

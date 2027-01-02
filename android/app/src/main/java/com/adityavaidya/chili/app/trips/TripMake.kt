@@ -85,6 +85,17 @@ internal val underTabs @Composable get() = Theme.clearTabBar.dp
 /** Making a trip: one thing asked at a time, then the build, then the days (TripMakeView in TripViews.swift). */
 @Composable
 fun TripMakeView(order: TripOrder) {
+    // Switched off on the server. As it was when the page opened: an answer that comes in later never takes a trip away half made.
+    val on = remember { com.adityavaidya.chili.core.Switches.trips }
+    if (!on) {
+        Column(Modifier.fillMaxSize().background(Theme.ground)) {
+            PageBar("")
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = underTabs)) {
+                Ask(L("Planning trips is off for now."), L("We're fixing something. Trips you've already made are still here.")) {}
+            }
+        }
+        return
+    }
     val scope = rememberCoroutineScope(); val map = remember { AppleMapControl() }; val maker = remember { TripMaker(scope, map) }
     val pages = LocalPages.current
     var offering by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf(false) }

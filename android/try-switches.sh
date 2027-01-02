@@ -25,11 +25,21 @@ open() { # name, extras, words to press
   A exec-out screencap -p > "shots/$1.png"
 }
 for on in on off; do
-  x=""; [ $on = off ] && x="--es off booking,chats,pastPlaces"
+  x=""; [ $on = off ] && x="--es off booking,chats,pastPlaces,trips,pickForMe"
   open "friends-$on" "--es tab friends $x"
   open "friend-$on" "--es tab friends --es open friend $x"
   open "past-$on" "--es page past $x"
   A shell input swipe 500 1700 500 500 400; sleep 2; A exec-out screencap -p > "shots/past-$on-down.png"
   open "book-$on" "--es open place $x" "Book"
+  # Planning a trip: asked for, then back out of it, with the trips already made still there.
+  open "make-$on" "--es tab trips --es tripsMade many --es tripAccess yes --es make Italy $x"
+  A shell input keyevent KEYCODE_BACK; sleep 3; A exec-out screencap -p > "shots/trips-$on.png"
+  open "trip-$on" "--es tab trips --es tripsMade one --es tripAccess yes --es page trip $x"
+  # Pick for me: on Find a spot, and on Search.
+  open "find-$on" "--es open explore $x"; A shell uiautomator dump /sdcard/u.xml > /dev/null; A exec-out cat /sdcard/u.xml > "shots/find-$on.xml"
+  open "search-$on" "--es open search $x"
 done
+# Your past's "Add a place by hand" opens Search, and the log link opens Log it.
+open past-hand "--es page past"; A shell input swipe 500 1700 500 500 400; sleep 2; tap "Add a place by hand" past-hand; sleep 4; A exec-out screencap -p > shots/past-hand.png
+open home "--es tab home"; A shell am start -a android.intent.action.VIEW -d yournextspot://log $APP; sleep 6; A exec-out screencap -p > shots/log-link.png
 A logcat -d '*:E' | tail -300 > shots/errors-log.txt

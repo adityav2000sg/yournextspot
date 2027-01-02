@@ -39,6 +39,10 @@ object Switches {
     val chats: Boolean get() = said["chats"] ?: true
     /** Working out where old photos were taken. */
     val pastPlaces: Boolean get() = said["pastPlaces"] ?: true
+    /** Making and changing a trip (TripMakeView). Trips already made stay, and so does the Trips tab. */
+    val trips: Boolean get() = said["trips"] ?: true
+    /** Pick for me: one place behind a door (SurpriseReveal). Find a spot and Pick with friends stay. */
+    val pickForMe: Boolean get() = said["pickForMe"] ?: true
 
     /** Test builds: as if these had been switched off, "booking,chats". Kept nowhere. */
     fun test(off: String) { said = off.split(",").associateWith { false } }

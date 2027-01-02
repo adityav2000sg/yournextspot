@@ -350,13 +350,17 @@ struct EmberCritic: View {
         let top = d.topRating
         let maxC = max(1, d.critic.max() ?? 1), total = d.critic.reduce(0, +)
         let word = top.word.lowercased()
+        // Two level at the top are both named.
+        let level = Rating.allCases.filter { d.critic[$0.rawValue - 1] == maxC }
         VStack(alignment: .leading, spacing: 0) {
             // Two of five is no kind of person: it takes half of them.
-            Text(d.critic[top.rawValue - 1] * 2 < total ? "Your verdicts so far" : top == .obsessed ? "You're an \(word) kind of person." : "You're a \(word) kind of person.")
+            Text(level.count > 1 || d.critic[top.rawValue - 1] * 2 < total ? "Your verdicts so far" : top == .obsessed ? "You're an \(word) kind of person." : "You're a \(word) kind of person.")
                 .typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text("\(d.critic[top.rawValue - 1]) of your \(total) verdicts were \(top.word).")
-                .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+            if level.count < 3 {
+                Text("\(maxC * level.count) of your \(total) verdicts were \(Outing.list(level.map(\.word))).")
+                    .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+            }
             Text("Tap a verdict to see those visits.")
                 .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             HStack(alignment: .bottom, spacing: 12) {
@@ -367,8 +371,8 @@ struct EmberCritic: View {
                         VerdictBar(rating: r, empty: c == 0)
                             .frame(height: c == 0 || !grown ? 4 : max(16, CGFloat(c) / CGFloat(maxC) * Self.tall))
                             .animation(Weight.settle.delay(0.1 + Double(r.rawValue) * 0.05), value: grown)
-                        Text(r.short).scaledFont(13, r == top ? .semibold : .regular, cap: 1.25)
-                            .foregroundStyle(r == top ? Ember.ink : Ember.ink2).lineLimit(1).fixedSize()
+                        Text(r.short).scaledFont(13, level.contains(r) ? .semibold : .regular, cap: 1.25)
+                            .foregroundStyle(level.contains(r) ? Ember.ink : Ember.ink2).lineLimit(1).fixedSize()
                         // The arrow every row that opens has: the bars once looked like a picture (Boss, 1 Jan 2027).
                         Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.25).foregroundStyle(Ember.ink2).opacity(c == 0 ? 0 : 1).accessibilityHidden(true)
                     }
@@ -589,8 +593,8 @@ struct EmberAreas: View {
         let stamps = store.stamps(filter)
         let ranked = Self.rank(stamps)
         VStack(alignment: .leading, spacing: 16) {
-            // Home is somewhere you keep going back to, more than anywhere else.
-            Poster(line: (ranked.first?.n ?? 0) >= 3 && (ranked.count < 2 || ranked[1].n < ranked[0].n) ? String(localized: "\(ranked.count) areas, and \(ranked.first?.stamp.area ?? "") is home.")
+            // Named once it's somewhere you keep going back to, more than anywhere else.
+            Poster(line: (ranked.first?.n ?? 0) >= 3 && (ranked.count < 2 || ranked[1].n < ranked[0].n) ? String(localized: "You go to \(ranked.first?.stamp.area ?? "") the most")
                    : ranked.count == 1 ? String(localized: "\(ranked[0].stamp.area) is on your map.") : String(localized: "\(ranked.count) areas on your map."))
             VStack(spacing: 0) {
                 ForEach(ranked.prefix(Self.shown), id: \.stamp.id) { a in

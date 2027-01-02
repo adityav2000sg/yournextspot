@@ -323,12 +323,11 @@ struct RequestRow: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var yes = FriendYes.shared
 
-    /// "3 friends in common · 42 spots"
-    static func line(_ f: Friend) -> String { facts(f).joined(separator: ", ").ifEmpty(String(localized: "Wants to be friends")) }
-    private static func facts(_ f: Friend) -> [String] {
-        let shared = f.mutualFriends.flatMap { $0 > 0 ? String(localized: "\($0) friends in common") : nil }
-        let spots = f.spots.flatMap { $0 > 0 ? String(localized: "\($0) spots") : nil }
-        return [shared, spots].compactMap { $0 }
+    /// The one thing that helps you place them: who you both know, or how many spots they have. One line, so every row is as tall as the next.
+    static func line(_ f: Friend) -> String {
+        if let n = f.mutualFriends, n > 0 { return String(localized: "\(n) friends in common") }
+        if let n = f.spots, n > 0 { return String(localized: "\(n) spots") }
+        return String(localized: "Wants to be friends")
     }
     private var friends: Bool { yes.steps[friend.id] == .friends }
     private var open: () -> Void { { onOpen(store.friends.first { $0.id == friend.id } ?? friend) } }
@@ -358,15 +357,7 @@ struct RequestRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                 Group {
-                    if friends {
-                        Text("You're friends now.")
-                    } else {
-                        // On one line with a dot between when it fits, else a line each: never a dot left hanging.
-                        ViewThatFits(in: .horizontal) {
-                            Text(Self.line(friend)).lineLimit(1)
-                            VStack(alignment: .leading, spacing: 4) { ForEach(Self.facts(friend), id: \.self) { Text($0) } }
-                        }
-                    }
+                    if friends { Text("You're friends now.") } else { Text(Self.line(friend)) }
                 }
                 .font(.system(.subheadline)).foregroundStyle(Ember.ink2).transition(.opacity)
             }

@@ -7334,13 +7334,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld friend in common"
+                  "value": "%lld mutual friend"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld friends in common"
+                  "value": "%lld mutual friends"
                 }
               }
             }
@@ -11807,13 +11807,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld person wants to be friends"
+                  "value": "%lld friend request"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld people want to be friends"
+                  "value": "%lld friend requests"
                 }
               }
             }

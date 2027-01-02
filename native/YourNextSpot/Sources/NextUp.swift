@@ -43,7 +43,7 @@ final class NextUp: ObservableObject {
             guard !closed.contains(s.rawValue), s != skipping else { return false }
             switch s {
             // After your first log, before anything else: the alert that names the place is what brings the second one.
-            case .howWasIt: return !store.visits.isEmpty && !WalkPast.shared.enabled
+            case .howWasIt: return !store.visits.isEmpty && !WalkPast.shared.enabled && !LeaveAsk.answered   // asked and answered after a log
             case .signIn: return !session.signedIn
             case .lists: return store.visits.count + store.wantToGo.count < 8 && RateQueue.shared.places.isEmpty
             case .friend: return session.signedIn && store.friends.isEmpty

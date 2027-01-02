@@ -153,7 +153,7 @@ struct SharedListView: View {
                     taps += 1
                     let id = savedTo
                     dismiss()
-                    Task { try? await Task.sleep(for: .milliseconds(400)); AppRouter.shared.openList = ListRef(id: id) }
+                    NextSheet.once { AppRouter.shared.openList = ListRef(id: id) }
                 }
                 .buttonStyle(.glass(height: 44))
             }

@@ -112,6 +112,11 @@ final class AppRouter: ObservableObject {
         Task { @MainActor in await OpenLog.closed(); if quickLog == nil { quickLog = QuickLogStart() } }
     }
 
+    /// The alert that asked whether you were out: the places around that stop, to pick from.
+    func logStop(_ s: Stop) {
+        Task { @MainActor in await OpenLog.closed(); if quickLog == nil { quickLog = QuickLogStart(stop: s) } }
+    }
+
     /// Log it, from Home, the Lock Screen, the Action button and Siri.
     @Published var quickLog: QuickLogStart?
 

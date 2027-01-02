@@ -216,10 +216,13 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         let d = UserDefaults.standard
         if visit.departureDate != .distantFuture {
             if let id = d.string(forKey: "visit-dwell-place"), visit.departureDate.timeIntervalSince(visit.arrivalDate) < 20 * 60 {
-                NotificationArt.cancelDwell(id)
+                if id == Stops.key { NotificationArt.cancelStop() } else { NotificationArt.cancelDwell(id) }
             }
             return
         }
+        // Every stop is remembered on this phone, so the ones you keep coming back to (home, work) are never asked about.
+        let stop = Stop(lat: visit.coordinate.latitude, lng: visit.coordinate.longitude, at: visit.arrivalDate)
+        Stops.saw(stop)
         // A vaguer spot than this can't say which door you went through.
         guard visit.horizontalAccuracy <= 65 else { return }
         let here = CLLocation(latitude: visit.coordinate.latitude, longitude: visit.coordinate.longitude)
@@ -231,10 +234,13 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         let req = MKLocalPointsOfInterestRequest(center: visit.coordinate, radius: TimelineImport.radius)
         req.pointOfInterestFilter = PlaceSearch.nearFilter
-        guard let items = try? await MKLocalSearch(request: req).start().mapItems,
-              // Everything around counts against being sure, the places we wouldn't name included.
-              TimelineImport.onlyOne(items.map { $0.placemark.location?.distance(from: here) ?? 0 }),
-              let item = PlaceSearch.sure(items).first(where: { $0.placemark.location.map { $0.distance(from: here) <= TimelineImport.door } ?? false })
+        guard let items = try? await MKLocalSearch(request: req).start().mapItems else { return }
+        // Everything around counts against being sure, the places we wouldn't name included.
+        guard TimelineImport.onlyOne(items.map { $0.placemark.location?.distance(from: here) ?? 0 }) else {
+            await somewhere(stop, here: here, items: items, wait: max(60, visit.arrivalDate.addingTimeInterval(45 * 60).timeIntervalSinceNow))
+            return
+        }
+        guard let item = PlaceSearch.sure(items).first(where: { $0.placemark.location.map { $0.distance(from: here) <= TimelineImport.door } ?? false })
         else { return }
         let p = Place(item: item)
         guard Self.sensibleHour(p.experience, Calendar.current.component(.hour, from: visit.arrivalDate)) else { return }
@@ -245,6 +251,24 @@ final class WalkPast: NSObject, ObservableObject, CLLocationManagerDelegate {
         d.set(p.id, forKey: "visit-dwell-place")
         let wait = max(60, visit.arrivalDate.addingTimeInterval(45 * 60).timeIntervalSinceNow)
         NotificationArt.scheduleDwell(p, after: wait)
+    }
+
+    /// Several places to eat or drink around: which one can't be known, so none is named. At lunch or dinner, and not
+    /// somewhere you're at all the time, Chili asks whether you were out and the tap opens the list (StopRules).
+    private func somewhere(_ stop: Stop, here: CLLocation, items: [MKMapItem], wait: TimeInterval) async {
+        let serving = PlaceSearch.sure(items).filter { ($0.placemark.location?.distance(from: here) ?? .infinity) <= TimelineImport.radius }
+        guard serving.count >= 2 else { return }
+        let month = Date.now.addingTimeInterval(-31 * 86400)
+        let logged = Store.shared.visits.filter { $0.visitDate > month }.map { Stop(lat: $0.place.lat, lng: $0.place.lng, at: $0.visitDate) }
+        // Logged around here today already: that was it.
+        if logged.contains(where: { Calendar.current.isDateInToday($0.at) && StopRules.metres($0, stop) <= StopRules.same + 100 }) { return }
+        guard StopRules.mayAsk(stop, seen: Stops.seen, asked: Stops.asked, quiet: Stops.quiet, logged: logged) else { return }
+        var stop = stop
+        // "Dubai Mall", when Apple's map has a name for where this is.
+        stop.area = (try? await CLGeocoder().reverseGeocodeLocation(here))?.first?.areasOfInterest?.first
+        guard NotificationArt.scheduleStop(stop, after: wait) else { return }
+        Stops.didAsk(stop)
+        UserDefaults.standard.set(Stops.key, forKey: "visit-dwell-place")
     }
 
     // MARK: CLLocationManagerDelegate

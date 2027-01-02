@@ -111,7 +111,7 @@ struct TripsView: View {
                         TripConnectCard()
                         VStack(alignment: .leading, spacing: 12) {
                             EmberTitle(title: pro.works ? String(localized: "Going somewhere?") : String(localized: "Change your trip"))
-                            say(pro.works ? String(localized: "I'm going to Italy next week. Make me a food trip.") : String(localized: "Make it five days, or start a day later."),
+                            say(pro.works ? String(localized: "I'm going to Italy next week. Make me a food trip.") : String(localized: "Try “make it five days”"),
                                 pro.works ? String(localized: "Plan my trip") : String(localized: "Change my trip"))
                         }
                         .padding(.top, 4)
@@ -137,6 +137,7 @@ struct TripsView: View {
             .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 48)
             .readableColumn()
         }
+        .groundTabEdge()
         .scrollDismissesKeyboard(.interactively)
         .readsCalendar()
         .task(id: session.user?.id) { desk.recall() }
@@ -330,7 +331,7 @@ struct TripChangeSheet: View {
                     Text("Chili plans it again and keeps everything you don't mention.").font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                TripField(hint: String(localized: "Make it five days, or start a day later."), sentence: $sentence, typing: $typing, go: go).accessibilityIdentifier("tripChange")
+                TripField(hint: String(localized: "Try “make it five days”"), sentence: $sentence, typing: $typing, go: go).accessibilityIdentifier("tripChange")
                 EmberButton(title: String(localized: "Change my trip")) { go() }
                 if !Pro.shared.works { Text(TripRules.line).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trips.left") }
             }

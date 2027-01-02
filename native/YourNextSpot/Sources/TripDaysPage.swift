@@ -50,7 +50,7 @@ struct TripDaysView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Theme.margin)
                 if !off { TripTabRow(trip: trip).padding(.horizontal, Theme.margin) }
-                if !off, !trip.isOver { TripNewsCard(trip: trip).padding(.horizontal, Theme.margin); TripConnectCard().padding(.horizontal, Theme.margin) }
+                if !off, !trip.isOver { TripNewsCard(trip: trip).padding(.horizontal, Theme.margin); if TripDiary.shared.access != .pro { TripConnectCard().padding(.horizontal, Theme.margin) } }
                 if off, !trip.isOver { EmberButton(title: String(localized: "Bring it back")) { withAnimation(Weight.fade) { built.restore(trip.id) } }.padding(.horizontal, Theme.margin) }
                 if !trip.days.isEmpty {
                     VStack(alignment: .leading, spacing: 24) {
@@ -76,6 +76,7 @@ struct TripDaysView: View {
             withAnimation(Weight.settle) { page.scrollTo(d.id, anchor: .top) }
         }
         }
+        .groundTabEdge()
         .background(Theme.ground)
         .readsCalendar()
         // Hours that were slow to come while it was made: with time for them now, and said where nobody knows.

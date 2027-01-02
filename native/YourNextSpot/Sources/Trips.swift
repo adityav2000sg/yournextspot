@@ -87,6 +87,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             let waits = await OpenLog.unfinished
             if waits { DispatchQueue.main.async(execute: done) }
             await opened(response)
+            await LaunchAlert.shared.landed()
             if !waits { DispatchQueue.main.async(execute: done) }
         }
     }
@@ -160,6 +161,13 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             return
         }
         #endif
+        // Somewhere with several places around: the list for that spot, whenever it's tapped and wherever you are by then.
+        if kind == "stop", let lat = info["lat"] as? Double, let lng = info["lng"] as? Double {
+            let at = (info["at"] as? Double).map { Date(timeIntervalSince1970: $0) } ?? .now
+            let area = (info["area"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            await MainActor.run { AppRouter.shared.logStop(Stop(lat: lat, lng: lng, at: at, area: area)) }
+            return
+        }
         // An older build's evening check-in, still on the lock screen: Log it, which knows where you were or asks.
         if kind == "checkin" {
             await MainActor.run { AppRouter.shared.logNearest() }
@@ -241,6 +249,24 @@ extension Experience {
     }
 }
 
+/// Chili was closed and an alert opened it: the launch screen stays until the alert's own page is there underneath.
+@MainActor final class LaunchAlert: ObservableObject {
+    static let shared = LaunchAlert()
+    @Published private(set) var holding = false
+
+    func hold() {
+        holding = true
+        // Whatever happens to the alert, Chili opens.
+        Task { try? await Task.sleep(for: .seconds(2)); release() }
+    }
+    func landed() async {
+        guard holding else { return }
+        try? await Task.sleep(for: .milliseconds(300))   // the page is put in place first
+        release()
+    }
+    private func release() { if holding { withAnimation(Weight.fade) { holding = false } } }
+}
+
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         PhoneCheck.configure()
@@ -253,6 +279,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             Pro.shared.start()
         }
         return true
+    }
+
+    /// Opened from an alert: known here, before the first frame, so Home isn't shown on the way to what the alert is about.
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if options.notificationResponse != nil { MainActor.assumeIsolated { LaunchAlert.shared.hold() } }
+        return UISceneConfiguration(name: nil, sessionRole: session.role)
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {

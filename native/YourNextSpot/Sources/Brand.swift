@@ -241,13 +241,12 @@ struct RatingSlider: View {
             Text(verbatim: "S").typo(.hero).hidden()
             HStack(spacing: 12) {
                 RatingMark(rating: rating, size: 40, inverted: true)
-                    .id("mark-\(rating.rawValue)")
-                    .transition(.opacity)
+                    .contentTransition(.identity).animation(nil, value: rating)
             Text(rating.word)
                 .typo(.hero)
                 .lineLimit(1).minimumScaleFactor(0.35)   // shrinks to fit: a verdict is never cut
-                .id(rating)
-                .transition(.push(from: .bottom))
+                // The new words take the old ones' place at once: fading past each other, the two were read as one.
+                .contentTransition(.identity).animation(nil, value: rating)
                 .keyframeAnimator(initialValue: 1.0, trigger: pulse) { v, s in v.scaleEffect(s, anchor: .leading) } keyframes: { _ in
                     SpringKeyframe(1.06, duration: 0.1)
                     SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
@@ -258,8 +257,7 @@ struct RatingSlider: View {
             Text(rating.line).scaledFont(17, cap: 1.8).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.77)
                 .fixedSize(horizontal: false, vertical: true)   // only for width: a short card mustn't make it small
                 .opacity(0.85)
-                .id("line-\(rating.rawValue)")
-                .transition(.opacity)
+                .contentTransition(.identity).animation(nil, value: rating)
             Spacer(minLength: 16)
             ZStack(alignment: .leading) {
                 Capsule().fill(rating.on.opacity(0.28)).frame(height: 6)
@@ -291,7 +289,8 @@ struct RatingSlider: View {
         let nx = min(max(at - 20 - 15, 0), end)
         withAnimation(.interactiveSpring) { drag = nx }
         let r = Rating(rawValue: Int((nx / step).rounded()) + 1) ?? .solid
-        if r != rating { withAnimation(.easeInOut(duration: 0.35)) { rating = r }; pulse += 1 }
+        // The question gives way at once: fading, it was read through the first verdict.
+        if r != rating { withAnimation(rating == nil ? nil : .easeInOut(duration: 0.2)) { rating = r }; pulse += 1 }
     }
 }
 

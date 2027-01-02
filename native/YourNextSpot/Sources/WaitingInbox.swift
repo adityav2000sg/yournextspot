@@ -676,12 +676,16 @@ struct WaitingRow: View {
 struct YesNoButton: View {
     let yes: Bool
     let label: String
+    /// Answered, and on its way: the circle stays where it is and turns until the answer is in.
+    var working = false
     var action: () -> Void
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 42
     var body: some View {
         Button(action: action) {
             Image(systemName: yes ? "checkmark" : "xmark").scaledFont(16, .semibold, cap: 1.35)
                 .foregroundStyle(yes ? Color.white : Ember.ink)
+                .opacity(working ? 0 : 1)
+                .overlay { if working { ProgressView().tint(yes ? Color.white : Ember.ink) } }
                 .frame(width: min(side, 58), height: min(side, 58))
                 .background {
                     if yes { Circle().fill(Ember.yes) } else { Circle().strokeBorder(Ember.ring, lineWidth: 1.2) }
@@ -689,7 +693,25 @@ struct YesNoButton: View {
                 .contentShape(Circle()).tapTarget()
         }
         .buttonStyle(.circle(yes ? .medium : .light))
+        .allowsHitTesting(!working)
         .accessibilityLabel(label)
+    }
+}
+
+/// The cross and the tick for a person who's asking. On yes the cross steps back and the tick turns until it's settled, so
+/// nothing around them moves.
+struct AnswerButtons: View {
+    let name: String
+    let working: Bool
+    var answer: (Bool) -> Void
+    var body: some View {
+        HStack(spacing: 12) {
+            YesNoButton(yes: false, label: String(localized: "Not now, \(name)")) { answer(false) }
+                .accessibilityHint("Hides the request. They aren't told.")
+                .opacity(working ? 0 : 1).accessibilityHidden(working).allowsHitTesting(!working)
+            YesNoButton(yes: true, label: String(localized: "Accept \(name)"), working: working) { answer(true) }
+        }
+        .animation(Weight.fade, value: working)
     }
 }
 

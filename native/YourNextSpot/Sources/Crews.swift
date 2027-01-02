@@ -810,7 +810,7 @@ struct CrewView: View {
                                       : "The crew carries on without you. Someone can add you back later.")
                 .font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 16) {
-                EmberButton(title: leaving ? String(localized: "Leaving…") : String(localized: "Leave crew"), height: 44, wide: false) {
+                EmberButton(title: String(localized: "Leave crew"), height: 44, wide: false, working: leaving) {
                     Task {
                         leaving = true
                         let out = await crews.leave(crewId)
@@ -818,7 +818,6 @@ struct CrewView: View {
                         if out { dismiss() }
                     }
                 }
-                .disabled(leaving)
                 TextLink(title: String(localized: "Stay"), chevron: false) { confirmingLeave = false }
                     .frame(minHeight: 44)
             }

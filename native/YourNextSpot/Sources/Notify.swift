@@ -399,7 +399,8 @@ struct NotificationSettings: View {
                 }
                 .foregroundStyle(Ember.link)
             }
-            ForEach(NotifyKind.allCases.filter { $0 != .walkPast }) { k in
+            // Before a table reads the calendar: with no way to it, the switch would do nothing.
+            ForEach(NotifyKind.allCases.filter { $0 != .walkPast && ($0 != .table || FreeRules.calendar) }) { k in
                 Toggle(isOn: Binding(get: { on[k] ?? true }, set: { on[k] = $0; Notify.set(k, $0); if !$0 { NudgeBook.off(k) }; if k == .friends { Task { await Push.upload() } } })) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(k.title)

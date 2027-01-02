@@ -168,6 +168,7 @@ struct RootView: View {
     @ObservedObject private var news = AppNews.shared
     #if !APPCLIP
     @ObservedObject private var going = GoingPro.shared
+    @ObservedObject private var alert = LaunchAlert.shared
     @ObservedObject private var shareIn = ShareIn.shared
     #endif
     @Environment(\.scenePhase) private var phase
@@ -183,8 +184,6 @@ struct RootView: View {
     @State private var lastMeRefresh = Date.now
     /// The icon you chose, for a moment as Home loads.
     @State private var arriving = true
-    /// The one look at Chili Pro after setup.
-    @State private var offering = false
 
     /// A first launch opens straight onto the onboarding, decided before the first frame: Home never flashes behind it.
     @State private var firstRun = !UserDefaults.standard.bool(forKey: "onboarded") && !AppConfig.demo && !Launch.has("-onboarding")
@@ -216,6 +215,7 @@ struct RootView: View {
                     goingPro(kind).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1)
                 } else if !firstRun, let show = news.opening { whatsNew(show).transition(.modifier(active: FadeAway(going: true), identity: FadeAway(going: false))).zIndex(1) }
                 else if !firstRun, arriving { OpeningLook { arriving = false }.transition(.identity).zIndex(2) }
+                if alert.holding { LaunchLook().transition(.opacity).zIndex(4) }
                 #if DEBUG
                 if Launch.has("-proAlerts") { ProAlertsLine().zIndex(3) }
                 #endif
@@ -292,30 +292,15 @@ struct RootView: View {
     }
     #endif
 
-    #if !APPCLIP
-    /// Once ever, straight after setup: only with real prices to show, never to someone who has Pro or came in on a friend's link.
-    private var offerIsDue: Bool {
-        Pro.offersAfterSetup && !Pro.shared.active && !Pro.shared.plans.isEmpty && !UserDefaults.standard.bool(forKey: "pro.offered") && !ByLink.came
-            && InviteWaiting.ask == nil && router.openCrew == nil
-    }
-    #endif
-
     private var setup: some View {
-        OnboardingView { through in
-            // (Pro isn't brought up again on this opening.)
-            // Setup's done, whatever happens next: closed on the offer, Chili opens on Home and never shows it again.
+        OnboardingView { _ in
+            // Nothing is brought up on this opening: Pro waits for a second day of logging (ProTiming).
             onboarded = true
             #if !APPCLIP
             ProNudge.shared.take()
-            if through, offerIsDue { UserDefaults.standard.set(true, forKey: "pro.offered"); offering = true; return }
             #endif
             enter()
         }
-        #if !APPCLIP
-        // Prices ready before it's needed, or there's no offer.
-        .task { if Pro.offersAfterSetup, !AppConfig.demo, !Pro.shared.canBuy { await Pro.shared.loadPlans() } }
-        .fullScreenCover(isPresented: $offering, onDismiss: enter) { ChiliProView(from: .setup) }
-        #endif
         .tint(Ember.link)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear { ToastWindow.shared.install(BannerStack().dynamicTypeSize(...DynamicTypeSize.accessibility2)) }
@@ -338,7 +323,7 @@ struct RootView: View {
         // iPad, wide window: the tabs become a sidebar. Narrow (iPhone, iPad Split View): the same tab bar as ever.
         .padSidebar()
         // Ember: the system tab bar (Liquid Glass on iOS 26), the selected tab in chili red. The pages in it have a tint of their own.
-        .tint(Ember.mark)
+        .tint(Ember.tab)
         .environment(\.zoomSpace, zoomSpace)
         .environment(\.zoomSources, zoomSources)
         // Banners sit in a window of their own, above any sheet.
@@ -538,6 +523,8 @@ struct RootView: View {
         .task {
             #if DEBUG
             if Launch.once("-calendarList") { AppRouter.shared.openCalendar = true }
+            // -stop cicheti,odette: as if the "Did you eat or drink somewhere?" alert had been tapped, with those two around.
+            if Launch.value("-stop") != nil, Launch.once("-stop") { try? await Task.sleep(for: .seconds(1)); AppRouter.shared.logStop(Stop(lat: 1.2838, lng: 103.8431, at: .now.addingTimeInterval(-3600))) }
             if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
             // -joined: the "just joined Chili" card a contact-joined push opens. -pushComment: a comment push on a friend's visit.
             // -demo -crew: Friends, then the demo crew's page.
@@ -625,11 +612,19 @@ struct RootView: View {
             if new == nil, let a = pendingInvite { InviteWaiting.clear(code: a.code) }
             pendingInvite = new
         })) { ask in
-            InviteAskCard(ask: ask) { yes in
+            InviteAskCard(ask: ask, join: {
+                let id = await Crews.shared.join(ask)
                 pendingInvite = nil
-                guard yes else { InviteWaiting.clear(code: ask.code); return }
-                if ask.crew == nil { Task { await store.acceptInvite(ask.code, key: ask.key) } } else { joinCrew(ask) }
+                if let id { router.show(crew: id) }
+            }) { next in
+                pendingInvite = nil
+                switch next {
+                case .no: InviteWaiting.clear(code: ask.code)
+                case .done: break
+                case .open(let f): tab = "friends"; NextSheet.once { router.openPerson = f }
+                }
             }
+            .environmentObject(session)
         }
     }
 

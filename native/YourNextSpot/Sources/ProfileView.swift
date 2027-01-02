@@ -53,7 +53,10 @@ struct ProfileView: View {
 
     /// Get set up stays only while something in it is still to do.
     private var setupIncomplete: Bool {
-        !session.signedIn || CalendarWatch.shared.canAsk || setupNote != nil
+        #if DEBUG
+        if Launch.has("-setupLeft") { return true }   // UI tests: the demo has nothing left to set up
+        #endif
+        return !session.signedIn || CalendarWatch.shared.canAsk || setupNote != nil
             || (session.signedIn && PhoneCheck.available && session.user?.phoneVerified != true)
     }
 
@@ -96,7 +99,7 @@ struct ProfileView: View {
                             }
                             // Confirmed once: after that it's shown, ready to copy, and the pencil opens the page to ask for another.
                             if session.user?.hasFinalUsername == true, let mine = session.user?.username {
-                                EmberRowLabel(icon: "at", title: "@" + mine, subtitle: String(localized: "Your username, for good")) {
+                                EmberRowLabel(icon: "at", title: "@" + mine, subtitle: String(localized: "Your username")) {
                                     HStack(spacing: 8) {
                                     IconCircle(icon: copiedName ? "checkmark" : "doc.on.doc", label: copiedName ? String(localized: "Copied") : String(localized: "Copy your username"), size: 40) {
                                         UIPasteboard.general.string = "@" + mine; copiedName = true; copied = false

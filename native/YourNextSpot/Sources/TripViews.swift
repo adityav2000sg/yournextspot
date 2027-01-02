@@ -42,6 +42,7 @@ struct TripMakeView: View {
     @ObservedObject private var pro = Pro.shared
     @EnvironmentObject private var session: Session
     @State private var offering = false
+    @State private var calendarAsk: ProAsk?
     @Environment(\.dismiss) private var dismiss
     @StateObject private var maker = TripMaker()
     @State private var picking = false
@@ -83,6 +84,7 @@ struct TripMakeView: View {
         // Back stops it. Another tab doesn't: it's still being built when they return.
         .onDisappear { if TripDesk.shared.order?.id != order.id, maker.trip == nil { maker.stop() } }
         .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .trip) }
+        .proAsk($calendarAsk, then: { Task { await maker.unlocked() } })
         .onChange(of: pro.active) { _, on in if on { Task { await maker.carryOn() } } }
         .onChange(of: session.user?.id) { _, id in if id != nil { maker.signedIn() } }
         .onChange(of: maker.step) { _, s in
@@ -144,6 +146,16 @@ struct TripMakeView: View {
                 }
                 .font(Typo.body).foregroundStyle(Ember.ink).tint(Ember.ember)
                 EmberButton(title: String(localized: "Continue")) { Task { await maker.setDates() } }
+                if maker.locked {
+                    Button { calendarAsk = .calendar(trip: true, other: String(localized: "I'll pick the dates")) } label: {
+                        HStack(spacing: 12) {
+                            Text("Your calendar could fill this in.").font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading)
+                            ProPill()
+                        }
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("trip.calendar.pro")
+                }
                 if maker.refused {
                     Button { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: {
                         Text("Your calendar could fill this in. Allow it in Settings.").font(Typo.secondary).foregroundStyle(Ember.ink2).multilineTextAlignment(.leading).frame(minHeight: 44)
@@ -378,7 +390,8 @@ struct TripBuildView: View {
         .padding(.horizontal, Theme.margin).padding(.top, 48).padding(.bottom, maker.problem == nil ? 8 : 24)
         .frame(maxWidth: .infinity)
         .background {
-            LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground.opacity(0.94), location: 0.27), .init(color: Theme.ground, location: 0.5)], startPoint: .top, endPoint: .bottom)
+            // Full by the first words: a city's name on the map never runs into them.
+            LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground.opacity(0.94), location: 0.14), .init(color: Theme.ground, location: 0.25)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }

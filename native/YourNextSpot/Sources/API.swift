@@ -753,6 +753,7 @@ enum LocalData {
         ArchetypeStore.shared.reset()
         FriendProfiles.shared.reset()
         Follows.shared.reset()
+        FriendYes.shared.reset()
         UserDefaults.standard.removeObject(forKey: AccountChoice.askedKey)
         SpotlightIndex.clear()
         URLCache.shared.removeAllCachedResponses()   // what the server last answered: visits, friends, photos

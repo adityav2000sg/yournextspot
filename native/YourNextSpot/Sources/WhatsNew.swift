@@ -66,6 +66,7 @@ struct NewsRelease {
     var also: String? = nil
 
     static let all: [NewsRelease] = [
+        NewsRelease(version: "1.3.7", note: Note(title: String(localized: "Easier to log, easier to find"), line: String(localized: "The whole form at once, search by mall or landmark, and a clearer Passport."))),
         NewsRelease(version: "1.3.6", features: [.ask, .trip, .street], also: String(localized: "Also new: city guides to send, and a new logo.") + " " + String(localized: "We've updated our terms and privacy policy for chats.")),
     ]
 

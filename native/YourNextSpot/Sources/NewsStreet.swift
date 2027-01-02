@@ -116,7 +116,7 @@ struct NewsStreet {
         guard drawn > 0 else { return }
         var g = c
         g.translateBy(x: at.x, y: at.y); g.scaleBy(x: z, y: z); g.translateBy(x: -f.x, y: -f.y)
-        g.stroke(Self.route.trimmedPath(from: 0, to: drawn), with: .color(dark ? Ember.c(0xE04A55) : Ember.c(0xB3202F)), style: .init(lineWidth: width / z, lineCap: .round))   // design-ok: the map's own colours
+        g.stroke(Self.route.trimmedPath(from: 0, to: drawn), with: .color(dark ? Ember.c(0xE5403F) : Ember.c(0xB3202F)), style: .init(lineWidth: width / z, lineCap: .round))   // design-ok: the map's own colours
     }
 
     /// `pop` is how far up a spot has come, 0 to 1 and a little over.

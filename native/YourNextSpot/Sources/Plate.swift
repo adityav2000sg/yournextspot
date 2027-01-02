@@ -29,10 +29,10 @@ extension Ember {
     static let plateBack = d(UIColor(hex: 0x2B201D), UIColor(hex: 0xF6E9DD))
     static let plateBack2 = d(UIColor(hex: 0x211816), UIColor(hex: 0xEDDDCF))
     static let plateEdge = d(UIColor(white: 1, alpha: 0.15), UIColor(white: 1, alpha: 1), hcDark: UIColor(white: 1, alpha: 0.34))
-    static let plateLine = d(UIColor(white: 1, alpha: 0.07), UIColor(hex: 0x501E14).withAlphaComponent(0.12),
-                             hcDark: UIColor(white: 1, alpha: 0.22), hcLight: UIColor(hex: 0x501E14).withAlphaComponent(0.34))
-    static let plateContact = d(UIColor(white: 0, alpha: 0.8), UIColor(hex: 0x501E14).withAlphaComponent(0.12))
-    static let plateCast = d(UIColor(white: 0, alpha: 0.7), UIColor(hex: 0x501E14).withAlphaComponent(0.17))
+    static let plateLine = d(UIColor(white: 1, alpha: 0.07), UIColor(hex: 0x3A2A14).withAlphaComponent(0.12),
+                             hcDark: UIColor(white: 1, alpha: 0.22), hcLight: UIColor(hex: 0x3A2A14).withAlphaComponent(0.34))
+    static let plateContact = d(UIColor(white: 0, alpha: 0.8), UIColor(hex: 0x3A2A14).withAlphaComponent(0.12))
+    static let plateCast = d(UIColor(white: 0, alpha: 0.7), UIColor(hex: 0x3A2A14).withAlphaComponent(0.17))
 
     /// A tick: flat chili, so four in a list stay calm.
     static let yes = d(UIColor(hex: 0xB3202F), UIColor(hex: 0xA3172B))
@@ -219,12 +219,18 @@ struct PlaceHero<Lead: View>: View {
     var height: CGFloat = 216
     @ViewBuilder var lead: Lead
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
     @State private var wordsHeight: CGFloat = 0
+    /// No photo, so the map of its street with the words on plain ground below it. Words on a photo are cream in both looks;
+    /// on plain ground they follow the look, or half the card is black and half white by day. Nil until the picture has said.
+    @State private var street: Bool?
+    private var onStreet: Bool { street ?? (place.hasStreet && PlaceImages.shared.ready(place, size: Self.picture, credited: true) == nil) }
+    private static var picture: CGSize { CGSize(width: 780, height: 480) }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             lead.padding(.bottom, 4)
-            FullName(title, step: .large).foregroundStyle(Ember.paper)
-            Text(subtitle).scaledFont(15, cap: 1.5).foregroundStyle(Ember.paper.opacity(0.9))
+            FullName(title, step: .large).foregroundStyle(onStreet ? Ember.ink : Ember.paper)
+            Text(subtitle).scaledFont(15, cap: 1.5).foregroundStyle(onStreet ? Ember.ink2 : Ember.paper.opacity(0.9))
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wordsHeight = $0 }
@@ -232,11 +238,12 @@ struct PlaceHero<Lead: View>: View {
             // Taller when a long name in large text needs it: at a fixed height the top of the name was cut off.
             .frame(maxWidth: .infinity, minHeight: height, alignment: .bottomLeading)
             .fixedSize(horizontal: false, vertical: true)
-            .background { Color.clear.overlay(PlaceThumb(place: place, size: CGSize(width: 780, height: 480), corner: 0, hero: true, words: typeSize > .xLarge ? 0.2 : 0.3,
-                                                               street: wordsHeight > 0 ? max(0, 1 - (wordsHeight + 28) / max(height, wordsHeight + 32)) : nil, credited: true)) }
+            .background { Color.clear.overlay(PlaceThumb(place: place, size: Self.picture, corner: 0, hero: true, words: typeSize > .xLarge ? 0.2 : 0.3,
+                                                               street: wordsHeight > 0 ? max(0, 1 - (wordsHeight + 28) / max(height, wordsHeight + 32)) : nil, credited: true, bothLooks: true)) }
             .clipped()
             .contentShape(Rectangle())
-            .sameInBothModes()
+            .environment(\.colorScheme, onStreet ? scheme : .dark)
+            .onPreferenceChange(StreetUp.self) { up in Task { @MainActor in if street != up { withAnimation(Weight.fade) { street = up } } } }
     }
 }
 

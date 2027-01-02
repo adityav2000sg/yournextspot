@@ -204,7 +204,7 @@ struct ChatTripPage: View {
     }
 
     /// Once the sheet before it has gone: a question can't open over one that's closing.
-    private func after(_ go: @escaping () -> Void) { Task { try? await Task.sleep(for: .milliseconds(600)); go() } }
+    private func after(_ go: @escaping () -> Void) { NextSheet.once(gone: go) }
     private func add(_ p: Place, _ day: String?, _ t: ChatTrip) { Task { await chats.add(p, day: day, to: t, in: chat) } }
     private func name(_ id: String) -> String { id == Chats.myId ? String(localized: "You") : chats.face(id, in: chat).map { FirstName.of($0.name) } ?? String(localized: "A friend") }
 

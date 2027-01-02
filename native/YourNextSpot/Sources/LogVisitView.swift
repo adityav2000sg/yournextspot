@@ -682,7 +682,10 @@ struct LogVisitView: View {
                       matching: videoRoom > 0 ? .any(of: [.images, .videos]) : .images)
         .fullScreenCover(item: $savedVisit) { v in
             MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1), coming: loadingPhotos) {
-                savedVisit = nil; dismiss()
+                // The form goes from under the card, and the card slides off what was there before. Taken away one by one, the
+                // form you finished shows again for a moment.
+                dismiss()
+                Task { try? await Task.sleep(for: .milliseconds(600)); savedVisit = nil }
                 PastVisits.shared.logScreenClosed()
             }
         }
@@ -1758,7 +1761,7 @@ struct LogVisitView: View {
 
     private func face(_ avatar: Avatar, name: String, on: Bool) -> some View {
         VStack(spacing: 8) {
-            avatar.pickedFace(on)
+            avatar
                 .overlay(Circle().strokeBorder(on ? tint : .clear, lineWidth: 3).padding(-4))
                 .overlay(alignment: .bottomTrailing) {
                     if on {
@@ -1886,9 +1889,9 @@ struct LogVisitView: View {
                                 .transition(.opacity)
                         }
                         ForEach(0..<(loadingPhotos + loadingVideos), id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).fill(tint.opacity(0.08))
+                            RoundedRectangle(cornerRadius: Corner.tile, style: .continuous).fill(Ember.wash)
                                 .frame(width: 130, height: 150)
-                                .overlay(Shimmer(tint: tint).clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)))
+                                .overlay(Shimmer().clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous)))
                                 .overlay { ProgressView().tint(Ember.ink2) }
                                 .accessibilityElement(children: .ignore).accessibilityLabel("Loading")
                                 .transition(.opacity)

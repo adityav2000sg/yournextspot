@@ -29,16 +29,20 @@ enum Ember {
     static let line = d(u(0xFFECDC, 0.10), u(inkL, 0.10), hcDark: u(0xFFECDC, 0.18), hcLight: u(inkL, 0.18))
     /// A breath of ink, for tracks, empty bars and quiet fills.
     static let wash = d(u(inkD, 0.06), u(inkL, 0.06))
-    static let kicker = d(u(0xFF9A9A), u(0xA3172B))
+    static let kicker = d(u(0xFF4438), u(0xA3172B))
     /// Words and icons you can tap, and the tint of every page: ink. Red words read as "delete", so red is only for what deletes,
     /// removes or blocks (`.red`, Apple's own). The main button is still a red plate with cream words.
     static let link = ink
     /// The chili red for what isn't a button: the day that stands out, a count, a note that something's wrong.
-    static let mark = d(u(0xFF8A8A), u(0xA3172B))
-    static let saffronText = d(u(0xFFC6C4), u(0xA3172B))
-    static let emberHi = c(0xF0707C)
+    /// A true red at night, never a light one: lightened red turns pink, and there's no pink in Chili (Boss, 2 Jan 2027).
+    static let mark = d(u(0xFF4438), u(0xA3172B))
+    /// The tab you're on. Its glass lightens whatever it's given, so this is deeper than the red that shows (about FE443D).
+    /// Lighter reds came out salmon. With Increase Contrast: cream.
+    static let tab = d(u(0xE5261F), u(0xA3172B), hcDark: u(inkD))
+    static let saffronText = d(u(0xFF4438), u(0xA3172B))
+    static let emberHi = c(0xF0503A)
     /// The accent for small marks, ticks and switches: the same chili as `yes`, lifted at night so it reads on char.
-    static let ember = d(u(0xE04A55), u(0xA3172B))
+    static let ember = d(u(0xE5403F), u(0xA3172B))
     static let emberLo = c(0xA3172B)
     static let glow = c(0xC81E33)
     static let wine = c(0x8E0F1E)
@@ -58,11 +62,11 @@ enum Ember {
     static let thumbText = d(u(0x2A060C), u(inkL))
     static let solidGlass = d(u(0x241A18), u(0xFFFFFF, 0.96))
     /// Drop shadows: black at night, warm brown by day (never grey).
-    static let shadow = d(u(0x000000), u(0x501E14))
+    static let shadow = d(u(0x000000), u(0x3A2A14))
     /// Rank numerals and other ghost numbers.
     static let ghost = d(u(inkD, 0.25), u(inkL, 0.25))
     /// Deck backs behind a stack of photos.
-    static let deckA = d(u(0x2A1A17), u(0xEADBD0)), deckB = d(u(0x3A2420), u(0xDCC6B8))
+    static let deckA = d(u(0x2A1A17), u(0xE9DFCF)), deckB = d(u(0x3A2420), u(0xDACDB8))
     /// The pressed highlight across a row.
     static let press = d(u(0xFFFFFF, 0.06), u(inkL, 0.05))
     /// Behind the clock on a spot's photo: dark at night, a cream veil by day, so the clock reads on any photo.
@@ -76,8 +80,8 @@ enum Ember {
     }
     /// Only for the Hot Takes story pages and the year video. Everyday words and numbers are ink, or flat chili (`ember`).
     static var hotNight: LinearGradient {
-        LinearGradient(stops: [.init(color: c(0xFFE3DA), location: 0), .init(color: c(0xFFB0A4), location: 0.38),
-                               .init(color: c(0xFF7A74), location: 0.70), .init(color: c(0xF05560), location: 1)],
+        LinearGradient(stops: [.init(color: c(0xFFE3DA), location: 0), .init(color: c(0xFFB48E), location: 0.38),
+                               .init(color: c(0xFF6A4C), location: 0.70), .init(color: c(0xEA3F38), location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
     /// Only for the Hot Takes story pages. Everywhere else a special moment is flat chili (`yes`).
@@ -310,12 +314,17 @@ struct EmberButton: View {
     var icon: String? = nil
     var height: CGFloat = 52
     var wide = true
+    /// On its way: the same button, the same size and colour, turning. Never greyed out and back.
+    var working = false
     var action: () -> Void
     var body: some View {
         Button(action: action) {
             Label { Text(title).multilineTextAlignment(.center) } icon: { if let icon { Image(systemName: icon) } }
+                .opacity(working ? 0 : 1)
+                .overlay { if working { ProgressView().tint(.white) } }
         }
         .buttonStyle(EmberButtonStyle(height: height, wide: wide))
+        .allowsHitTesting(!working)
     }
 }
 
@@ -617,6 +626,25 @@ extension View {
     /// Turns off iOS 26's soft blur under the navigation bar where content runs behind it (a photo, a map).
     @ViewBuilder func noTopEdgeEffect(_ hidden: Bool = true) -> some View {
         if #available(iOS 26, *) { scrollEdgeEffectHidden(hidden, for: .top) } else { self }
+    }
+    /// The end of a page that scrolls under the tab bar. iOS shades that edge grey over a map, which looks like dirt on cream,
+    /// and lets the words under the bar show through it, bent. The page's own ground is there instead, full by the bar's top.
+    func groundTabEdge() -> some View {
+        noBottomEdgeEffect().overlay {
+            GeometryReader { g in
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground], startPoint: .top, endPoint: .bottom).frame(height: 32)
+                    // Solid, not nearly: at 96% a big heading is still a smudge in the glass, and a map a grey block.
+                    Theme.ground.frame(height: g.safeAreaInsets.bottom)
+                }
+                .frame(width: g.size.width, height: g.size.height + g.safeAreaInsets.bottom)
+            }
+            .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+    @ViewBuilder private func noBottomEdgeEffect() -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectHidden(true, for: .bottom) } else { self }
     }
     /// Under a button that stays at the bottom of a page: what scrolls beneath fades out before it reaches the button,
     /// never a hard cut and never a line. The one edge for every such button.

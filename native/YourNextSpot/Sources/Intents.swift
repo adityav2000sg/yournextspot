@@ -79,7 +79,7 @@ struct RateLastVisitIntent: AppIntent {
 }
 
 struct StartShowdownIntent: AppIntent {
-    static var title: LocalizedStringResource = "Start a Showdown"
+    static var title: LocalizedStringResource = "Pick with friends"
     static var description = IntentDescription("Start a quick game with friends to decide where to go: restaurants, cafés or bars.")
     static var openAppWhenRun = true
     @MainActor func perform() async throws -> some IntentResult {
@@ -97,8 +97,8 @@ struct ChiliShortcuts: AppShortcutsProvider {
         AppShortcut(intent: ShowBestIntent(), phrases: ["Show my best \(\.$pick) in \(.applicationName)", "My best \(\.$pick) in \(.applicationName)",
                                                        "Show my best spots in \(.applicationName)", "My \(.applicationName) ranking"],
                     shortTitle: "Show my best", systemImageName: "list.number")
-        AppShortcut(intent: StartShowdownIntent(), phrases: ["Start a \(.applicationName) Showdown", "Where should we eat, \(.applicationName)"],
-                    shortTitle: "Start a Showdown", systemImageName: "flame.fill")
+        AppShortcut(intent: StartShowdownIntent(), phrases: ["Pick with friends in \(.applicationName)", "Where should we eat, \(.applicationName)"],
+                    shortTitle: "Pick with friends", systemImageName: "flame.fill")
     }
 }
 
@@ -121,6 +121,8 @@ final class AppRouter: ObservableObject {
     @Published var tab: String?
     /// The 1 December notification: open Hot Takes itself.
     @Published var openRecap = false
+    /// The 1 November notification: pick the year's top five.
+    @Published var openTopFive = false
     @Published var openTab = false
     /// Someone who followed you, or said yes: their page.
     @Published var openPerson: Friend?

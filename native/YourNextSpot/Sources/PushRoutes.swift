@@ -142,8 +142,14 @@ enum PushRoutes {
     }
 
     private static func openOwn(_ serverId: String) -> Bool {
-        let store = Store.shared
-        guard let key = Reactions.shared.clientKey(forServerId: serverId), let v = store.visits.first(where: { $0.id == key }) else { return false }
+        guard let key = Reactions.shared.clientKey(forServerId: serverId) else { return false }
+        return openMine(key)
+    }
+
+    /// Your own visit by this phone's id for it: its place's page, then the visit.
+    @discardableResult
+    static func openMine(_ key: String) -> Bool {
+        guard let v = Store.shared.visits.first(where: { $0.id == key }) else { return false }
         guard Trips.shared.showPlace?.id == v.place.id else {
             AppRouter.shared.ownVisitToOpen = key
             Trips.shared.showPlace = v.place

@@ -8,6 +8,7 @@ struct PassportView: View {
     @State private var path = NavigationPath()
     @State private var showSearch = false
     @State private var showProfile = false
+    @State private var topFive = false
     @State private var showWrapped = Launch.has("-wrapped")
     @ObservedObject private var router = AppRouter.shared
     @ObservedObject private var card = WalletCard.shared
@@ -141,6 +142,9 @@ struct PassportView: View {
             .onChange(of: router.openRecap, initial: true) { _, open in
                 if open { router.openRecap = false; if WrappedData.season && recapReady { showWrapped = true } }
             }
+            .onChange(of: router.openTopFive, initial: true) { _, open in
+                if open { router.openTopFive = false; topFive = !YearFinal.kinds(store: store).isEmpty }
+            }
             .toolbar(.hidden, for: .navigationBar)
             .appDestinations()
             // A tab's root always shows the tab bar, even after a cancelled swipe back from a page that hides it.
@@ -148,6 +152,7 @@ struct PassportView: View {
             .toolbar(path.isEmpty ? .visible : .automatic, for: .tabBar)
             .fullScreenCover(isPresented: $showSearch) { SearchAddView() }
             .sheet(isPresented: $showProfile) { ProfileView() }
+            .fullScreenCover(isPresented: $topFive) { YearFinalView().environmentObject(Store.shared) }
             .fullScreenCover(isPresented: $showWrapped) { WrappedView(d: WrappedData.make(store: store, year: WrappedData.wrappedYear)).zoomFrom("hottakes") }
         }
     }

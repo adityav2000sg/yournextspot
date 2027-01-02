@@ -21421,35 +21421,6 @@
         }
       }
     },
-    "A nudge to rate a spot after you've been: after Directions, a booking in your calendar, or a visit (with Smart nudges on).": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un recordatorio para valorar un sitio después de ir: tras usar Cómo llegar, una reserva en tu calendario o una visita (con los Avisos inteligentes activados)."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um lembrete para avaliar depois da visita: após pedir rotas, uma reserva no calendário ou uma visita (com os Lembretes inteligentes ativados)."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um lembrete para avaliares um sítio depois de lá ires: depois de pedires direções, de uma reserva no calendário ou de uma visita (com os Lembretes inteligentes ligados)."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przypomnienie o ocenie po wizycie: po wyznaczeniu trasy, rezerwacji w kalendarzu albo samej wizycie (przy włączonych Sprytnych przypomnieniach)."
-          }
-        }
-      }
-    },
     "A past visit": {
       "extractionState": "manual",
       "localizations": {
@@ -43393,35 +43364,6 @@
         }
       }
     },
-    "Join a Showdown": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unirse a un Showdown"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entrar em um Showdown"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entrar num Showdown"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dołącz do Showdown"
-          }
-        }
-      }
-    },
     "Join them": {
       "extractionState": "manual",
       "localizations": {
@@ -60737,35 +60679,6 @@
         }
       }
     },
-    "Report post": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Denunciar publicación"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Denunciar post"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Denunciar publicação"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zgłoś post"
-          }
-        }
-      }
-    },
     "Report this photo?": {
       "extractionState": "manual",
       "localizations": {
@@ -65395,35 +65308,6 @@
         }
       }
     },
-    "Showdown": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Showdown"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Showdown"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Showdown"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Showdown"
-          }
-        }
-      }
-    },
     "Showing %@": {
       "extractionState": "manual",
       "localizations": {
@@ -66377,35 +66261,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Małe porcje"
-          }
-        }
-      }
-    },
-    "Smart nudges": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Avisos inteligentes"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lembretes inteligentes"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lembretes inteligentes"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sprytne przypomnienia"
           }
         }
       }
@@ -67869,64 +67724,6 @@
         }
       }
     },
-    "Start a ${applicationName} Showdown": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empezar un Showdown de ${applicationName}"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Começar um Showdown do ${applicationName}"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Começar um Showdown no ${applicationName}"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zacznij Showdown w ${applicationName}"
-          }
-        }
-      }
-    },
-    "Start a Showdown": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empezar un Showdown"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Começar um Showdown"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Começar um Showdown"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zacznij Showdown"
-          }
-        }
-      }
-    },
     "Start a crew": {
       "extractionState": "manual",
       "localizations": {
@@ -68155,35 +67952,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Załóż ekipę"
-          }
-        }
-      }
-    },
-    "Start the showdown": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Que empiece el Showdown"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Começar o showdown"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Começar o Showdown"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zacznij showdown"
           }
         }
       }
@@ -70515,35 +70283,6 @@
         }
       }
     },
-    "No game on that code right now. It may have finished, or the code is wrong. If it's a friend's code, ask them to open Showdown first.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ahora no hay ninguna partida con ese código. Puede que haya terminado o que el código esté mal. Si es de alguien que conoces, pídele que abra Showdown primero."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não há jogo com esse código agora. Talvez já tenha terminado, ou o código esteja errado. Se for de alguém que você conhece, peça para abrir o Showdown primeiro."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não há nenhum jogo com esse código agora. Pode já ter terminado, ou o código está errado. Se for de alguém que conheces, pede-lhe que abra o Showdown primeiro."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pod tym kodem nie ma teraz żadnej gry. Mogła się skończyć albo kod jest błędny. Jeśli to kod kogoś znajomego, poproś o otwarcie Showdown."
-          }
-        }
-      }
-    },
     "This game is full.": {
       "extractionState": "manual",
       "localizations": {
@@ -71787,35 +71526,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nie udało się dodać tego filmu."
-          }
-        }
-      }
-    },
-    "Showdown finished": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Showdown terminado"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Showdown encerrado"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Showdown terminado"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Koniec Showdown"
           }
         }
       }
@@ -73730,35 +73440,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ten miesiąc: %@"
-          }
-        }
-      }
-    },
-    "This Showdown is for": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este Showdown es para"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este Showdown é para"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este Showdown é para"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ten Showdown jest na"
           }
         }
       }
@@ -78934,35 +78615,6 @@
         }
       }
     },
-    "Where are we going? Join my Chili Showdown, code %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Adónde vamos? Únete a mi Chili Showdown, código %@"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aonde a gente vai? Entre no meu Showdown do Chili, código %@"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Onde vamos? Entra no meu Chili Showdown, código %@"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dokąd idziemy? Dołącz do mojego Showdown w Chili, kod %@"
-          }
-        }
-      }
-    },
     "Where are your spots now?": {
       "extractionState": "manual",
       "localizations": {
@@ -80215,35 +79867,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "W promieniu %@"
-          }
-        }
-      }
-    },
-    "Won our Chili Showdown": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ganó nuestro Chili Showdown"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Venceu nosso Showdown do Chili"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Venceu o nosso Chili Showdown"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zwycięzca naszego Showdown w Chili"
           }
         }
       }
@@ -89572,35 +89195,6 @@
         }
       }
     },
-    "You're invited to a Showdown": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Te invitan a un Showdown"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tem um convite de Showdown para você"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Há um convite de Showdown para ti"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Masz zaproszenie do Showdown"
-          }
-        }
-      }
-    },
     "Swipe through the spots, vote in the finals, and the group lands on one place.": {
       "extractionState": "manual",
       "localizations": {
@@ -91201,35 +90795,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Polubienia"
-          }
-        }
-      }
-    },
-    "Showdown invites": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invitaciones a Showdown"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Convites de Showdown"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Convites de Showdown"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zaproszenia do Showdown"
           }
         }
       }
@@ -153207,6 +152772,354 @@
           "stringUnit": {
             "state": "translated",
             "value": "Otwiera wizytę, podczas której to zamówiono"
+          }
+        }
+      }
+    },
+    "Pick with friends in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir con amigos en ${applicationName}"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher com amigos no ${applicationName}"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher com amigos no ${applicationName}"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz ze znajomymi w ${applicationName}"
+          }
+        }
+      }
+    },
+    "Invites to pick a place together": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitaciones para elegir un sitio juntos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convites para escolher um lugar juntos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convites para escolher um sítio em conjunto"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaproszenia do wspólnego wyboru miejsca"
+          }
+        }
+      }
+    },
+    "Picking a place in": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegimos un sitio en"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhendo um lugar em"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A escolher um sítio em"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybieramy miejsce w"
+          }
+        }
+      }
+    },
+    "Where are we going? Pick with me on Chili, code %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Adónde vamos? Elige conmigo en Chili, código %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aonde a gente vai? Escolha comigo no Chili, código %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onde vamos? Escolhe comigo no Chili, código %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokąd idziemy? Wybierz ze mną w Chili, kod %@"
+          }
+        }
+      }
+    },
+    "Start the game": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezar la partida"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Começar o jogo"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Começar o jogo"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zacznij grę"
+          }
+        }
+      }
+    },
+    "This game has finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta partida ha terminado"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este jogo terminou"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este jogo terminou"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta gra się skończyła"
+          }
+        }
+      }
+    },
+    "Picked with friends": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegido con amigos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhido com amigos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhido com amigos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybrane ze znajomymi"
+          }
+        }
+      }
+    },
+    "Pick a place with your friends": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un sitio con tus amigos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha um lugar com seus amigos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolhe um sítio com os teus amigos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz miejsce ze znajomymi"
+          }
+        }
+      }
+    },
+    "Report visit": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denunciar visita"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denunciar visita"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denunciar visita"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zgłoś wizytę"
+          }
+        }
+      }
+    },
+    "Use my location for alerts": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar mi ubicación para los avisos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar minha localização para os avisos"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar a minha localização para os avisos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Używaj mojej lokalizacji do powiadomień"
+          }
+        }
+      }
+    },
+    "No game on that code right now. It may have finished, or the code is wrong. If it's a friend's code, ask them to open the game first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay ninguna partida con ese código. Puede que haya terminado o que el código esté mal. Si es de alguien que conoces, pídele que abra la partida primero."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há jogo com esse código agora. Talvez já tenha terminado, ou o código esteja errado. Se for de alguém que você conhece, peça para abrir o jogo primeiro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não há nenhum jogo com esse código agora. Pode já ter terminado, ou o código está errado. Se for de alguém que conheces, pede-lhe que abra o jogo primeiro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pod tym kodem nie ma teraz żadnej gry. Mogła się skończyć albo kod jest błędny. Jeśli to kod kogoś znajomego, poproś o otwarcie gry."
+          }
+        }
+      }
+    },
+    "A nudge to rate a spot after you've been: after Directions, a booking in your calendar, or a visit, if alerts can use your location.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un recordatorio para valorar un sitio después de ir: tras usar Cómo llegar, una reserva en tu calendario o una visita, si los avisos pueden usar tu ubicación."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um lembrete para avaliar depois da visita: após pedir rotas, uma reserva no calendário ou uma visita, se os avisos puderem usar sua localização."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um lembrete para avaliares um sítio depois de lá ires: depois de pedires direções, de uma reserva no calendário ou de uma visita, se os avisos puderem usar a tua localização."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przypomnienie o ocenie po wizycie: po wyznaczeniu trasy, rezerwacji w kalendarzu albo samej wizycie, jeśli powiadomienia mogą używać twojej lokalizacji."
           }
         }
       }

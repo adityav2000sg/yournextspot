@@ -339,7 +339,7 @@ struct FriendFeedView: View {
                                         let on = store.wantToGo.contains(v.place)
                                         Button(on ? "Take off your Hit list" : "Add to Hit list", systemImage: on ? "minus.circle" : "plus.circle") { store.wantFrom(v) }
                                     }
-                                    Button("Report post", systemImage: "flag") { reporting = v }
+                                    Button("Report visit", systemImage: "flag") { reporting = v }
                                 }
                             }
                         ChiliToggle(visitId: v.id, fallback: v.social, whose: String(localized: "\(TasteMatch.first(v.friend.name))'s"))

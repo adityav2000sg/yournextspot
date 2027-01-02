@@ -49,7 +49,7 @@ final class SafetyUITests: XCTestCase {
         feed(as: ben)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", place)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 12)); row.press(forDuration: 1.2)
-        app.buttons["Report post"].tapWhenReady()
+        app.buttons["Report visit"].tapWhenReady()
         for w in ["Shows me without my permission", "They're under 16", "This is illegal", "Something else"] { XCTAssertTrue(app.buttons[w].waitForExistence(timeout: 6), w) }
         shot("2 reasons")
         app.buttons["A child is being harmed"].tapWhenReady()

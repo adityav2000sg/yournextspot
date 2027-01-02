@@ -23,6 +23,5 @@ Chili stats
 
 # Names.
 Chili
-Showdown
 VS
 Chili Pro

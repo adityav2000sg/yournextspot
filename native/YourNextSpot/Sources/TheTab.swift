@@ -43,6 +43,27 @@ struct TabPerson: Decodable, Identifiable, Hashable {
     var owesYou: Bool { !totals.isEmpty && totals.allSatisfy { $0.amount > 0 } }
     var youOwe: Bool { !totals.isEmpty && totals.allSatisfy { $0.amount < 0 } }
     var square: Bool { totals.isEmpty }
+
+    /// What somebody has said is paid and nobody has agreed to. + is coming to you: they said it. A dinner from after that isn't in it.
+    var said: [Total] { Self.add(bills.filter { $0.claimed && !$0.settled }.map { .init(currency: $0.currency, country: $0.country, amount: $0.left) }) }
+    var saidWords: String { said.map(\.words).joined(separator: ", ") }
+    /// Yours to answer: "I got it", or "Not yet".
+    var theySay: Bool { said.contains { $0.amount > 0 } }
+    /// Yours is said, and it's up to them.
+    var youSay: Bool { !said.isEmpty && !theySay }
+    /// Nothing on it but what's been said.
+    var allSaid: Bool { !said.isEmpty && bills.allSatisfy { $0.settled || $0.claimed } }
+
+    /// One sum for each kind of money, biggest first.
+    static func add(_ all: [Total]) -> [Total] {
+        var by: [String: Total] = [:]
+        for t in all {
+            // By what the money is, not how it's written: "$" in New York and "USD" in Singapore are one sum, yen and yuan two.
+            let k = Currency.code(forSymbol: t.currency, country: t.country ?? "") ?? t.currency
+            by[k] = .init(currency: t.currency, country: t.country, amount: (((by[k]?.amount ?? 0) + t.amount) * 100).rounded() / 100)
+        }
+        return by.values.filter { $0.amount != 0 }.sorted { abs($0.amount) > abs($1.amount) }
+    }
 }
 
 #if !APPCLIP
@@ -60,16 +81,14 @@ final class TabStore: ObservableObject {
     var shows: Bool { !people.isEmpty }
     func person(_ key: String) -> TabPerson? { people.first { $0.key == key } }
 
+    /// They say they've paid you, and wait for your answer.
+    var toAnswer: [TabPerson] { people.filter(\.theySay) }
+    /// You've said you've paid all of it: nothing left for you to do.
+    var waiting: [TabPerson] { people.filter { $0.youOwe && $0.youSay && $0.allSaid } }
+    /// Still to be paid, one way or the other.
+    var open: [TabPerson] { unsettled.filter { p in !waiting.contains { $0.key == p.key } } }
     /// "S$149.10", with the side it's on: everyone together, in the money there's most of.
-    var sums: [TabPerson.Total] {
-        var by: [String: TabPerson.Total] = [:]
-        for t in people.flatMap(\.totals) {
-            // By what the money is, not how it's written: "$" in New York and "USD" in Singapore are one sum, yen and yuan two.
-            let k = Currency.code(forSymbol: t.currency, country: t.country ?? "") ?? t.currency
-            by[k] = .init(currency: t.currency, country: t.country, amount: (((by[k]?.amount ?? 0) + t.amount) * 100).rounded() / 100)
-        }
-        return by.values.filter { $0.amount != 0 }.sorted { abs($0.amount) > abs($1.amount) }
-    }
+    var sums: [TabPerson.Total] { TabPerson.add((open.isEmpty ? waiting : open).flatMap(\.totals)) }
 
     func reset() { people = []; loaded = false; failed = false }
 
@@ -89,9 +108,9 @@ final class TabStore: ObservableObject {
 
     // MARK: Changes
 
-    private func change(_ go: () async throws -> Void) async -> Bool {
+    private func change(quietly: Bool = false, _ go: () async throws -> Void) async -> Bool {
         do { try await go(); await load(); return true }
-        catch { problem = (error as? APIError)?.errorDescription ?? String(localized: "That didn't go through. Try again."); return false }
+        catch { if quietly { return false }; problem = (error as? APIError)?.errorDescription ?? String(localized: "That didn't go through. Try again."); return false }
     }
 
     func payer(_ who: String, on outing: String) async {
@@ -131,9 +150,9 @@ final class TabStore: ObservableObject {
     }
     struct Empty: Decodable {}
     private struct Settled: Decodable { let batch: String? }
-    /// Everything between the two of you. Gives back what Undo needs.
-    func settle(_ key: String) async -> String? {
-        struct B: Encodable { let with: String }
+    /// Everything between the two of you, or only what they `said` they'd paid. Gives back what Undo needs.
+    func settle(_ key: String, said: Bool = false, quietly: Bool = false) async -> String? {
+        struct B: Encodable { let with: String; let said: Bool }
         if AppConfig.demo {
             guard let i = people.firstIndex(where: { $0.key == key }) else { return nil }
             demoBefore = people[i]
@@ -144,8 +163,26 @@ final class TabStore: ObservableObject {
             return "demo"
         }
         var batch: String?
-        _ = await change { let r: Settled = try await API.call("POST", "/tab/settle", body: B(with: key)); batch = r.batch }
+        _ = await change(quietly: quietly) { let r: Settled = try await API.call("POST", "/tab/settle", body: B(with: key, said: said)); batch = r.batch }
         return batch
+    }
+    /// "I got it", to what they said they'd paid. Whether it went through: whoever asks says so themselves.
+    func gotIt(_ key: String) async -> Bool { await settle(key, said: true, quietly: true) != nil }
+    /// "Not yet": it goes back to owed, on every bill or on one, and they're told.
+    func notYet(_ key: String, on outing: String? = nil) async -> Bool {
+        struct B: Encodable { let with: String; let outingId: String? }
+        if AppConfig.demo {
+            guard let i = people.firstIndex(where: { $0.key == key }) else { return false }
+            let p = people[i]
+            people[i] = TabPerson(key: p.key, userId: p.userId, name: p.name, avatarVersion: p.avatarVersion, totals: p.totals, claimed: false, settledAt: p.settledAt,
+                                  bills: p.bills.map { .init(outingId: $0.outingId, clientKey: $0.clientKey, place: $0.place, country: $0.country, visitDate: $0.visitDate, currency: $0.currency,
+                                                             amount: $0.amount, left: $0.left, youPaid: $0.youPaid, claimed: false, settled: $0.settled, back: $0.back) }, tell: p.tell)
+            return true
+        }
+        return await change(quietly: true) {
+            let _: Empty = try await API.call("POST", "/tab/not-yet", body: B(with: key, outingId: outing))
+            if let outing { _ = await OutingStore.shared.get(outing) }
+        }
     }
     private var demoBefore: TabPerson?
     @discardableResult
@@ -182,7 +219,7 @@ final class TabStore: ObservableObject {
         guard !Launch.early else { return [] }
         let c = DemoSpots.money, land = DemoSpots.place("cicheti").country
         func bill(_ id: String, _ days: Int, _ amount: Double, _ mine: Bool) -> TabPerson.Bill {
-            .init(outingId: "demo-tab-\(id)-\(days)", clientKey: nil, place: DemoSpots.place(id).name, country: land, visitDate: .now.addingTimeInterval(-86_400 * Double(days)), currency: c, amount: amount, left: amount, youPaid: mine, claimed: false, settled: false)
+            .init(outingId: "demo-tab-\(id)-\(days)", clientKey: nil, place: DemoSpots.place(id).name, country: land, visitDate: .now.addingTimeInterval(-86_400 * Double(days)), currency: c, amount: amount, left: amount, youPaid: mine, claimed: Launch.has("-tabSaid") && (id, days) != ("cicheti", 2), settled: false)   // UI tests: some of it's said to be paid
         }
         func who(_ id: String, _ name: String, _ bills: [TabPerson.Bill]) -> TabPerson {
             let sum = (bills.map(\.left).reduce(0, +) * 100).rounded() / 100
@@ -206,8 +243,12 @@ struct TabRow: View {
         }
     }
     private var line: String {
+        // What's waiting for your answer first, then what's left to pay, then whoever you're waiting for.
+        let says = tab.toAnswer
+        if let p = says.first { return says.count == 1 ? String(localized: "\(p.first) says they've paid \(p.saidWords)") : String(localized: "\(says.count) friends say they've paid") }
+        if tab.open.isEmpty, let p = tab.waiting.first { return tab.waiting.count == 1 ? String(localized: "Waiting for \(p.first) to agree") : String(localized: "Waiting for \(tab.waiting.count) friends to agree") }
         // One friend on it: who it is says more than a sum.
-        if tab.unsettled.count == 1, let p = tab.unsettled.first, p.totals.count == 1, let t = p.totals.first {
+        if tab.open.count == 1, let p = tab.open.first, p.totals.count == 1, let t = p.totals.first {
             return t.amount > 0 ? String(localized: "\(p.first) owes you \(t.words)") : String(localized: "You owe \(p.first) \(t.words)")
         }
         guard let s = tab.sums.first else { return tab.unsettled.isEmpty ? String(localized: "Everyone is settled up") : String(localized: "What's left from shared bills") }
@@ -217,7 +258,6 @@ struct TabRow: View {
 
 struct TabPage: View {
     @ObservedObject private var tab = TabStore.shared
-    @State private var going: TabPerson?
 
     var body: some View {
         ScrollView {
@@ -245,19 +285,23 @@ struct TabPage: View {
         .toolbar(.hidden, for: .tabBar)
         .task { await tab.load() }
         .pullToRefresh { await tab.load() }
-        .navigationDestination(item: $going) { p in TabPersonView(key: p.key) }
         .modifier(TabProblem())
     }
 
     @ViewBuilder private var head: some View {
-        let sums = tab.sums
+        let sums = tab.sums, waiting = tab.open.isEmpty ? tab.waiting : []
         VStack(alignment: .leading, spacing: 4) {
+            if !waiting.isEmpty { Text("You've said you've paid").typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true) }
             if sums.isEmpty {
                 Text(tab.unsettled.isEmpty ? "Everyone is settled up." : "Nobody owes anything overall.").typo(.title).foregroundStyle(Ember.ink)
             }
             ForEach(Array(sums.enumerated()), id: \.offset) { _, s in
                 Text(s.words).typo(.hero).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).monospacedDigit()
-                Text(s.amount > 0 ? "is coming back to you." : "is yours to pay.").typo(.section).foregroundStyle(Ember.ink)
+                if waiting.isEmpty { Text(s.amount > 0 ? "is coming back to you." : "is yours to pay.").typo(.section).foregroundStyle(Ember.ink) }
+            }
+            if let p = waiting.first {
+                Text(waiting.count == 1 ? "Waiting for \(p.first) to agree" : "Waiting for \(waiting.count) friends to agree")
+                    .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             }
         }
         .accessibilityElement(children: .combine).accessibilityIdentifier("tab.sum")
@@ -269,7 +313,7 @@ struct TabPage: View {
                 if let title { EmberTitle(title: title) }
                 VStack(spacing: 0) {
                     ForEach(people) { p in
-                        Button { going = p } label: { TabPersonRow(p: p) }.buttonStyle(.row)
+                        NavigationLink(value: Route.tabPerson(p.key)) { TabPersonRow(p: p) }.buttonStyle(.row)
                         if p.id != people.last?.id { Hairline().padding(.leading, 12) }
                     }
                 }
@@ -301,8 +345,9 @@ private struct TabPersonRow: View {
         .accessibilityElement(children: .combine)
     }
     private var sub: String {
-        if p.claimed { return p.youOwe ? String(localized: "You've said you've paid") : String(localized: "Says they've paid") }
-        if let d = p.settledAt { return String(localized: "Since \(d.formatted(.dateTime.day().month(.wide)))") }
+        if p.theySay { return p.allSaid ? String(localized: "Says they've paid") : String(localized: "Says they've paid \(p.saidWords)") }
+        if p.youSay, p.allSaid { return String(localized: "You've said you've paid") }
+        if let d = p.settledAt { return String(localized: "Settled on \(d.formatted(.dateTime.day().month(.wide)))") }
         var seen = Set<String>()
         let places = p.bills.filter { !$0.settled }.map(\.place).filter { seen.insert($0).inserted }
         guard let first = places.first else { return "" }
@@ -318,6 +363,7 @@ struct TabPersonView: View {
     @State private var link: URL?
     @State private var busy = false
     @State private var undo: String?
+    @State private var asking = false
 
     var body: some View {
         ScrollView {
@@ -370,11 +416,13 @@ struct TabPersonView: View {
                 Text("You and \(p.first) are all square.").typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(p.totals.enumerated()), id: \.offset) { _, t in
-                Text(t.amount > 0 ? "\(p.first) owes you" : "You owe \(p.first)").typo(.section).foregroundStyle(Ember.ink)
+                // Once it's said to be paid, that's what the page is about. "You owe Ana" after "I've paid Ana" read as if the tap hadn't counted.
+                Text(p.allSaid ? (t.amount > 0 ? "\(p.first) says they've paid you" : "You've said you've paid \(p.first)") : t.amount > 0 ? "\(p.first) owes you" : "You owe \(p.first)")
+                    .typo(.section).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Text(t.words).typo(.hero).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.5).monospacedDigit()
             }
-            if p.claimed {
-                Text(p.youOwe ? "You've said you've paid. It's settled once \(p.first) agrees." : "\(p.first) says it's paid.")
+            if p.youSay || (p.theySay && !p.allSaid) {
+                Text(p.theySay ? "\(p.first) says they've paid \(p.saidWords)" : p.allSaid ? "Waiting for \(p.first) to agree" : "You've said you've paid \(p.saidWords)")
                     .font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             }
         }
@@ -406,11 +454,12 @@ struct TabPersonView: View {
 
     @ViewBuilder private func actions(_ p: TabPerson) -> some View {
         VStack(spacing: 12) {
-            if p.youOwe {
+            if p.theySay {
+                EmberButton(title: String(localized: "I got it"), height: 52) { settle(p, said: true) }.accessibilityIdentifier("tab.settle")
+                Button("Not yet") { asking = true }.buttonStyle(QuietButtonStyle(height: 52)).accessibilityIdentifier("tab.notyet")
+            } else if p.youOwe {
                 // Someone without Chili can't agree to it, so there your word settles it.
-                if !p.claimed { EmberButton(title: String(localized: "I've paid \(p.first)"), height: 52) { settle(p) }.accessibilityIdentifier("tab.settle") }
-            } else if p.claimed {
-                EmberButton(title: String(localized: "It arrived"), height: 52) { settle(p) }.accessibilityIdentifier("tab.settle")
+                if !p.allSaid { EmberButton(title: String(localized: "I've paid \(p.first)"), height: 52) { settle(p) }.accessibilityIdentifier("tab.settle") }
             } else {
                 if let t = p.tell {
                     if let d = t.sentAt {
@@ -427,11 +476,16 @@ struct TabPersonView: View {
             }
         }
         .disabled(busy)
+        // They hear about it, so never on one tap by mistake. Somebody who said so on the web has no Chili to hear it in.
+        .confirmationDialog(p.userId == nil ? "Put it back to owed?" : "Tell \(p.first) it hasn't come yet?", isPresented: $asking, titleVisibility: .visible) {
+            Button(p.userId == nil ? "Put it back" : "Tell \(p.first)") { notYet(p) }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("\(p.saidWords) goes back to owed.") }
     }
 
     /// Your word alone isn't the end of it when they're on Chili: the page says so, and so does the message with Undo.
     private var undoWords: String? {
-        guard let p = tab.person(key), p.youOwe, p.claimed else { return nil }
+        guard let p = tab.person(key), p.youOwe, p.youSay else { return nil }
         return String(localized: "Waiting for \(p.first) to agree")
     }
 
@@ -443,10 +497,18 @@ struct TabPersonView: View {
         }
     }
 
-    private func settle(_ p: TabPerson) {
+    private func notYet(_ p: TabPerson) {
         busy = true
         Task {
-            let b = await tab.settle(p.key)
+            if !(await tab.notYet(p.key)) { tab.problem = String(localized: "That didn't go through. Try again.") }
+            busy = false
+        }
+    }
+
+    private func settle(_ p: TabPerson, said: Bool = false) {
+        busy = true
+        Task {
+            let b = await tab.settle(p.key, said: said)
             busy = false
             if b != nil { Haptics.verdictSaved(); undo = b }
         }
@@ -541,7 +603,7 @@ struct BillTabRows: View {
     }
 }
 
-/// Beside a share: open, said to be paid, or paid.
+/// Beside a share, in words: "Mark as paid", "I got it" once they say so, then "Paid". A bare circle didn't say what it was for.
 struct PaidTick: View {
     let outing: Outing
     let key: String
@@ -551,16 +613,14 @@ struct PaidTick: View {
         // Whoever paid the bill says it arrived; whoever owes says it's sent. A payer without Chili can't, so anyone can.
         let sure = outing.paidBy == TabKey.me || outing.paidBy?.hasPrefix("n:") == true
         let can = sure || (key == TabKey.me && !paid)
-        Button { Haptics.verdictSaved(); Task { await TabStore.shared.paid(key, sure ? !paid : !said, on: outing.id, sure: sure) } } label: {
-            Image(systemName: paid ? "checkmark.circle.fill" : said ? "circle.dotted" : "circle").scaledFont(22, cap: 1.35)
-                .foregroundStyle(paid ? Ember.yes : Ember.ink3).contentTransition(.symbolEffect(.replace))
-                .frame(width: 32, height: 44).contentShape(Rectangle())
+        let title = paid ? String(localized: "Paid") : sure ? (said ? String(localized: "I got it") : String(localized: "Mark as paid")) : said ? String(localized: "Undo") : String(localized: "I've paid")
+        if can { Button { Haptics.verdictSaved(); Task { await TabStore.shared.paid(key, sure ? !paid : !said, on: outing.id, sure: sure) } } label: {
+            SmallPill(title: title, icon: paid ? "checkmark" : nil).fixedSize()
         }
-        .buttonStyle(.plain).disabled(!can)
-        .accessibilityLabel(key == TabKey.me ? Text("You've paid") : Text("\(name) has paid"))
-        .accessibilityValue(paid ? Text("Yes") : said ? Text("Said so") : Text("Not yet"))
+        .buttonStyle(.pressable)
+        .accessibilityLabel(title + ", " + name)
         .accessibilityAddTraits(paid ? .isSelected : [])
-        .accessibilityIdentifier("paid.\(key)")
+        .accessibilityIdentifier("paid.\(key)") }
     }
 }
 

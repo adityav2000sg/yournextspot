@@ -74,6 +74,7 @@ enum PushRoutes {
         case "tab":
             router.tab = "friends"
             Task { await TabStore.shared.load() }
+            router.openTabWith = info["with"].flatMap { $0.isEmpty ? nil : "u:" + $0 }
             router.openTab = true
             return true
         #endif

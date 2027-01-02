@@ -154,6 +154,8 @@ enum Route: Hashable {
     case yourPast
     /// Who owes whom, over shared bills.
     case tab
+    /// One friend's tab, by their key ("u:<id>").
+    case tabPerson(String)
 }
 
 struct RootView: View {
@@ -1025,13 +1027,14 @@ extension View {
                 case .typePage: TypePageView()
                 case .yearGoal(let y): YearGoalView(year: y)
                 #if APPCLIP
-                case .yourYears, .yearHabits, .hotTakes, .yourPast, .tab: EmptyView()
+                case .yourYears, .yearHabits, .hotTakes, .yourPast, .tab, .tabPerson: EmptyView()
                 #else
                 case .yourYears: YourYearsView()
                 case .yearHabits: YearHabitsView()
                 case .hotTakes: HotTakesShelf()
                 case .yourPast: YourPastView()
                 case .tab: TabPage()
+                case .tabPerson(let key): TabPersonView(key: key)
                 #endif
                 case .whereNow: ListDetailView(listID: Store.hitListKey, whereNow: true)
                 case .guide(let b): GuideBookView(book: b)

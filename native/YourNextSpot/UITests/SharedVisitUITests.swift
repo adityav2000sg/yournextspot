@@ -740,7 +740,7 @@ final class SharedVisitUITests: XCTestCase {
         open(as: ana, "-tab", "friends")
         find(app.buttons["tab.row"]).tapWhenReady()
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ben.name)).firstMatch.tapWhenReady()
-        let arrived = app.buttons["tab.settle"]; XCTAssertTrue(arrived.waitForExistence(timeout: 8)); XCTAssertEqual(arrived.label, "It arrived"); arrived.tapWhenReady()
+        let arrived = app.buttons["tab.settle"]; XCTAssertTrue(arrived.waitForExistence(timeout: 8)); XCTAssertEqual(arrived.label, "I got it"); arrived.tapWhenReady()
         until("all square") { self.owed(self.ana) == 0 && self.owed(self.ben) == 0 }
         shot("square")
         app.buttons["Undo"].firstMatch.tapWhenReady()

@@ -131,6 +131,8 @@ final class AppRouter: ObservableObject {
     /// The 1 November notification: pick the year's top five.
     @Published var openTopFive = false
     @Published var openTab = false
+    /// Whose page to go on to from there: "Ben says they've paid you".
+    var openTabWith: String?
     /// Someone who followed you, or said yes: their page.
     @Published var openPerson: Friend?
     @Published var openActivity = false

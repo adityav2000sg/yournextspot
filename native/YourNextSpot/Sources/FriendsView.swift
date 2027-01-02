@@ -203,6 +203,7 @@ struct FriendsView: View {
                 guard on else { return }
                 router.openTab = false
                 path.append(Route.tab)
+                if let key = router.openTabWith { router.openTabWith = nil; path.append(Route.tabPerson(key)) }
             }
             #endif
             .onReceive(router.$openPerson) { p in

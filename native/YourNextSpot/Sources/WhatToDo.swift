@@ -23,15 +23,17 @@ struct WhatToDo: View {
 extension TabPerson {
     /// How this tab gets settled, from your side. Nothing once it's only up to them, or when it goes both ways.
     var steps: [String] {
+        if theySay {
+            return [String(localized: "Check that the money has reached you."), String(localized: "Tap “I got it”, and it's settled."), String(localized: "If it hasn't come, tap “Not yet”.")]
+        }
         if youOwe {
-            guard !claimed else { return [] }
+            guard !allSaid else { return [] }
             let pay = String(localized: "Pay \(first) the way you usually do. Chili doesn't move money.")
             // Someone without Chili can't agree to it, so there your word settles it.
             return userId == nil ? [pay, String(localized: "Tap the button below, and it's settled.")]
                 : [pay, String(localized: "Tap the button below."), String(localized: "It's settled once \(first) agrees.")]
         }
         guard owesYou else { return [] }
-        if claimed { return [String(localized: "Check that the money has reached you."), String(localized: "Tap “It arrived”, and it's settled.")] }
         return [String(localized: "Send \(first) the tab, to show what's left to pay."),
                 String(localized: "\(first) pays you the way you usually do. Chili doesn't move money."),
                 String(localized: "When it arrives, tap “\(first) has paid”.")]

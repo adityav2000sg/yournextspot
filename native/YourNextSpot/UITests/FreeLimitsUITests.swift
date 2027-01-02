@@ -61,8 +61,9 @@ final class FreeLimitsUITests: XCTestCase {
         app.buttons["You"].firstMatch.tap()
         let priya = app.buttons["paid.u:f-priya"]
         XCTAssertTrue(priya.waitForExistence(timeout: 6), "No tick by Priya"); XCTAssertFalse(app.buttons["paid.u:me"].exists, "You owe yourself")
+        XCTAssertTrue(priya.label.hasPrefix("Mark as paid"), "It doesn't say what it's for: \(priya.label)")
         reach(priya, "Priya's tick").tap(); sleep(1); shot("bill ticked")
-        XCTAssertTrue(app.staticTexts["Paid back"].exists)
+        XCTAssertEqual(priya.label, "Paid, Priya")
         reach(app.buttons["bill.tab"], "Your tab with Arjun").tap()
         XCTAssertTrue(app.descendants(matching: .any)["tab.person"].waitForExistence(timeout: 8)); sleep(1); shot("tab from the bill")
         XCTAssertFalse(asked.exists, "A friend's tab asked for Pro")

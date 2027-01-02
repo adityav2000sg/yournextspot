@@ -1227,7 +1227,8 @@ struct OutingBillCard: View {
                     let part = Text(Money.exact(bill.currency, r.1, country: o.place.country ?? ""))
                         .font(.system(.body, weight: mine ? .semibold : .regular).monospacedDigit()).foregroundStyle(Ember.ink).lineLimit(1)
                     // An amount never breaks in two: when both don't fit on a line, it goes under the name.
-                    HStack(spacing: 8) {
+                    let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+                    line {
                         VStack(alignment: .leading, spacing: 4) {
                             ViewThatFits(in: .horizontal) {
                                 HStack { who.lineLimit(1); Spacer(minLength: 8); part }
@@ -1255,8 +1256,10 @@ struct OutingBillCard: View {
     private static func state(_ o: Outing, _ key: String) -> String? {
         guard let by = o.paidBy else { return nil }
         if by == key { return String(localized: "Paid the bill") }
-        if o.paid?.contains(key) == true { return String(localized: "Paid back") }
-        return o.claimed?.contains(key) == true ? String(localized: "Says it's paid") : nil
+        // Whoever can change it has "Paid" on the button beside it.
+        if o.paid?.contains(key) == true { return by == TabKey.me || by.hasPrefix("n:") ? nil : String(localized: "Paid back") }
+        guard o.claimed?.contains(key) == true else { return nil }
+        return key == TabKey.me ? String(localized: "You've said you've paid") : String(localized: "Says it's paid")
     }
 }
 

@@ -68,6 +68,7 @@ struct ChatBillState: View {
     let bill: TabPerson.Bill
     let friend: Friend
     @State private var busy = false
+    @State private var asking = false
 
     var body: some View {
         let first = FirstName.of(friend.name)
@@ -81,7 +82,13 @@ struct ChatBillState: View {
             if !bill.settled {
                 if bill.youPaid {
                     let done = { tick("u:" + friend.id, true, sure: true) }
-                    if bill.claimed { CreamButton(title: String(localized: "It arrived"), action: done) } else { Button("\(first) has paid", action: done).buttonStyle(.quiet) }
+                    if bill.claimed {
+                        // Side by side, or one under the other when they don't fit.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { got(done); not }
+                            VStack(alignment: .leading, spacing: 8) { got(done); not }
+                        }
+                    } else { Button("\(first) has paid", action: done).buttonStyle(.quiet) }
                 } else if bill.claimed {
                     Button("I haven't paid yet") { tick(TabKey.me, false, sure: false) }.buttonStyle(.quiet)
                 } else {
@@ -90,7 +97,19 @@ struct ChatBillState: View {
             }
         }
         .disabled(busy)
+        .confirmationDialog("Tell \(first) it hasn't come yet?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Tell \(first)") {
+                busy = true
+                Task {
+                    if !(await TabStore.shared.notYet("u:" + friend.id, on: bill.outingId)) { Store.shared.fail(String(localized: "That didn't go through. Try again.")) }
+                    busy = false
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("\(bill.plain) goes back to owed.") }
     }
+    private func got(_ done: @escaping () -> Void) -> some View { CreamButton(title: String(localized: "I got it"), action: done) }
+    private var not: some View { Button("Not yet") { asking = true }.buttonStyle(.quiet).fixedSize() }
 
     private func words(_ first: String) -> String {
         if bill.settled { return bill.youPaid ? String(localized: "\(first) paid you back") : String(localized: "You paid \(first) back") }

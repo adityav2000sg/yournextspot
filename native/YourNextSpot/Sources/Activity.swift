@@ -280,6 +280,7 @@ struct ActivityView: View {
         case .tab:
             #if !APPCLIP
             Task { await TabStore.shared.load() }
+            router.openTabWith = "u:" + a.by.id
             router.openTab = true
             #else
             break

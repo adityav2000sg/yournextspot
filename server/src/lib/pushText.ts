@@ -134,11 +134,11 @@ export const pushText = {
     }, l);
   },
   showdownInvite: (who: string, l: Lang) => pick({
-    en: { title: `${who} started a Showdown. Join?`, body: "Swipe on the spots and the group lands on a winner. About two minutes." },
-    es: { title: `${who} ha empezado un Showdown. ¿Te unes?`, body: "Desliza los sitios y el grupo elige ganador. Unos dos minutos." },
-    "pt-BR": { title: `${who} começou um Showdown. Bora?`, body: "Deslize nos lugares e o grupo escolhe o vencedor. Uns dois minutos." },
-    "pt-PT": { title: `${who} começou um Showdown. Alinha?`, body: "Desliza nos sítios e o grupo escolhe o vencedor. Uns dois minutos." },
-    pl: { title: `${who} odpalił(a) Showdown. Dołączysz?`, body: "Przesuwaj miejsca, a grupa wybierze zwycięzcę. Jakieś dwie minuty." },
+    en: { title: `${who} wants to pick a place with you`, body: "Swipe on the spots and the group lands on a winner. About two minutes." },
+    es: { title: `${who} quiere elegir un sitio contigo`, body: "Desliza los sitios y el grupo elige ganador. Unos dos minutos." },
+    "pt-BR": { title: `${who} quer escolher um lugar com você`, body: "Deslize nos lugares e o grupo escolhe o vencedor. Uns dois minutos." },
+    "pt-PT": { title: `${who} quer escolher um sítio contigo`, body: "Desliza nos sítios e o grupo escolhe o vencedor. Uns dois minutos." },
+    pl: { title: `${who} chce wybrać z tobą miejsce`, body: "Przesuwaj miejsca, a grupa wybierze zwycięzcę. Jakieś dwie minuty." },
   }, l),
   outing: (who: string, place: string, l: Lang) => {
     const p = short(place, l);

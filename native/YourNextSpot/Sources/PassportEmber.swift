@@ -305,11 +305,14 @@ struct EmberHeroNumbers: View {
         VStack(alignment: .leading, spacing: 16) {
             ZoomLink(value: Route.spotsIn(SpotsScope(kind: filter))) {
                 // Side by side the number is exactly as tall as the words; when they don't fit beside it, it stands on its own line.
-                ViewThatFits(in: .horizontal) {
-                    BlockNumber(value: spots, words: words) { opinions.fixedSize() }
-                    VStack(alignment: .leading, spacing: 8) { number; opinions }
+                HStack(spacing: 8) {
+                    ViewThatFits(in: .horizontal) {
+                        BlockNumber(value: spots, words: words) { opinions.fixedSize() }
+                        VStack(alignment: .leading, spacing: 8) { number; opinions }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    EmberChevron()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
@@ -321,7 +324,7 @@ struct EmberHeroNumbers: View {
                 // The cities page counts every kind of place.
                 NavigationLink(value: filter == nil ? Route.coverage : .spotsIn(SpotsScope(kind: filter))) { fact(d.cityCount, String(localized: "\(d.cityCount) cities")).padding(.leading, 16) }
                 Rectangle().fill(Ember.line).frame(width: 1, height: 40)
-                NavigationLink(value: Route.spotsIn(SpotsScope(kind: filter))) { fact(d.areas, String(localized: "\(d.areas) areas")).padding(.leading, 16) }
+                NavigationLink(value: Route.spotsIn(SpotsScope(kind: filter, byArea: true))) { fact(d.areas, String(localized: "\(d.areas) areas")).padding(.leading, 16) }
             }
             .buttonStyle(.pressable)
         }
@@ -331,7 +334,7 @@ struct EmberHeroNumbers: View {
         let label = counted.trimmingCharacters(in: CharacterSet.letters.inverted)
         return VStack(alignment: .leading, spacing: 0) {
             Text("\(n)").typo(.title).foregroundStyle(Ember.ink).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
-            Text(label).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2)
+            HStack(spacing: 4) { Text(label).scaledFont(15, cap: 1.8).foregroundStyle(Ember.ink2); EmberChevron() }
         }
         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }

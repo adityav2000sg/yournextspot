@@ -227,12 +227,17 @@ struct FriendsRanking<Actions: View>: View {
         return out
     }
 
+    /// Your own visits say a number is on its way, so its room is there before the board is and nobody's face jumps sideways.
+    private func numberComing(_ p: BoardPeriod) -> Bool {
+        store.visits.contains { p == .all || Calendar.current.isDate($0.visitDate, equalTo: .now, toGranularity: p == .month ? .month : .year) }
+    }
+
     var body: some View {
         let p = period.wrappedValue
         // While another period loads, the last one stays up, faded, so the switch doesn't vanish under your thumb.
         let board = boards.boards[p] ?? boards.boards.values.first
         // Nobody has a number yet, on the first of the month say: no column for it, and a line that says why.
-        let all = rows(board), ranked = all.contains { $0.rank != nil }, loading = board != nil && boards.boards[p] == nil
+        let all = rows(board), ranked = all.contains { $0.rank != nil } || (board == nil && !boards.failed.contains(p) && numberComing(p)), loading = board != nil && boards.boards[p] == nil
         VStack(alignment: .leading, spacing: 0) {
             LineTabs(options: BoardPeriod.allCases.map { ($0, $0.short) }, selection: period) { measure }
             if let nobody, board != nil, !loading, !ranked {

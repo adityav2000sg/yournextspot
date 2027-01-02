@@ -1251,11 +1251,11 @@ struct LogVisitView: View {
                 FlowLayout(spacing: 16) {
                     if let change = opening?.change {
                         Button { keeper.finish(draftKey, saved: false); change(rating) } label: {
-                            Text("Change place").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 30)
+                            Label("Change place", systemImage: "pencil").labelStyle(TightLabel()).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 30)
                         }
                     }
                     Button { choosingKind = true } label: {
-                        Text("Change kind").font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
+                        Label("Change kind", systemImage: "pencil").labelStyle(TightLabel()).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
                             .frame(minHeight: 30)
                     }
                     .accessibilityLabel("Kind of place: \(loc(spot.experience.single)). Change")
@@ -1305,7 +1305,9 @@ struct LogVisitView: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(whenLine).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Button(pickingDate ? "Done" : "Change") { withAnimation(Weight.settle) { pickingDate.toggle() } }
+                Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
+                    if pickingDate { Text("Done") } else { Label("Change", systemImage: "pencil").labelStyle(TightLabel()) }
+                }
                     .buttonStyle(.textLink).tapTarget()
                     .accessibilityLabel(pickingDate ? "Done" : "Change the day")
             }
@@ -1622,7 +1624,7 @@ struct LogVisitView: View {
             Text(Outing.list(o.names)).font(Typo.headline).foregroundStyle(Theme.ink)
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            Button("Change") { withAnimation(Weight.settle) { changingWho = true } }
+            Button { withAnimation(Weight.settle) { changingWho = true } } label: { Label("Change", systemImage: "pencil").labelStyle(TightLabel()) }
                 .buttonStyle(.textLink)
                 .frame(minHeight: 44)
         }
@@ -2088,8 +2090,8 @@ enum VibeWords {
         let neutral = e.vibes.filter { !occ.contains($0) && !praise.contains($0) }
         let good = e.vibes.filter { praise.contains($0) }
         switch rating {
-        // No verdict yet: only the words that fit any night.
-        case nil: return neutral
+        // No verdict yet: the good words, as most visits are. A bad score swaps them.
+        case nil: return good + neutral
         case .meh, .never: return gripes(e) + neutral
         case .solid:
             let mild = good.filter { ["Great value", "Good food", "Great coffee", "Great service"].contains($0) }

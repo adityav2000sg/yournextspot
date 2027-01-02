@@ -281,13 +281,9 @@ struct FriendVisitView: View {
     }
 
     private func vibeRow(_ words: [String]) -> some View {
-        FlowLayout(spacing: 8) {
-            ForEach(words, id: \.self) { w in
-                Text(loc(w)).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .quiet(Capsule())
-            }
-        }
+        // Plain words: a pill is something you tap.
+        Text(words.map { loc($0) }.joined(separator: ", ")).font(.system(.subheadline, weight: .medium)).foregroundStyle(Ember.ink2)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var placeRow: some View {
@@ -311,8 +307,6 @@ struct FriendVisitView: View {
             RatingMark(rating: rating, size: 18)
             Text(rating.word).font(.system(.subheadline, weight: .semibold))
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(rating.color.opacity(0.14), in: Capsule())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(name)'s verdict: \(rating.word)")
     }
@@ -403,19 +397,6 @@ struct FriendVisitView: View {
         let d = sameYear ? date.formatted(.dateTime.weekday(.wide).day().month(.wide)) : date.formatted(.dateTime.day().month(.wide).year())
         if let m = detail?.moment, !m.isEmpty { return "\(d), \(loc(m))" }
         return d
-    }
-
-    private func chips(_ title: String, _ words: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.system(.headline)).foregroundStyle(Ember.ink)
-            FlowLayout(spacing: 8) {
-                ForEach(words, id: \.self) { w in
-                    Text(loc(w)).font(.system(.subheadline, weight: .medium))
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .quiet(Capsule())
-                }
-            }
-        }
     }
 
     /// Went with and Paid, only when they share them.

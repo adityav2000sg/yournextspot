@@ -176,7 +176,7 @@ struct WalkBackView: View {
     private func verdict(_ title: String) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             EmberTitle(title: title)
-            VerdictButtons(picked: picked, lit: true) { rate($0) }
+            VerdictButtons(picked: picked) { rate($0) }
         }
         .padding(.top, 12)
         .transition(.opacity)

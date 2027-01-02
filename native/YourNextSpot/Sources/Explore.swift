@@ -1569,7 +1569,7 @@ struct ExploreTopPick: View {
                 Label(ExploreVouch.says(String(localized: "You"), mine), systemImage: mine.symbol).font(Typo.caption).foregroundStyle(Ember.ink2)
             }
             HStack(spacing: 12) {
-                EmberButton(title: String(localized: "Go"), icon: "arrow.triangle.turn.up.right.diamond.fill", height: 44) {
+                EmberButton(title: String(localized: "Directions"), height: 44) {
                     let m = spot.item ?? { let i = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate)); i.name = place.name; return i }()
                     m.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
                 }

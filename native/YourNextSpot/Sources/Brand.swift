@@ -194,8 +194,21 @@ struct RatingSlider: View {
                 ForEach(Rating.allCases) { r in RatingMark(rating: r, size: mark).offset(x: CGFloat(r.rawValue - 1) * between) }
             }
             .frame(height: mark)
-            HStack { Text("Never again"); Spacer(); Text("Obsessed") }
-                .scaledFont(13, .medium, cap: 1.8).foregroundStyle(Ember.ink2).padding(.top, 8)
+            if typeSize > .xLarge {
+                HStack { Text("Never again"); Spacer(); Text("Obsessed") }
+                    .scaledFont(13, .medium, cap: 1.8).foregroundStyle(Ember.ink2).padding(.top, 8)
+            } else {
+                // Each one's name under it, in the middle: nobody should have to guess what an arrow means.
+                ZStack(alignment: .leading) {
+                    ForEach(Rating.allCases) { r in
+                        Text(r.short).scaledFont(13, .medium, cap: 1.2).foregroundStyle(Ember.ink2)
+                            .fixedSize()
+                            .frame(width: between, alignment: .center)
+                            .offset(x: CGFloat(r.rawValue - 1) * between + (mark - between) / 2)
+                    }
+                }
+                .padding(.top, 8)
+            }
         }
         .foregroundStyle(Ember.ink)
         .padding(20)

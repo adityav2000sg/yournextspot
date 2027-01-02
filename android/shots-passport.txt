@@ -1,18 +1,5 @@
-dark small trips-ahead 10 --es tab trips --ez table true --ez plan true --ez maps false
-light big trips-ahead 10 --es tab trips --ez table true --ez plan true --ez maps false
-light small trips-plan 10 --es tab trips --ez plan true --es tripsMade many --es tripAccess yes --ez maps false
-dark big trips-plan 10 --es tab trips --ez plan true --es tripsMade one --ez maps false
-light big trip-ahead 10 --es tab trips --ez table true --ez plan true --es tripsMade now --es page trip --ez maps false
-dark small trip-ahead 10 --es tab trips --ez table true --ez plan true --es tripsMade now --es page trip --ez maps false
-dark small trips-offer 10 --es tab trips --es tripAccess yes --es tripCalendar invite --ez maps false
-light big trips-offer 10 --es tab trips --es tripAccess yes --es tripCalendar invite --ez maps false
-dark big trips-off 8 --es tab trips --es make Italy --es off trips
-light small trips-off 8 --es tab trips --es make Italy --es off trips
-light big plan-chat 12 --es tab trips --ez plan true --es page plan
-dark small plan-chat 12 --es tab trips --ez plan true --es page plan
 dark big find-no-pick 12 --es open explore --es off pickForMe --ez maps false
 light small find 12 --es open explore --ez maps false
-light big search-no-pick 12 --es open search --es off pickForMe --ez maps false
-light small ask-table 25 --es tab ask --es ask 'Book Zuma for 4 tomorrow at 7'
-dark big ask-find 30 --es tab ask --es ask 'ramen'
-light big type 9 --es page type
+light big find 12 --es open explore --ez maps false
+dark big surprise 14 --es open surprise --ez maps false
+dark big ask-find 40 --es tab ask --es ask 'ramen'

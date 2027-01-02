@@ -118,7 +118,7 @@ final class FreeLimitsUITests: XCTestCase {
         app.buttons["Close"].firstMatch.tap()
     }
     func testFurtherBackAsksAndByHandDoesnt() {
-        go(["-tab", "passport", "-yourPast", "-pastOn", "-calendarKept"])
+        go(["-tab", "passport", "-yourPast", "-pastOn", "-calendarOpen"])
         reach(app.buttons["past.further"], "Look further back"); shot("your past"); app.buttons["past.further"].tap()
         theAsk("The last 12 months are free.", "past")
         app.buttons["Close"].firstMatch.tap(); sleep(1)
@@ -146,9 +146,9 @@ final class FreeLimitsUITests: XCTestCase {
         theAsk("Adding a place by hand is free.", "calendar setup")
         app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(app.buttons["setup.calendar"].waitForExistence(timeout: 8), "Setup went with it")
     }
-    /// Connected while it was free, or nothing to buy in this country: no ask and no Pro label.
-    func testTheCalendarStaysForWhoHasIt() {
-        for had in ["-calendarKept", "-notSold"] {
+    /// With it, or with nothing to buy in this country: no ask and no Pro label.
+    func testNobodyWithTheCalendarIsAsked() {
+        for had in ["-calendarOpen", "-notSold"] {
             go(["-tab", "passport", "-yourPast", had])
             XCTAssertTrue(app.buttons["past.hand"].waitForExistence(timeout: 12)); XCTAssertFalse(app.buttons["past.calendar"].exists, "\(had): asked to connect again"); app.terminate()
         }
@@ -159,7 +159,7 @@ final class FreeLimitsUITests: XCTestCase {
         reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch, "Snap the receipt").tap(); sleep(2)
         XCTAssertFalse(asked.exists, "A receipt asked for Pro")
         app.terminate()
-        go(["-tab", "passport", "-yourPast", "-calendarKept"], rules: "early")
+        go(["-tab", "passport", "-yourPast", "-calendarOpen"], rules: "early")
         reach(app.buttons["past.further"], "Look further back").tap(); sleep(2)
         XCTAssertFalse(asked.exists, "Their past asked for Pro")
     }

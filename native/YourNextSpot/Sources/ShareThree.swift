@@ -37,7 +37,7 @@ struct ShareThreeStep: View {
     }
 
     var body: some View {
-        SetupPage(title: String(localized: "Add the people you eat with"), line: String(localized: "You'll see where they go, and they'll see where you go.")) {
+        SetupStepPage(title: String(localized: "Add the people you eat with"), line: String(localized: "You'll see where they go, and they'll see where you go.")) {
             if !type.isAccessibilitySize || places.isEmpty == false { preview }
         } foot: {
             VStack(spacing: 12) {

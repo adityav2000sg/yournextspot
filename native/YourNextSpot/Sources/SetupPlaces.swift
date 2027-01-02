@@ -19,7 +19,7 @@ struct PicksStep: View {
     private var saved: Bool { picks.contains { store.wantToGo.contains($0.place) } }
 
     var body: some View {
-        SetupPage(title: city.isEmpty || picks.contains { $0.beside != nil } ? String(localized: "Places to try near you") : String(localized: "Places to try in \(locCity(city))"),
+        SetupStepPage(title: city.isEmpty || picks.contains { $0.beside != nil } ? String(localized: "Places to try near you") : String(localized: "Places to try in \(locCity(city))"),
                   line: String(localized: "Save the ones you like to your Hit list.")) {
             ForEach(Array(picks.enumerated()), id: \.element.id) { i, p in
                 SetupPlaceCard(place: p.place, where_: first.whereIs(p)) { Text(p.why).font(.system(.subheadline, weight: .semibold)) }
@@ -46,7 +46,7 @@ struct MetStep: View {
 
     var body: some View {
         let name = FirstName.of(who.friend.name)
-        SetupPage(title: String(localized: "You and \(name) are friends now."), line: String(localized: "These are \(name)'s favourites. Save any you want to try.")) {
+        SetupStepPage(title: String(localized: "You and \(name) are friends now."), line: String(localized: "These are \(name)'s favourites. Save any you want to try.")) {
             ForEach(Array(Self.places(who).enumerated()), id: \.element.id) { i, v in
                 SetupPlaceCard(place: v.place, from: name) { ScoreBadge(rating: v.rating, large: true) }
                     .accessibilityIdentifier("met.\(i)")
@@ -58,7 +58,7 @@ struct MetStep: View {
 }
 
 /// A page of setup: what it is, one line of why, what's on it, and the button at the foot.
-struct SetupPage<Content: View, Foot: View>: View {
+struct SetupStepPage<Content: View, Foot: View>: View {
     let title: String, line: String
     @ViewBuilder var content: Content
     @ViewBuilder var foot: Foot
@@ -139,7 +139,7 @@ struct AlertsStep: View {
     @State private var asking = false
 
     var body: some View {
-        SetupPage(title: String(localized: "Want to know when they join?"), line: String(localized: "Chili can also tell you when a friend logs a place you went to together.")) {
+        SetupStepPage(title: String(localized: "Want to know when they join?"), line: String(localized: "Chili can also tell you when a friend logs a place you went to together.")) {
             VStack(spacing: 8) {
                 sample(String(localized: "Priya joined Chili"), String(localized: "You can see Priya's places now."), String(localized: "now"))
                 sample(String(localized: "Dinner at Candlenut"), String(localized: "Priya says you were there. Add your rating?"), Date.now.addingTimeInterval(-3 * 86_400).formatted(.dateTime.weekday(.wide)))

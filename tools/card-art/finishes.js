@@ -5,7 +5,7 @@ const F=[
 {key:'street',title:'The Street Food Purist',name:'Chili',mode:0,plate:['#5E0A10','#25030A'],front:['#E3202A','#FF5A2E','#FFC06A'],back:['#8E0F1C','#F0452E'],ink:'#FFF3EC',sub:'#E5A89C'},
 {key:'cocktail',title:'The Cocktail Scout',name:'Negroni',mode:0,plate:['#431D0A','#160903'],front:['#F06326','#FF7E44','#FFC27A'],back:['#9A390F','#FF7E44'],ink:'#FFF4EE',sub:'#DFA585'},
 {key:'gem',title:'The Gem Hunter',name:'Emerald',mode:0,plate:['#07301F','#02120B'],front:['#0FA860','#4FD98A','#D6FFC2'],back:['#0A5E38','#2EB872'],ink:'#F0F8F0',sub:'#93C6A6'},
-{key:'night',title:'The Night Owl',name:'Neon Noir',mode:0,plate:['#2A0807','#060303'],front:['#D81210','#FF2A29','#FFB49A'],back:['#6E0B09','#D81C1A'],ink:'#FFF2EE',sub:'#CF7A79'},
+{key:'night',title:'The Night Owl',name:'Neon Noir',mode:0,plate:['#2A0807','#060303'],front:['#D81210','#FF2A29','#FFB49A'],back:['#6E0B09','#D81C1A'],ink:'#FFF2EE',sub:'#C9A48C'},
 {key:'ritual',title:'The Morning Ritualist',name:'Crema',mode:0,plate:['#2E1B10','#100905'],front:['#A8622E','#E0A25E','#FFE6C2'],back:['#5E361C','#B8783E'],ink:'#FBEFE2',sub:'#CDAC8C',glow:.7},
 {key:'connoisseur',title:'The Connoisseur',name:'Black Gold',mode:0,plate:['#1E1A10','#080706'],front:['#8E6A26','#E0BC68','#FFF0C6'],back:['#4A3814','#A8843A'],ink:'#F6EAD0',sub:'#B8A478',glow:.55},
 {key:'globetrotter',title:'The Globetrotter',name:'Sunset',mode:0,plate:['#4A140E','#1A0504'],front:['#F0466E','#FF7A4A','#FFC46A'],back:['#A02A34','#FF6A4A'],ink:'#FFF3EA',sub:'#E2AC98'},

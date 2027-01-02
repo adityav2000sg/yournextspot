@@ -9,7 +9,7 @@ export type CardColour = { name: string; bg: RGB; fg: RGB; label: RGB };
 
 export const CARD_COLOURS: Record<string, CardColour> = {
   newcomer: { name: "Spark", bg: [246, 233, 218], fg: [30, 26, 22], label: [138, 110, 94] },
-  night: { name: "Neon Noir", bg: [5, 3, 3], fg: [255, 245, 234], label: [214, 129, 125] },
+  night: { name: "Neon Noir", bg: [5, 3, 3], fg: [255, 245, 234], label: [214, 170, 144] },
   brunch: { name: "Mimosa", bg: [247, 201, 142], fg: [58, 34, 14], label: [140, 92, 46] },
   ritual: { name: "Crema", bg: [18, 10, 6], fg: [250, 236, 220], label: [214, 170, 130] },
   cafe: { name: "Honey", bg: [26, 11, 2], fg: [255, 244, 230], label: [255, 196, 120] },

@@ -72,7 +72,7 @@ data class CardFinish(val top: Color, val base: Color, val glow: Color, val ink:
         /** The one Chili card's colours (server: lib/cardColours2.ts): the card, its words, its quieter words, and the C. */
         val palette: Map<String, List<Long>> = mapOf(
             "newcomer" to listOf(0xF5E8DA, 0x211813, 0x7A6254, 0xFF6A4A),
-            "night" to listOf(0x060303, 0xFFF2EE, 0xCF7A79, 0xFF2A29),
+            "night" to listOf(0x060303, 0xFFF2EE, 0xC9A48C, 0xFF2A29),
             "brunch" to listOf(0xF6CE94, 0x38200E, 0x80542A, 0xFF9A2A),
             "ritual" to listOf(0x100905, 0xFBEFE2, 0xCDAC8C, 0xE0A25E),
             "cafe" to listOf(0x140A03, 0xFFF5E8, 0xD9B78C, 0xFFAE2E),

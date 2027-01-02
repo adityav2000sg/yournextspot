@@ -35,7 +35,7 @@ data class CardFinish(val top: Color, val base: Color, val glow: Color, val ink:
     companion object {
         private val palette = mapOf(
             "newcomer" to Triple(0xF6E9DA, 0x1E1A16, 0x8A6E5E),
-            "night" to Triple(0x050303, 0xFFF5EA, 0xD6817D),
+            "night" to Triple(0x050303, 0xFFF5EA, 0xD6AA90),
             "brunch" to Triple(0xF7C98E, 0x3A220E, 0x8C5C2E),
             "ritual" to Triple(0x120A06, 0xFAECDC, 0xD6AA82),
             "cafe" to Triple(0x1A0B02, 0xFFF4E6, 0xFFC478),

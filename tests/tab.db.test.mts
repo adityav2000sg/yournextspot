@@ -146,6 +146,24 @@ test("two dinners, one number, and only whoever is owed can say it's paid", { sk
     await a.call("PUT", `/outings/${one.id}/paid`, { who: `u:${b.id}`, paid: false });
     assert.deepEqual(await left(), [50]);
 
+    // Ticked off with the wrong one down as paying, then put right: he owes his half, not his half and hers.
+    await a.call("PUT", `/outings/${one.id}/paid`, { who: `u:${b.id}`, paid: true });
+    await a.call("PUT", `/outings/${one.id}/payer`, { who: `u:${b.id}` });
+    assert.deepEqual(await left(), [-50]);
+    await b.call("POST", "/tab/settle", { with: `u:${a.id}` }); assert.deepEqual(await left(), []);
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(120, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [-10], "Only what it went up by");
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(80, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [10], "He paid 50 for a part of 40");
+
+    // Back part of the way, up again, a claim on top and taken back: nothing agreed is lost or counted twice.
+    await a.call("POST", "/tab/settle", { with: `u:${b.id}` }); assert.deepEqual(await left(), []);
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(100, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [-10]);
+    const again = await a.call("POST", "/tab/settle", { with: `u:${b.id}` }); assert.deepEqual(await left(), [-10]);
+    await a.call("POST", "/tab/undo", { batch: again.batch }); assert.deepEqual(await left(), [-10]);
+    await b.call("POST", "/tab/settle", { with: `u:${a.id}` }); assert.deepEqual(await left(), []);
+
     // The first tab opened stays the free one.
     assert.equal((await a.call("POST", "/tab/free", { with: `u:${b.id}` })).free, `u:${b.id}`);
     assert.equal((await a.call("POST", "/tab/free", { with: `u:${c.id}` })).free, `u:${b.id}`);

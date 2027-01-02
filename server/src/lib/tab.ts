@@ -67,10 +67,12 @@ export function debtsOf(bill: Bill, country: string | null | undefined, paidBy: 
   const latest = (debtor: Key, payer: Key) => marks.filter((x) => x.debtor === debtor && x.payer === payer).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
   const agreed = (m?: Mark) => (!m ? 0 : m.claimed ? m.before ?? 0 : m.cents);
   return [...each].filter(([k, c]) => k !== paidBy && c > 0).flatMap(([k, share]): Debt[] => {
-    const m = latest(k, paidBy), b = latest(paidBy, k);
+    // Sent back only if it came after what it's sent back from. Without that, putting right who paid would turn an old tick
+    // the other way into money owed twice. A new tick writes down what it all comes to, so older ones are in it already.
+    const m = latest(k, paidBy), sent = latest(paidBy, k), b = m && sent && sent.createdAt > m.createdAt ? sent : undefined;
     const paid = agreed(m), returned = agreed(b), left = share - (paid - returned);
     const cents = Math.max(0, left);
-    const debt: Debt = { debtor: k, payer: paidBy, share, cents, claimed: Boolean(m?.claimed), settledAt: cents === 0 && m ? m.createdAt : null, had: paid, full: share + returned };
+    const debt: Debt = { debtor: k, payer: paidBy, share, cents, claimed: Boolean(m?.claimed), settledAt: cents === 0 && m ? m.createdAt : null, had: paid - returned, full: share };
     // A cent either way is an even split falling differently, not money to send back.
     const over = paid - share, still = over - returned > 1 ? over - returned : 0;
     if (cents > 0 || over <= 1) return [debt];

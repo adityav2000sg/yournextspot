@@ -57,6 +57,8 @@ class LogForm(
     var vibes by mutableStateOf(setOf<String>())
     var answers by mutableStateOf(listOf("", ""))
     var dishes by mutableStateOf(listOf<OrderItem>())
+    /** Those the last receipt put there. */
+    var billDishes = listOf<OrderItem>()
     var note by mutableStateOf("")
     var with by mutableStateOf(listOf<String>())
     /** The Chili friends among them, by id: they're tagged and get a notification. */

@@ -309,7 +309,8 @@ struct MakeItYoursPills: View {
     var body: some View {
         let importing = ImportSuggestion.shows(store: store, queue: queue)
         let walking = !walk.enabled && (store.spotCount >= 1 || store.wantToGo.count >= 3) && !AppConfig.demo
-        let bookings = calendar != .fullAccess && store.spotCount >= 1
+        // With Pro: on this list for somebody free it would never be done. Your past, Trips and Settings have it for them.
+        let bookings = calendar != .fullAccess && store.spotCount >= 1 && FreeRules.calendar
         let alerts = notifications == .notDetermined || notifications == .denied
         let wallet = !walletAdded && session.user != nil && card.pass != nil && card.canAdd && !card.inWallet && !card.otherInWallet
         VStack(alignment: .leading, spacing: 8) {

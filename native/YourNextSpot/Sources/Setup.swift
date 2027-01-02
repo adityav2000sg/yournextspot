@@ -61,6 +61,8 @@ struct SetupPage: View {
     @ObservedObject private var watch = CalendarWatch.shared
     @AppStorage("setup.skipped") private var skippedRaw = ""
     @State private var sheet: SetupSheet?
+    @State private var ask: ProAsk?
+    @ObservedObject private var pro = Pro.shared
     @State private var calendarStatus = EKEventStore.authorizationStatus(for: .event)
 
     var body: some View {
@@ -68,7 +70,7 @@ struct SetupPage: View {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 24) {
                     Text("Get set up").typo(.large).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                    calendar
+                    if calendarFirst { calendar }
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     EmberTitle(title: String(localized: "Add places from your lists"))
@@ -80,6 +82,15 @@ struct SetupPage: View {
                         row("location", "Apple Maps", String(localized: "Choose screenshots of a guide")) { sheet = .screenshots }
                         Hairline()
                         row("doc", String(localized: "A file"), String(localized: "CSV, Excel or a Google Maps export")) { sheet = .file }
+                    }
+                }
+                if !calendarFirst {
+                    VStack(alignment: .leading, spacing: 4) {
+                        EmberTitle(title: String(localized: "Calendar"))
+                        Button { ask = .calendar(trip: false) } label: {
+                            EmberRowLabel(icon: "calendar", title: String(localized: "Connect your calendar"), subtitle: String(localized: "Chili finds your bookings and reminds you to log them.")) { ProPill(); EmberChevron() }
+                        }
+                        .buttonStyle(.row).accessibilityIdentifier("setup.calendar")
                     }
                 }
                 if PhoneCheck.available {
@@ -100,6 +111,7 @@ struct SetupPage: View {
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline).groundBar()
         .onAppear { calendarStatus = EKEventStore.authorizationStatus(for: .event) }
+        .proAsk($ask, then: connect)
         .sheet(item: $sheet) { which in
             switch which {
             case .notes: ImportHistoryView()
@@ -111,21 +123,32 @@ struct SetupPage: View {
         }
     }
 
+    /// It leads while there's something in it to do. Without Pro it's one row, after what's free.
+    private var calendarFirst: Bool { FreeRules.calendar || !watch.unlogged.isEmpty }
+
+    private func connect() {
+        // Allowed before, or turned off in Settings: nothing more to ask iOS.
+        Task { await watch.connect(store: store); calendarStatus = EKEventStore.authorizationStatus(for: .event) }
+    }
+
     @ViewBuilder private var calendar: some View {
         let left = watch.unlogged.count
-        switch calendarStatus {
+        // Found while it was connected: still theirs to answer.
+        if !FreeRules.calendar {
+            lead(String(localized: "\(left) visits to check"), String(localized: "From your calendar")) { sheet = .calendar }
+        } else { switch calendarStatus {
         case .fullAccess where left == 0:
             row("calendar", String(localized: "Calendar connected"), String(localized: "No visits to check")) { sheet = .calendar }
         case .fullAccess: lead(String(localized: "\(left) visits to check"), String(localized: "Calendar connected")) { sheet = .calendar }
         case .notDetermined:
             lead(String(localized: "Connect your calendar"), String(localized: "Chili finds your bookings and reminds you to log them.")) {
-                Task { await watch.connect(store: store); calendarStatus = EKEventStore.authorizationStatus(for: .event) }
+                connect()
             }
         default:
             lead(String(localized: "Allow calendar access"), String(localized: "It's turned off in Settings.")) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
-        }
+        } }
     }
 
     private func lead(_ title: String, _ line: String, _ tap: @escaping () -> Void) -> some View {

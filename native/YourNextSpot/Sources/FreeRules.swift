@@ -1,4 +1,5 @@
 import SwiftUI
+import EventKit
 
 // MARK: - What's free, in one place
 //
@@ -6,6 +7,9 @@ import SwiftUI
 // already on your map. What Chili works out for you is free up to a point, and past it it's Chili Pro: five receipts read a
 // month, three lists of your own, one filter at a time, December's Hot Takes, a year of your past, and a tab with one friend.
 // (Picks count in Picks.swift, trips in TripDesk.swift.)
+//
+// Your calendar is Pro altogether, wherever Chili would read it: past visits, reminders and trips. Putting something into it
+// ("Add to calendar") is Apple's own sheet, reads nothing and stays free.
 //
 // Everyone who had Chili before this keeps it all as it was. And with nothing to buy (no prices yet, or none in this
 // country), nothing locks.
@@ -35,6 +39,8 @@ enum FreeRules {
     static func start() {
         let d = UserDefaults.standard
         if d.object(forKey: earlyKey) == nil { d.set(d.bool(forKey: "onboarded"), forKey: earlyKey) }
+        // The same, the first time a version where the calendar is Pro opens: it was connected already.
+        if d.object(forKey: connectedKey) == nil { d.set(EKEventStore.authorizationStatus(for: .event) == .fullAccess, forKey: connectedKey) }
     }
     /// On this phone or, on a new one, by when the account was made.
     static var early: Bool {
@@ -43,6 +49,23 @@ enum FreeRules {
         #endif
         return UserDefaults.standard.bool(forKey: earlyKey) || Session.shared.user?.early == true
     }
+
+    // MARK: Your calendar
+
+    private static let connectedKey = "free.calendar"
+    /// Whoever connected it while it was free keeps it, on that phone. False here makes it Pro for them too: it stops being
+    /// read, and what it found stays.
+    nonisolated static let connectedKeep = true
+    private static var connectedBefore: Bool {
+        #if DEBUG
+        if Launch.has("-calendarKept") { return connectedKeep }
+        if Launch.has("-freeRules") || Launch.has("-calendarPro") { return false }
+        #endif
+        return connectedKeep && UserDefaults.standard.bool(forKey: connectedKey)
+    }
+    /// Chili may ask for the calendar and read it. Having been here before isn't enough, and neither are prices that haven't
+    /// come yet: it's read each time Chili opens, and a slow answer would open it for a moment every time.
+    static var calendar: Bool { Pro.shared.works || connectedBefore || off }
 
     // MARK: Receipts
 

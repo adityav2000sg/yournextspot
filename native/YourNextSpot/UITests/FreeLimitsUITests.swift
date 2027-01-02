@@ -118,7 +118,7 @@ final class FreeLimitsUITests: XCTestCase {
         app.buttons["Close"].firstMatch.tap()
     }
     func testFurtherBackAsksAndByHandDoesnt() {
-        go(["-tab", "passport", "-yourPast", "-pastOn"])
+        go(["-tab", "passport", "-yourPast", "-pastOn", "-calendarKept"])
         reach(app.buttons["past.further"], "Look further back"); shot("your past"); app.buttons["past.further"].tap()
         theAsk("The last 12 months are free.", "past")
         app.buttons["Close"].firstMatch.tap(); sleep(1)
@@ -127,13 +127,39 @@ final class FreeLimitsUITests: XCTestCase {
         reach(app.buttons["past.hand"], "Add a place by hand").tap(); sleep(2)
         XCTAssertFalse(asked.exists, "Adding by hand asked for Pro"); shot("past by hand")
     }
+    /// The calendar is Pro wherever Chili would read it, for whoever was here before too, and by hand stays free.
+    func testTheCalendarIsPro() {
+        for rules in ["new", "early"] {
+            go(["-tab", "passport", "-yourPast"], rules: rules)
+            reach(app.buttons["past.calendar"], "Look in your calendar"); shot("calendar in your past"); app.buttons["past.calendar"].tap()
+            theAsk("Adding a place by hand is free.", "calendar \(rules)")
+            app.buttons["pro.ask.other"].tap(); XCTAssertTrue(asked.waitForNonExistence(timeout: 8)); sleep(2); shot("calendar by hand")
+            XCTAssertFalse(app.buttons["past.calendar"].isHittable, "By hand went nowhere"); app.terminate()
+        }
+        go(["-tab", "trips", "-tripsMade", "one"])
+        reach(app.buttons["trips.connect"], "The calendar on Trips"); shot("calendar on trips"); app.buttons["trips.connect"].tap()
+        theAsk("Picking the dates yourself is free.", "calendar trips")
+        app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(asked.waitForNonExistence(timeout: 8)); app.terminate()
+        go(["-tab", "home", "-profile"])
+        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Get set up'")).firstMatch, "Get set up").tap()
+        reach(app.buttons["setup.calendar"], "The calendar in setup"); shot("calendar in setup"); app.buttons["setup.calendar"].tap()
+        theAsk("Adding a place by hand is free.", "calendar setup")
+        app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(app.buttons["setup.calendar"].waitForExistence(timeout: 8), "Setup went with it")
+    }
+    /// Connected while it was free, or nothing to buy in this country: no ask and no Pro label.
+    func testTheCalendarStaysForWhoHasIt() {
+        for had in ["-calendarKept", "-notSold"] {
+            go(["-tab", "passport", "-yourPast", had])
+            XCTAssertTrue(app.buttons["past.hand"].waitForExistence(timeout: 12)); XCTAssertFalse(app.buttons["past.calendar"].exists, "\(had): asked to connect again"); app.terminate()
+        }
+    }
     /// Here before these rules: nothing asks.
     func testWhoWasHereBeforeNeverMeetsALimit() {
         go(["-place", "cicheti", "-log", "-scans", "9"], rules: "early")
         reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch, "Snap the receipt").tap(); sleep(2)
         XCTAssertFalse(asked.exists, "A receipt asked for Pro")
         app.terminate()
-        go(["-tab", "passport", "-yourPast"], rules: "early")
+        go(["-tab", "passport", "-yourPast", "-calendarKept"], rules: "early")
         reach(app.buttons["past.further"], "Look further back").tap(); sleep(2)
         XCTAssertFalse(asked.exists, "Their past asked for Pro")
     }

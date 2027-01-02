@@ -46,7 +46,7 @@ struct WalkBackView: View {
     @State private var list = false
 
     private enum Answer { case hid([CalendarWatch.Booking]), rated([String], hid: [CalendarWatch.Booking]) }
-    private var refused: Bool { !AppConfig.demo && access != .fullAccess && access != .notDetermined }
+    private var refused: Bool { !AppConfig.demo && FreeRules.calendar && access != .fullAccess && access != .notDetermined }
     private var finds: [CalendarFind] { CalendarFind.all(watch.unlogged) }
     private var left: [CalendarFind] { finds.filter { !later.contains($0.id) } }
 
@@ -83,7 +83,7 @@ struct WalkBackView: View {
         .presentationBackground(Theme.ground)
         .task {
             // Opened before Chili was ever allowed to look: this is where it asks.
-            if access == .notDetermined, !AppConfig.demo { await watch.connect(store: store); access = EKEventStore.authorizationStatus(for: .event) }
+            if access == .notDetermined, !AppConfig.demo, FreeRules.calendar { await watch.connect(store: store); access = EKEventStore.authorizationStatus(for: .event) }
             next()
             await watch.scan(store: store)
         }

@@ -140,8 +140,14 @@ final class ProBuyUITests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Hot Takes"].buttons.firstMatch.isHittable, "Hot Takes didn't open after paying")
     }
     func testFurtherBackThenPro() {
-        open(["-tab", "passport", "-yourPast", "-pastOn"] + new); reach(app.buttons["past.further"], "Further back").tap(); pay("past")
+        open(["-tab", "passport", "-yourPast", "-pastOn", "-calendarKept"] + new); reach(app.buttons["past.further"], "Further back").tap(); pay("past")
         if app.buttons["past.further"].exists { reach(app.buttons["past.further"], "Further back").tap(); sleep(2); XCTAssertFalse(ask.exists, "Asked again after paying") }
+    }
+    func testCalendarThenPro() {
+        open(["-tab", "passport", "-yourPast"] + new); reach(app.buttons["past.calendar"], "Look in your calendar").tap(); pay("calendar")
+        // The calendar opened over Your past, which now offers to look further back instead of connecting.
+        XCTAssertFalse(app.buttons["past.calendar"].exists && app.buttons["past.calendar"].isHittable, "Still asks to connect after paying")
+        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 8), "The calendar didn't open after paying")
     }
     func testFourthListThenPro() {
         open(["-place", "cicheti", "-lists"] + new)

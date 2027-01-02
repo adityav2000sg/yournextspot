@@ -210,6 +210,7 @@ struct ChiliProView: View {
         case .past: String(localized: "Your past, further back than a year")
         case .tab: String(localized: "A tab with every friend, and whole trips settled")
         case .hottakes: String(localized: "Hot Takes any time of the year")
+        case .calendar: String(localized: "Your calendar, for past visits and trips")
         default: nil
         }
     }
@@ -218,6 +219,7 @@ struct ChiliProView: View {
         var all = [String(localized: "Trip plans made for you"), String(localized: "Ask Chili as often as you like")]
         if let lead { all.insert(lead, at: 0) }
         if lead == nil || !short { all.append(String(localized: "As many picks as you like")) }
+        if lead == nil, !short { all.append(String(localized: "Your calendar, for past visits and trips")) }
         all.append(String(localized: "Your own guide, metal cards, new icons"))
         if lead == nil, !short { all.append(String(localized: "No limit on receipts, lists or filters")) }
         let spread = short && !flows

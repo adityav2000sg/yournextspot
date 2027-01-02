@@ -129,6 +129,7 @@ struct LogVisitView: View {
     @State private var costIsTable = false
     @State private var pickingDate = false
     @State private var tableSize = 2
+    @State private var wasOnlyYou = false
     @State private var costSymbol: String?
     /// The table's total as a receipt had it, once one was scanned: "Just mine" then starts from your part of the bill.
     @State private var receiptTable: String?
@@ -240,7 +241,11 @@ struct LogVisitView: View {
     private func canLeave(_ p: BillSplitEditor.Person) -> Bool { seated.contains { $0.id == p.id } }
 
     /// The fewest the split can go down to.
-    private var fewest: Int { min(20, people, max(2, seated.count - putIn.filter(canLeave).count)) }
+    private var fewest: Int {
+        let leaving = putIn.filter(canLeave).count
+        // Down to only you when that's how the bill was, or who you just put in can go again.
+        return min(20, people, max(wasOnlyYou || leaving > 0 ? 1 : 2, seated.count - leaving))
+    }
 
     private func putInBill(_ p: BillSplitEditor.Person) {
         let here = Set(onVisit.map(\.id))
@@ -514,7 +519,7 @@ struct LogVisitView: View {
         costIsTable = true
         notInBill = []; putIn = []
         // A friend taken off the split can leave only you in it: that isn't a split between two.
-        tableSize = max(1, b.parts.count)
+        tableSize = max(1, b.parts.count); wasOnlyYou = b.parts.count == 1
         splitMode = b.mode
         var values: [String: String] = [:]
         var extra = 0

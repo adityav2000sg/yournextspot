@@ -200,7 +200,7 @@ final class FirstOpenUITests: XCTestCase {
         sleep(1)
         XCTAssertEqual(title(), "Your Passport shows everywhere you've been.")
         app.buttons["how.leave"].tap()
-        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "Start logging didn't lead anywhere")
+        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 8), "Start logging didn't lead anywhere. On screen: \(app.buttons.allElementsBoundByIndex.prefix(20).map(\.label))")
     }
 
     /// Sent by a friend: their button is still the first one, and Done on the cards comes back to it.

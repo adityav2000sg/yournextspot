@@ -968,17 +968,25 @@ struct HeroBarLabel: View {
 /// A page with its own back button still goes back with a swipe.
 struct SwipeBack: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Host { Host() }
-    func updateUIViewController(_ vc: Host, context: Context) {}
+    func updateUIViewController(_ vc: Host, context: Context) { vc.take() }
     final class Host: UIViewController, UIGestureRecognizerDelegate {
         private weak var was: UIGestureRecognizerDelegate?
+        private var shown = false
         override func loadView() { let v = UIView(); v.isUserInteractionEnabled = false; view = v }
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            guard let g = navigationController?.interactivePopGestureRecognizer, g.delegate !== self else { return }
+            shown = true; take()
+        }
+        /// SwiftUI can show this before it's inside the navigation, and then the swipe was never taken over: asked again after.
+        override func didMove(toParent parent: UIViewController?) { super.didMove(toParent: parent); take() }
+        override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); take() }
+        func take() {
+            guard shown, let g = navigationController?.interactivePopGestureRecognizer, g.delegate !== self else { return }
             was = g.delegate; g.delegate = self; g.isEnabled = true
         }
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
+            shown = false
             if let g = navigationController?.interactivePopGestureRecognizer, g.delegate === self { g.delegate = was }
         }
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { (navigationController?.viewControllers.count ?? 0) > 1 }

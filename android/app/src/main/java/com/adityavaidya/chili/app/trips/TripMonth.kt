@@ -47,9 +47,6 @@ import com.adityavaidya.chili.kit.rowPress
 import com.adityavaidya.chili.kit.scaled
 import java.time.DayOfWeek
 import com.adityavaidya.chili.app.ask.AskDiary
-import com.adityavaidya.chili.app.tables.BookedTable
-import com.adityavaidya.chili.app.tables.TableRow
-import com.adityavaidya.chili.app.tables.Tables
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.TextStyle
@@ -63,20 +60,20 @@ internal val firstWeekday: Int get() = WeekFields.of(Locale.getDefault()).firstD
 @Composable
 fun TripMonth(modifier: Modifier = Modifier) {
     // Nothing to show in it: no page of empty days.
-    if (BuiltTrips.coming.isEmpty() && TripDiary.read == null && Tables.all.isEmpty()) return
+    if (BuiltTrips.coming.isEmpty() && TripDiary.read == null && Ahead.coming.isEmpty()) return
     val today = TripDay.today; val home = ZoneId.systemDefault()
     // The first day of the month on show, once they've turned the page.
     var turned by remember { mutableStateOf<TripDay?>(null) }; var tapped by remember { mutableStateOf<TripDay?>(null) }
     val trips = BuiltTrips.all.filter { it.cancelled == null }.sortedBy { it.first }
     // Until a day is tapped: the next trip's first day with somewhere to go, or today.
-    val picked = tapped ?: BuiltTrips.next?.let { it.upNext?.day ?: maxOf(it.first, today) } ?: Tables.all.firstOrNull { it.ends > Instant.now() }?.want?.day ?: today
+    val picked = tapped ?: BuiltTrips.next?.let { it.upNext?.day ?: maxOf(it.first, today) } ?: Ahead.coming.firstOrNull()?.day ?: today
     val month = turned ?: TripDay(picked.y, picked.m, 1)
     fun on(d: TripDay) = trips.firstOrNull { it.first <= d && d <= it.last }
     // Days with something booked, or most of the day taken.
     val read = TripDiary.read
-    val booked = Tables.all
+    val booked = Ahead.all
     val marks = remember(read, trips, booked) {
-        val out = booked.mapNotNullTo(HashSet<TripDay>()) { it.want.day }
+        val out = booked.mapTo(HashSet<TripDay>()) { it.day }
         if (read != null) {
             for (t in read.tables) out += TripDay.of(t.start, t.city?.zone ?: home)
             // A conference or a workshop, but not every half-hour call.
@@ -118,18 +115,18 @@ private fun RowScope.Cell(d: TripDay, trip: BuiltTrip?, booked: Boolean, on: Boo
     }
 }
 
-private class Item(val at: Instant, val over: String, val name: String, val icon: String? = null, val spot: Pair<TripMeal, TripSpot>? = null, val table: BookedTable? = null)
+private class Item(val at: Instant, val over: String, val name: String, val icon: String? = null, val spot: Pair<TripMeal, TripSpot>? = null, val ahead: Ahead? = null)
 private fun items(day: TripDay, trip: BuiltTrip?, r: TripCalendar.Read?): List<Item> {
     val out = mutableListOf<Item>(); val ids = HashSet<String>(); val home = ZoneId.systemDefault()
     val plan = trip?.days?.firstOrNull { it.day == day }; val city = plan?.cities?.lastOrNull(); val zone = city?.zone ?: home
-    // Booked through Chili. The same table in their calendar isn't a second one.
-    val mine = Tables.all.filter { it.want.day == day }
+    // Booked through Chili, or agreed in a chat. The same table in their calendar isn't a second one.
+    val mine = Ahead.on(day)
     for (m in plan?.meals ?: emptyList()) {
         // That place is booked now, or that meal is somewhere else: the table takes the plan's row.
-        m.spot?.let { s -> val at = m.at ?: day.at(TripFit.window(m.slot).likes, zone); if (mine.none { AskDiary.sameName(it.place.name, s.name) || kotlin.math.abs(it.date.epochSecond - at.epochSecond) < 2 * 3600 }) out += Item(at, TripWords.`when`(m), s.name, spot = m to s) }
+        m.spot?.let { s -> val at = m.at ?: day.at(TripFit.window(m.slot).likes, zone); if (mine.none { it.takes(s.name, at, zone) }) out += Item(at, TripWords.`when`(m), s.name, spot = m to s) }
         m.booked?.let { b -> ids += b.id; out += Item(b.at, L("Already booked, %@", TripWords.time(b.at, m.city)), b.name, "calendar") }
     }
-    for (t in mine) out += Item(t.date, "", t.place.name, table = t)
+    for (a in mine) out += Item(a.at(zone), "", a.place.name, ahead = a)
     if (r != null) {
         for (t in r.tables) if (mine.none { AskDiary.sameName(it.place.name, t.name) } && TripDay.of(t.start, t.city?.zone ?: zone) == day && ids.add(t.id)) out += Item(t.start, L("Already booked, %@", TripWords.time(t.start, t.city ?: city)), t.name, "calendar")
         for (x in r.rides) if (TripDay.of(x.leaves, if (x.timed) x.from?.zone ?: home else home) == day && ids.add(x.id)) {
@@ -151,7 +148,7 @@ private fun TripMonthDay(day: TripDay, trip: BuiltTrip?) {
         if (trip != null) Text(trip.title, style = Typo.secondary, color = Ember.ink2)
         if (all.isEmpty()) Text(if (trip == null) L("Nothing booked.") else L("Nothing planned. You're travelling or busy."), Modifier.padding(top = 4.dp), style = Typo.body, color = Ember.ink2)
         for (i in all) {
-            if (i.table != null) { TableRow(i.table); continue }
+            if (i.ahead != null) { AheadRow(i.ahead); continue }
             val s = i.spot
             Column((if (s != null) Modifier.rowPress { pages.push(Route.Place(s.second.place(s.first.city))) } else Modifier).semantics(mergeDescendants = true) { }) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 76.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {

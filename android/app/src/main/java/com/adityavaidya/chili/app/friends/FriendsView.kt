@@ -49,6 +49,7 @@ object FriendsSetup {
         Destinations.show<com.adityavaidya.chili.app.money.TabPersonPage> { com.adityavaidya.chili.app.money.TabPersonView(it.key) }
         Destinations.show<com.adityavaidya.chili.app.money.MoneyPage> { com.adityavaidya.chili.app.money.MoneyView() }
         Destinations.show<Route.Chat> { com.adityavaidya.chili.app.chats.ChatView(it.friend) }
+        Destinations.show<com.adityavaidya.chili.app.chats.ChatAt> { com.adityavaidya.chili.app.chats.ChatView(it.friend, it.card) }
         Destinations.show<com.adityavaidya.chili.app.chats.ChatsPage> { com.adityavaidya.chili.app.chats.ChatsView() }
         Chats.offerFace = com.adityavaidya.chili.app.chats.ShareRowFaces::offer; Chats.forgetFace = com.adityavaidya.chili.app.chats.ShareRowFaces::forget
         com.adityavaidya.chili.app.spots.SpotsParts.faces = { com.adityavaidya.chili.app.outings.VisitFaces(it) }

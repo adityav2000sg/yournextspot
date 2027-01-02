@@ -328,13 +328,25 @@ struct QuickLogView: View {
         if let s = start.stop { notOut(s) }
     }
 
-    /// The way out when the alert was wrong, and what it changes.
+    /// The way out when the alert was wrong, and what it changes: a button like "Find another place", with its note on it.
     private func notOut(_ s: Stop) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Button("I wasn't at any of them") { Stops.leaveAlone(s); dismiss() }.buttonStyle(.textLink).frame(minHeight: 44)
-                .accessibilityIdentifier("notOut")
-            Text("Chili won't ask at this spot again.").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+        Button { Stops.leaveAlone(s); dismiss() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "xmark").scaledFont(17, .medium, cap: 1.35).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("I wasn't at any of them").font(.system(.body)).foregroundStyle(Ember.ink)
+                    Text("Chili won't ask at this spot again.").font(.system(.subheadline))
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Ember.ink2)
+            .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 52)
+            .quiet(Corner.shape(Corner.tile))
+            .contentShape(Corner.shape(Corner.tile))
         }
+        .buttonStyle(.pressable)
+        .accessibilityIdentifier("notOut")
     }
 
     @ViewBuilder private var earlier: some View {
@@ -352,7 +364,8 @@ struct QuickLogView: View {
         VStack(spacing: 0) {
             ForEach(places) { p in
                 Button { there = start.unnamed == nil && start.stop == nil; choose(p, on: start.unnamed?.date ?? start.stop?.at) } label: {
-                    row(p, line: store.wantToGo.contains(p) ? String(localized: "On your Hit list") : p.kindLine)
+                    // What it is and where, for every one: that's what tells two places apart.
+                    row(p, line: p.kindLine)
                 }
                 .buttonStyle(.row)
             }
@@ -392,6 +405,7 @@ struct QuickLogView: View {
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
+                Image(systemName: "chevron.right").scaledFont(13, .bold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityHidden(true)
             }
             .padding(.vertical, 12)
             Hairline()

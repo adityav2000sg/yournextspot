@@ -32,7 +32,9 @@ enum LeaveAsk {
 }
 
 struct LeaveAskView: View {
-    @Environment(\.dismiss) private var dismiss
+    /// Answered either way. Whoever shows this takes everything away at once: closed by itself first, the finished card
+    /// and then the form would each show again on the way out.
+    var onClose: () -> Void
     @State private var busy = false
 
     var body: some View {
@@ -62,7 +64,7 @@ struct LeaveAskView: View {
                 PrimaryButton(title: String(localized: "Yes, ask me")) { yes() }
                     .accessibilityIdentifier("leaveAskYes")
                 // The whole 44 points take the tap, not only the words.
-                Button { dismiss() } label: {
+                Button(action: onClose) {
                     Text("Not now").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.textLink)
@@ -103,7 +105,7 @@ struct LeaveAskView: View {
                 WalkPast.shared.setEnabled(true)
             }
             #endif
-            dismiss()
+            onClose()
         }
     }
 }

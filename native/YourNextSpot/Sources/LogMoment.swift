@@ -124,8 +124,8 @@ struct MomentView: View {
         .onAppear { store.holdUndo(); if leaveAsk == nil { leaveAsk = LeaveAsk.due } }
         .onDisappear { if !sharing { store.releaseUndo() } }
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
-        // Done goes on once it's answered either way.
-        .fullScreenCover(isPresented: $asking, onDismiss: onDone) { LeaveAskView().chosenAppearance() }
+        // Answered either way, it's Done: the question, this card and the form go together.
+        .fullScreenCover(isPresented: $asking) { LeaveAskView(onClose: onDone).chosenAppearance() }
         #if !APPCLIP
         .sheet(isPresented: $toCritics) {
             NavigationStack {

@@ -87,15 +87,17 @@ final class LeaveAskUITests: XCTestCase {
 
     /// The alert for a crowded spot was tapped: no place is picked for you, both are offered, and picking one opens its form.
     func testTheStopListAsksWhichOne() {
-        launch(["-stop", "cicheti,kiln"])
+        launch(["-stop", "cicheti,odette"])
         XCTAssertTrue(app.staticTexts["Which one was it?"].waitForExistence(timeout: 25), "It didn't ask which place"); sleep(1)
         XCTAssertFalse(app.asksHowItWas(1), "It picked a place by itself")
-        for name in ["Cicheti", "Kiln"] { XCTAssertTrue(row(name).exists, "\(name) isn't offered") }
-        XCTAssertTrue(app.buttons["notOut"].exists && text("Chili won't ask at this spot again").exists, "No way to say the alert was wrong")
+        for name in ["Cicheti", "Odette"] { XCTAssertTrue(row(name).exists, "\(name) isn't offered") }
+        XCTAssertTrue(app.buttons["notOut"].exists, "No way to say the alert was wrong")
+        XCTAssertTrue(app.buttons["notOut"].label.contains("Chili won't ask at this spot again"), "The button doesn't say what it changes")
+        XCTAssertGreaterThanOrEqual(app.buttons["notOut"].frame.height, 44)
         XCTAssertTrue(text("Find another place").exists, "No search for a place that isn't listed")
-        row("Kiln").tap()
+        row("Odette").tap()
         XCTAssertTrue(app.asksHowItWas(8), "Picking a place didn't open its form")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Kiln'")).firstMatch.exists, "The form is for another place")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Odette'")).firstMatch.exists, "The form is for another place")
     }
 
     /// "I wasn't at any of them" closes it and nothing is logged.

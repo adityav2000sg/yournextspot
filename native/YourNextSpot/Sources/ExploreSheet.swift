@@ -14,8 +14,8 @@ struct ExploreSheet<Header: View, Content: View>: View {
     @GestureState private var held = false
 
     /// How much of the screen the middle height takes.
-    /// More of a short phone's, or no place shows before you scroll.
-    static var middle: CGFloat { UIScreen.main.bounds.height < 700 ? 0.74 : 0.6 }
+    /// No more than this: on a small iPhone Apple's mark leaves the map when less of it shows, and Apple requires the mark.
+    static var middle: CGFloat { 0.6 }
     private let settle = Weight.settle
 
     init(detent: Binding<ExploreView.Detent>, full: CGFloat, onMove: @escaping () -> Void,

@@ -154,6 +154,7 @@ struct KindLightArt: View {
 
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.noStreet) private var noStreet
+    @Environment(\.noName) private var noName
     @Environment(\.addsPhoto) private var addsPhoto
 
     @ViewBuilder private var creditLine: some View {
@@ -185,7 +186,7 @@ struct KindLightArt: View {
                 let fit = NameFit.fit(place.name, from: top, width: width, height: room, maxLines: 3, traits: traits)
                 let ink = street ? Ember.ink : Ember.paper
                 let words = VStack(alignment: .leading, spacing: 12) {
-                    BigName(name: place.name, fit: fit).foregroundStyle(ink).allowsHitTesting(!many)   // a swipe that starts on the name
+                    if !noName { BigName(name: place.name, fit: fit).foregroundStyle(ink).allowsHitTesting(!many) }   // a swipe that starts on the name
                     if below > 0 {
                         HStack(alignment: .lastTextBaseline, spacing: 16) {
                             if let detail {
@@ -202,7 +203,7 @@ struct KindLightArt: View {
                         VStack(alignment: .leading, spacing: 0) {
                             StreetMap(place: place, topInset: topInset)
                                 .overlay(alignment: .bottomTrailing) { if let addsPhoto { AddPhotoButton(action: addsPhoto).padding(.trailing, side).padding(.bottom, 12) } }
-                            words.padding(.horizontal, side).padding(.top, small ? 12 : 16).padding(.bottom, foot)
+                            if !noName || below > 0 { words.padding(.horizontal, side).padding(.top, small ? 12 : 16).padding(.bottom, foot) }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         .background { if topInset == 0 { Theme.card } }

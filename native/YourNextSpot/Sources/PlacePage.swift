@@ -30,6 +30,7 @@ struct PlacePage: View {
     /// The clock where the spot is. Until it's known the hours row offers the week, never a time read on the phone's own clock.
     @State private var clock: TimeZone?
     @State private var scene: MKLookAroundScene?
+    @State private var onTheStreet = false
     @State private var placeCard: MKMapItem?
     /// What was tapped for directions: the choice of maps opens beside it.
     private enum MapsFrom { case button, map, address }
@@ -132,9 +133,8 @@ struct PlacePage: View {
         .ignoresSafeArea(edges: .top)
         // No frosted band behind the bar over the photo: the buttons sit straight on it in their own glass.
         .noTopEdgeEffect(!pastHero)
-        .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y > Self.heroHeight - 140 } action: { _, past in
-            withAnimation(Weight.fade) { pastHero = past }
-        }
+        // The bar comes in as the name's top reaches the buttons, however many lines it has: they were drawn over each other.
+        .onPreferenceChange(NameUnderBar.self) { past in Task { @MainActor in withAnimation(Weight.fade) { pastHero = past } } }
         .background(Theme.ground)
         // The cream tint below is for the bar over the picture: on the page it made Apple Maps and Google Maps unreadable by day.
         .tint(Ember.link)
@@ -679,10 +679,19 @@ struct PlacePage: View {
                 }
                 // The street, to help you find the door. Never the picture of the place.
                 if let scene {
-                    LookAroundPreview(initialScene: scene, allowsNavigation: true, showsRoadLabels: true, badgePosition: .bottomTrailing)
-                        .frame(height: 96)
-                        .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                    // Only ever a picture here: opened and closed in place, Apple's own close button and address stayed on it. A tap
+                    // opens the street over the page instead.
+                    Button { onTheStreet = true } label: {
+                        LookAroundPreview(initialScene: scene, allowsNavigation: false, showsRoadLabels: false, badgePosition: .bottomTrailing)
+                            .allowsHitTesting(false)
+                            .frame(height: 96)
+                            .clipShape(RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+                            .contentShape(Rectangle())
+                    }
+                        .buttonStyle(.pressable)
+                        .lookAroundViewer(isPresented: $onTheStreet, initialScene: scene)
                         .padding(.bottom, 16)
+                        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
                         .accessibilityLabel("See the street")
                         .transition(.opacity)
                 }

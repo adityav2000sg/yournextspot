@@ -186,7 +186,7 @@ struct KindLightArt: View {
                 let fit = NameFit.fit(place.name, from: top, width: width, height: room, maxLines: 3, traits: traits)
                 let ink = street ? Ember.ink : Ember.paper
                 let words = VStack(alignment: .leading, spacing: 12) {
-                    if !noName { BigName(name: place.name, fit: fit).foregroundStyle(ink).allowsHitTesting(!many) }   // a swipe that starts on the name
+                    if !noName { BigName(name: place.name, fit: fit).foregroundStyle(ink).background { if topInset > 0 { NameMeter() } }.allowsHitTesting(!many) }   // a swipe that starts on the name
                     if below > 0 {
                         HStack(alignment: .lastTextBaseline, spacing: 16) {
                             if let detail {
@@ -232,6 +232,21 @@ struct KindLightArt: View {
 extension EnvironmentValues {
     /// Where a spot has no photo, its page offers to add one, on the map that stands in for it.
     @Entry var addsPhoto: (() -> Void)? = nil
+}
+
+/// The big name has scrolled up to the page's round buttons: the page's solid bar takes over before they meet.
+struct NameUnderBar: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+private struct NameMeter: View {
+    @State private var under = false
+    var body: some View {
+        let bar: CGFloat = UIScreen.main.bounds.height < 700 ? 72 : 112
+        Color.clear.onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY < bar } action: { under = $0 }
+            .preference(key: NameUnderBar.self, value: under).accessibilityHidden(true)
+    }
 }
 
 private struct AddPhotoButton: View {

@@ -132,6 +132,10 @@ struct SearchAddView: View {
             .onAppear {
                 if filter == nil { filter = startFilter }
                 apple.setRegion(center: store.city.center, span: store.city.span)
+                // Checks on a simulator: -searchAt 40.73,-73.99 searches from there, whatever cities the demo has been to.
+                if let at = Launch.value("-searchAt")?.split(separator: ",").compactMap({ Double($0) }), at.count == 2 {
+                    apple.setRegion(center: CLLocationCoordinate2D(latitude: at[0], longitude: at[1]), span: 0.1)
+                }
                 if let q = Launch.value("-q") { apple.query = q } else { focused = true }
                 // Checks on a simulator: -pasteLink <link> does what Paste a link does, without the clipboard.
                 if Launch.once("-pasteLink"), let l = Launch.value("-pasteLink") { open(link: l) }
@@ -220,6 +224,7 @@ struct SearchAddView: View {
                     || (p.areaName ?? p.area).lowercased() == f.area.name.lowercased()
                 return inArea && SearchWords.nameMatches(p.name, f.rest)
             }
+            if let w = apple.somewhere, !w.wish, w.holds(p.coordinate), SearchWords.nameMatches(p.name, w.rest) { return true }
             let mine = store.places.contains { $0.id == p.id }
             return SearchWords.nameMatches(p.name, expanded) || p.name.lowercased().contains(q)
                 || (mine && (p.cuisine.lowercased().contains(q) || p.area.lowercased().contains(q) || p.city.lowercased().contains(q)))
@@ -240,7 +245,14 @@ struct SearchAddView: View {
             (filter == nil || Place(item: i).experience == filter) && !mine.contains { Self.isSame($0, i) }
         }
         var near: [MKMapItem] = [], byCity: [String: [MKMapItem]] = [:], cityOrder: [String] = []
+        // "Nala, Mall of Emirates": the one there stands on its own, first, under the mall's name.
+        var there: [MKMapItem] = []
+        func mall(_ i: MKMapItem) -> String? { PlaceSearch.mall(of: Place(item: i).id) }
+        // When some are in the mall itself, only those: the branch down the road goes with the others.
+        func isIn(_ w: PlaceSearch.Somewhere, _ i: MKMapItem) -> Bool { w.holds(i) && mall(i).map { SearchWhere.match(w.name, name: $0) > 1 } == true }
+        let inside = apple.somewhere.map { w in items.contains { isIn(w, $0) } } ?? false
         for i in items {
+            if let w = apple.somewhere, inside && !w.wish ? isIn(w, i) : w.holds(i) { there.append(i); continue }
             if let here = apple.here, let loc = i.placemark.location, loc.distance(from: here) < 30_000 { near.append(i); continue }
             let c = Place(item: i).city
             let key = c.isEmpty ? (i.placemark.country ?? "") : c
@@ -257,6 +269,14 @@ struct SearchAddView: View {
             return (byCity[a]?.count ?? 0) > (byCity[b]?.count ?? 0)
         }
         var out: [(String, [OutletGroup])] = []
+        if let w = apple.somewhere, !there.isEmpty {
+            let title = inside && !w.wish ? String(localized: "In \(mall(there[0]) ?? w.name)") : w.closest ? String(localized: "Closest to \(w.name)") : String(localized: "Near \(w.name)")
+            // Nearest the landmark first: that's what was asked.
+            let c = CLLocation(latitude: w.center.latitude, longitude: w.center.longitude)
+            func off(_ i: MKMapItem) -> Double { i.placemark.location?.distance(from: c) ?? .infinity }
+            there.sort { off($0) < off($1) }
+            out.append((title, there.map { OutletGroup(id: "there " + Place(item: $0).id, items: [$0]) }))
+        }
         if !near.isEmpty { out.append((String(localized: "Near you"), groups(near))) }
         // A city, or the country when Apple gives no city.
         for c in cityOrder { out.append((c.isEmpty ? String(localized: "Elsewhere") : String(localized: "In \(loc(locCity(c)))"), groups(byCity[c]!))) }
@@ -288,12 +308,17 @@ struct SearchAddView: View {
         }
         let keys = items.map { base($0.name ?? "") }
         let plain = Set(keys)
+        // "din tai fung paragon": the branch with Paragon in its name isn't put away inside "2 spots in Singapore".
+        let q = SearchWords.expand(apple.query)
+        func asked(_ i: Int) -> Bool { SearchWords.nameMatches(items[i].name ?? "", q) && !SearchWords.nameMatches(keys[i], q) }
         for (i, item) in items.enumerated() {
+            if asked(i) { let k = "asked \(i) " + keys[i]; order.append(k); byKey[k] = [item]; continue }
             var k = keys[i]
             if let root = plain.filter({ $0 != k && k.hasPrefix($0 + " ") && $0.count >= 3 }).min(by: { $0.count < $1.count }) { k = root }
             if byKey[k] == nil { order.append(k) }
             byKey[k, default: []].append(item)
         }
+        order = order.filter { $0.hasPrefix("asked ") } + order.filter { !$0.hasPrefix("asked ") }
         return order.map { k in
             var list = byKey[k]!
             // Outlets in the area you named first, then nearest you.
@@ -361,7 +386,8 @@ struct SearchAddView: View {
                 ForEach(Array(section.groups.enumerated()), id: \.element.id) { i, g in
                     if g.items.count == 1 {
                         SpotLink(place: Place(item: g.items[0]), pick: pick) {
-                            PlaceResultRow(item: g.items[0], here: apple.here, badge: badge(Place(item: g.items[0])))
+                            PlaceResultRow(item: g.items[0], here: apple.here, badge: badge(Place(item: g.items[0])),
+                                           landmark: g.id.hasPrefix("there ") && apple.somewhere?.wish == true ? apple.somewhere : nil)
                         }
                         .buttonStyle(.pressable)
                         .simultaneousGesture(TapGesture().onEnded { remember(apple.query) })
@@ -388,7 +414,7 @@ struct SearchAddView: View {
                 }
             }
           }
-            if !namesCity {
+            if !namesCity, apple.somewhere == nil {
                 Text("Somewhere else? Add the city: \u{201C}\(apple.query) \(store.city.name == "London" ? "Paris" : "London")\u{201D}.")
                     .font(Typo.caption).foregroundStyle(Ember.ink2)
             }
@@ -438,7 +464,7 @@ struct SearchAddView: View {
                 && !store.places.contains { $0.name.caseInsensitiveCompare(c.title) == .orderedSame }
         }
         // Also when there are results but none is called that: the place meant is often among Apple's suggestions.
-        let named = apple.items.contains { SearchWords.nameMatches($0.name ?? "", SearchWords.expand(apple.query)) }
+        let named = apple.somewhere != nil || apple.items.contains { SearchWords.nameMatches($0.name ?? "", SearchWords.expand(apple.query)) }
         if !others.isEmpty && !apple.loading && (apple.items.count < 3 || !named) {
             ResultGroup(title: String(localized: "Did you mean")) {
                 ForEach(Array(others.prefix(6).enumerated()), id: \.element) { i, c in
@@ -458,11 +484,18 @@ struct SearchAddView: View {
             ResultGroup(title: String(localized: "Can't find it?")) {
                 Button {
                     focused = false
-                    adding = PlaceToAdd(name: apple.query.trimmingCharacters(in: .whitespaces), near: store.city.id.isEmpty ? home?.coordinate : nil)
+                    adding = PlaceToAdd(name: nameTyped, near: store.city.id.isEmpty ? home?.coordinate : nil)
                 } label: { AddPlaceRow() }
                     .buttonStyle(.pressable)
             }
         }
+    }
+
+    /// "Nala" out of "Nala, Mall of Emirates".
+    private var nameTyped: String {
+        if let w = apple.somewhere, !w.wish { return w.rest }
+        let q = apple.query.trimmingCharacters(in: .whitespaces)
+        return q.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.count >= 2 ? $0 : nil } ?? q
     }
 
     /// "Zuma Dubai" says where already.
@@ -621,9 +654,15 @@ extension Place {
     /// A neighbourhood name people would actually say, or nil. Apple's map data sometimes calls a district
     /// "Sector", "Zone 3" or just "15", and Dubai splits one area into "Al Barsha 1", "Al Barsha 2".
     /// India is the exception: "Sector 29" is a real place there (Gurugram, Noida, Chandigarh).
+    private static let countries: Set<String> = {
+        let english = Locale(identifier: "en_US")
+        return Set(Locale.Region.isoRegions.filter { $0.identifier.count == 2 }.compactMap { english.localizedString(forRegionCode: $0.identifier)?.lowercased() })
+    }()
     static func cleanArea(_ raw: String?, country: String = "", at spot: CLLocationCoordinate2D? = nil) -> String? {
         guard let s = raw.map({ Precinct.plain($0, country: country).trimmingCharacters(in: .whitespacesAndNewlines) }), !s.isEmpty else { return nil }
         if let spot, Precinct.tooWide(s, at: spot) { return nil }
+        // An island off Dubai shaped like Australia is called that on the map: "Australia, Dubai" only puzzles people.
+        if countries.contains(s.lowercased()) { return nil }
         // Indonesia's regencies are as wide as a county.
         if country.uppercased() == "ID", s.hasPrefix("Kabupaten ") { return nil }
         if country.uppercased() == "ID", s.hasPrefix("Kecamatan ") { return cleanArea(String(s.dropFirst(10)), country: country, at: spot) }
@@ -794,12 +833,19 @@ struct PlaceResultRow: View {
     var here: CLLocation? = nil
     var badge: String? = nil
     var outlet = false
+    /// The landmark the search named: its distance counts then, not yours.
+    var landmark: PlaceSearch.Somewhere? = nil
+    /// Found a moment after the row: it's here so that SwiftUI draws the row again.
+    private let mall: String?
 
-    init(item: MKMapItem, here: CLLocation?, badge: String?, outlet: Bool = false) {
+    init(item: MKMapItem, here: CLLocation?, badge: String?, outlet: Bool = false, landmark: PlaceSearch.Somewhere? = nil) {
+        self.landmark = landmark
         self.place = Place(item: item); self.item = item; self.here = here; self.badge = badge; self.outlet = outlet
+        mall = PlaceSearch.mall(of: place.id)
     }
     init(place: Place, here: CLLocation?, badge: String?) {
         self.place = place; self.here = here; self.badge = badge
+        mall = PlaceSearch.mall(of: place.id)
     }
 
     private var line: String {
@@ -807,17 +853,22 @@ struct PlaceResultRow: View {
         let street = [pm?.subThoroughfare, pm?.thoroughfare].compactMap { $0 }.joined(separator: " ")
         // The area people say ("Dempsey", not Apple's "Tanglin"), then the street so the right outlet is clear.
         let area = (pm.flatMap { Precinct.name(at: $0.coordinate, street: $0.thoroughfare) }) ?? place.areaName ?? place.area
+        // Nobody knows a mall by its street number.
+        if let mall { return area.isEmpty || mall.localizedCaseInsensitiveContains(area) ? mall : "\(mall), \(area)" }
         let bits = street.isEmpty ? [area.isEmpty ? nil : area, place.city] : [area.isEmpty ? place.city : area, street]
         var seen = Set<String>()
         return bits.compactMap { $0 }.filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: ", ")
     }
 
     private var distance: String? {
-        guard let here else { return nil }
-        let m = CLLocation(latitude: place.lat, longitude: place.lng).distance(from: here)
+        let me = CLLocation(latitude: place.lat, longitude: place.lng)
+        if let l = landmark { return String(localized: "\(Self.metres(me.distance(from: CLLocation(latitude: l.center.latitude, longitude: l.center.longitude)))) from \(l.name)") }
+        return here.map { Self.metres(me.distance(from: $0)) }
+    }
+    private static func metres(_ m: Double) -> String {
         // Straight-line distance from where you are, to the nearest 10 m (no road-style rounding that makes
         // a whole street read "30 m").
-        if m < 1000 { return String(localized: "\(max(10, Int((m / 10).rounded()) * 10)) m") }
+        if m < 995 { return String(localized: "\(max(10, Int((m / 10).rounded()) * 10)) m") }
         return String(localized: "\((m / 1000).formatted(.number.precision(.fractionLength(1)).grouping(.never))) km")
     }
 

@@ -706,7 +706,7 @@ private struct NameStep: View {
     }
 
     private func whereabouts(_ p: Place) -> String {
-        var parts = [p.areaName ?? p.area, p.city].filter { !$0.isEmpty }
+        var parts = [PlaceSearch.mall(of: p.id) ?? p.areaName ?? p.area, p.city].filter { !$0.isEmpty }
         if parts.count == 2, parts[0] == parts[1] { parts.removeLast() }
         return parts.isEmpty ? loc(p.experience.single) : parts.joined(separator: ", ")
     }

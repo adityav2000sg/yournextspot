@@ -884,7 +884,7 @@ struct CrewAddPlaceSheet: View {
                 PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(p.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                    Text(p.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
+                    Text(PlaceSearch.mall(of: p.id) ?? p.subtitle).font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(2)
                 }
                 Spacer()
                 Image(systemName: on ? "checkmark.circle.fill" : "plus.circle").scaledFont(22, cap: 1.3)

@@ -39,13 +39,13 @@ final class FreeLimitsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Add a dish or a drink"].waitForExistence(timeout: 8), "Typing it in went nowhere"); shot("receipt by hand")
         // Half typed, it survives a swipe down, a trip out of the app and a Cancel by mistake.
         let total = app.textFields["receipt.total"]
-        reach(total, "The total").tap(); total.typeText("1,234.50"); shot("receipt half typed")
+        reach(total, "The total").tap(); total.typeText("1234.50"); shot("receipt half typed")
         if app.buttons["Done"].firstMatch.exists { app.buttons["Done"].firstMatch.tap() }
         app.navigationBars.staticTexts["The bill"].firstMatch.press(forDuration: 0.1, thenDragTo: app.windows.firstMatch); sleep(1)
         XCTAssertTrue(total.exists, "A swipe down threw the bill away")
-        XCTAssertEqual(total.value as? String, "1,234.50", "The swipe emptied the total")
+        XCTAssertEqual(total.value as? String, "1234.50", "The swipe emptied the total")
         XCUIDevice.shared.press(.home); sleep(1); app.activate(); sleep(1)
-        XCTAssertEqual(total.value as? String, "1,234.50", "Leaving the app lost the total")
+        XCTAssertEqual(total.value as? String, "1234.50", "Leaving the app lost the total")
         app.navigationBars["The bill"].buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["Discard changes"].waitForExistence(timeout: 5), "Cancel didn't ask first"); shot("receipt cancel")
         app.buttons["Discard changes"].tap()
@@ -136,7 +136,7 @@ final class FreeLimitsUITests: XCTestCase {
         reach(app.buttons["trips.connect"], "The calendar on Trips"); shot("calendar on trips"); app.buttons["trips.connect"].tap()
         theAsk("Picking the dates yourself is free.", "calendar trips")
         app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(asked.waitForNonExistence(timeout: 8)); app.terminate()
-        go(["-tab", "home", "-profile"])
+        go(["-tab", "home", "-profile", "-setupLeft"])
         reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Get set up'")).firstMatch, "Get set up").tap()
         reach(app.buttons["setup.calendar"], "The calendar in setup"); shot("calendar in setup"); app.buttons["setup.calendar"].tap()
         theAsk("Adding a place by hand is free.", "calendar setup")
@@ -195,7 +195,7 @@ final class FreeLimitsUITests: XCTestCase {
     func testNothingIsCutOffWhenBig() {
         let big = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         go(["-tab", "passport", "-yourPast"] + big)
-        reach(app.buttons["past.further"], "Look further back").tap()
+        reach(app.buttons["past.calendar"], "Look in your calendar").tap()
         XCTAssertTrue(app.descendants(matching: .any)["pro.ask"].waitForExistence(timeout: 8)); sleep(1); shot("past largest")
         reach(asked, "The button, in the largest text"); XCTAssertTrue(app.buttons["Close"].firstMatch.isHittable)
         app.terminate()

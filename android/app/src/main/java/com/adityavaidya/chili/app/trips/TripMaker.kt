@@ -72,6 +72,8 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
     private var known by mutableStateOf<List<TripCity>>(emptyList())
     var fromCalendar by mutableStateOf(false); private set
     var refused by mutableStateOf(false); private set
+    /** The calendar could have had the dates, with Chili Pro. */
+    var locked by mutableStateOf(false); private set
     /** Named, and not in this trip: another country. Where they live isn't somewhere they expect it to plan. */
     val leftOut: List<TripCity> get() = ask.others.filter { it.zone?.id != home.id }
     var trip by mutableStateOf<BuiltTrip?>(null); private set
@@ -169,7 +171,7 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         }
         country = ask.country
         val c = ask.country
-        if (goes && leftOut.isEmpty() && c != null && (around || TripRules.allows(c)) && ask.first != null && ask.last != null && (ask.city != null || carried?.gaps?.isEmpty() == true) && CalendarReader.access != CalendarReader.Access.ask) {
+        if (goes && leftOut.isEmpty() && c != null && (around || TripRules.allows(c)) && ask.first != null && ask.last != null && (ask.city != null || carried?.gaps?.isEmpty() == true) && CalendarReader.tripAccess != CalendarReader.Access.ask) {
             early = true
             scene.begin(c, (ask.cities.ifEmpty { ask.city?.let { listOf(it) } ?: was?.cities ?: emptyList() }).filter { it.lat != null })
         }
@@ -250,6 +252,13 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         found?.let { first = it.first.local; last = (it.last ?: it.first).local }
         found = null; to(Step.Dates)
     }
+    /** They got Pro while choosing the dates: the calendar may have them, so it starts where it would have with it. */
+    suspend fun unlocked() {
+        if (!locked || step != Step.Dates || CalendarReader.tripAccess == CalendarReader.Access.pro) return
+        locked = false; calendarRead = false; to(Step.Reading)
+        // They've just asked for it, whatever they answered another time.
+        if (CalendarReader.tripAccess == CalendarReader.Access.ask) useCalendar(true) else next()
+    }
     suspend fun answer(days: List<TripDay>, c: TripCity) { found?.let { found = TripCalendar.answer(it, days, c) }; next() }
     private fun take(t: TripFound) { found = t; fromCalendar = true }
 
@@ -258,9 +267,10 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         if (!around && !TripRules.allows(country)) return to(Step.Pro)
         if (known.isEmpty()) known = cities(country)
         if (!calendarRead) {
-            when (CalendarReader.access) {
+            when (CalendarReader.tripAccess) {
                 CalendarReader.Access.ask -> if (!TripDesk.noCalendar) return to(Step.Calendar)
                 CalendarReader.Access.no -> refused = true
+                CalendarReader.Access.pro -> locked = true
                 CalendarReader.Access.yes -> {
                     val r = TripCalendar.read(CalendarReader.tripEvents(), home, known)
                     read = r

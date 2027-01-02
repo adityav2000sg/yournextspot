@@ -90,6 +90,7 @@ fun TripMakeView(order: TripOrder) {
     val pages = LocalPages.current
     var offering by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<Set<TripDay>>(emptySet()) }; var asking by remember { mutableStateOf(false) }
+    var calendarAsk by remember { mutableStateOf<com.adityavaidya.chili.app.pro.ProAsk?>(null) }
     val step = maker.step
     // As it was when the page opened: an answer that comes in later never takes a trip away half made.
     val on = remember { Switches.trips }
@@ -117,7 +118,7 @@ fun TripMakeView(order: TripOrder) {
                     } else Crossfade(if (maker.needsAccount) null else step, animationSpec = Weight.fade(), label = "step") { s ->
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = underTabs + if (s == TripMaker.Step.Ready) 80.dp else 0.dp)) {
                             if (s == null) Ask(L("Sign in first."), L("Picks come from your friends and everyone on Chili.")) { SignInButtons() }
-                            else Question(s, maker, map, picked, { picked = it }, { picking = true }, { offering = true }, { pages.pop() })
+                            else Question(s, maker, map, picked, { picked = it }, { picking = true }, { offering = true }, { pages.pop() }, { calendarAsk = com.adityavaidya.chili.app.pro.ProAsk.calendar(trip = true, other = L("I'll pick the dates")) })
                         }
                     }
                     // Always in reach, however much there is above it.
@@ -129,6 +130,7 @@ fun TripMakeView(order: TripOrder) {
         }
     }
     com.adityavaidya.chili.kit.FullCover(offering, { offering = false }) { TripParts.pro { offering = false } }
+    com.adityavaidya.chili.app.pro.ProAsking(calendarAsk, { calendarAsk = null }) { scope.launch { maker.unlocked() } }
     Sheet(picking, { picking = false }) { CityPicker(map, L("Where to?")) { pick(it) } }
     Sheet(asking, { asking = false; if (maker.step == TripMaker.Step.Calendar) scope.launch { maker.useCalendar(false) } }, Detent.Snug) {
         TripCalendarSheet(maker.saidWhen) { yes -> asking = false; scope.launch { maker.useCalendar(yes) } }
@@ -151,7 +153,7 @@ private fun TripPlaceQuestion(said: String, go: (String) -> Unit, pick: () -> Un
 private fun Ask(title: String, line: String? = null, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp)) { TripHead(title, line); content() }
 
 @Composable
-private fun Question(step: TripMaker.Step, maker: TripMaker, map: AppleMapControl, picked: Set<TripDay>, pick: (Set<TripDay>) -> Unit, choose: () -> Unit, offer: () -> Unit, back: () -> Unit) {
+private fun Question(step: TripMaker.Step, maker: TripMaker, map: AppleMapControl, picked: Set<TripDay>, pick: (Set<TripDay>) -> Unit, choose: () -> Unit, offer: () -> Unit, back: () -> Unit, calendar: () -> Unit) {
     val scope = rememberCoroutineScope(); val context = LocalContext.current
     when (step) {
         TripMaker.Step.Reading, TripMaker.Step.Calendar, TripMaker.Step.Building, TripMaker.Step.Done -> LateSpinner()
@@ -186,6 +188,9 @@ private fun Question(step: TripMaker.Step, maker: TripMaker, map: AppleMapContro
                     DateRow(L("Last day"), maxOf(maker.last, maker.first), from = maker.first) { maker.last = it }
                 }
                 EmberButton(L("Continue")) { scope.launch { maker.setDates() } }
+                if (maker.locked) Row(Modifier.rowPress { calendar() }.heightIn(min = 44.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Text(L("Your calendar could fill this in."), Modifier.weight(1f, fill = false), style = Typo.secondary, color = Ember.ink2); com.adityavaidya.chili.app.money.ProPill()
+                }
                 if (maker.refused) Box(Modifier.rowPress { openSettings(context) }.heightIn(min = 44.dp), Alignment.CenterStart) { Text(L("Your calendar could fill this in. Allow it in Settings."), style = Typo.secondary, color = Ember.ink2) }
             }
         }

@@ -1,3 +1,6 @@
-light small find 12 --es open explore --ez maps false
-light big find 12 --es open explore --ez maps false
-dark big find-no-pick 12 --es open explore --es off pickForMe --ez maps false
+dark small trips-pro 10 --es tab trips --ez calendarPro true --ez maps false
+light big trips-pro 10 --es tab trips --ez calendarPro true --ez maps false
+light small make-pro 9 --es tab trips --es make Italy --ez calendarPro true
+dark big make-pro 9 --es tab trips --es make Italy --ez calendarPro true
+dark big trip-pro 10 --es tab trips --es tripsMade now --es page trip --ez calendarPro true --ez maps false
+light big trips-open 10 --es tab trips --es tripAccess ask --ez maps false

@@ -9,11 +9,11 @@ export type CardColour = { name: string; bg: RGB; fg: RGB; label: RGB };
 
 export const CARD_COLOURS: Record<string, CardColour> = {
   newcomer: { name: "Spark", bg: [246, 233, 218], fg: [30, 26, 22], label: [138, 110, 94] },
-  night: { name: "Neon Noir", bg: [5, 3, 3], fg: [255, 245, 234], label: [214, 170, 165] },
+  night: { name: "Neon Noir", bg: [5, 3, 3], fg: [255, 245, 234], label: [214, 129, 125] },
   brunch: { name: "Mimosa", bg: [247, 201, 142], fg: [58, 34, 14], label: [140, 92, 46] },
   ritual: { name: "Crema", bg: [18, 10, 6], fg: [250, 236, 220], label: [214, 170, 130] },
   cafe: { name: "Honey", bg: [26, 11, 2], fg: [255, 244, 230], label: [255, 196, 120] },
-  cocktail: { name: "Negroni", bg: [21, 5, 2], fg: [255, 240, 232], label: [240, 162, 150] },
+  cocktail: { name: "Negroni", bg: [21, 8, 2], fg: [255, 240, 232], label: [240, 156, 112] },
   aesthete: { name: "Opal", bg: [239, 232, 224], fg: [30, 26, 24], label: [120, 112, 106] },
   connoisseur: { name: "Black Gold", bg: [6, 6, 5], fg: [236, 206, 140], label: [168, 144, 98] },
   street: { name: "Chili", bg: [74, 5, 7], fg: [255, 244, 236], label: [255, 190, 170] },

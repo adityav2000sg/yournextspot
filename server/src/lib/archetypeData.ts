@@ -42,11 +42,11 @@ export function cardFor(typeKey: string) {
   const key = typeKey in CARD_COLOURS ? typeKey : "loyalist";
   return {
     name: c.name, background: hex(c.bg), foreground: hex(c.fg), label: hex(c.label),
-    art: `${env.publicWebBase}/brand/cards/${key}-wide@3x.png?v=2`,
+    art: `${env.publicWebBase}/brand/cards/${key}-wide@3x.png?v=3`,
     // The top of Passport: the type's C large at top right, engraved, for dark and light mode. The app fades the
     // bottom into the page.
-    hero: `${env.publicWebBase}/brand/cards/${key}-hero@3x.jpg?v=2`,
-    heroLight: `${env.publicWebBase}/brand/cards/${key}-herolight@3x.jpg?v=2`,
+    hero: `${env.publicWebBase}/brand/cards/${key}-hero@3x.jpg?v=3`,
+    heroLight: `${env.publicWebBase}/brand/cards/${key}-herolight@3x.jpg?v=3`,
   };
 }
 

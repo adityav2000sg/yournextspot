@@ -34,6 +34,9 @@ struct HomeView: View {
         let started = Date.now
         await store.refresh()
         await OutingStore.shared.load()
+        #if !APPCLIP
+        await TabStore.shared.load()
+        #endif
         await CalendarWatch.shared.scan(store: store)
         await WeatherPicks.shared.refresh(city: store.city, force: true)
         await TalkedAbout.shared.load(city: store.city, store: store, force: true)

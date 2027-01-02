@@ -73,7 +73,7 @@ final class TabStore: ObservableObject {
     func load() async {
         let me = Session.shared.user?.id ?? ""
         if whose != me { reset(); whose = me }
-        if AppConfig.demo { if !loaded { people = Self.demo; loaded = true }; return }
+        if AppConfig.demo { if !loaded { people = Launch.has("-paidBack") ? Self.demo.map(\.saysPaid) : Self.demo; loaded = true }; return }
         guard API.token != nil else { return }
         struct R: Decodable { let people: Lossy<TabPerson> }
         let r: R? = try? await API.call("GET", "/tab")

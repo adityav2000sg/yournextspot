@@ -8,6 +8,7 @@ import SwiftUI
 // - a calendar booking or a "How was it?" stay (one row when it's the same place on the same day): were you there?
 // - a friend request.
 // - a name you typed on a visit, when a new friend may be them: is it?
+// - a friend who owed you says they've paid: did it arrive?
 // Rating comes second. It opens under the row after a tick, takes one tap, and can wait. The place, the day and who came
 // are already known, so they're stated and never asked.
 // Two speeds, and no setting: tap a verdict and that's it, on to the next; or open the full card (photos, dishes, the bill)
@@ -68,6 +69,8 @@ struct WaitingItem: Identifiable {
         case invite(Outing)
         case friend(Friend)
         case who(WhoQuestion)
+        /// They owed you and say they've paid: did it arrive? Never what somebody simply owes.
+        case paid(TabPerson)
         case imports(Int)
         case trip(Social.Trip)
         /// Rated with no signal: only its name is missing.
@@ -90,6 +93,7 @@ struct WaitingItem: Identifiable {
         case .invite(let o): o.place.name
         case .friend(let f): FirstName.of(f.name)
         case .who(let q): q.who
+        case .paid(let p): p.first
         case .imports(let n): String(localized: "\(n) imported spots to rate")
         case .trip(let t): t.city
         case .unnamed: String(localized: "Which place was it?")
@@ -102,7 +106,7 @@ struct WaitingItem: Identifiable {
     /// Answered with a cross or a tick.
     var isQuestion: Bool {
         switch kind {
-        case .rate, .invite, .friend, .who: true
+        case .rate, .invite, .friend, .who, .paid: true
         case .imports, .trip, .unnamed, .past, .unfinished, .half: false
         }
     }
@@ -165,6 +169,10 @@ enum WaitingInbox {
         var out = people.filter { !putOff($0) }
         out += store.incoming.map { WaitingItem(id: "friend|" + $0.id, kind: .friend($0), date: nil) }
         out += OutingStore.shared.who.map { WaitingItem(id: "who|" + $0.id, kind: .who($0), date: nil) }
+        #if !APPCLIP
+        out += TabStore.shared.people.filter { $0.claimed && $0.owesYou }.map { WaitingItem(id: $0.claimID, kind: .paid($0), date: nil) }
+            .filter { !WaitingAnswers.shared.settling.contains($0.id) }
+        #endif
         out += all.filter { !putOff($0) }
         out += (people + all).filter(putOff)
         let older = CalendarFind.all(watch.unlogged.filter { $0.date <= .now.addingTimeInterval(-Self.week) })
@@ -263,6 +271,12 @@ final class WaitingAnswers: ObservableObject {
     /// Rated a moment ago: the row stays where it was a little longer, with a way into the full card.
     @Published private(set) var saved: Saved?
     struct Saved { let item: WaitingItem; let index: Int; let rating: Rating; let visitID: String }
+    /// "I got it" or "Not yet" about money somebody says they've paid, on its way to the server.
+    @Published private(set) var settling: Set<String> = []
+    /// It was "I got it": what the row says while Undo is there.
+    @Published private(set) var got: Set<String> = []
+    /// The answer didn't get through, so the question is back, and says why.
+    @Published private(set) var missed: Set<String> = []
     private var savedTimer: Task<Void, Never>?
     private var timers: [String: Task<Void, Never>] = [:]
     private static let key = "waiting-confirmed.v1"
@@ -314,6 +328,23 @@ final class WaitingAnswers: ObservableObject {
         }
     }
 
+    #if !APPCLIP
+    func money(_ item: WaitingItem, _ p: TabPerson, arrived: Bool) {
+        missed.remove(item.id)
+        if arrived { got.insert(item.id) } else { got.remove(item.id) }
+        cross(item) { [self] in
+            settling.insert(item.id)
+            Task { @MainActor in
+                let ok = await TabStore.shared.answer(p, arrived: arrived)
+                withAnimation(Weight.settle) {
+                    settling.remove(item.id); got.remove(item.id)
+                    if !ok { missed.insert(item.id) }
+                }
+            }
+        }
+    }
+    #endif
+
     func undo(_ item: WaitingItem) {
         timers[item.id]?.cancel()
         timers[item.id] = nil
@@ -324,7 +355,7 @@ final class WaitingAnswers: ObservableObject {
     func reset() {
         timers.values.forEach { $0.cancel() }
         clearSaved()
-        timers = [:]; rating = []; kept = []; leaving = []; confirmed = []
+        timers = [:]; rating = []; kept = []; leaving = []; confirmed = []; settling = []; got = []; missed = []
         UserDefaults.standard.removeObject(forKey: Self.key)
     }
 }
@@ -444,6 +475,7 @@ struct WaitingRow: View {
 
     /// Where Chili got the idea that you were there, while it's still a question.
     private var source: String? {
+        if stage == .ask, case .paid = item.kind { return String(localized: "Once you say you got it, you're both settled.") }
         guard stage == .ask, case .rate(_, _, let bookings, let stayed) = item.kind else { return nil }
         // Which of your calendars doesn't help you answer. A table booked in Chili does.
         if let b = bookings.first { return b.id.hasPrefix("table-") ? b.source : String(localized: "From your calendar") }
@@ -463,6 +495,7 @@ struct WaitingRow: View {
         case .invite(let o): o.place.name
         case .friend(let f): f.name
         case .who(let q): String(localized: "Is \(q.who) “\(q.name)”?")
+        case .paid(let p): String(localized: "\(p.first) says they've paid you")
         case .imports(let n): String(localized: "\(n) imported spots to rate")
         case .trip(let t): String(localized: "In \(t.city)?")
         case .unnamed: String(localized: "Which place was it?")
@@ -476,6 +509,7 @@ struct WaitingRow: View {
         if stage == .leaving {
             if case .friend = item.kind { return String(localized: "Request removed") }
             if case .who = item.kind { return String(localized: "Somebody else") }
+            if case .paid = item.kind { return answers.got.contains(item.id) ? String(localized: "You got it") : String(localized: "Not yet") }
             return String(localized: "You weren't there")
         }
         if stage == .saved, let r = answers.saved?.rating { return String(localized: "\(r.word), saved") }
@@ -490,6 +524,9 @@ struct WaitingRow: View {
         case .friend(let f):
             return f.mutualFriends.flatMap { $0 > 0 ? String(localized: "\($0) friends in common") : nil } ?? String(localized: "Wants to be friends")
         case .who(let q): return String(localized: "The name you typed at \(q.place), \(WaitingInbox.when(q.visitDate))")
+        case .paid(let p):
+            if answers.missed.contains(item.id) { return String(localized: "That didn't go through. Try again.") }
+            return p.totals.map(\.words).joined(separator: ", ")
         case .imports: return String(localized: "One tap each and they're on your map")
         case .trip(let t): return String(localized: "\(t.places.count) spots your friends love here")
         case .unnamed(let u): return String(localized: "\(u.rating.word), \(WaitingInbox.when(u.date))")
@@ -509,6 +546,7 @@ struct WaitingRow: View {
             }
         case .friend(let f): Avatar(friend: f, size: 56)
         case .who(let q): Avatar(friend: q.person, size: 56)
+        case .paid(let p): Avatar(friend: p.friend, size: 56)
         case .imports: RateQueue.shared.places.first.map { photo($0) }
         case .trip(let t): t.places.first.map { photo($0.place.place) }
         case .unnamed(let u): RatingMark(rating: u.rating, size: 56)
@@ -564,6 +602,7 @@ struct WaitingRow: View {
         switch item.kind {
         case .friend: String(localized: "Say yes")
         case .who: String(localized: "Yes, that's them")
+        case .paid: String(localized: "I got it")
         default: String(localized: "I was there")
         }
     }
@@ -571,6 +610,7 @@ struct WaitingRow: View {
         switch item.kind {
         case .friend: String(localized: "Not now")
         case .who: String(localized: "Somebody else")
+        case .paid: String(localized: "Not yet")
         default: String(localized: "I wasn't there")
         }
     }
@@ -580,6 +620,7 @@ struct WaitingRow: View {
         switch item.kind {
         case .friend(let f): Task { await store.acceptRequest(f) }
         case .who(let q): Task { await OutingStore.shared.answer(q, true) }
+        case .paid(let p): money(p, true)
         case .rate:
             answers.confirm(item)
             answers.openRating(item)
@@ -590,7 +631,14 @@ struct WaitingRow: View {
         }
     }
 
+    private func money(_ p: TabPerson, _ arrived: Bool) {
+        #if !APPCLIP
+        withAnimation(Weight.settle) { answers.money(item, p, arrived: arrived) }
+        #endif
+    }
+
     private func no() {
+        if case .paid(let p) = item.kind { money(p, false); return }
         withAnimation(Weight.settle) {
             answers.cross(item) {
                 switch item.kind {
@@ -603,7 +651,7 @@ struct WaitingRow: View {
                         CalendarWatch.shared.hide(b)
                     }
                     Task { await OutingStore.shared.decline(o.id) }
-                case .imports, .trip, .unnamed, .past, .unfinished, .half: break
+                case .paid, .imports, .trip, .unnamed, .past, .unfinished, .half: break
                 }
             }
         }
@@ -750,6 +798,9 @@ struct OnYourPlate: View {
     @ObservedObject private var outings = OutingStore.shared
     @ObservedObject private var answers = WaitingAnswers.shared
     @ObservedObject private var unnamed = UnnamedLogs.shared
+    #if !APPCLIP
+    @ObservedObject private var tab = TabStore.shared
+    #endif
     @ObservedObject private var drafts = UnfinishedVisits.shared
     @ObservedObject private var net = Connectivity.shared
     var onRate: () -> Void
@@ -786,7 +837,12 @@ struct OnYourPlate: View {
             }
         }
         .animation(Weight.fade, value: items.isEmpty)
-        .task { await outings.load() }
+        .task {
+            await outings.load()
+            #if !APPCLIP
+            await TabStore.shared.load()
+            #endif
+        }
     }
 }
 
@@ -802,6 +858,9 @@ struct WaitingAllView: View {
     @ObservedObject private var outings = OutingStore.shared
     @ObservedObject private var answers = WaitingAnswers.shared
     @ObservedObject private var unnamed = UnnamedLogs.shared
+    #if !APPCLIP
+    @ObservedObject private var tab = TabStore.shared
+    #endif
     @ObservedObject private var drafts = UnfinishedVisits.shared
 
     var body: some View {
@@ -827,7 +886,13 @@ struct WaitingAllView: View {
                 .readableColumn()
             }
             // Pulled down: friends' tags, your visits (something logged on another phone answers a row) and the calendar.
-            .pullToRefresh { await outings.load(); await store.refresh(); await watch.scan(store: store) }
+            .pullToRefresh {
+                await outings.load()
+                #if !APPCLIP
+                await tab.load()
+                #endif
+                await store.refresh(); await watch.scan(store: store)
+            }
             .background(Theme.ground)
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
@@ -844,7 +909,7 @@ struct WaitingAllView: View {
     private enum Part: Int, CaseIterable { case people, week, past, around }
     private static func part(_ i: WaitingItem) -> Part {
         switch i.kind {
-        case .invite, .friend, .who: .people
+        case .invite, .friend, .who, .paid: .people
         case .rate, .unnamed, .unfinished, .half: .week
         case .past, .imports: .past
         case .trip: .around
@@ -905,3 +970,34 @@ struct WaitingAllView: View {
         }
     }
 }
+
+// MARK: - "They say they've paid you"
+
+extension TabPerson {
+    /// Said again about another sum, it's another question.
+    var claimID: String { "paid|" + key + "|" + totals.map(\.words).joined(separator: "+") }
+    /// Demo: they owe you, and say they've paid.
+    var saysPaid: TabPerson {
+        guard owesYou, key == "u:f-priya" else { return self }
+        return .init(key: key, userId: userId, name: name, avatarVersion: avatarVersion, totals: totals, claimed: true, settledAt: nil,
+                     bills: bills.map { .init(outingId: $0.outingId, clientKey: $0.clientKey, place: $0.place, country: $0.country, visitDate: $0.visitDate, currency: $0.currency,
+                                              amount: $0.amount, left: $0.left, youPaid: $0.youPaid, claimed: true, settled: false) })
+    }
+}
+
+#if !APPCLIP
+extension TabStore {
+    /// "I got it" settles everything between you. "Not yet" takes back what they said, so they owe it again.
+    func answer(_ p: TabPerson, arrived: Bool) async -> Bool {
+        if arrived {
+            let ok = await settle(p.key) != nil
+            if !ok { problem = nil }   // said on the row itself
+            return ok
+        }
+        for b in p.bills where b.claimed && b.youPaid && b.back != true { await paid(p.key, false, on: b.outingId, sure: true) }
+        let ok = problem == nil
+        problem = nil
+        return ok
+    }
+}
+#endif

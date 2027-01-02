@@ -13,13 +13,13 @@ final class SmallFixesUITests: XCTestCase {
         app.launch()
     }
 
-    /// The menu under "…" on a visit.
+    /// The menu that comes when you hold a visit on a place's page.
     func testAVisitsMenu() {
         open(["-place"])
-        let more = app.buttons["Visit options"].firstMatch
+        let more = app.buttons["place.visit"].firstMatch
         XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 25))
         for _ in 0..<10 where !(more.exists && more.frame.maxY < app.frame.height - 130) { app.swipeUp(velocity: .slow) }
-        sleep(1); more.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        sleep(1); more.press(forDuration: 1.2)
         plain("Edit this visit"); red("Delete this visit")
     }
 

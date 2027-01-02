@@ -2,8 +2,8 @@ import SwiftUI
 
 // MARK: - The moment (after saving)
 
-/// After you save: the visit, finished. The spot's own light behind, the news in a few words, then one cream card with
-/// the picture, the verdict landing on it, and everything you put in. Three numbers it moved, one button, and Done.
+/// After you save: the visit, finished. Your picture in the shape you took it, and everything under it on your verdict's own
+/// colour, the one the slider filled with a moment ago. What you share is this same card (ShareCardView).
 struct MomentView: View {
     let visit: Visit
     var result: LogResult
@@ -30,32 +30,21 @@ struct MomentView: View {
     @State private var badgeAt = CGPoint.zero
     @State private var fire = false
     @State private var rows = 0
-    /// The photo you picked for the cover.
+    /// The photo that leads: the one you left showing.
     @State private var cover: String?
-    @ScaledMetric(relativeTo: .body) private var artBase: CGFloat = UIScreen.main.bounds.height < 700 ? 168 : 190
-    /// The screen's height above the buttons, and the three parts around the picture: the words above it, what's written
-    /// under it on the card, and the numbers. Measured apart from the picture, so its own height never feeds back into them.
-    @State private var room: CGFloat = 0
-    @State private var head: CGFloat = 0
-    @State private var note: CGFloat = 0
-    @State private var tail: CGFloat = 0
-    /// The three numbers alone, without the year's goal under them.
-    @State private var counts: CGFloat = 0
-    /// The picture takes the room a short visit leaves, so the card and its numbers end just above the button. A long visit
-    /// keeps the usual height and scrolls.
-    /// With more on the card it gives up a little instead, when that's all it takes to show the numbers whole.
-    private var artHeight: CGFloat {
-        guard room > 0, head > 0, note > 0, tail > 0 else { return artBase }
-        let short = UIScreen.main.bounds.height < 700, least = artBase * 0.65
-        let all = (room - head - note - tail - 40).rounded(.down)
-        // The year's goal can be scrolled to. Numbers cut off from their words can't be read, on any phone.
-        let spare = all < artBase * (short ? 0.65 : 0.78) && counts > 0 ? min(artBase, (room - head - note - counts - 40).rounded(.down)) : all   // 40: 8 over the words, 16 over the card, 8 each side of the picture
-        // What the critics said and the ask for alerts (NudgeAsk) each take a row too.
-        return spare >= artBase ? min(340, spare) : spare >= least ? spare : artBase
-    }
+    /// The spot's own photo, when you took none and it came before the card did.
+    @State private var venue: UIImage?
+    /// What there is to lay out in, each part measured apart from the picture, so its height never feeds back into them.
+    @State private var words: CGFloat = 0
+    @State private var extra: CGFloat = 0
+    @State private var foot: CGFloat = 0
+    /// Scrolled until words would run under the clock.
+    @State private var past = false
 
-    /// A short phone with plenty on the card: the numbers need the room. The verdict's own words were under the slider a moment ago.
-    private var tight: Bool { UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize && entries.count >= 3 }
+    /// Three lines or more under the numbers: there's no room to spare above the buttons.
+    private var full: Bool { entries.count >= 3 }
+    private var ground: Color { visit.rating.ground }
+    private var ink: Color { visit.rating.onGround }
 
     private enum Stage: Int, Comparable {
         case start, card, badge, words, numbers, done
@@ -77,49 +66,14 @@ struct MomentView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 0) {
-                top
-                Group {
-                    PosterText(news.title, step: UIScreen.main.bounds.height < 700 ? .title : .large).accessibilityAddTraits(.isHeader)
-                    if !tight || line != visit.rating.line { Balanced { Text(line).font(.system(.body)).opacity(0.92) }.padding(.top, 8) }
-                }
-                .opacity(stage >= .words ? 1 : 0)
-                }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { head = $0 }
-                // Solid from its first frame: it comes up from below the screen, never through a fade.
-                card.padding(.top, 16)
-                    // Moves as one piece: nothing inside it lags behind on the way up.
-                    .geometryGroup()
-                    .offset(y: stage >= .card ? dip : UIScreen.main.bounds.height)
-                VStack(alignment: .leading, spacing: 0) {
-                numbers.padding(.top, tight ? 12 : 20)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { counts = $0 }
-                    .opacity(stage >= .numbers ? 1 : 0)
-                // A new place this year, for the year's challenge: "Spot 9 of 27", or the goal itself.
-                if result.firstTime {
-                    YearGoalMoment(visit: visit, go: stage >= .done).padding(.top, 20).opacity(stage >= .numbers ? 1 : 0)
-                }
-                }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tail = $0 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Theme.margin)
-            .padding(.top, 8)
-            .readableColumn()
+        GeometryReader { g in
+            page(CGSize(width: g.size.width, height: g.size.height + g.safeAreaInsets.top), clock: g.safeAreaInsets.top)
         }
-        // Already without the clock and the buttons: taking the insets off as well counted them twice.
-        .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height.rounded(.down) } action: { _, h in room = h }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
-        // Off the very top, so what scrolls stops below the clock instead of running through it.
-        .padding(.top, 1)   // design-ok: only to end the scroll view below the clock
-        .safeAreaInset(edge: .bottom) { buttons }
-        .foregroundStyle(Ember.paper)
+        .foregroundStyle(ink)
         .background { light }
-        // Deep colour behind cream words in both modes, so the clock is light.
-        .preferredColorScheme(.dark)
+        .overlay { if fire { GeometryReader { g in let o = g.frame(in: .global).origin; VerdictBurst(from: CGPoint(x: badgeAt.x - o.x, y: badgeAt.y - o.y)) }.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) } }
+        // The clock is light over a photo and over the deep colours, dark on straw and honey.
+        .preferredColorScheme(visit.rating.pale && (!underClock || past) ? .light : .dark)
         // Undo waits while this is up. The share page covers it without closing it.
         .onAppear { store.holdUndo(); if leaveAsk == nil { leaveAsk = LeaveAsk.due } }
         .onDisappear { if !sharing { store.releaseUndo() } }
@@ -138,13 +92,120 @@ struct MomentView: View {
         .task { await play() }
     }
 
+    // MARK: The page
+
+    private func page(_ size: CGSize, clock: CGFloat) -> some View {
+        let height = pictureHeight(size, clock: clock)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                picture(CGSize(width: size.width, height: height)).padding(.top, underClock ? 0 : clock)
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        verdict
+                        said.opacity(stage >= .words ? 1 : 0)
+                        numbers.padding(.top, 16).opacity(stage >= .numbers ? 1 : 0)
+                    }
+                    .padding(.top, 20)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in row(e).padding(.top, 12).opacity(rows > i ? 1 : 0) }
+                        // A new place this year, for the year's challenge: "9 of 27 new places", or the goal itself.
+                        if result.firstTime { YearGoalMoment(visit: visit, go: stage >= .done).padding(.top, 12).opacity(stage >= .numbers ? 1 : 0) }
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { extra = $0 }
+                    // With plenty on the card the ask for alerts comes after it all: over the buttons it hid what you'd just been shown.
+                    if full, !visit.isJustMe, leaveAsk == false { NudgeAsk().padding(.top, 20).opacity(stage >= .done ? 1 : 0) }
+                }
+                .padding(.horizontal, Theme.margin)
+                .readableColumn()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 16)
+            .animation(stage == .done ? Weight.settle : nil, value: height)
+            // One solid piece, up from below the screen: nothing in it lags behind on the way.
+            .geometryGroup()
+            .offset(y: stage >= .card ? dip : size.height)
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y > (underClock ? height - clock : 1) } action: { _, now in past = now }
+        .ignoresSafeArea(edges: .top)
+        // Words that scroll up that far stop at the clock instead of running through it.
+        .overlay(alignment: .top) { Color.clear.frame(height: 0).background { ground.ignoresSafeArea(edges: .top) }.opacity(past ? 1 : 0) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { buttons.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 } }
+    }
+
+    // MARK: The picture
+
+    private var ownPhoto: UIImage? { shown.photoFiles.first.flatMap { PhotoCache.large($0) } }
+    private var lead: UIImage? { ownPhoto ?? venue }
+    /// Upright pictures run up behind the clock. A wide one, or the name in its place, starts below it.
+    private var underClock: Bool { lead.map { !PictureShape.wide($0) } ?? false }
+
+    /// The shape it was taken in, as wide as the screen. It gives up a little of its height when that's all it takes to show
+    /// everything under it; with more than that, the page scrolls.
+    private func pictureHeight(_ size: CGSize, clock: CGFloat) -> CGFloat {
+        let short = UIScreen.main.bounds.height < 700
+        // On an iPad or a wide window the picture never pushes the words off the screen.
+        let most = min(size.height * 0.62, lead.map { size.width / PictureShape.ratio($0) } ?? size.width * (short ? 0.7 : 0.9))
+        guard words > 0, foot > 0, lead == nil || underClock else { return most.rounded() }
+        let room = size.height - foot - (underClock ? 0 : clock) - 16
+        let least = most * (short ? 0.7 : 0.86), all = room - words - extra
+        return (all >= least ? min(most, all) : max(least, min(most, room - words))).rounded()
+    }
+
+    @ViewBuilder private func picture(_ size: CGSize) -> some View {
+        if files.count > 1 {
+            // Several: the one you leave showing is the cover.
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(Array(files.enumerated()), id: \.element) { i, f in
+                        fill(PhotoCache.large(f), size).accessibilityElement().accessibilityLabel("Photo \(i + 1)").accessibilityAddTraits(.isImage)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging).scrollIndicators(.hidden).scrollPosition(id: $cover)
+            .frame(height: size.height)
+            .overlay(alignment: .top) { veil }
+            .overlay(alignment: .bottom) { dots }
+            .onChange(of: cover) { old, now in if let now, now != old ?? files.first { store.setCover(now, of: visit.id) } }
+            .accessibilityIdentifier("moment.photos")
+        } else if let lead {
+            fill(lead, size).overlay(alignment: .top) { veil }
+                .accessibilityElement().accessibilityLabel(place.name).accessibilityAddTraits(.isImage)
+        } else {
+            // No picture: the name, as big as it goes.
+            BigName(name: place.name, fit: .fit(place.name, from: .poster, width: min(size.width, Pad.column) - Theme.margin * 2, height: size.height - 32, maxLines: 5,
+                                                traits: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type))))
+                .padding(.horizontal, Theme.margin).padding(.top, 24)
+                .readableColumn()
+                .frame(minHeight: size.height, alignment: .top)
+        }
+    }
+    private func fill(_ image: UIImage?, _ size: CGSize) -> some View {
+        Color.clear.overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }
+            .frame(width: size.width, height: size.height).clipped()
+    }
+    /// Just enough shade for the clock.
+    @ViewBuilder private var veil: some View {
+        if underClock { LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom).frame(height: 96).allowsHitTesting(false) }
+    }
+    private var dots: some View {
+        HStack(spacing: 8) {
+            ForEach(files, id: \.self) { f in Circle().fill(.white.opacity(f == (cover ?? files.first) ? 1 : 0.5)).frame(width: 8, height: 8) }
+        }
+        .shadow(color: .black.opacity(0.4), radius: 4)
+        .padding(.bottom, 16).allowsHitTesting(false).accessibilityHidden(true)
+    }
+
     // MARK: Behind it all
 
     private var light: some View {
         GeometryReader { g in
             let origin = g.frame(in: .global).origin
             ZStack {
-                KindLight(kind: place.experience, words: CGRect(x: 0, y: 48, width: g.size.width, height: 200))
+                ground
                 if waving {
                     // One soft ring of warmer light, out from the verdict and gone.
                     Circle()
@@ -154,8 +215,6 @@ struct MomentView: View {
                         .opacity(1 - wave)
                         .position(x: badgeAt.x - origin.x, y: badgeAt.y - origin.y)
                 }
-                if fire { VerdictBurst(from: CGPoint(x: badgeAt.x - origin.x, y: badgeAt.y - origin.y)) }
-                if visit.rating == .never { Color.black.opacity(stage >= .badge ? 0.2 : 0) }
             }
         }
         .clipped()
@@ -165,76 +224,39 @@ struct MomentView: View {
 
     // MARK: Words
 
-    private var top: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                logged.fixedSize()
-                Spacer(minLength: 16)
-                Text(when).fixedSize()
+    /// The verdict, as big as it goes on one line, with its mark landing beside it.
+    private var verdict: some View {
+        HStack(spacing: 16) {
+            ViewThatFits(in: .horizontal) {
+                ForEach([TypoStep.hero, .large, .title], id: \.size) { s in Text(visit.rating.word).typo(s).fixedSize() }
+                Text(visit.rating.word).typo(.title).fixedSize(horizontal: false, vertical: true)
             }
-            VStack(alignment: .leading, spacing: 4) { logged; Text(when) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            badge
         }
-        .font(.system(.subheadline)).opacity(0.9)
-        .padding(.bottom, 16)
-    }
-    private var logged: some View {
-        HStack(spacing: 8) { Image(systemName: "checkmark").font(.system(.footnote, weight: .bold)); Text("Logged") }
-            .accessibilityElement(children: .combine)
-    }
-    /// "Monday dinner", or the date when it was more than a week ago.
-    private var when: String {
-        let d = visit.visitDate, recent = Date.now.timeIntervalSince(d) < 6 * 86_400
-        let day = d.formatted(recent ? .dateTime.weekday(.wide) : .dateTime.day().month(.wide))
-        let m = loc(visit.moment).lowercased()
-        return m.isEmpty ? day : String(localized: "moment.when", defaultValue: "\(day) \(m)", comment: "Monday dinner: a day, then a time of day")
+        .accessibilityElement(children: .ignore).accessibilityLabel("Logged").accessibilityValue(visit.rating.word).accessibilityAddTraits(.isHeader)
     }
 
-    // MARK: The card
-
-    private var card: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SpotHero(place: place, detail: place.kindLine, own: ownPhoto, step: ownStep, clearing: 88)
-                .frame(height: artHeight)
-                .clipShape(Corner.shape(Corner.hero - 8))
-                .padding(8)
-                .accessibilityElement(children: .ignore).accessibilityLabel("\(place.name). \(place.kindLine)")
-            VStack(alignment: .leading, spacing: 0) {
-                Text(visit.rating.word).typo(.section)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.trailing, 88).padding(.top, 8).padding(.bottom, 12)   // design-ok: clears the badge
-                ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
-                    VStack(alignment: .leading, spacing: 0) {
-                        Hairline()
-                        row(e)
-                    }
-                    .opacity(rows > i ? 1 : 0)
-                }
-            }
-            .padding(.horizontal, 20).padding(.bottom, 8)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { note = $0 }
+    private var said: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if lead != nil { Text(place.name).font(.system(.body, weight: .semibold)).fixedSize(horizontal: false, vertical: true) }
+            Text(place.kindLine).font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true)
+            Text(line).font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(Ember.ink)
-        .background(Ember.paper)
-        .clipShape(Corner.shape(Corner.hero))
-        .overlay(alignment: .topTrailing) {
-            badge.padding(.trailing, 16).offset(y: artHeight + 8 - 36)
-        }
-        // Cream paper day and night.
-        .environment(\.colorScheme, .light)
+        .padding(.top, 8)
+        .accessibilityElement(children: .combine)
     }
 
     private var badge: some View {
-        RatingMark(rating: visit.rating, size: 64)
-            .padding(4).background(Circle().fill(Ember.paper))
+        RatingMark(rating: visit.rating, size: 56, ground: true)
             .onGeometryChange(for: CGPoint.self) { let f = $0.frame(in: .global); return CGPoint(x: f.midX, y: f.midY) } action: { badgeAt = $0 }
             .scaleEffect(stage >= .badge ? 1 : landing.from)
             .offset(y: stage >= .badge ? 0 : landing.drop)
             .opacity(stage >= .badge ? 1 : 0)
-            .accessibilityHidden(true)
     }
 
     private struct Entry: Identifiable {
-        enum Kind { case value(String), note(String), covers, photo, critics(String) }
+        enum Kind { case value(String), note(String), photo, critics(String) }
         let id: String
         var label = ""
         let kind: Kind
@@ -246,14 +268,12 @@ struct MomentView: View {
         let had = visit.orderItems.map(\.label)
         if !had.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(Outing.list(had)))) }
         else if let o = visit.answer("order"), !o.isEmpty { out.append(.init(id: "had", label: String(localized: "You had"), kind: .value(o))) }
-        // With company it's your part of the bill: who paid at the table is something else, and may not be said yet.
-        if let c = visit.answer("cost"), !c.isEmpty { out.append(.init(id: "paid", label: store.companyNames(visit).isEmpty ? String(localized: "You paid") : String(localized: "Your share"), kind: .value(Money.shown(c, country: visit.place.country)))) }
         // The headline has already said who, when it could name them all.
         let came = store.companyNames(visit)
         if !came.isEmpty, !(news.kind == .night && came.count <= 2) {
             out.append(.init(id: "with", label: String(localized: "With"), kind: .value(Outing.list(came))))
         }
-        if !visit.vibes.isEmpty { out.append(.init(id: "was", label: String(localized: "It was"), kind: .value(visit.vibes.map { loc($0) }.joined(separator: ", ")))) }
+        if !visit.vibes.isEmpty { out.append(.init(id: "was", kind: .note(tags))) }
         let known: Set<String> = ["order", "dishes", "cost", "costTable", "The dish", "Your order", "Your poison", "The damage"]
         for (k, v) in visit.answers.sorted(by: { $0.key < $1.key }) where !known.contains(k) && !v.trimmingCharacters(in: .whitespaces).isEmpty {
             out.append(.init(id: "a-" + k, label: Experience.answerLabel(k), kind: .value(loc(v))))
@@ -266,7 +286,7 @@ struct MomentView: View {
         if let r = ranking { out.append(.init(id: "rank", kind: .note(r))) }
         if let t = result.ticked { out.append(.init(id: "ticked", kind: .note(t))) }
         if !visit.note.isEmpty { out.append(.init(id: "note", kind: .note("\u{201C}" + visit.note + "\u{201D}"))) }
-        if shown.photoFiles.count > 1 { out.append(.init(id: "covers", kind: .covers)) }
+        if files.count > 1 { out.append(.init(id: "covers", kind: .note(String(localized: "Swipe the photos to pick the cover.")))) }
         // Only while one is still coming in: adding things belongs on the form, and this is the card to share.
         if coming > 0, shown.photoFiles.isEmpty { out.append(.init(id: "photo", label: String(localized: "Photo"), kind: .photo)) }
         return out
@@ -278,69 +298,48 @@ struct MomentView: View {
         return RankLine.make(place.experience, pos: s.pos, of: s.list.count, country: s.country)
     }
 
+    /// "Buzzy, good food, great coffee": one list, in one sentence's letters. Your own words stay as you wrote them.
+    private var tags: String {
+        let ours = Set(VibeWords.allSuggested(place.experience) + VibeWords.occasionWords)
+        return visit.vibes.enumerated().map { i, v in i > 0 && ours.contains(v) ? loc(v).lowercased() : loc(v) }.joined(separator: ", ")
+    }
+
     @ViewBuilder private func row(_ e: Entry) -> some View {
         switch e.kind {
-        case .value(let v): pair(e.label) { Text(v).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }
-        case .note(let t): Text(t).font(.system(.body)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
-        case .covers: covers.padding(.vertical, 12)
+        case .value(let v): pair(e.label, v)
+        case .note(let t): Text(t).font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true)
         case .critics(let v):
             Button { toCritics = true } label: {
-                pair(e.label) { Text(v).fontWeight(.semibold).foregroundStyle(guides == 0 ? Ember.ink : Ember.link).multilineTextAlignment(type.isAccessibilitySize ? .leading : .trailing) }.contentShape(Rectangle())
-            }
-            .buttonStyle(.row).accessibilityIdentifier("moment.critics")
-        case .photo:
-            pair(e.label) { ProgressView().accessibilityLabel("Loading") }
-        }
-    }
-    @ViewBuilder private func pair(_ label: String, @ViewBuilder _ value: () -> some View) -> some View {
-        let v = value().fixedSize(horizontal: false, vertical: true)
-        Group {
-            if type.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) { Text(label).foregroundStyle(Ember.ink2); v }.frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 24) {
-                    Text(label).foregroundStyle(Ember.ink2).fixedSize()
-                    v.frame(maxWidth: .infinity, alignment: .trailing)
-                }
-            }
-        }
-        .font(.system(.body))
-        .padding(.vertical, 12)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var ownPhoto: UIImage? { shown.photoFiles.first.flatMap { PhotoCache.large($0) } }
-    /// The name at 30 over a photo, 56 on its own. A step up in a taller picture, where it fits.
-    private var ownStep: SpotHero.Steps {
-        artHeight > artBase + 40 ? .init(photo: .large, plain: .poster) : .init(photo: .title, plain: artHeight < artBase * 0.78 ? .title : .hero)
-    }
-
-    /// Several photos: tap the one that leads.
-    private var covers: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Pick the cover").font(.system(.body)).foregroundStyle(Ember.ink2)
-            ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(Array(files.enumerated()), id: \.element) { i, f in
-                        let on = f == (cover ?? files[0])
-                        Button { withAnimation(Weight.fade) { cover = f }; store.setCover(f, of: visit.id) } label: {
-                            Color.clear.overlay { if let img = PhotoCache.large(f) { Image(uiImage: img).resizable().scaledToFill() } }
-                                .frame(width: 56, height: 56)
-                                .clipShape(Corner.shape(Corner.small))
-                                .overlay(Corner.shape(Corner.small).strokeBorder(Ember.ink, lineWidth: on ? 3 : 0))
-                                .opacity(on ? 1 : 0.75)
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel("Photo \(i + 1)").accessibilityAddTraits(on ? .isSelected : [])
-                    }
+                    pair(e.label, v)
+                    Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold)).opacity(0.9).accessibilityHidden(true)
                 }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
             }
+            .buttonStyle(.pressable).accessibilityIdentifier("moment.critics")
+        case .photo:
+            HStack(spacing: 8) { Text(e.label).font(.system(.subheadline)); ProgressView().tint(ink).accessibilityLabel("Loading") }
         }
+    }
+    private func pair(_ label: String, _ value: String) -> some View {
+        Text("\(Text(label + ":").fontWeight(.semibold)) \(value)").font(.system(.subheadline)).fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Numbers
 
-    private struct Stat: Identifiable { let id: String; let n: Int; let from: Int; let words: (Int) -> String }
+    private struct Stat: Identifiable {
+        let id: String; let n: Int; let from: Int
+        /// Money, written out already, instead of a number that counts up.
+        var money: String? = nil
+        let words: (Int) -> String
+    }
+
+    /// What it cost you. With company that's your part of the bill: who paid at the table is something else, and may not be said yet.
+    private var paid: Stat? {
+        guard let c = visit.answer("cost"), !c.isEmpty else { return nil }
+        let label = store.companyNames(visit).isEmpty ? String(localized: "You paid") : String(localized: "Your share")
+        return Stat(id: "paid", n: 0, from: 0, money: Money.shown(c, country: visit.place.country)) { _ in label.prefix(1).lowercased() + label.dropFirst() }
+    }
 
     /// Always good news, and never the same number twice.
     private var stats: [Stat] {
@@ -358,11 +357,11 @@ struct MomentView: View {
             case .bar: String(localized: "\(n) bars tried")
             }
         }
-        var out = [all]
+        var out = [paid, all].compactMap { $0 }
         if !c.name.isEmpty, inCity != all.n || all.n < 3 { out.append(city) }
         #if DEBUG
         // -mStats 1…3 and -mCity "…": the row with fewer numbers, or a long city name.
-        if let m = Launch.value("-mCity") { out = [all, Stat(id: "city", n: inCity, from: inCity - new) { String(localized: "\($0) in \(m)") }] }
+        if let m = Launch.value("-mCity") { out = [paid, all].compactMap { $0 } + [Stat(id: "city", n: inCity, from: inCity - new) { String(localized: "\($0) in \(m)") }] }
         #endif
         for s in here >= 3 ? [times, area, kind] : result.newArea || areas >= kinds ? [area, kind] : [kind, area] where out.count < 3 && s.n > 0 { out.append(s) }
         #if DEBUG
@@ -371,47 +370,29 @@ struct MomentView: View {
         return out
     }
 
-    /// Equal columns across exactly the card's width, everything centred, a hairline on each boundary.
+    /// Equal columns from the words' own edge, under one line.
     @ViewBuilder private var numbers: some View {
         let list = stats
-        if type.isAccessibilitySize {
-            VStack(spacing: 24) { ForEach(list) { stat($0) } }.frame(maxWidth: .infinity)
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                ForEach(list) { stat($0).padding(.horizontal, 8).frame(maxWidth: .infinity) }
-            }
-            .overlay {
-                GeometryReader { g in
-                    ForEach(1..<max(list.count, 1), id: \.self) { i in
-                        Rectangle().fill(Ember.paper.opacity(0.25)).frame(width: 1, height: g.size.height)
-                            .position(x: g.size.width * CGFloat(i) / CGFloat(list.count), y: g.size.height / 2)
-                    }
-                }
-            }
+        VStack(alignment: .leading, spacing: 16) {
+            Rectangle().fill(ink.opacity(0.22)).frame(height: 1)
+            let columns = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            columns { ForEach(list) { stat($0).frame(maxWidth: .infinity, alignment: .leading) } }
         }
     }
     private func stat(_ s: Stat) -> some View {
         let n = stage >= .numbers ? s.n : s.from
-        return VStack(spacing: 4) {
-            Text("\(n)").typo(.large).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText(value: Double(n)))
-                .offset(x: inkShift(s.n))
-            Text(Self.label(s.words(s.n), n: s.n)).font(.system(.subheadline)).opacity(0.9)
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(s.money ?? "\(n)").typo(.section).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText(value: Double(n)))
+            Text(s.money == nil ? Self.label(s.words(s.n), n: s.n) : s.words(0)).font(.system(.subheadline)).opacity(0.9)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel(s.words(s.n))
+        .accessibilityElement(children: .ignore).accessibilityLabel(s.money.map { "\(s.words(0)) \($0)" } ?? s.words(s.n))
     }
     /// "7 in Washington, D.C." without its number: "in Washington, D.C."
     private static func label(_ words: String, n: Int) -> String {
         var t = words
         for d in [n.formatted(), "\(n)"] { if let r = t.range(of: d) { t.removeSubrange(r); break } }
         return t.trimmingCharacters(in: .whitespaces)
-    }
-    /// A 1 carries more empty room on one side than the other: moved so the digits you see are what's centred.
-    private func inkShift(_ n: Int) -> CGFloat {
-        let font = TypoStep.large.uiFont(UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type)))
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: n.formatted(), attributes: [.font: font, .kern: TypoStep.large.tracking]))
-        let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-        return CTLineGetTypographicBounds(line, nil, nil, nil) / 2 - ink.midX
     }
 
     // MARK: Buttons
@@ -428,14 +409,14 @@ struct MomentView: View {
             } else {
                 // It talks about friends, so never after a visit you kept to yourself.
                 // Not when Done leads to the screen that asks for alerts and location together: never both.
-                if leaveAsk == false { NudgeAsk() }
-                // Side by side on a short phone, which leaves the card a whole button's height.
-                let beside = UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize
+                if !full, leaveAsk == false { NudgeAsk() }
+                // Side by side, which leaves the picture a whole button's height.
+                let beside = !type.isAccessibilitySize
                 let pair = beside ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
                 pair {
                     Button { sharing = true } label: { mainLabel(low ? store.friends.isEmpty ? String(localized: "Share it") : String(localized: "Share with friends") : String(localized: "Share your card")) }.buttonStyle(.pressable)
                     Button(action: done) {
-                        Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: beside ? 96 : .infinity, minHeight: 50).contentShape(Rectangle())
+                        Text("Done").font(.system(.body, weight: .semibold)).frame(maxWidth: beside ? 96 : .infinity, minHeight: 52).contentShape(Rectangle())
                     }
                     .buttonStyle(.pressable)
                 }
@@ -443,23 +424,24 @@ struct MomentView: View {
         }
         // Its own height always: at the largest text the pill was squashed to fit.
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, UIScreen.main.bounds.height < 700 ? 12 : 4)
+        .opacity(stage >= .done ? 1 : 0)
+        .padding(.horizontal, Theme.margin).padding(.top, 24).padding(.bottom, UIScreen.main.bounds.height < 700 ? 12 : 4)
         .readableColumn()
         .background {
-            // The foot of the light, darkened with the rest of the screen for a Never.
-            let foot = visit.rating == .never ? place.experience.deep.mix(with: .black, by: 0.2) : place.experience.deep
             // Whatever scrolls under it has faded out completely 8 points before it reaches the button.
             VStack(spacing: 0) {
-                LinearGradient(stops: [.init(color: foot.opacity(0), location: 0), .init(color: foot.opacity(0.85), location: 0.6), .init(color: foot, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 24)
-                foot
+                LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom).frame(height: 16)
+                ground
             }
-                .ignoresSafeArea()
+            .ignoresSafeArea()
+            // There before the buttons and the card's lines are: what they'd cover is never shown first and then taken away.
+            // Once the card has landed, or it slid up across the edge.
+            .opacity(stage >= .badge ? 1 : 0)
         }
-        .opacity(stage >= .done ? 1 : 0)
     }
     private func mainLabel(_ t: String) -> some View {
-        Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(place.experience.deep)
-            .frame(maxWidth: .infinity, minHeight: 54).background(Ember.paper, in: Capsule())
+        Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(ground)
+            .frame(maxWidth: .infinity, minHeight: 52).background(ink, in: Capsule())
     }
 
     // MARK: The news
@@ -480,10 +462,22 @@ struct MomentView: View {
             moment: visit.moment, with: store.companyNames(visit), vibes: visit.vibes))
     }
 
-    /// The line under the headline. A visit only you can see isn't told to tell everyone.
-    private var line: String { visit.isJustMe && news.kind == .night ? String(localized: "This one's just for you.") : news.sub }
+    /// The news in a sentence or two, and the day when it was more than a week ago. The verdict's own words would say it twice.
+    private var line: String {
+        var out = news.title
+        if visit.isJustMe, news.kind == .night { out += " " + String(localized: "This one's just for you.") }
+        else if news.sub != visit.rating.line { out += " " + news.sub }
+        let d = visit.visitDate
+        if Date.now.timeIntervalSince(d) >= 6 * 86_400 { out += " " + d.formatted(.dateTime.day().month(.wide)) + "." }
+        return out
+    }
 
-    private var posterContent: ShareCardContent { ShareCardContent.make(place: place, visit: shown, store: store, compared: result.compared) }
+    /// What you share is what you're looking at, also when this spot's cover elsewhere is its own photo.
+    private var posterContent: ShareCardContent {
+        var c = ShareCardContent.make(place: place, visit: shown, store: store, compared: result.compared)
+        if c.photo == nil { c.photo = shown.photoFiles.first.flatMap(Photos.load) ?? venue }
+        return c
+    }
 
     // MARK: The two seconds
 
@@ -513,6 +507,8 @@ struct MomentView: View {
         #if !APPCLIP
         if Critics.shared.say(visit) != nil { guides = Critics.shared.answer(place)?.lists.count }
         #endif
+        // The spot's own photo, only if it's on this phone already. Yours can still be on its way in, and comes first.
+        if files.isEmpty, coming == 0 { venue = await PlaceImages.shared.image(for: place, size: CGSize(width: 900, height: 810)) }
         let s = store.standing(of: place, place.experience)
         frozen = (s, work(s))
         if still {

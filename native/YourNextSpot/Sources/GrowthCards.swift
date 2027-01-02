@@ -107,7 +107,7 @@ struct MiniShareCard: View {
     static func width(_ height: CGFloat) -> CGFloat { height * 360 / 640 }
     var body: some View {
         let s = height / 640
-        ShareCardView(content: content, paint: paint, link: ShareLinks.appStore(.shareCard))
+        ShareCardView(content: content, paint: paint)
             .scaleEffect(s, anchor: .topLeading)
             .frame(width: Self.width(height), height: height, alignment: .topLeading)
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))

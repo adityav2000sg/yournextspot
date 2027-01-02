@@ -178,12 +178,14 @@ struct RatingMark: View {
     var size: CGFloat = 18
     /// For a surface already in the verdict's colour: a white roundel with the symbol in colour.
     var inverted = false
+    /// For a page in the verdict's colour (Rating.ground): the words' colour behind, the symbol cut out of it.
+    var ground = false
     var body: some View {
         Image(systemName: rating.symbol)
             .font(.system(size: size * 0.5, weight: .bold))
-            .foregroundStyle(inverted ? rating.markInk : rating.on)
+            .foregroundStyle(ground ? rating.ground : inverted ? rating.markInk : rating.on)
             .frame(width: size, height: size)
-            .background(inverted ? Color.white : rating.color, in: Circle())
+            .background(ground ? rating.onGround : inverted ? Color.white : rating.color, in: Circle())
             .accessibilityHidden(true)
     }
 }

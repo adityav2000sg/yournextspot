@@ -106,6 +106,17 @@ extension Rating {
         case .obsessed: Theme.dynamic(light: 0x8E0F1E, dark: 0xB0142E)  // design-ok: verdict colours are written here
         }
     }
+    /// A whole page or card in the verdict's colour: the same day and night, so a card you share looks as it did on your phone.
+    var ground: Color {
+        switch self {
+        case .never: Ember.c(0x6B645C)      // design-ok: verdict colours are written here
+        case .meh, .solid: color
+        case .goBack: Ember.c(0xC8332A)     // design-ok: verdict colours are written here
+        case .obsessed: Ember.c(0x8E0F1E)   // design-ok: verdict colours are written here
+        }
+    }
+    /// Words on that page, and the roundel its symbol sits in.
+    var onGround: Color { pale ? Theme.inkOnLight : Ember.paper }
     /// Straw and honey are pale: what sits on them is dark ink. White on the rest.
     var pale: Bool { self == .meh || self == .solid }
     /// Symbols and words on a fill of the verdict's colour.

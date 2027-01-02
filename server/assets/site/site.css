@@ -65,7 +65,7 @@ p{text-wrap:pretty}.lead{font:600 var(--t4)/1.3 Mid,sans-serif;letter-spacing:-.
 
 /* log */
 .rate{background:#8F0F1F;color:#fff;border-radius:7cqw;padding:6cqw 5cqw;margin:8cqw 0 10cqw;transition:background .4s}.rate p{color:#F4D9D4}
-.verdict{display:grid;margin:8cqw 0 10cqw;font:600 11cqw/1.1 Title,sans-serif;letter-spacing:-.03em}.verdict .i{margin-right:2cqw;font-size:.85em}.verdict [data-in]{transition-duration:.15s}
+.verdict{display:grid;margin:8cqw 0 10cqw;font:600 11cqw/1.1 Title,sans-serif;letter-spacing:-.03em}.verdict .i{margin-right:2cqw;font-size:.85em}.verdict [data-in],.go>[data-in],.save>[data-in],.send>[data-in],.due>[data-in],.sw>[data-in],.num>[data-in]{transition:none}
 .line{height:1.300cqw;border-radius:1cqw;background:rgba(255,255,255,.45);margin:0 3.600cqw}.line i{display:block;width:8cqw;height:8cqw;border-radius:50%;background:#fff;position:relative;top:-3.300cqw;margin-left:-4cqw;left:0;transition:left .55s cubic-bezier(.4,0,.3,1);box-shadow:0 .5cqw 2cqw rgba(0,0,0,.25)}
 .at1 .line i{left:25%}.at2 .line i{left:50%}.at3 .line i{left:75%}.at4 .line i{left:100%}
 .ends{display:flex;justify-content:space-between;font-size:4cqw;margin-top:5cqw;color:#F4D9D4}

@@ -1097,10 +1097,11 @@ struct ExploreView: View {
         .overlay(alignment: .bottom) { Hairline() }
     }
 
-    /// One door to how far, what cuisine and what price. Once something is set, it says what.
+    /// One door to who's coming, how far, what cuisine and what price. Once something is set, it says what.
     private var filterChip: some View {
         let price = m.maxPrice.map { $0 == 1 ? String(localized: "Budget") : String(localized: "Up to \(ExploreFilters.prices[$0 - 1])") }
-        let set = [m.cuisine.map(loc), price].compactMap(\.self), on = !set.isEmpty
+        let with = m.withFriends.isEmpty ? nil : String(localized: "With \(Outing.list(m.withFriends.map { FirstName.of($0.name) }))")
+        let set = [with, m.cuisine.map(loc), price].compactMap(\.self), on = !set.isEmpty
         return Button { taps += 1; filtering = true } label: {
             HStack(spacing: 8) {
                 Image(systemName: "line.3.horizontal.decrease").font(.system(.caption, weight: .bold))
@@ -1361,7 +1362,6 @@ struct ExploreView: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("results.top")
                         ways(locked: locked).padding(.top, 16)
-                        if !store.friends.isEmpty { withFriends.padding(.top, 16) }
                         if let n = m.note {
                             Text(n).font(Typo.secondary).foregroundStyle(Ember.ink2).padding(.top, 16)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -1449,26 +1449,6 @@ struct ExploreView: View {
             // The small iPhone: the longer one says it shorter, so the two still sit side by side.
             HStack(spacing: 8) { if door { surprise(true) }; showdown(true, short: true) }
             VStack(spacing: 8) { if door { surprise(false) }; showdown(false) }
-        }
-    }
-
-    /// Tap who's coming: their spots and tastes go into the picks.
-    private var withFriends: some View {
-        let sharing = store.friends.filter { FriendProfiles.shared.summary($0, store: store).sharing }
-        return VStack(alignment: .leading, spacing: 8) {
-            if !sharing.isEmpty {
-                Text(m.withFriends.isEmpty ? String(localized: "Who's coming?") : m.groupLine(.picking)).typo(.group).foregroundStyle(Ember.ink)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 8) {
-                        ForEach(sharing) { f in
-                            FriendPickFace(friend: f, on: m.withFriends.contains { $0.id == f.id }, size: 46) { taps += 1; m.toggle(f) }
-                        }
-                    }
-                    // The faces sit in the middle of wider columns: drawn in by that much, so the first starts on the margin.
-                    .padding(.leading, Theme.margin - 6).padding(.trailing, Theme.margin)   // design-ok: as above
-                }
-                .padding(.horizontal, -Theme.margin)
-            }
         }
     }
 

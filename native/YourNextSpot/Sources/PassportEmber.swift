@@ -481,9 +481,9 @@ struct EmberCities: View {
                     .task { await store.loadIndex(for: r.city) }
                 }
                 ZoomLink(value: Route.coverage) {
-                    LinkLabel(title: String(localized: "By country, and by kind"))
+                    PlainRowLabel(title: String(localized: "By country, and by kind"))
                 }
-                .buttonStyle(.textLink).frame(maxWidth: .infinity, alignment: .leading)
+                .buttonStyle(.row)
             }
         }
     }
@@ -600,7 +600,7 @@ struct EmberAreas: View {
                     .buttonStyle(.row).accessibilityIdentifier("area.row")
                 }
                 if ranked.count > Self.shown {
-                    TextLink(title: String(localized: "All \(ranked.count) areas")) { showAll = true }.frame(maxWidth: .infinity, alignment: .leading)
+                    Button { showAll = true } label: { PlainRowLabel(title: String(localized: "All \(ranked.count) areas")) }.buttonStyle(.row)
                 }
             }
         }

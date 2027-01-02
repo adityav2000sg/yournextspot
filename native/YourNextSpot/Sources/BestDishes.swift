@@ -123,14 +123,14 @@ struct EmberDishes: View {
     var filter: Experience? = nil
     /// Too soon to say what you usually order.
     var early = false
-    static let shown = 5
+    static let shown = 3
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             EmberTitle(title: early ? String(localized: "What you've had") : String(localized: "What you order")).padding(.bottom, 8)
             DishRows(dishes: Array(dishes.prefix(Self.shown)), filter: filter, lead: !early && (dishes.first?.times ?? 0) > 1)
             if dishes.count > Self.shown {
-                NavigationLink(value: Route.dishes(filter)) { LinkLabel(title: String(localized: "See all \(dishes.count)")) }
-                    .buttonStyle(.textLink)
+                Hairline()
+                NavigationLink(value: Route.dishes(filter)) { PlainRowLabel(title: String(localized: "See all \(dishes.count)")) }.buttonStyle(.row)
             }
         }
     }
@@ -141,12 +141,14 @@ struct DishRows: View {
     let dishes: [BestDish]
     var filter: Experience? = nil
     var lead = false
+    /// Off in a list that's only favourites.
+    var stars = true
     var body: some View {
         LazyVStack(spacing: 0) {
             ForEach(Array(dishes.enumerated()), id: \.element.id) { i, d in
                 if i > 0 { Hairline() }
                 // By value, like every page from here: a place opened from a page pushed without one lands underneath it.
-                NavigationLink(value: filter.map { Route.dishIn(d.id, $0) } ?? Route.dish(d.id)) { DishRow(dish: d, large: lead && i == 0) }
+                NavigationLink(value: filter.map { Route.dishIn(d.id, $0) } ?? Route.dish(d.id)) { DishRow(dish: d, large: lead && i == 0, stars: stars) }
                     .buttonStyle(.row)
             }
         }
@@ -157,13 +159,14 @@ struct DishRows: View {
 struct DishRow: View {
     let dish: BestDish
     var large = false
+    var stars = true
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 if large { FullName(dish.name, step: .title).foregroundStyle(Ember.ink) }
                 else { Text(dish.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true) }
                 Text(dish.reason).font(.system(large ? .body : .subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                if dish.starred { StarredLine() }
+                if dish.starred, stars { StarredLine() }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -267,7 +270,7 @@ struct DishesView: View {
                     }
                     if !loved.isEmpty {
                         EmberTitle(title: String(localized: "Your favourites"), count: "\(loved.count)").padding(.top, again.isEmpty ? 0 : 32).padding(.bottom, 4)
-                        DishRows(dishes: loved, filter: filter)
+                        DishRows(dishes: loved, filter: filter, stars: false)
                     }
                     if !once.isEmpty {
                         EmberTitle(title: String(localized: "Had once"), count: "\(rest.count)").padding(.top, again.isEmpty && loved.isEmpty ? 0 : 32).padding(.bottom, 4)

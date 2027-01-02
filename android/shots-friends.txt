@@ -1,7 +1,2 @@
-friends light friends - 0
-askmatches-small light friends askmatches 0 small
 visit light friends visit 1
-visitend light friends visit 3
-crew dark friends crew 2
-chatafter light friends chatafter 1
-tab light friends tab 1
+visit-dark dark friends visit 0

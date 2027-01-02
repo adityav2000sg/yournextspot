@@ -521,6 +521,8 @@ struct RootView: View {
         .task {
             #if DEBUG
             if Launch.once("-calendarList") { AppRouter.shared.openCalendar = true }
+            // -stop cicheti,odette: as if the "Did you eat or drink somewhere?" alert had been tapped, with those two around.
+            if Launch.value("-stop") != nil, Launch.once("-stop") { try? await Task.sleep(for: .seconds(1)); AppRouter.shared.logStop(Stop(lat: 1.2838, lng: 103.8431, at: .now.addingTimeInterval(-3600))) }
             if Launch.once("-lastNight"), AppConfig.demo, let p = store.wantToGo.first { CalendarWatch.shared.seedDemo(p) }
             // -joined: the "just joined Chili" card a contact-joined push opens. -pushComment: a comment push on a friend's visit.
             // -demo -crew: Friends, then the demo crew's page.

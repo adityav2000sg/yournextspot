@@ -153529,6 +153529,383 @@
           }
         }
       }
+    },
+    "Yes, ask me": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sí, pregúntame"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sim, pode perguntar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sim, pergunta-me"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tak, pytaj mnie"
+          }
+        }
+      }
+    },
+    "I wasn't at any of them": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No estuve en ninguno"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não estive em nenhum deles"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não estive em nenhum deles"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W żadnym z nich"
+          }
+        }
+      }
+    },
+    "Chili won't ask at this spot again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili no volverá a preguntar en este punto."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili não pergunta mais neste ponto."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Chili não volta a perguntar neste ponto."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chili nie zapyta więcej w tym miejscu."
+          }
+        }
+      }
+    },
+    "So Chili can tell you stopped somewhere while it's closed. Where you go stays on your phone until you log it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para que Chili sepa que te has parado en algún sitio aunque esté cerrada. Por dónde vas se queda en tu teléfono hasta que lo registres."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para o Chili saber que você parou em algum lugar mesmo fechado. Por onde você anda fica no seu telefone até você registrar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para o Chili saber que paraste nalgum sítio mesmo fechado. Por onde andas fica no teu telemóvel até registares."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żeby Chili wiedziało, że zatrzymujesz się gdzieś na dłużej, nawet gdy jest zamknięte. To, gdzie bywasz, zostaje w telefonie, dopóki tego nie zapiszesz."
+          }
+        }
+      }
+    },
+    "Alerts": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alertas"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alertas"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Powiadomienia"
+          }
+        }
+      }
+    },
+    "Tap to pick the place.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca para elegir el sitio."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque para escolher o lugar."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca para escolheres o sítio."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stuknij, żeby wybrać miejsce."
+          }
+        }
+      }
+    },
+    "Did you eat or drink at %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Comiste o tomaste algo en %@?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você comeu ou bebeu algo em %@?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comeste ou bebeste alguma coisa em %@?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedzenie albo coś do picia w: %@?"
+          }
+        }
+      }
+    },
+    "Location, set to Always": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ubicación, en «Siempre»"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localização, em “Sempre”"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Localização, em «Sempre»"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokalizacja, ustawiona na „Zawsze”"
+          }
+        }
+      }
+    },
+    "Want Chili to ask how it was after each place?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quieres que Chili te pregunte qué tal después de cada sitio?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quer que o Chili pergunte como foi depois de cada lugar?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queres que o Chili pergunte como foi depois de cada sítio?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chcesz, żeby Chili pytało, jak było, po każdym miejscu?"
+          }
+        }
+      }
+    },
+    "Did you eat or drink somewhere just now?": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Acabas de comer o tomar algo en algún sitio?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você acabou de comer ou beber em algum lugar?"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acabaste de comer ou beber em algum sítio?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedzenie albo coś do picia na mieście przed chwilą?"
+          }
+        }
+      }
+    },
+    "iPhone asks you for both next. You can turn this off in Chili's settings, under Notifications.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora el iPhone te pedirá las dos cosas. Puedes desactivarlo en los ajustes de Chili, en Notificaciones."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O iPhone vai pedir as duas coisas agora. Você pode desativar isso nos ajustes do Chili, em Notificações."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O iPhone vai pedir-te as duas coisas a seguir. Podes desligar isto nas definições do Chili, em Notificações."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone zaraz poprosi cię o jedno i drugie. Możesz to wyłączyć w ustawieniach Chili, w sekcji Powiadomienia."
+          }
+        }
+      }
+    },
+    "When you've been at a restaurant, café or bar for a while, Chili sends you an alert. Hold it, pick how it was, and the visit is logged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando llevas un rato en un restaurante, café o bar, Chili te envía un aviso. Mantenlo pulsado, elige qué tal estuvo y la visita queda registrada."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando você passa um tempo em um restaurante, café ou bar, o Chili envia um alerta. Segure o alerta, escolha como foi e a visita fica registrada."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando passas algum tempo num restaurante, café ou bar, o Chili envia-te um alerta. Mantém-no premido, escolhe como foi e a visita fica registada."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy spędzisz trochę czasu w restauracji, kawiarni lub barze, Chili wyśle ci powiadomienie. Przytrzymaj je, wybierz, jak było, i wizyta jest zapisana."
+          }
+        }
+      }
+    },
+    "So the question can reach you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para que la pregunta te llegue."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para a pergunta chegar até você."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para a pergunta chegar até ti."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Żeby pytanie mogło do ciebie dotrzeć."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

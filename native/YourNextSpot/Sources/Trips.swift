@@ -160,6 +160,13 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             return
         }
         #endif
+        // Somewhere with several places around: the list for that spot, whenever it's tapped and wherever you are by then.
+        if kind == "stop", let lat = info["lat"] as? Double, let lng = info["lng"] as? Double {
+            let at = (info["at"] as? Double).map { Date(timeIntervalSince1970: $0) } ?? .now
+            let area = (info["area"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            await MainActor.run { AppRouter.shared.logStop(Stop(lat: lat, lng: lng, at: at, area: area)) }
+            return
+        }
         // An older build's evening check-in, still on the lock screen: Log it, which knows where you were or asks.
         if kind == "checkin" {
             await MainActor.run { AppRouter.shared.logNearest() }

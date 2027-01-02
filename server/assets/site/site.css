@@ -77,7 +77,7 @@ footer a{text-decoration:none;min-height:44px;display:inline-flex;align-items:ce
   .show,.show[data-scene="2"]{--x:0vw}.show[data-scene="4"]{--x:21vw;--y:31vh;--k:.86}.end::before{--h:28px}
   .phone{top:calc(9svh + var(--ph)/2)}
   .words,.words.right{top:auto;bottom:4svh;left:var(--pad);right:var(--pad);width:auto;translate:none}
-  .words p{margin-top:8px}.words .btn{margin-top:16px}.words small{margin-top:10px;font-size:13px}h1,h2{font-size:clamp(32px,8.6vw,54px)}
+  .words p{margin-top:8px}.words .btn{margin-top:16px}.words small{margin-top:10px;font-size:13px;text-wrap:balance}h1,h2{font-size:clamp(32px,8.6vw,54px)}
   .asks{flex-direction:row;overflow-x:auto;margin:14px calc(var(--pad)*-1) 0;padding:0 var(--pad);scrollbar-width:none}.asks button{flex:none;font-size:15px;padding:8px 14px}
   .photo{--h:28px;top:33%}.words.top-l{bottom:auto;top:10svh;width:auto}
   .scan{display:none}

@@ -348,7 +348,7 @@ struct TabPersonView: View {
         .navigationTitle(tab.person(key)?.first ?? "").navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom) {
-            if let b = undo { UndoToast(text: String(localized: "Ticked off")) { undo = nil; Task { if !(await tab.undo(b)) { undo = b } } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
+            if let b = undo { UndoToast(text: undoWords ?? String(localized: "Ticked off")) { undo = nil; Task { if !(await tab.undo(b)) { undo = b } } }.padding(.horizontal, Theme.margin).padding(.bottom, 8) }
         }
         .animation(Weight.fade, value: undo)
         .task(id: undo) { if undo != nil { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { undo = nil } } }
@@ -416,6 +416,12 @@ struct TabPersonView: View {
             }
         }
         .disabled(busy)
+    }
+
+    /// Your word alone isn't the end of it when they're on Chili: the page says so, and so does the message with Undo.
+    private var undoWords: String? {
+        guard let p = tab.person(key), p.youOwe, p.claimed else { return nil }
+        return String(localized: "Waiting for \(p.first) to agree")
     }
 
     private func settle(_ p: TabPerson) {

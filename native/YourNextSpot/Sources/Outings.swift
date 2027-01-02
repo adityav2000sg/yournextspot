@@ -1204,7 +1204,7 @@ struct OutingBillCard: View {
             head {
                 Text("The bill").typo(.group).foregroundStyle(Ember.ink)
                 if !typeSize.isAccessibilitySize { Spacer() }
-                Text(Money.exact(bill.currency, bill.total, country: o.place.country ?? "") + ", " + (bill.mode == .even ? String(localized: "split evenly")
+                Text(Money.exact(bill.currency, bill.total, country: o.place.country ?? "") + (rows.count == 1 ? "" : ", ") + (rows.count == 1 ? "" : bill.mode == .even ? String(localized: "split evenly")
                      : bill.mode == .percent ? String(localized: "split by %") : String(localized: "split by amount")))
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
             }

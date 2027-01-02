@@ -240,7 +240,7 @@ struct LogVisitView: View {
     private func canLeave(_ p: BillSplitEditor.Person) -> Bool { seated.contains { $0.id == p.id } }
 
     /// The fewest the split can go down to.
-    private var fewest: Int { min(20, max(2, seated.count - putIn.filter(canLeave).count)) }
+    private var fewest: Int { min(20, people, max(2, seated.count - putIn.filter(canLeave).count)) }
 
     private func putInBill(_ p: BillSplitEditor.Person) {
         let here = Set(onVisit.map(\.id))
@@ -513,7 +513,8 @@ struct LogVisitView: View {
     private func loadSplit(_ b: OutingBill) {
         costIsTable = true
         notInBill = []; putIn = []
-        tableSize = max(2, b.parts.count)
+        // A friend taken off the split can leave only you in it: that isn't a split between two.
+        tableSize = max(1, b.parts.count)
         splitMode = b.mode
         var values: [String: String] = [:]
         var extra = 0
@@ -1392,7 +1393,7 @@ struct LogVisitView: View {
             }
             if costIsTable {
                 Stepper(value: Binding(get: { people }, set: { if $0 > people { addToSplit() } else if $0 < people { takeFromSplit() } }), in: fewest...20) {
-                    Text("Split between \(people) people").font(Typo.body)
+                    Text(people == 1 ? "Only you in the split" : "Split between \(people) people").font(Typo.body)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 8)
                 .emberSurface(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))

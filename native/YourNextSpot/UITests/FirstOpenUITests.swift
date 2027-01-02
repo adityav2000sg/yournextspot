@@ -99,7 +99,7 @@ final class FirstOpenUITests: XCTestCase {
         XCTAssertTrue(gone(log), "The pin didn't open a page")
         goBack()
 
-        XCTAssertTrue(log.waitForExistence(timeout: 8))
+        XCTAssertTrue(log.waitForExistence(timeout: 8), "Home didn't come back from \(name). On screen: \(app.buttons.allElementsBoundByIndex.prefix(25).map(\.label))")
         app.tabBars.buttons["Passport"].tap()
         XCTAssertTrue(app.tabBars.buttons["Passport"].isSelected)
         app.tabBars.buttons["Home"].tap()

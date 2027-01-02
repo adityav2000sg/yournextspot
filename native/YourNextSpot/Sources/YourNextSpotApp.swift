@@ -941,7 +941,7 @@ struct Toast: View {
     }
 }
 
-/// Shared top bar: title on the left, search and profile on the right.
+/// Home's top bar with nothing logged yet: you on the left, the title, and search on the right.
 struct TopBar: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var session: Session
@@ -956,7 +956,8 @@ struct TopBar: View {
     private func locate() async { await Whereabouts.shared.update(store: store) }
 
     var body: some View {
-        HStack(alignment: .center) {
+        HStack(alignment: .center, spacing: 12) {
+            ProfileCircle(showProfile: $showProfile)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     if let subtitle { Text(subtitle).font(Typo.secondary).foregroundStyle(Ember.ink2) }
@@ -965,7 +966,6 @@ struct TopBar: View {
             }
             Spacer()
             IconCircle(icon: "magnifyingglass", label: String(localized: "Search and add"), size: 44) { showSearch = true }
-            ProfileCircle(showProfile: $showProfile)
         }
         .task { if locates { await locate() } }
         .onChange(of: phase) { _, p in if locates, p == .active { Task { await locate() } } }

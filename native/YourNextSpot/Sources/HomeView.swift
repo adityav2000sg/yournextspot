@@ -158,8 +158,14 @@ struct HomeView: View {
                     ProBanner().padding(.horizontal, Theme.margin).gapAbove(24)
                     #endif
 
+                    // Where you've been lately, straight under the two buttons, as an account shows its last payments (Boss, 2 Jan 2027).
+                    if !store.visits.isEmpty { LatelyList().padding(.horizontal, Theme.margin).gapAbove(Self.section) }
+
+                    // Waiting on you: one question at a time, on one card.
+                    OnYourPlate(onRate: { showRate = true }, onAll: { showWaiting = true }).padding(.horizontal, Theme.margin).gapAbove(Self.section)
+
                     // "27 in 2027": how the year's new places are going.
-                    if !store.justStarted { YearGoalCard { path.append(.yearGoal($0)) }.padding(.horizontal, Theme.margin).gapAbove(24) }
+                    if !store.justStarted { YearGoalCard { path.append(.yearGoal($0)) }.padding(.horizontal, Theme.margin).gapAbove(Self.section) }
 
                     // Spots near you that friends have logged and you haven't: one tap on a verdict.
                     BeenThereCard().padding(.horizontal, Theme.margin).gapAbove(Self.section)
@@ -168,25 +174,6 @@ struct HomeView: View {
                     // answered or waved away, a new account's first restaurant, café and bar.
                     NextOrFirstThree(onImport: { showImport = true }, onSignIn: { showProfile = true }, onSearch: { e in searchFilter = e; showSearch = true })
                         .padding(.horizontal, Theme.margin).gapAbove(24)
-
-                    // Where you've been lately, as photos, then every visit as a strip of days.
-                    if !store.visits.isEmpty {
-                        VStack(alignment: .leading, spacing: 16) {
-                            NavigationLink(value: Route.visits) {
-                                if store.justStarted { EmberTitle(title: String(localized: "Your spots")).frame(maxWidth: .infinity, alignment: .leading) } else {
-                                EmberTitle(title: store.cityVisits.isEmpty || store.cityVisits.count == store.visits.count ? String(localized: "Lately") : String(localized: "Lately in \(locCity(store.city.name))"),
-                                           // The number goes with the title: this city's visits beside "Lately in Dubai", all of them beside "Lately".
-                                           count: String(localized: "\((store.cityVisits.isEmpty ? store.visits : store.cityVisits).count) visits"))
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.horizontal, Theme.margin)
-                            LatelyCarousel()
-                            if !store.justStarted { VisitStrip().padding(.horizontal, Theme.margin).padding(.top, 16) }
-                        }
-                        .gapAbove(Self.section)
-                    }
 
                     // What logging gets you, while there's little of it on Passport yet (Boss, 2 Jan 2027).
                     if (1..<5).contains(store.spotCount) { PassportSoonRow(spots: store.spotCount).padding(.horizontal, Theme.margin).gapAbove(24) }
@@ -198,9 +185,6 @@ struct HomeView: View {
                         CriticsRow().padding(.horizontal, Theme.margin).gapAbove(24)
                     }
                     #endif
-
-                    // Waiting on you: bookings to log, spots to rate, a trip, a friend match.
-                    OnYourPlate(onRate: { showRate = true }, onAll: { showWaiting = true }).padding(.horizontal, Theme.margin).gapAbove(Self.section)
 
                     // Your best here: number one full-bleed, then two and three.
                     if !store.visits.isEmpty, !store.justStarted {

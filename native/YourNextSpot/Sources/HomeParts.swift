@@ -210,6 +210,8 @@ struct HomeHero: View {
                     .padding(.bottom, -Self.foot)
                     .allowsHitTesting(false)
                 HStack(spacing: 12) {
+                    // You first, at the top left.
+                    ProfileCircle(showProfile: $showProfile)
                     Button { showSearch = true } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "magnifyingglass").scaledFont(16, .semibold, cap: 1.35)
@@ -230,7 +232,6 @@ struct HomeHero: View {
                     .buttonStyle(.pressable)
                     .sensoryFeedback(.impact(weight: .light), trigger: showSearch) { _, new in new }
                     .accessibilityLabel("Search and add")
-                    ProfileCircle(showProfile: $showProfile)
                 }
                 // All of them in view if there's any way to: tighter first, and only then something to swipe.
                 ViewThatFits(in: .horizontal) {
@@ -830,29 +831,6 @@ struct TonightCard: View {
 struct TightLabel: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 4) { configuration.icon.scaledFont(11, cap: 1.35); configuration.title }
-    }
-}
-
-/// Recent visits as tall picture cards you swipe through, not a list of rows.
-struct LatelyCarousel: View {
-    @EnvironmentObject var store: Store
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                ForEach(Array((store.cityVisits.isEmpty ? store.visits : store.cityVisits).prefix(12).enumerated()), id: \.element.id) { i, v in
-                    // A visit in another city says so on the card, so Lately reads right when you travel.
-                    ZoomLink(value: Route.visit(v.id)) {
-                        LatelyTile(visit: v, elsewhere: v.place.cityKey == store.city.id || v.place.cityKey == "Elsewhere" ? nil : store.city(for: v.place).name)
-                    }
-                        .buttonStyle(.pressable)
-                        .staggerIn(i)
-                }
-            }
-            .padding(.horizontal, Theme.margin)
-            .scrollTargetLayout()
-        }
-        .scrollTargetBehavior(.viewAligned)
-        .scrollClipDisabled()
     }
 }
 

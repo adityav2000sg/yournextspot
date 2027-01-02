@@ -83,86 +83,65 @@ struct VisitTile<Words: View>: View {
     }
 }
 
-/// A Lately tile: the name and verdict at its foot, who came at the top.
-struct LatelyTile: View {
-    let visit: Visit
-    var elsewhere: String? = nil
+/// Where you've been lately, as an account lists its last payments: what kind of place, its name, when and with whom, and the
+/// verdict where the amount would be. No photos and no chart (Boss, 2 January 2027). A row opens that visit.
+struct LatelyList: View {
+    @EnvironmentObject var store: Store
+    private static let most = 5
+
     var body: some View {
-        VisitTile(visit: visit, from: 0.42) { pictured in
-            VStack(alignment: .leading, spacing: 4) {
-                if let elsewhere { Text(elsewhere).scaledFont(13, .semibold, cap: 1.5).foregroundStyle(pictured ? Color.white.opacity(0.75) : Ember.ink2).lineLimit(1) }
-                FullName(visit.place.name, step: .group).foregroundStyle(pictured ? Color.white : Ember.ink)
-                HStack(spacing: 8) {
-                    RatingMark(rating: visit.rating, size: 18)
-                    Text(visit.rating.short).scaledFont(13, .semibold, cap: 1.8).foregroundStyle(pictured ? Ember.paper : Ember.ink).accessibilityLabel(visit.rating.word)
+        let here = store.cityVisits, visits = here.isEmpty ? store.visits : here
+        let title = store.justStarted ? String(localized: "Your spots")
+            : here.isEmpty || here.count == store.visits.count ? String(localized: "Lately") : String(localized: "Lately in \(locCity(store.city.name))")
+        VStack(alignment: .leading, spacing: 16) {
+            EmberTitle(title: title, count: store.justStarted ? nil : String(localized: "\(visits.count) visits"))
+            VStack(spacing: 0) {
+                ForEach(visits.prefix(Self.most)) { v in
+                    ZoomLink(value: Route.visit(v.id)) { LatelyRow(visit: v).lineBelow() }.buttonStyle(.row)
                 }
+                NavigationLink(value: Route.visits) {
+                    Text("See all").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        .frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle())
+                }
+                .buttonStyle(.row).accessibilityIdentifier("home.visits")
             }
+            .padding(.horizontal, 16).padding(.top, 4)
+            .clipShape(Corner.shape(Corner.card))
+            .plate(Corner.shape(Corner.card))
         }
-        .frame(width: 132, height: 168)
-        .overlay(alignment: .topTrailing) { VisitFaces(visit: visit).padding(12) }
-        // A fixed tile: its type stops growing at the largest standard size, so the name still fits.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityElement(children: .combine)
     }
 }
 
-/// "Every visit, day by day" as a strip of the last 35 days: quiet days short and grey, busy days tall and hot.
-struct VisitStrip: View {
+private struct LatelyRow: View {
+    let visit: Visit
     @EnvironmentObject var store: Store
-    private static let days = 35
+    @Environment(\.dynamicTypeSize) private var type
 
-    private static func perDay(_ visits: [Visit], since start: Date) -> [Date: Int] {
-        var byDay: [Date: Int] = [:]
-        for v in visits {
-            if v.visitDate < start { break }
-            byDay[Calendar.current.startOfDay(for: v.visitDate), default: 0] += 1
-        }
-        return byDay
+    /// "Last night, Dubai": the city only when it isn't the one Home shows.
+    private var line: String {
+        let p = visit.place, when = WaitingInbox.whenStart(visit.visitDate, moment: visit.moment)
+        return p.cityKey == store.city.id || p.cityKey == Facts.nowhere ? when : when + ", " + locCity(store.city(for: p).name)
     }
+
     var body: some View {
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: .now)
-        let start = cal.date(byAdding: .day, value: -(Self.days - 1), to: today)!
-        // Visits newest first: count the last 35 days by day in one pass and stop at the first older one, instead of
-        // checking every visit for each of the 35 days.
-        let byDay = Self.perDay(store.visits, since: start)
-        let counts: [Int] = (0..<Self.days).reversed().map { back in byDay[cal.date(byAdding: .day, value: -back, to: today)!] ?? 0 }
-        let new = store.newThisMonth
-        NavigationLink(value: Route.visits) {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("Every visit, day by day").font(Typo.headline).foregroundStyle(Ember.ink)
-                    Spacer()
-                    Text("\(store.visits.count)").font(.system(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink2)
-                    Image(systemName: "chevron.right").scaledFont(12, .bold, cap: 1.35).foregroundStyle(Ember.ink3)
-                }
-                HStack(alignment: .bottom, spacing: 0) {
-                    ForEach(Array(counts.enumerated()), id: \.offset) { _, n in
-                        Capsule()
-                            .fill(n == 0 ? Ember.ink.opacity(0.16) : Ember.yes)
-                            .frame(width: 6, height: n == 0 ? 8 : n == 1 ? 28 : 48)
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                .frame(height: 48, alignment: .bottom)
-                HStack {
-                    Text(start.formatted(.dateTime.day().month(.abbreviated)))
-                    Spacer()
-                    // Places you'd never logged before this month. Nothing new yet says nothing.
-                    if new > 0 {
-                        Text("\(new) new spots this month")
-                            .scaledFont(13, .semibold, cap: 1.8).foregroundStyle(Theme.primary)
-                        Spacer()
-                    }
-                    Text("Today")
-                }
-                .scaledFont(13, cap: 1.8).foregroundStyle(Ember.ink2)
+        let came = store.shownCompany(visit)
+        HStack(spacing: 12) {
+            if !type.isAccessibilitySize {
+                ExperienceIcon(experience: visit.place.experience, color: Ember.ink).frame(width: 18, height: 18)
+                    .frame(width: 40, height: 40).background(Ember.wash, in: Circle())
             }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(visit.place.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                if !came.isEmpty { Text("With \(Outing.list(came))").font(.system(.subheadline)).foregroundStyle(Ember.ink2).lineLimit(1) }
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading).words()
+            RatingMark(rating: visit.rating, size: 28)
         }
-        .buttonStyle(.row)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "Every visit, day by day. \(store.visits.count) visits.") + (new > 0 ? " " + String(localized: "\(new) new spots this month.") : ""))
-        .accessibilityAddTraits(.isButton)
+        .padding(.vertical, 12).frame(minHeight: 64).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(visit.rating.word)
     }
 }
 

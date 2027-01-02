@@ -51,7 +51,7 @@ final class WalkBackUITests: XCTestCase {
 
     func testWaitingOnYouOpened() {
         go(["-tab", "home", "-pending", "9"])
-        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'See all'")).firstMatch
+        let all = app.buttons.matching(NSPredicate(format: "label MATCHES 'See all [0-9]+'")).firstMatch
         for _ in 0..<6 where !all.isHittable { app.swipeUp() }
         all.tap()
         XCTAssertTrue(app.staticTexts["People"].waitForExistence(timeout: 8)); sleep(2); shot("waiting on you")

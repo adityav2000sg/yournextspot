@@ -358,6 +358,8 @@ struct WaitingList: View {
 struct WaitingRow: View {
     let item: WaitingItem
     var opensSpots = true
+    /// Home's card: the answers under the question, in words, each half the width.
+    var spelled = false
     var present: (@escaping () -> Void) -> Void
     var onRate: () -> Void
     @EnvironmentObject var store: Store
@@ -383,7 +385,8 @@ struct WaitingRow: View {
                 trailing
             }
             // Room for a two-line question on every row, so they're all the same height.
-            .frame(minHeight: 66)
+            .frame(minHeight: spelled ? 56 : 66)
+            if spelled, stage == .ask, item.isQuestion { answersInWords.padding(.top, 4).transition(.opacity) }
             if stage == .rate { verdicts.transition(.opacity) }
         }
         .padding(.vertical, 12)
@@ -527,7 +530,7 @@ struct WaitingRow: View {
                 .accessibilityLabel("Add photos, dishes and the bill")
         case .rate: EmptyView()
         case .ask:
-            if item.isQuestion {
+            if item.isQuestion, spelled { EmptyView() } else if item.isQuestion {
                 HStack(spacing: 8) {
                     YesNoButton(yes: false, label: noLabel, action: no)
                     YesNoButton(yes: true, label: yesLabel, action: yes)
@@ -536,6 +539,19 @@ struct WaitingRow: View {
                 Image(systemName: "chevron.right").scaledFont(13, .semibold, cap: 1.35).foregroundStyle(Ember.ink3).accessibilityHidden(true)
             }
         }
+    }
+
+    private var answersInWords: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { noWords; yesWords }
+            VStack(spacing: 12) { yesWords; noWords }
+        }
+    }
+    private var noWords: some View {
+        Button(action: no) { Text(noLabel).lineLimit(1) }.buttonStyle(QuietButtonStyle())
+    }
+    private var yesWords: some View {
+        PrimaryButton(title: yesLabel, action: yes)
     }
 
     private var yesLabel: String {
@@ -717,7 +733,8 @@ struct AnswerButtons: View {
 
 // MARK: - Home's section and the full list
 
-/// Home: the first few things waiting on you. The section isn't there at all when nothing is.
+/// Home: what's waiting on you, one thing at a time on one card, answered right there; the next one follows. Three rows of
+/// crosses and ticks read as a to-do list (Boss, 2 January 2027). The section isn't there at all when nothing is.
 struct OnYourPlate: View {
     @ObservedObject private var watch = CalendarWatch.shared
     @ObservedObject private var dwell = DwellLog.shared
@@ -732,22 +749,32 @@ struct OnYourPlate: View {
     var onRate: () -> Void
     /// "See all": Home opens the full list.
     var onAll: () -> Void
-    private static let most = 3
-
     var body: some View {
         let items = WaitingInbox.items()
         VStack(alignment: .leading, spacing: 0) {
             if !items.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        EmberTitle(title: String(localized: "Waiting on you"))
-                        Spacer(minLength: 8)
-                        if items.count > Self.most {
-                            TextLink(title: String(localized: "See all \(items.count)")) { onAll() }
-                                .monospacedDigit()
+                VStack(alignment: .leading, spacing: 16) {
+                    EmberTitle(title: String(localized: "Waiting on you"))
+                    VStack(spacing: 0) {
+                        ForEach(items.prefix(1)) { item in
+                            WaitingRow(item: item, spelled: true, present: { $0() }, onRate: onRate)
+                                .padding(.vertical, 4)
+                                // The one before is gone when the next comes in: never one question over another.
+                                .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)), removal: .opacity.animation(.easeIn(duration: 0.1))))
+                        }
+                        if items.count > 1 {
+                            Hairline()
+                            Button(action: onAll) {
+                                Text("See all \(items.count)").font(.system(.body, weight: .semibold)).monospacedDigit().foregroundStyle(Ember.ink)
+                                    .frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.row)
                         }
                     }
-                    WaitingList(items: Array(items.prefix(Self.most)), onRate: onRate)
+                    .padding(.horizontal, 16)
+                    .clipShape(Corner.shape(Corner.card))
+                    .plate(Corner.shape(Corner.card))
+                    .animation(Weight.settle, value: items.first?.id)
                 }
                 .transition(.opacity)
             }

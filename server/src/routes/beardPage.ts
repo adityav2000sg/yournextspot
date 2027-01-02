@@ -4,7 +4,7 @@ import { APP_STORE_ID, brandPage, storeLink } from "./pages.js";
 
 /**
  * /beard: the founder isn't shaving until 50,000 people use the app (the videos' words; counted as people who logged a place). The page shows the real count, which day it is,
- * the weekly photo, and a way to get the app. On since 31 Dec 2026 (Boss said yes); BEARD_PAGE=0 in Railway switches it off. /beard-preview is the
+ * the weekly photo, and a way to get the app. Hidden since 1 Jan 2027 (Boss dropped the idea); BEARD_PAGE=1 in Railway would show it again. /beard-preview is the
  * same page, always on and never indexed, so it can be looked at first.
  */
 export const beardPageRouter = Router();
@@ -94,5 +94,5 @@ function mount(base: string, on: () => boolean, indexed: boolean) {
   });
 }
 
-mount("/beard", () => process.env.BEARD_PAGE !== "0", true);
+mount("/beard", () => process.env.BEARD_PAGE === "1", true);
 mount("/beard-preview", () => true, false);

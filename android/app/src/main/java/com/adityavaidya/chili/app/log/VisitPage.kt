@@ -179,6 +179,8 @@ fun VisitDetailView(visit: Visit, onEdit: () -> Unit, onShare: () -> Unit, onDel
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             if (media.isEmpty()) Box(Modifier.pressable(shrink = false) { pages.push(Route.Place(visit.place)) }.semantics { contentDescription = L("Opens %@", visit.place.name) }) {
                 PlaceHero(visit.place, visit.place.name, kindLine, height = heroHeight.dp, topInset = if (large) 130.dp else 100.dp)
+                // The whole picture is the button to the spot's page.
+                Icon(sf("chevron.right"), null, Modifier.align(Alignment.BottomEnd).padding(horizontal = 20.dp, vertical = 24.dp).size(13.dp), tint = Ember.paper)
             }
             else MediaCarousel(media, height = 420.dp) { opening = it }
             Column(Modifier.padding(horizontal = Theme.margin.dp).padding(top = 20.dp, bottom = 48.dp).navigationBarsPadding()) {

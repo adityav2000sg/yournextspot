@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.adityavaidya.chili.ChiliApp
@@ -122,6 +123,7 @@ fun BeenThereCard(modifier: Modifier = Modifier) {
                         picked = null
                     }
                 }
+                Text(L("Tap one to log a visit for today. You can change the day later."), Modifier.padding(horizontal = 8.dp), style = Typo.caption, color = Ember.ink2)
             }
         }
     }

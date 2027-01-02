@@ -588,6 +588,7 @@ class ExploreModel(val map: AppleMapControl) {
     }
     fun notForMe(s: ExploreSpot, why: TastePrefs.NotForMe, shown: List<ExploreSpot>) {
         TastePrefs.notForMe(s.place, why)
+        Store.banner = L("%@ won't be suggested again. Your next picks take this into account.", s.place.name)
         another(s, shown)
         spots = spots.filter { it.id != s.id }
     }

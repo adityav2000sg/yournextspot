@@ -110,6 +110,15 @@ fun MenuDish.shown(code: String): String {
     return if (more == true) L("from %@", n) else n
 }
 
+/** The same with its currency, where the price stands away from the menu. A menu that doesn't say which gets the bare number. */
+fun MenuDish.priced(m: PlaceMenu, country: String): String {
+    val p = price ?: return ""
+    val c = m.currency ?: return shown(m.code(country))
+    val s = Currency.symbols[c] ?: c
+    val n = if (p == Math.rint(p)) Money.format(s, p) else Money.exact(s, p)
+    return if (more == true) L("from %@", n) else n
+}
+
 object MenuIndexes {
     /** The last one made: the page, the sheet and the picker all ask about the same menu. */
     private var last: Pair<PlaceMenu, MenuIndex>? = null
@@ -120,15 +129,15 @@ object MenuIndexes {
 data class HadDish(val name: String, val times: Int, val star: Boolean) {
     val id get() = MenuReading.key(name)
     val line: String get() = when {
-        star && times > 1 -> L("Your standout. Had it %lld times.", times)
-        star -> L("Your standout")
+        star && times > 1 -> L("Your favourite. Had it %lld times.", times)
+        star -> L("Your favourite")
         times > 1 -> L("Had it %lld times", times)
         else -> ""
     }
     companion object {
         /** "Negroni, Tiramisu" typed as one line is two dishes, as on their own pages (BestDish). */
         private fun split(name: String) = com.adityavaidya.chili.app.passport.BestDish.split(name).ifEmpty { listOf(name) }
-        /** Standouts first, then what you keep ordering, then the latest. */
+        /** Favourites first, then what you keep ordering, then the latest. */
         fun of(history: List<Visit>): List<HadDish> {
             val out = mutableListOf<HadDish>()
             for (v in history) {

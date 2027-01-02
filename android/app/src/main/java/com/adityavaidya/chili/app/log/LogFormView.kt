@@ -60,6 +60,7 @@ import com.adityavaidya.chili.kit.art.MediaItem
 import com.adityavaidya.chili.kit.art.MediaPicture
 import com.adityavaidya.chili.kit.art.PlaceThumb
 import com.adityavaidya.chili.kit.art.RatingSlider
+import com.adityavaidya.chili.kit.art.SmallPill
 import com.adityavaidya.chili.kit.art.VibeWords
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -229,9 +230,8 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
                     Text(spot.name, style = TypoStep.Section.style, color = Ember.ink)
                     Text(listOfNotNull(loc(e.single), spot.realCuisine?.let(::loc)?.takeIf { it != loc(e.single) }, (spot.areaName ?: spot.area).ifEmpty { null }).joinToString(" · "),
                         style = Typo.secondary, color = Ember.ink2)
-                    Text(L("Change kind"), style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.link,
-                        modifier = Modifier.heightIn(min = 30.dp).wrapContentHeight().rowPress { choosingKind = true }
-                            .semantics { contentDescription = L("Kind of place: %@. Change", loc(e.single)) })
+                    Box(Modifier.padding(top = 4.dp).pressable { choosingKind = true }
+                        .semantics(mergeDescendants = true) { contentDescription = L("Kind of place: %@. Change", loc(e.single)) }) { SmallPill(L("Change kind"), icon = "pencil") }
                 }
             }
             if (fresh != null) Text(L("Saved. Add anything you like, or just tap Done."), style = Typo.body, color = Ember.ink2)
@@ -301,6 +301,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
                     (offered + f.vibes.sorted().filter { !VibeWords.isOccasion(it) && it !in offered }).forEach { v -> Chip(loc(v), selected = v in f.vibes) { toggle(v) } }
                     AddOwnChip { w -> f.vibes = f.vibes + w }
                 }
+                Text(L("You can filter your spots by the occasion and the vibe later."), style = Typo.caption, color = Ember.ink2)
             }
             LaunchedEffect(f.rating) {
                 // Praise on a bad score (or gripes on a good one) no longer fits; words you typed yourself stay.
@@ -370,7 +371,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
                             f.costRow?.let { c -> f.answers = f.answers.toMutableList().also { it[c] = Money.precise(Currency.symbol(code), sum) } }
                         }
                         DishListEditor(f.dishes, { f.dishes = it }, if (VibeWords.low(f.rating)) L("What you wouldn't order again") else q.placeholder, Ember.ember,
-                            onTyping = { f.typedDish = it })
+                            friendsSee = notesOpen(f) != null, onTyping = { f.typedDish = it })
                     } else {
                         QuietField(f.answers[i], { v -> f.answers = f.answers.toMutableList().also { it[i] = v } }, q.placeholder)
                     }
@@ -381,6 +382,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
             if (fresh == null) Field(L("Add photos")) { PhotoRow(f, tint, ::pickMedia) }
             Field(L("Your notes")) {
                 QuietField(f.note, { f.note = it }, L("What to order, what to skip, where to sit"), lines = 3)
+                Text(notesOpen(f) ?: L("Only you can read this."), style = Typo.caption, color = Ember.ink2)
             }
             // Only worth asking when friends could see it at all (or it's already yours alone).
             if (f.joining == null && (Session.user?.shareVisits == true || f.justMe == true)) Field(L("Who can see this?")) {
@@ -497,6 +499,20 @@ private fun Stepper(text: String, value: Int, min: Int, max: Int, up: () -> Unit
 /** A shared visit: one you're adding your rating to, or one friends are already on. */
 private fun isShared(f: LogForm) = f.joining != null || f.editing?.outingId != null
 
+/** The people at the table see this visit. */
+private fun tableSees(f: LogForm) = f.justMe != true && (f.withIds.isNotEmpty() || isShared(f) || f.sentLink || f.joining != null)
+
+/** Who reads your note, or null when it's only you. */
+private fun notesOpen(f: LogForm): String? {
+    if (f.justMe == true) return null
+    if (Session.user?.shareVisits != true) return if (tableSees(f)) L("Everyone on this visit can read this.") else null
+    return when (Session.user?.account) {
+        "public" -> L("Everyone can read this.")
+        "private" -> L("Your followers can read this.")
+        else -> L("Your friends can read this.")
+    }
+}
+
 private fun setJustMe(f: LogForm, on: Boolean) {
     f.justMe = on
     // Open to friends again: the friends named on it are tagged, as they'd have been.
@@ -526,7 +542,7 @@ private fun AlreadyThere(o: Outing, change: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         PeopleFaces(o.faces, 40.dp, Theme.ground)
         Text(Outing.list(o.names), style = Typo.headline, color = Theme.ink, maxLines = 2, modifier = Modifier.weight(1f))
-        Text(L("Change"), style = Typo.body, color = Ember.link, modifier = Modifier.heightIn(min = 44.dp).wrapContentHeight().rowPress { change() })
+        Box(Modifier.pressable { change() }) { SmallPill(L("Change"), icon = "pencil") }
     }
 }
 

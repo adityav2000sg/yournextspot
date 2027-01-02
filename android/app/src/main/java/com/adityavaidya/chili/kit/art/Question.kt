@@ -50,6 +50,6 @@ fun QuestionCard(
 fun QuestionLine(decline: String, question: String = L("How was it?"), hidden: Boolean = false, action: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Text(question, Modifier.weight(1f), style = Typo.headline, color = Ember.ink)
-        Text(decline, Modifier.alpha(if (hidden) 0f else 1f).pressable(enabled = !hidden, action = action).padding(vertical = 8.dp), style = Typo.secondary.copy(fontWeight = FontWeight.Medium), color = Ember.ink2)
+        Box(Modifier.alpha(if (hidden) 0f else 1f).pressable(enabled = !hidden, action = action).padding(vertical = 6.dp)) { SmallPill(decline) }
     }
 }

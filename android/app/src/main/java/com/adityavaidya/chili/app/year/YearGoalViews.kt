@@ -92,7 +92,8 @@ fun YearGoalCard(modifier: Modifier = Modifier, onOpen: (Int) -> Unit) {
         if (spots.isEmpty() && year > YearGoals.current()) Text(L("Starts 1 January"), Modifier.padding(top = 4.dp), style = Typo.subheadline, color = Ember.ink2)
     }
     Column(modifier.fillMaxWidth().rowPress { onOpen(year) }.semantics(mergeDescendants = true) { onClick(hint, null) }, Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Text(YearGoals.name(goal, year), Modifier.weight(1f), style = TypoStep.Section.style, color = Ember.ink); EmberChevron() }
+        // The card has its own name on it: this says what's counted.
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Text(L("New places in %@", "$year"), Modifier.weight(1f), style = TypoStep.Section.style, color = Ember.ink); EmberChevron() }
         if (LocalDensity.current.fontScale >= 1.6f) { YearCard(year, goal, Modifier.width(150.dp), nameOn(spots, goal)); words(Modifier.fillMaxWidth()) }
         else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) { YearCard(year, goal, Modifier.width(150.dp), nameOn(spots, goal)); words(Modifier.weight(1f)) }
     }

@@ -276,7 +276,7 @@ private fun NothingView(seenSome: Boolean, nearest: Surprise.Nearest?, onRound: 
         Spacer(Modifier.weight(1f))
         if (seenSome) Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).background(Color.White.copy(alpha = 0.1f), CircleShape).pressable(action = onRound), Arrangement.Center, Alignment.CenterVertically) {
             Icon(sf("arrow.clockwise"), null, Modifier.size(18.dp), tint = cream); Spacer(Modifier.width(6.dp))
-            Text(L("Go round again"), style = Typo.headline, color = cream)
+            Text(L("Another pick"), style = Typo.headline, color = cream)
         }
         EmberButton(if (nearest == null) L("Search") else L("Show me"), icon = if (nearest == null) "magnifyingglass" else "arrow.right", height = 54.dp, action = onMain)
     }

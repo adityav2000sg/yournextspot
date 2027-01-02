@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -25,11 +26,13 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.adityavaidya.chili.app.home.EmberTitle
 import com.adityavaidya.chili.core.*
+import com.adityavaidya.chili.app.friends.fillBleed
 import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.art.PlaceHero
 import com.adityavaidya.chili.kit.art.PlaceThumb
@@ -45,7 +48,7 @@ private fun go(context: android.content.Context, p: Place) {
 fun ExploreTopPick(
     spot: ExploreSpot, origin: Pair<Double, Double>, working: Boolean, lastFree: Boolean, turns: Int, turn: () -> Unit,
     onOpen: () -> Unit, onAnother: () -> Unit, onNotForMe: (TastePrefs.NotForMe) -> Unit, modifier: Modifier = Modifier,
-    /** Told whether the photo with its name is above the bottom of the screen. */
+    /** Told whether the picture and the line under it are above the bottom of the screen. */
     onSeen: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -53,7 +56,10 @@ fun ExploreTopPick(
     val place = spot.place
     Column(modifier.fillMaxWidth().emberSurface(RoundedCornerShape(Corner.card.dp)).padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(L("Top pick"), Modifier.weight(1f), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.kicker)
+            Column(Modifier.weight(1f).pressable(action = onOpen).semantics { onClick(L("Opens the spot's page")) { onOpen(); true } }, Arrangement.spacedBy(4.dp)) {
+                Text(L("Best match"), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Ember.kicker)
+                Text(place.name, style = TypoStep.Group.style, color = Ember.ink, maxLines = 2)
+            }
             val angle by animateFloatAsState(turns * 360f, spring(dampingRatio = 0.7f, stiffness = 130f), label = "turn")
             Box(Modifier.size(44.dp).quiet(CircleShape).graphicsLayer { alpha = if (working) 0.5f else 1f }
                 .pressable(enabled = !working) { turn(); onAnother() }.semantics { contentDescription = if (working) L("Picking") else L("Another pick") }, Alignment.Center) {
@@ -61,9 +67,9 @@ fun ExploreTopPick(
             }
         }
         if (lastFree) Text(L("That was your last free pick this month."), style = Typo.secondary, color = Ember.ink2)
-        Column(Modifier.fillMaxWidth().pressable(action = onOpen), Arrangement.spacedBy(12.dp)) {
-            PlaceHero(place, place.name, place.kindLine, Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(Corner.tile.dp))
-                .onGloballyPositioned { onSeen(it.boundsInWindow().bottom <= screen.height + 1) }, height = 200.dp)
+        Column(Modifier.fillMaxWidth().pressable(action = onOpen).onGloballyPositioned { onSeen(it.boundsInWindow().bottom <= screen.height + 1) }, Arrangement.spacedBy(12.dp)) {
+            // The name already stands above the picture, so it isn't written on it as well.
+            PlaceThumb(place, Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(Corner.tile.dp)), side = 260.dp, cornerRadius = 0f, hero = true)
             Text(ExploreRowText.meta(spot, origin), style = Typo.secondary, color = Ember.ink2, maxLines = 2)
         }
         for (v in spot.vouches.sortedByDescending { it.strength }) VouchLine(v)
@@ -71,7 +77,7 @@ fun ExploreTopPick(
             Icon(sf(mine.symbol), null, Modifier.size(12.dp), tint = Ember.ink2); Text(ExploreVouch.says(L("You"), mine), style = Typo.caption, color = Ember.ink2)
         } }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            EmberButton(L("Go"), Modifier.weight(1f), icon = "arrow.triangle.turn.up.right.diamond.fill", height = 44.dp) { go(context, place) }
+            EmberButton(L("Directions"), Modifier.weight(1f), height = 44.dp) { go(context, place) }
             val saved = Store.wantToGo.any { it.id == place.id }
             GlassButton(L("Hit list"), icon = if (saved) "bookmark.fill" else "bookmark", height = 44.dp) { Store.setHitList(place, !saved) }
             TapMenu(TastePrefs.NotForMe.entries.map { why -> MenuItem(why.title) { onNotForMe(why) } }, L("Not for me")) { IconCircleLabel("hand.thumbsdown", size = 46.dp) }
@@ -168,7 +174,22 @@ object ExploreFilterRules {
     }
 }
 
-/** Filters: how far, what kind, what cuisine, what price. */
+/** Tap who's coming: their spots and tastes go into the picks. */
+@Composable
+private fun Coming(m: ExploreModel) {
+    val sharing = Store.friends.filter { com.adityavaidya.chili.core.FriendProfiles.summary(it).sharing }
+    if (sharing.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        EmberTitle(L("Who's coming?"))
+        Text(if (m.withFriends.isEmpty()) L("Tap a friend to get places that suit you both.") else m.groupLine(ExploreModel.GroupLine.Picking), style = Typo.secondary, color = Ember.ink2)
+        // The faces sit in the middle of wider columns: drawn in by that much, so the first starts on the margin.
+        Row(Modifier.fillBleed().horizontalScroll(rememberScrollState()).padding(start = (Theme.margin - 6).dp, end = Theme.margin.dp), Arrangement.spacedBy(8.dp), Alignment.Top) {
+            for (f in sharing) com.adityavaidya.chili.app.friends.FriendPickFace(f, m.withFriends.any { it.id == f.id }, 46.dp) { m.toggle(f) }
+        }
+    }
+}
+
+/** Filters: who's coming, how far, what kind, what cuisine, what price. */
 @Composable
 fun ExploreFilters(m: ExploreModel, dismiss: () -> Unit) {
     var stop by remember { mutableFloatStateOf(ExploreFilterRules.stops.withIndex().minByOrNull { kotlin.math.abs(it.value - m.radius) }?.index?.toFloat() ?: 2f) }
@@ -189,6 +210,7 @@ fun ExploreFilters(m: ExploreModel, dismiss: () -> Unit) {
                 Spacer(Modifier.width(44.dp))
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = 32.dp), Arrangement.spacedBy(24.dp)) {
+                Coming(m)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     EmberTitle(L("How far"), count = ExploreFilterRules.label(metres))
                     Slider(stop, { v -> if (v.roundToInt() != stop.roundToInt()) Haptics.play(context, Feel.Selection); stop = v }, valueRange = 0f..(ExploreFilterRules.stops.size - 1).toFloat(),

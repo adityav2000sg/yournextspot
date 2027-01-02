@@ -52,21 +52,22 @@ import kotlin.math.roundToInt
 
 /** What your friends ordered on their last visits here, most ordered first, from the ones who'd eat here again (MenuView.swift's FriendDishes). */
 object FriendDishes {
-    data class Dish(val name: String, val who: List<String>) {
+    /** [visit] is the first friend's visit it was on, to open. */
+    data class Dish(val name: String, val who: List<String>, val visit: FriendVisit? = null) {
         val line: String get() = when (who.size) { 1 -> L("%@ had it", who[0]); 2 -> L("%@ and %@ had it", who[0], who[1]); else -> L("%@ and %lld others had it", who[0], who.size - 1) }
     }
     private val kept = HashMap<String, List<String>>()
     suspend fun at(place: Place, visits: List<FriendVisit>): List<Dish> {
         val out = ArrayList<Dish>()
-        for (v in FriendVisit.latest(visits.filter { it.place.id == place.id }).filter { it.sealed != true && it.rating.raw >= Rating.Solid.raw }.take(4)) {
+        for (v in FriendVisit.latest(visits.filter { it.place.id == place.id }).filter { it.rating.raw >= Rating.Solid.raw }.take(4)) {
             if (kept[v.id] == null) {
                 if (AppConfig.demo) kept[v.id] = FriendVisitDetail.demo(v).dishes?.map { it.name } ?: emptyList()
-                else runCatching { FriendVisitDetail.load(v.id, v.friend.id) }.getOrNull()?.let { d -> kept[v.id] = if (d.visit.sealed == true) emptyList() else (d.visit.dishes ?: emptyList()).map { it.name } }
+                else runCatching { FriendVisitDetail.load(v.id, v.friend.id) }.getOrNull()?.let { d -> kept[v.id] = (d.visit.dishes ?: emptyList()).map { it.name } }
             }
             val who = FirstName.of(v.friend.name)
             for (n in kept[v.id] ?: emptyList()) {
                 val i = out.indexOfFirst { it.name.trim().lowercase() == n.trim().lowercase() }
-                if (i >= 0) { if (who !in out[i].who) out[i] = out[i].copy(who = out[i].who + who) } else out += Dish(n, listOf(who))
+                if (i >= 0) { if (who !in out[i].who) out[i] = out[i].copy(who = out[i].who + who) } else out += Dish(n, listOf(who), v)
             }
         }
         return out.withIndex().sortedWith(compareBy({ -it.value.who.size }, { it.index })).map { it.value }

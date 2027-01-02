@@ -224,7 +224,8 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
     val pastPx = with(LocalDensity.current) { (heroHeight - 140).dp.toPx() }
     val pastHero by remember { derivedStateOf { scroll.value > pastPx } }
     val pictured = ownPhotoFile(place) != null
-    val onStreet = !pictured && place.hasStreet
+    // Until there is a Maps key the hero never shows a street map, only the dark kind of light.
+    val onStreet = !pictured && place.hasStreet && com.adityavaidya.chili.kit.map.MapKitToken.on != false
 
     suspend fun lookUp() {
         lookupFailed = false

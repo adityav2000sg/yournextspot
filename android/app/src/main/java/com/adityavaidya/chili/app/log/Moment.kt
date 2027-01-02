@@ -210,6 +210,12 @@ fun MomentView(visit: Visit, result: LogResult, coming: Int = 0, onDone: () -> U
     var waving by remember { mutableStateOf(false) }
     val dip = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    // Whether this card ends with the screen that offers to ask by itself next time (LeaveAsk), decided once as it opens.
+    val leaveAsk = remember { com.adityavaidya.chili.app.nudges.LeaveAsk.due }
+    var asking by remember { mutableStateOf(false) }
+    val done: () -> Unit = { if (leaveAsk && com.adityavaidya.chili.app.nudges.LeaveAsk.due) asking = true else onDone() }
+    // Answered either way, it's Done: the question, this card and the form go together.
+    FullCover(asking, onDone) { com.adityavaidya.chili.app.nudges.LeaveAskView(onClose = onDone) }
 
     // The visit's photos, and those that came in after it was logged.
     val files = visit.photoFiles + (Store.visits.firstOrNull { it.id == visit.id }?.photoFiles ?: emptyList()).filter { it !in visit.photoFiles }
@@ -377,13 +383,14 @@ fun MomentView(visit: Visit, result: LogResult, coming: Int = 0, onDone: () -> U
                         modifier = m.heightIn(min = 54.dp).clip(CircleShape).background(Ember.paper, CircleShape).pressable { act() }.wrapContentHeight())
                 }
                 // Just me: nothing here asks you to show it to anyone.
-                if (visit.isJustMe) main(L("Done"), Modifier.fillMaxWidth()) { onDone() }
+                if (visit.isJustMe) main(L("Done"), Modifier.fillMaxWidth()) { done() }
                 else {
                     // It talks about friends, so never after a visit you kept to yourself.
-                    MomentParts.nudgeAsk()
+                    // Not when Done leads to the screen that asks for alerts and location together: never both.
+                    if (!leaveAsk) MomentParts.nudgeAsk()
                     val share = if (low) (if (Store.friends.isEmpty()) L("Share it") else L("Share with friends")) else L("Share your card")
                     val done = @Composable { m: Modifier -> Text(L("Done"), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = ink, textAlign = TextAlign.Center,
-                        modifier = m.heightIn(min = 50.dp).pressable { onDone() }.wrapContentHeight()) }
+                        modifier = m.heightIn(min = 50.dp).pressable { done() }.wrapContentHeight()) }
                     // Side by side on a short phone, which leaves the card a whole button's height.
                     if (short && !large) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         main(share, Modifier.weight(1f)) { MomentParts.share(place, visit.copy(photoFiles = shownFiles)) }; done(Modifier.width(96.dp))

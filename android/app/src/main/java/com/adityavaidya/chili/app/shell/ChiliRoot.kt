@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -58,6 +59,7 @@ import com.adityavaidya.chili.kit.Ember
 import com.adityavaidya.chili.kit.L
 import com.adityavaidya.chili.kit.LocalDark
 import com.adityavaidya.chili.kit.LocalReduceMotion
+import com.adityavaidya.chili.kit.Theme
 import com.adityavaidya.chili.kit.TypoStep
 import com.adityavaidya.chili.kit.Typo
 import com.adityavaidya.chili.kit.Weight
@@ -191,7 +193,15 @@ private fun Tabs(startTab: String?, router: Router) {
         AnimatedVisibility(!AppRouter.stack(selected.key).hidesTabBar, Modifier.align(Alignment.BottomCenter), enter = fadeIn(Weight.fade()), exit = fadeOut(Weight.fade())) {
             // Ask is dark whatever the phone is set to, and the bar lies over it.
             CompositionLocalProvider(LocalDark provides (LocalDark.current || com.adityavaidya.chili.app.ask.AskPage.isOpen)) {
-                ChiliTabBar(selected, badge = Store.incoming.size + Store.chatsWaiting, haze = haze, onSelect = { if (it == selected) AppRouter.stack(it.key).popToRoot() else tab = it.key })
+                // The end of a page that scrolls under the bar: the page's own ground, full by the bar's top, fading in over
+                // the 32 dp above it, so a heading or a map never shows through the glass as a smudge (groundTabEdge).
+                Box(contentAlignment = Alignment.BottomCenter) {
+                    if (selected != ChiliTab.Ask) Column(Modifier.fillMaxWidth()) {
+                        Box(Modifier.fillMaxWidth().height(32.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Theme.ground.copy(alpha = 0f), Theme.ground))))
+                        Box(Modifier.fillMaxWidth().background(Theme.ground).navigationBarsPadding().height(83.dp))
+                    }
+                    ChiliTabBar(selected, badge = Store.incoming.size + Store.chatsWaiting, haze = haze, onSelect = { if (it == selected) AppRouter.stack(it.key).popToRoot() else tab = it.key })
+                }
             }
         }
         // What comes up by itself: Chili Pro arriving, and the asks.

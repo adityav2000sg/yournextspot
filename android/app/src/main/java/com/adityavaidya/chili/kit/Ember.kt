@@ -39,15 +39,21 @@ object Ember {
     val line @Composable @ReadOnlyComposable get() = d(c(0xFFECDC, 0.10f), c(inkL, 0.10f), c(0xFFECDC, 0.18f), c(inkL, 0.18f))
     /** A breath of ink, for tracks, empty bars and quiet fills. */
     val wash @Composable @ReadOnlyComposable get() = d(c(inkD, 0.06f), c(inkL, 0.06f))
-    val kicker @Composable @ReadOnlyComposable get() = d(c(0xFF9A9A), c(0xA3172B))
+    val kicker @Composable @ReadOnlyComposable get() = d(c(0xFF4438), c(0xA3172B))
     /** Words and icons you can tap: ink. Red is only for what deletes, removes or blocks. */
     val link @Composable @ReadOnlyComposable get() = ink
     /** The chili red for what isn't a button: the day that stands out, a count, a note that something's wrong. */
-    val mark @Composable @ReadOnlyComposable get() = d(c(0xFF8A8A), c(0xA3172B))
-    val saffronText @Composable @ReadOnlyComposable get() = d(c(0xFFC6C4), c(0xA3172B))
-    val emberHi = c(0xF0707C)
+    /** A true red at night, never a light one: lightened red turns pink, and there's no pink in Chili (Boss, 2 Jan 2027). */
+    val mark @Composable @ReadOnlyComposable get() = d(c(0xFF4438), c(0xA3172B))
+    /**
+     * The tab you're on. The iPhone gives its glass E5261F, which the glass lightens to about FE443D; Android's bar doesn't
+     * lighten what it's given, so it gets the red that shows. With Increase Contrast: cream.
+     */
+    val tab @Composable @ReadOnlyComposable get() = d(c(0xFE443D), c(0xA3172B), hcDark = c(inkD))
+    val saffronText @Composable @ReadOnlyComposable get() = d(c(0xFF4438), c(0xA3172B))
+    val emberHi = c(0xF0503A)
     /** The accent for small marks, ticks and switches. */
-    val ember @Composable @ReadOnlyComposable get() = d(c(0xE04A55), c(0xA3172B))
+    val ember @Composable @ReadOnlyComposable get() = d(c(0xE5403F), c(0xA3172B))
     val emberLo = c(0xA3172B)
     val glow = c(0xC81E33)
     val wine = c(0x8E0F1E)
@@ -70,10 +76,10 @@ object Ember {
     val thumbText @Composable @ReadOnlyComposable get() = d(c(0x2A060C), c(inkL))
     val solidGlass @Composable @ReadOnlyComposable get() = d(c(0x241A18), c(0xFFFFFF, 0.96f))
     /** Drop shadows: black at night, warm brown by day (never grey). */
-    val shadow @Composable @ReadOnlyComposable get() = d(c(0x000000), c(0x501E14))
+    val shadow @Composable @ReadOnlyComposable get() = d(c(0x000000), c(0x3A2A14))
     val ghost @Composable @ReadOnlyComposable get() = d(c(inkD, 0.25f), c(inkL, 0.25f))
-    val deckA @Composable @ReadOnlyComposable get() = d(c(0x2A1A17), c(0xEADBD0))
-    val deckB @Composable @ReadOnlyComposable get() = d(c(0x3A2420), c(0xDCC6B8))
+    val deckA @Composable @ReadOnlyComposable get() = d(c(0x2A1A17), c(0xE9DFCF))
+    val deckB @Composable @ReadOnlyComposable get() = d(c(0x3A2420), c(0xDACDB8))
     val press @Composable @ReadOnlyComposable get() = d(c(0xFFFFFF, 0.06f), c(inkL, 0.05f))
     val clockVeil @Composable @ReadOnlyComposable get() = d(c(0x000000, 0.45f), c(0xFFF5EA, 0.78f))
     val spectrum = listOf(0xFFF1E2L, 0xFFC46BL, 0xFF6A3DL, 0xE5303FL, 0x8E0F1EL, 0x3A0710L).map { c(it) }
@@ -84,9 +90,9 @@ object Ember {
     val plateBack @Composable @ReadOnlyComposable get() = d(c(0x2B201D), c(0xF6E9DD))
     val plateBack2 @Composable @ReadOnlyComposable get() = d(c(0x211816), c(0xEDDDCF))
     val plateEdge @Composable @ReadOnlyComposable get() = d(Color.White.copy(alpha = 0.15f), Color.White, Color.White.copy(alpha = 0.34f))
-    val plateLine @Composable @ReadOnlyComposable get() = d(Color.White.copy(alpha = 0.07f), c(0x501E14, 0.12f), Color.White.copy(alpha = 0.22f), c(0x501E14, 0.34f))
-    val plateContact @Composable @ReadOnlyComposable get() = d(Color.Black.copy(alpha = 0.8f), c(0x501E14, 0.12f))
-    val plateCast @Composable @ReadOnlyComposable get() = d(Color.Black.copy(alpha = 0.7f), c(0x501E14, 0.17f))
+    val plateLine @Composable @ReadOnlyComposable get() = d(Color.White.copy(alpha = 0.07f), c(0x3A2A14, 0.12f), Color.White.copy(alpha = 0.22f), c(0x3A2A14, 0.34f))
+    val plateContact @Composable @ReadOnlyComposable get() = d(Color.Black.copy(alpha = 0.8f), c(0x3A2A14, 0.12f))
+    val plateCast @Composable @ReadOnlyComposable get() = d(Color.Black.copy(alpha = 0.7f), c(0x3A2A14, 0.17f))
     /** A tick, and the main action's fill: flat chili. */
     val yes @Composable @ReadOnlyComposable get() = d(c(0xB3202F), c(0xA3172B))
     /** The ring around a cross. */
@@ -103,7 +109,7 @@ object Ember {
         )
     }
     /** Only for the Hot Takes story pages and the year video. */
-    val hotNight: Brush get() = Brush.verticalGradient(0f to c(0xFFE3DA), 0.38f to c(0xFFB0A4), 0.70f to c(0xFF7A74), 1f to c(0xF05560))
+    val hotNight: Brush get() = Brush.verticalGradient(0f to c(0xFFE3DA), 0.38f to c(0xFFB48E), 0.70f to c(0xFF6A4C), 1f to c(0xEA3F38))
     /** Only for the Hot Takes story pages: from (0.03, 0.24) to (0.97, 0.76) of the shape, as on the iPhone. */
     val band: Brush get() = object : ShaderBrush() {
         override fun createShader(size: Size): Shader = LinearGradientShader(
@@ -116,7 +122,7 @@ object Ember {
 /** Theme.swift's colour roles that Ember doesn't carry. */
 object Theme {
     val primary @Composable @ReadOnlyComposable get() = if (LocalDark.current) c(0xD0303D) else c(0x8E0F1E)
-    val primaryText @Composable @ReadOnlyComposable get() = if (LocalDark.current) c(0xFF8A8A) else c(0x8E0F1E)
+    val primaryText @Composable @ReadOnlyComposable get() = if (LocalDark.current) c(0xFF4438) else c(0x8E0F1E)
     val primaryOnWhite = c(0x8E0F1E)
     val green @Composable @ReadOnlyComposable get() = if (LocalDark.current) c(0x35803D) else c(0x2F7D32)
     val deepGreen = c(0x2F7D32)

@@ -213,7 +213,7 @@ publicPagesRouter.get("/sitemap.xml", async (req, res) => {
   const b = base(req);
   const kindUrls = worthyCities().flatMap((c) => Object.entries(KIND_TOPICS).filter(([, t]) => guideFor(c, t.kind).length >= TOPIC_MIN).map(([k]) => `${b}/best/${slugOf(c)}/${k}`));
   const cuisineUrls = (await cuisinePages()).map((p) => `${b}/best/${slugOf(p.city)}/${p.slug}`);
-  const urls = [`${b}/`, `${b}/merch`, `${b}/press`, `${b}/creators`, `${b}/best`, ...worthyCities().map((c) => `${b}/best/${slugOf(c)}`), ...kindUrls, ...cuisineUrls, ...liveVenuePages().map((v) => `${b}/cafe/${v.slug}`)];
+  const urls = [`${b}/`, `${b}/press`, `${b}/creators`, `${b}/best`, ...worthyCities().map((c) => `${b}/best/${slugOf(c)}`), ...kindUrls, ...cuisineUrls, ...liveVenuePages().map((v) => `${b}/cafe/${v.slug}`)];
   res.type("application/xml").set("Cache-Control", "public, max-age=86400").send(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(u)}</loc><changefreq>weekly</changefreq></url>`).join("")}</urlset>`);
 });

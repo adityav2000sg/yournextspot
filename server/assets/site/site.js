@@ -34,6 +34,8 @@ const SCENES = {
   trip: { at: [0, 700, 1700, 2300, 0, 3600, 4200, 4700, 5200, 5700], tap: { 5: ".mk" }, end: 9200 },
   type: { at: [0, 500, 900, 1300, 0, 2300, 2900], count: true, end: 7200 },
 };
+// Until ticking people off is in the app, the bill stops at who owes what.
+if (!document.getElementById("s-bill").content.querySelector(".t1")) SCENES.bill = { at: [0, 0, 1700, 3000], tap: { 2: ".split" }, end: 6400 };
 class Demo {
   constructor(scr) {
     this.el = scr; this.k = SCENES[scr.dataset.scene]; scr.append(document.getElementById("s-" + scr.dataset.scene).content.cloneNode(true));

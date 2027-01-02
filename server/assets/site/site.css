@@ -103,6 +103,8 @@ p{text-wrap:pretty}.lead{font:600 var(--t4)/1.3 Mid,sans-serif;letter-spacing:-.
 .how{padding:var(--gap) var(--pad);display:grid;grid-template-columns:1.1fr 1fr;column-gap:6vw}.intro{grid-column:1/-1;color:var(--burgundy)}.how ol{grid-row:2}.how li{min-height:min(66vh,680px);display:flex;align-items:center}.how li>div:first-child h3{color:var(--burgundy)}.how li>div:first-child p{margin-top:12px;max-width:25em;font-size:var(--t4);line-height:1.45}.how li .phone{display:none}
 .stay{--w:min(39svh,27vw);grid-column:2;grid-row:2;position:sticky;top:calc(50vh - var(--w)*1.02);margin:0 auto;align-self:start}
 
+.soon{width:fit-content;margin-bottom:18px;padding:8px 12px;border-radius:8px;background:var(--cream);color:var(--black);font:600 15px/1 Label,sans-serif}.trip .soon{background:var(--burgundy);color:var(--cream)}
+
 /* One section, one phone, and buttons that change what it plays */
 .table img{width:100%;height:min(80svh,52vw);object-fit:cover;object-position:50% 40%}
 .show{padding:var(--gap) var(--pad);display:grid;grid-template-columns:1.1fr 1fr;gap:40px 6vw;align-items:center;color:var(--cream)}.show .phone{margin:0 auto}
@@ -160,7 +162,7 @@ footer a{text-decoration:none;min-height:44px;display:inline-flex;align-items:ce
   .how li>div:first-child p{font-size:var(--t5)}.how{display:block}.how li{display:block;min-height:0}.how li .phone{display:block;--w:min(70vw,290px);margin:28px auto 0}.how li{margin-top:60px}.how .intro+.stay+ol li:first-child{margin-top:44px}.stay{display:none}
   .table img{height:74vw}.show,.one,.type,.faq,.end,.plans{grid-template-columns:1fr}.show,.one{gap:30px}.type .words{order:0}
   .phone{--w:min(64vw,265px)}
-  .friends .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tabs{margin-top:26px;gap:8px}.tabs button{padding:10px 14px;min-height:48px;font-size:16px}.tabtext{margin-top:16px}
+  .friends .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.friends .tabs:not(:has(:nth-child(4))){grid-template-columns:auto auto auto}.friends .tabs:not(:has(:nth-child(4))) button{padding:10px 6px;text-align:center;font-size:15px}.tabs{margin-top:26px;gap:8px}.tabs button{padding:10px 14px;min-height:48px;font-size:16px}.tabtext{margin-top:16px}
   .plan{min-height:0}.free .sum{margin-top:0}.pro{min-height:0}.pro>img{width:27%;right:20px;top:24px;border-radius:12px}.pro .sum{margin-top:30px}.plan .btn{width:100%}
   th,td{padding:14px 8px 14px 0;font-size:15px;line-height:1.35}th:first-child{width:44%}
   .end>img{order:0;width:min(62vw,280px);margin:0 0 0 -14px}.end .btn,.say .btn{width:100%}.scan{display:none}footer span{margin-left:0;width:100%}

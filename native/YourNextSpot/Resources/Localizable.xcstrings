@@ -150523,118 +150523,89 @@
         }
       }
     },
-    "Tell friends when you both want to try a place?": {
+    "Hear when you and a friend want the same place?": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Avisar a tus amigos cuando los dos queráis probar un sitio?"
+            "value": "¿Quieres saber cuándo tú y un amigo queréis ir al mismo sitio?"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avisar seus amigos quando vocês dois quiserem conhecer um lugar?"
+            "value": "Quer saber quando você e um amigo querem ir ao mesmo lugar?"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avisar os amigos quando ambos quiserem experimentar um sítio?"
+            "value": "Queres saber quando tu e um amigo querem ir ao mesmo sítio?"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dawać znać znajomym, gdy oboje chcecie spróbować tego samego miejsca?"
+            "value": "Chcesz wiedzieć, gdy Ty i ktoś ze znajomych chcecie pójść w to samo miejsce?"
           }
         }
       }
     },
-    "Tell friends when you both want to try a place": {
+    "Hear when you and a friend want the same place": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avisar a tus amigos cuando los dos queráis probar un sitio"
+            "value": "Saber cuándo tú y un amigo queréis ir al mismo sitio"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avisar seus amigos quando vocês dois quiserem conhecer um lugar"
+            "value": "Saber quando você e um amigo querem ir ao mesmo lugar"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avisar os amigos quando ambos quiserem experimentar um sítio"
+            "value": "Saber quando tu e um amigo querem ir ao mesmo sítio"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dawaj znać znajomym, gdy oboje chcecie spróbować tego samego miejsca"
+            "value": "Informuj, gdy Ty i ktoś ze znajomych chcecie pójść w to samo miejsce"
           }
         }
       }
     },
-    "Chili looks at your hit list and your own lists. It only works for a place you've both saved, and only if you've both said yes.": {
+    "Chili looks at your hit list and your own lists. You're both told about a place you've both saved, but only if you've both said yes.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili mira tu lista de antojos y tus listas. Solo funciona con un sitio que los dos tengáis guardado, y solo si los dos habéis dicho que sí."
+            "value": "Chili mira tu lista de antojos y tus listas. Os avisamos a los dos de un sitio que los dos tengáis guardado, pero solo si los dos habéis dicho que sí."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Chili olha sua lista de desejos e suas listas. Só funciona com um lugar que vocês dois salvaram, e só se vocês dois disseram sim."
+            "value": "O Chili olha sua lista de desejos e suas listas. Vocês dois ficam sabendo de um lugar que os dois salvaram, mas só se os dois disseram sim."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Chili vê a tua lista de desejos e as tuas listas. Só funciona com um sítio que ambos guardaram, e só se ambos disseram que sim."
+            "value": "O Chili vê a tua lista de desejos e as tuas listas. Ambos ficam a saber de um sítio que ambos guardaram, mas só se ambos disseram que sim."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili sprawdza Twoją listę życzeń i Twoje listy. Działa tylko dla miejsca, które macie zapisane oboje, i tylko gdy oboje się zgodzicie."
-          }
-        }
-      }
-    },
-    "Yes, tell them": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sí, avisar"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sim, avisar"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sim, avisar"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tak, dawaj znać"
+            "value": "Chili sprawdza Twoją listę życzeń i Twoje listy. Oboje dowiecie się o miejscu, które macie zapisane oboje, ale tylko gdy oboje się zgodzicie."
           }
         }
       }

@@ -278,6 +278,24 @@ final class QuickLogUITests: XCTestCase {
         for i in 0..<4 { app.swipeUp(velocity: .slow); sleep(1); shot("large-\(i)") }
     }
 
+    /// The same form at the very largest text iOS has, opened again and again: on 30 December 2026 a test lost touch with Chili
+    /// here for six minutes, once. Up, down and a verdict each time, and no round may take long.
+    func testLargestTextNeverFreezes() {
+        launch(here: "cicheti", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        var took: [Int] = []
+        for round in 1...8 {
+            let from = Date.now
+            logIt()
+            XCTAssertTrue(app.asksHowItWas(20), "Round \(round): the form never came")
+            for _ in 0..<4 { app.swipeUp() }
+            for _ in 0..<4 { app.swipeDown() }
+            took.append(Int(Date.now.timeIntervalSince(from)))
+            app.terminate(); app.launch()
+        }
+        print("LARGEST TEXT, seconds a round: \(took)")
+        XCTAssertLessThan(took.max() ?? 0, 90, "It stood still: \(took)")
+    }
+
     // MARK: -
 
     private func launch(here: String, _ more: [String] = []) {

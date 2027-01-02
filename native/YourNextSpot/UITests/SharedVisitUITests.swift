@@ -746,6 +746,37 @@ final class SharedVisitUITests: XCTestCase {
         app.buttons["Undo"].firstMatch.tapWhenReady()
         until("undone") { self.owed(self.ana) == 40 && self.owed(self.ben) == -40 }
     }
+    /// Ben has paid his half, then the bill goes down: he paid too much, both phones say so, and giving it back settles it.
+    func testABillLoweredAfterPayingIsOwedBack() {
+        let key = log(ana, Self.cafe, with: [ben.name], tag: [ben])
+        let id = invites(ben).compactMap { $0["id"] as? String }.first!
+        log(ben, Self.cafe, verdict: 4, with: [ana.name], tag: [], joining: id)
+        func bill(_ total: Int) {
+            api(ana, "PUT", "/outings/by-visit/\(key)", ["friendIds": [ben.id], "guests": [String](),
+                "bill": ["currency": "S$", "total": total, "mode": "even", "parts": [["userId": ana.id], ["userId": ben.id]]] as [String: Any]])
+        }
+        bill(200)
+        api(ana, "PUT", "/outings/\(id)/payer", ["who": "u:" + ana.id])
+        XCTAssertEqual(owed(ben), -100)
+        api(ana, "POST", "/tab/settle", ["with": "u:" + ben.id])
+        XCTAssertEqual(owed(ana), 0)
+        bill(120)
+        XCTAssertEqual(owed(ana), -40, "What he paid too much"); XCTAssertEqual(owed(ben), 40)
+
+        open(as: ben, "-tab", "friends")
+        find(app.buttons["tab.row"]).tapWhenReady()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ana.name)).firstMatch.tapWhenReady()
+        XCTAssertTrue(says("you paid too much").firstMatch.waitForExistence(timeout: 8)); shot("Ben paid too much, his phone")
+
+        open(as: ana, "-tab", "friends")
+        find(app.buttons["tab.row"]).tapWhenReady()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ben.name)).firstMatch.tapWhenReady()
+        XCTAssertTrue(says("\(ben.first) paid too much").firstMatch.waitForExistence(timeout: 8)); shot("Ben paid too much, her phone")
+        app.buttons["tab.settle"].tapWhenReady()
+        until("her word") { self.tab(self.ben).first?["claimed"] as? Bool == true }
+        api(ben, "POST", "/tab/settle", ["with": "u:" + ana.id])
+        until("all square") { self.owed(self.ana) == 0 && self.owed(self.ben) == 0 }
+    }
     private func tab(_ p: Someone) -> [[String: Any]] { (raw("GET", "/tab", p).1 as? [String: Any])?["people"] as? [[String: Any]] ?? [] }
     private func owed(_ p: Someone) -> Double { ((tab(p).first?["totals"] as? [[String: Any]])?.first?["amount"] as? NSNumber)?.doubleValue ?? 0 }
 

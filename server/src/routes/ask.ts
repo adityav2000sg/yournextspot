@@ -16,7 +16,6 @@ import { blockedIds } from "../lib/social.js";
 import { votesIn } from "../lib/voteText.js";
 import { prisma } from "../prisma.js";
 import { latestFirst, latestPer, saidSelect, stillLoved } from "../lib/friendStats.js";
-import { sealedFor } from "../lib/sealed.js";
 import { sharingFriends, visitPlace, visitSelect } from "./friendMatches.js";
 import { MIN_PEERS, googleArea } from "./recs.js";
 
@@ -152,7 +151,7 @@ askRouter.post("/ask/places", requireAuth, async (req, res) => {
     const [visits, everyone] = await Promise.all([
       prisma.visitEntry.findMany({ where: { userId, ...here }, select: { ...saidSelect, customName: true, verdict: true }, orderBy: latestFirst, take: 3000 }),
       prisma.visitEntry.findMany({
-        where: { userId: { notIn: [userId, ...blocked] }, verdict: { not: null }, justMe: false, ...NOT_REPORTED, NOT: sealedFor(userId), user: { shareVisits: true }, ...here },
+        where: { userId: { notIn: [userId, ...blocked] }, verdict: { not: null }, justMe: false, ...NOT_REPORTED, user: { shareVisits: true }, ...here },
         select: { ...visitSelect, ...saidSelect, favoriteItem: true }, orderBy: latestFirst, take: 8000,
       }),
     ]);

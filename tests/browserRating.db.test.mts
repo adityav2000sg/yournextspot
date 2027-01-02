@@ -98,7 +98,7 @@ test("the guest page, sealed verdicts and because of you", { skip: !process.env.
       assert.equal((await dan.call("POST", "/friends/invite", { code, key: old[2] })).body.status, "requested");
     });
 
-    await t.test("sealed until you've rated", async () => {
+    await t.test("no alert says it until you've rated, and the visit does at once", async () => {
       const key = `${tag}-2`, bar = { ...place, key: "I2", applePlaceId: "I2", name: "Galaxy Bar" };
       const id = (await ana.call("PUT", `/visits/${key}`, visit({ place: bar }))).body.visit.id;
       const other = (await ana.call("PUT", `/visits/${tag}-alone`, visit({ place: { ...bar, key: "I3", applePlaceId: "I3", name: "Mirzam" } }))).body.visit.id;
@@ -114,11 +114,12 @@ test("the guest page, sealed verdicts and because of you", { skip: !process.env.
           still: JSON.stringify(city.body.places).includes("Mirzam"),
         };
       };
-      const shut = { feed: true, alone: false, profile: true, take: true, favourite: false, city: false, still: true };
+      // Marked for apps up to 1.3.6 and for alerts; it counts on her page all the same.
+      const shut = { feed: true, alone: false, profile: true, take: true, favourite: true, city: false, still: true };
       const open = { feed: false, alone: false, profile: false, take: false, favourite: true, city: true, still: true };
       assert.deepEqual(await seen(), shut);
       const invite = (await ben.call("GET", `/outings/${outingId}`)).body.outing;
-      assert.deepEqual([invite.people[0].rated, invite.people[0].verdict], [true, undefined]);
+      assert.deepEqual([invite.people[0].rated, invite.people[0].verdict], [true, 5], "asked, not answered: her rating is there");
       // A week without an answer ends it.
       const member = { where: { outingId_userId: { outingId, userId: ben.id } } };
       await prisma.outingMember.update({ ...member, data: { createdAt: new Date(Date.now() - 8 * 86_400_000) } });

@@ -36,6 +36,10 @@ test("the printed address always answers, and the page is safe with whatever is 
   try {
     const w = await get("/w");
     assert.equal(w.status, 302); assert.equal(w.headers.get("location"), "/eat?f=h"); assert.equal(w.headers.get("cache-control"), "no-store");
+    for (const [at, to] of [["/C", "/eat?f=h"], ["/c", "/eat?f=h"], ["/F", "/eat?f=h&k=food"], ["/f", "/eat?f=h&k=food"]]) {
+      const r = await get(at);
+      assert.equal(r.status, 302, at); assert.equal(r.headers.get("location"), to, at);
+    }
     const f = await get("/W/F");
     assert.equal(f.status, 302); assert.equal(f.headers.get("location"), "/eat?f=h&k=food");
     assert.match(await (await get("/eat?f=h&k=food")).text(), /Chili's pick for food/);

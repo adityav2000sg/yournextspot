@@ -43,10 +43,11 @@ struct MomentView: View {
     /// With more on the card it gives up a little instead, when that's all it takes to show the numbers whole.
     private var artHeight: CGFloat {
         guard room > 0, head > 0, note > 0, tail > 0 else { return artBase }
-        let short = UIScreen.main.bounds.height < 700, least = artBase * 0.65
+        let short = UIScreen.main.bounds.height < 700, least = artBase * (short ? 0.65 : 0.85)
         let all = (room - head - note - tail - 40).rounded(.down)
-        // The year's goal can be scrolled to. Numbers cut off from their words can't be read, on any phone.
-        let spare = all < artBase * (short ? 0.65 : 0.78) && counts > 0 ? min(artBase, (room - head - note - counts - 40).rounded(.down)) : all   // 40: 8 over the words, 16 over the card, 8 each side of the picture
+        // The year's goal can be scrolled to, and on a big phone with a full card so can the numbers: squeezed to a strip,
+        // the place's own name was smaller than what was written under it.
+        let spare = all < least && counts > 0 ? min(artBase, (room - head - note - counts - 40).rounded(.down)) : all   // 40: 8 over the words, 16 over the card, 8 each side of the picture
         // What the critics said and the ask for alerts (NudgeAsk) each take a row too.
         return spare >= artBase ? min(340, spare) : spare >= least ? spare : artBase
     }

@@ -1144,7 +1144,7 @@ struct PlaceChooser: View {
                 PlaceThumb(place: p, size: CGSize(width: 88, height: 88), corner: 10).frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(p.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                    Text(p.kindLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    Text(p.searchLine).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

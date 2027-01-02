@@ -361,11 +361,11 @@ private struct UnderCard: ViewModifier {
     }
 }
 
-/// The launch screen, drawn again, to start from it without a cut.
+/// The launch screen once Chili itself is drawing: the same ground, with the C now on the icon you chose.
 struct LaunchLook: View {
     var body: some View {
         Color(uiColor: (UIColor(named: "LaunchGround") ?? .black).resolvedColor(with: UIScreen.main.traitCollection))
-            .overlay { Image("LaunchMark").accessibilityHidden(true) }
+            .overlay { OpeningIcon() }
             // One picture fading, not a ground and a mark each on their own, which dips to dark halfway.
             .compositingGroup()
             .ignoresSafeArea()

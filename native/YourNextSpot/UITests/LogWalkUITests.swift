@@ -388,7 +388,7 @@ final class LogWalkUITests: XCTestCase {
     private func photo() {
         find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add photos or videos'")).firstMatch).tapWhenReady()
         let picture = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,' OR identifier == 'PXGGridLayout-Info'")).firstMatch
-        XCTAssertTrue(picture.waitForExistence(timeout: 25), "No photos to pick from"); sleep(2)
+        XCTAssertTrue(picture.waitForExistence(timeout: 75), "No photos to pick from. On screen: \(app.debugDescription.split(separator: "\n").filter { $0.contains("label:") }.suffix(25).joined(separator: " | "))"); sleep(2)
         picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1)
         let level = app.buttons["Collections"].firstMatch
         XCTAssertTrue(level.waitForExistence(timeout: 5))

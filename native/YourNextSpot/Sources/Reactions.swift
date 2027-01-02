@@ -47,6 +47,9 @@ final class Reactions: ObservableObject {
     @Published private(set) var failed: Set<String> = []
     /// Your own visits' server ids, by client key: comments and pushes name the server's id.
     @Published private(set) var serverIds: [String: String] = UserDefaults.standard.dictionary(forKey: "visit.serverIds") as? [String: String] ?? [:]
+    /// Visits opened from "… commented": there's a comment to come, so the page says so while it's on its way.
+    @Published private(set) var expected: Set<String> = []
+    func expectComments(_ visitId: String) { expected.insert(visitId) }
     private var busy: Set<String> = []
 
     private var demo: Bool { AppConfig.demo }
@@ -72,7 +75,7 @@ final class Reactions: ObservableObject {
     func clientKey(forServerId id: String) -> String? { serverIds.first { $0.value == id }?.key }
 
     func reset() {
-        counts = [:]; comments = [:]; chiliPeople = [:]; failed = []; serverIds = [:]
+        counts = [:]; comments = [:]; chiliPeople = [:]; failed = []; expected = []; serverIds = [:]
         UserDefaults.standard.removeObject(forKey: "visit.serverIds")
     }
 
@@ -289,12 +292,14 @@ struct VisitConversation: View {
     private var list: [VisitComment] { reactions.comments[visitId] ?? [] }
     private var social: VisitSocial { reactions.social(visitId, fallback: fallback) }
     private var people: [Friend] { reactions.chiliPeople[visitId] ?? [] }
+    /// A notification said there's a comment, and it isn't here yet. Your own visit said nothing at all about it meanwhile.
+    private var awaited: Bool { own && list.isEmpty && reactions.expected.contains(visitId) && (!loaded || reactions.failed.contains(visitId)) }
 
     var body: some View {
         // A stack, not a Group: with nothing in it yet a Group isn't there at all, so its task never ran and the comments on
         // your own visits were never asked for.
         VStack(alignment: .leading, spacing: 0) {
-            if !own || !list.isEmpty || social.chilis > 0 {
+            if !own || !list.isEmpty || social.chilis > 0 || awaited {
                 VStack(alignment: .leading, spacing: 12) {
                     chiliLine
                     Text("Comments").typo(.group).foregroundStyle(Ember.ink)
@@ -302,6 +307,8 @@ struct VisitConversation: View {
                         .padding(.top, 12)
                     if reactions.failed.contains(visitId) && list.isEmpty {
                         LoadFailedRow(title: String(localized: "Couldn't load the comments.")) { await reactions.loadComments(visitId) }
+                    } else if awaited {
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 44).accessibilityLabel("Comments")
                     } else {
                         card
                     }

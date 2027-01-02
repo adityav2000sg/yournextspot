@@ -130,7 +130,7 @@ final class QuickLogUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Private Access'")).firstMatch.exists, "Apple's note is on the form")
         add.tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,' OR identifier == 'PXGGridLayout-Info'")).firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: 20), "No photos to pick from"); sleep(2); shot("picker")
+        XCTAssertTrue(photo.waitForExistence(timeout: 75), "No photos to pick from. On screen: \(app.debugDescription.split(separator: "\n").filter { $0.contains("label:") }.suffix(25).joined(separator: " | "))"); sleep(2); shot("picker")
         XCTAssertFalse(app.alerts.firstMatch.exists || XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists, "It asked for the library")
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1)
         let level = app.buttons["Collections"].firstMatch

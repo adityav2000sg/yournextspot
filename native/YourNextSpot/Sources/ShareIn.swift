@@ -189,13 +189,13 @@ final class ShareIn: ObservableObject {
         if let p = logNext {
             // The rest of the queue waits until the log card has closed (RootView checks again then).
             logNext = nil
-            Task { try? await Task.sleep(for: .seconds(0.45)); Trips.shared.logDate = nil; Trips.shared.logPlace = p }
+            NextSheet.once { Trips.shared.logDate = nil; Trips.shared.logPlace = p }
             return
         }
         if let f = talkNext {
             talkNext = nil
             // Any page or sheet that was open stays under it: the chat is on Friends.
-            Task { try? await Task.sleep(for: .seconds(0.3)); AppRouter.shared.tab = "friends"; AppRouter.shared.openChat = f }
+            NextSheet.once { AppRouter.shared.tab = "friends"; AppRouter.shared.openChat = f }
             guard !queue.isEmpty else { return }
         }
         // The next one after the sheet has gone.

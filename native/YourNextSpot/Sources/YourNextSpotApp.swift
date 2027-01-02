@@ -624,7 +624,7 @@ struct RootView: View {
                 switch next {
                 case .no: InviteWaiting.clear(code: ask.code)
                 case .done: break
-                case .open(let f): tab = "friends"; router.openPerson = f
+                case .open(let f): tab = "friends"; NextSheet.once { router.openPerson = f }
                 }
             }
             .environmentObject(session)

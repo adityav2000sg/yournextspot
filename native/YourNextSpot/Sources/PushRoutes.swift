@@ -165,8 +165,7 @@ enum PushRoutes {
         // That spot's page is already up, and a page only looks for its visit as it opens: nothing happened, and the visit
         // came up by itself some other time. So it closes and opens again, on the visit.
         Trips.shared.showPlace = nil
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(700))
+        NextSheet.once {
             AppRouter.shared.ownVisitToOpen = key
             Trips.shared.showPlace = v.place
         }
@@ -249,7 +248,8 @@ struct JoinedSheet: View {
             Label(words, systemImage: "checkmark").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
             EmberButton(title: String(localized: "See \(person.name)'s spots")) {
                 AppRouter.shared.tab = "friends"
-                AppRouter.shared.openPerson = person
+                let them = person
+                NextSheet.once { AppRouter.shared.openPerson = them }
                 dismiss()
             }
         }

@@ -108,7 +108,7 @@ struct SearchAddView: View {
             .onChange(of: photoItem) { _, item in if let item { Task { await fromPhoto(item) } } }
             #if !APPCLIP
             .fullScreenCover(isPresented: $scanning) {
-                CameraLogView { p in Task { try? await Task.sleep(for: .milliseconds(450)); if let pick { pick(p) } else { logging = p } } }
+                CameraLogView { p in NextSheet.once { if let pick { pick(p) } else { logging = p } } }
             }
             .sheet(item: $logging) { p in QuickLogView(place: p).environmentObject(store) }
             // Screenshots on a phone: -cameraLog opens the scanner with the search.
@@ -117,7 +117,7 @@ struct SearchAddView: View {
             .sheet(item: $adding) { a in
                 AddPlaceSheet(start: a) { p in
                     remember(p.name)
-                    Task { try? await Task.sleep(for: .milliseconds(450)); go(p) }
+                    NextSheet.once { go(p) }
                 }
                 .environmentObject(store)
             }

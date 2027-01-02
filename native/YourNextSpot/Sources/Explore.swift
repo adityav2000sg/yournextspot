@@ -990,7 +990,7 @@ struct ExploreView: View {
         .sheet(item: $adding) { a in
             AddPlaceSheet(start: a) { p in
                 m.query = ""
-                Task { try? await Task.sleep(for: .milliseconds(450)); open(p) }
+                NextSheet.once { open(p) }
             }
             .environmentObject(store)
         }
@@ -1438,7 +1438,7 @@ struct ExploreView: View {
             taps += 1
             leave()
             // It opens over the whole app, so this page has to be gone first.
-            Task { try? await Task.sleep(for: .milliseconds(700)); sd.open() }
+            NextSheet.once { sd.open() }
         } label: { Label(short ? "With friends" : "Pick with friends", systemImage: "person.2").fixedSize(horizontal: snug, vertical: false) }
         .buttonStyle(QuietButtonStyle(height: 44))
         .accessibilityLabel("Pick with friends")

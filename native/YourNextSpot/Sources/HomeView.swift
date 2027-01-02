@@ -82,7 +82,7 @@ struct HomeView: View {
             ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
                 let id = store.newList(name)
                 // Land in the new, empty list, where Add spots fills it.
-                Task { try? await Task.sleep(for: .milliseconds(450)); path.append(.list(id)) }
+                NextSheet.once { path.append(.list(id)) }
             }
         }
     }

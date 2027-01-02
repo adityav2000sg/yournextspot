@@ -566,7 +566,7 @@ struct GuideOpenView: View {
                         if let kept {
                             EmberButton(title: String(localized: "Open your new list")) {
                                 taps += 1; dismiss()
-                                Task { try? await Task.sleep(for: .milliseconds(400)); AppRouter.shared.openList = ListRef(id: kept) }
+                                NextSheet.once { AppRouter.shared.openList = ListRef(id: kept) }
                             }
                         } else { EmberButton(title: String(localized: "Keep all \(r.places.count)")) { keep(r) } }
                     case .failed: EmberButton(title: String(localized: "Try again"), icon: "arrow.clockwise") { taps += 1; Task { await load() } }

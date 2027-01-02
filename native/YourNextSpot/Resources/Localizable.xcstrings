@@ -152677,6 +152677,35 @@
           }
         }
       }
+    },
+    "Open one to add photos, who came or what you had.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre una para añadir fotos, quién vino o lo que tomaste."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra uma para adicionar fotos, quem foi ou o que você pediu."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre uma para juntar fotos, quem foi ou o que pediste."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz którąś, aby dodać zdjęcia, kto był i co było zamówione."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

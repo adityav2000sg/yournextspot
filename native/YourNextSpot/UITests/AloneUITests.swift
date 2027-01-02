@@ -106,11 +106,12 @@ final class AloneUITests: XCTestCase {
         XCTAssertLessThanOrEqual(verdict.frame.maxY - 20, save.frame.minY - 8, "The ends of the slider are behind Log it")
         verdict.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.76)).tap(); sleep(1); shot("log-said")
         save.tap()
-        let done = app.buttons["Done"], share = app.buttons["Share it"]
+        let done = app.buttons["Done"]
         for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["It's a tie"].tap(); sleep(1) }
         XCTAssertTrue(done.waitForExistence(timeout: 12), "No finished card"); sleep(4); shot("log-numbers")
-        let count = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH 'spots so far'")).firstMatch
-        XCTAssertTrue(count.exists); XCTAssertLessThanOrEqual(count.frame.maxY, share.frame.minY - 8, "The numbers are cut off from their words")
+        let count = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'suggest it again'")).firstMatch
+        XCTAssertTrue(count.exists); XCTAssertLessThanOrEqual(count.frame.maxY, done.frame.minY - 8, "What it changed is behind the button")
+        XCTAssertFalse(app.buttons["Share your card"].exists, "It asks you to share a bad one")
     }
 
     /// Surprise me is there for somebody new before anything nearby.

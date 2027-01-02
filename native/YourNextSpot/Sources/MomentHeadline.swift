@@ -91,7 +91,7 @@ struct MomentHeadline: Equatable {
         }
     }
     /// "Round three." From the third visit on.
-    private static func round(_ n: Int) -> String {
+    static func round(_ n: Int) -> String {
         switch n {
         case 3: String(localized: "Your third visit.")
         case 4: String(localized: "Your fourth visit.")
@@ -105,9 +105,8 @@ struct MomentHeadline: Equatable {
         }
     }
 
-    /// "A late one with Anousha.", "Dinner with Maya and Dev.", or "Your visit is logged."
-    static func night(_ f: Facts) -> String {
-        let phrase: String = {
+    /// "A late one", "Dinner", "Coffee": the time of day in the words for this kind of place.
+    private static func phrase(_ f: Facts) -> String {
             switch (f.moment, f.experience) {
             case ("Late night", _): return String(localized: "A late one")
             case ("Evening", .bar): return String(localized: "Evening drinks")
@@ -124,7 +123,17 @@ struct MomentHeadline: Equatable {
             case (let m, _) where !m.isEmpty: return loc(m)
             default: return f.experience == .bar ? String(localized: "Drinks") : f.experience == .coffee ? String(localized: "Coffee") : String(localized: "A good feed")
             }
-        }()
+    }
+
+    /// "A late one with Anousha", "Dinner with Maya and Dev", or "Dinner" on your own.
+    static func occasion(_ f: Facts) -> String {
+        let line = night(f)
+        return f.with.isEmpty ? phrase(f) : line.hasSuffix(".") ? String(line.dropLast()) : line
+    }
+
+    /// "A late one with Anousha.", "Dinner with Maya and Dev.", or "Your visit is logged."
+    static func night(_ f: Facts) -> String {
+        let phrase = phrase(f)
         let names = f.with.map { FirstName.of($0) }.filter { !$0.isEmpty }
         switch names.count {
         case 0:

@@ -307,7 +307,7 @@ struct YearGoalShare: View {
 
 // MARK: - After logging a new spot
 
-/// "9 of 27 new places in 2027" on the Logged screen. On the 27th, the card itself, and your name comes onto it.
+/// On the Logged screen, the 27th new place brings the card itself, and your name comes onto it.
 struct YearGoalMoment: View {
     let visit: Visit
     /// The rest of the screen has landed: the haptic comes after the verdict's own.
@@ -318,21 +318,25 @@ struct YearGoalMoment: View {
     @State private var hit: (count: Int, goal: Int, year: Int)?
     @State private var named = false
 
-    private func work() -> (count: Int, goal: Int, year: Int)? {
+    private static func work(_ visit: Visit, _ store: Store) -> (count: Int, goal: Int, year: Int)? {
         let year = YearGoal.current()
         guard let goal = YearGoal.goal(year) else { return nil }
         let spots = store.newSpots(in: year)
         return spots.contains { $0.id == visit.id } ? (spots.count, goal, year) : nil
+    }
+    private func work() -> (count: Int, goal: Int, year: Int)? { Self.work(visit, store) }
+
+    /// "9 of 27 new places in 2027", for a line on the Logged screen. Nil on the one that earns the card.
+    static func line(_ visit: Visit, _ store: Store) -> String? {
+        guard let h = work(visit, store), h.count != h.goal else { return nil }
+        return h.count < h.goal ? String(localized: "\(h.count) of \(h.goal) new places in \(String(h.year))") : String(localized: "\(h.count) new places in \(String(h.year))")
     }
 
     var body: some View {
         Group {
             // Straight from the visits the first time: waiting for `hit`, nothing was here to appear, so it was never set.
             if let h = hit ?? work() {
-                if h.count == h.goal { done(h) } else {
-                    Text(h.count < h.goal ? "\(h.count) of \(h.goal) new places in \(String(h.year))" : "\(h.count) new places in \(String(h.year))")
-                        .font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true)
-                }
+                if h.count == h.goal { done(h) }
             }
         }
         .onAppear { if hit == nil { hit = work() } }

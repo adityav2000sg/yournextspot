@@ -172,23 +172,35 @@ struct TagChip: View {
     var body: some View { Chip(text: text, selected: selected) }
 }
 
+extension Rating {
+    /// The colour the photo goes over into, and the deeper one it ends in at the foot.
+    private var grounds: (UInt32, UInt32) {
+        switch self {
+        case .never: (0x2B2622, 0x1B1714)
+        case .meh: (0xEBD5AA, 0xD6B980)
+        case .solid: (0xE8A838, 0xD08A1E)
+        case .goBack: (0xB92C23, 0x8F1E18)
+        case .obsessed: (0x8E0F1E, 0x6E0A17)
+        }
+    }
+    var ground: Color { Ember.c(grounds.0) }
+    var foot: Color { Ember.c(grounds.1) }
+    /// Words on it: 4.5:1 or better on every one.
+    var onGround: Color { pale ? Theme.inkOnLight : Ember.paper }
+}
+
 /// A verdict's badge: its symbol in a filled roundel of its colour. The same mark everywhere a verdict shows.
 struct RatingMark: View {
     let rating: Rating
     var size: CGFloat = 18
     /// For a surface already in the verdict's colour: a white roundel with the symbol in colour.
     var inverted = false
-    /// For a page in the verdict's colour (Rating.ground): the words' colour behind, the symbol cut out of it.
-    var ground = false
-    /// Over a photo: the verdict's own colour, lit, in the words' colour.
-    var lit = false
     var body: some View {
         Image(systemName: rating.symbol)
             .font(.system(size: size * 0.5, weight: .bold))
-            .foregroundStyle(ground ? rating.ground : lit ? rating.onGround : inverted ? rating.markInk : rating.on)
+            .foregroundStyle(inverted ? rating.markInk : rating.on)
             .frame(width: size, height: size)
-            .background { if lit { VerdictLight(rating: rating).clipShape(Circle()) } }
-            .background(lit ? Color.clear : ground ? rating.onGround : inverted ? Color.white : rating.color, in: Circle())
+            .background(inverted ? Color.white : rating.color, in: Circle())
             .accessibilityHidden(true)
     }
 }

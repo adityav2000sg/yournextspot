@@ -51,8 +51,6 @@ struct ShareCardContent: Identifiable {
     var rankLine: String?
     var dateLine: String?
     var photo: UIImage?
-    /// What's in the photo, cut out, when whoever opens this has done it already.
-    var cut: FoodCut?
 
     @MainActor
     static func make(place: Place, visit: Visit?, store: Store, compared: Bool? = nil) -> ShareCardContent {
@@ -99,32 +97,37 @@ enum CardPaint: String, CaseIterable, Identifiable {
 }
 
 /// The card itself: 360 × 640 points, rendered at 3x (1080 × 1920) for Stories. The finished card after a log (MomentView) in
-/// a story's shape. Instagram draws over the top and the bottom 120 points: only picture and colour there, never a word.
+/// a story's shape, for somebody who looks for two seconds: the photo, the verdict, the name, where it is, what to order.
+/// Never the bill or who came. Instagram draws over the top 87 points and the bottom 96: only picture and colour there.
 struct ShareCardView: View {
     let content: ShareCardContent
     var paint: CardPaint = .rating
     var showOrder = true
 
-    private static let side: CGFloat = 24, size = CGSize(width: 360, height: 640)
-    private var word: String { content.rating?.word ?? String(localized: "Next on my list") }
-    private var upright: Bool { content.photo.map { !PictureShape.wide($0) } ?? false }
-    private var ink: Color { upright || paint != .rating ? Ember.paper : content.rating?.onGround ?? Ember.paper }
+    private static let side: CGFloat = 24, size = CGSize(width: 360, height: 640), foot: CGFloat = 96, top: CGFloat = 88
+    private var pale: Bool { paint == .rating && content.rating?.pale ?? false }
+    private var ink: Color { paint == .rating ? content.rating?.onGround ?? Ember.paper : Ember.paper }
 
     var body: some View {
+        let solid = VerdictFade.solid(pale)
+        let whole = content.photo.map { Self.size.width / PictureShape.ratio($0) } ?? 0
+        let picture = min(whole, Self.size.height - Self.foot - words + solid).rounded()
         ZStack(alignment: .topLeading) {
-            VerdictLight(rating: content.rating, paint: paint.fill)
+            VerdictGround(rating: content.rating, paint: paint.fill, lit: content.photo == nil)
             if let photo = content.photo {
-                VerdictCover(photo: photo, cut: content.cut, word: word, size: CGSize(width: Self.size.width, height: upright ? Self.size.height : 408), band: (upright ? 104 : 72)...290, ink: ink)
-                if upright {
-                    let shade = paint.fill ?? Ember.c(0x1A0A06)   // design-ok: share poster
-                    LinearGradient(stops: [.init(color: shade.opacity(0), location: 0), .init(color: shade.opacity(0.72), location: 0.38), .init(color: shade.opacity(0.95), location: 1)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 290).frame(maxHeight: .infinity, alignment: .bottom)
-                }
-            } else {
-                if let r = content.rating { VerdictWatermark(rating: r, side: 380).offset(x: 90, y: 60) }
-                BigName(name: content.place.name, fit: fit(.poster, width: Self.size.width - Self.side * 2, height: 300, lines: 5)).padding(.horizontal, Self.side).padding(.top, 104)
+                CoverPhoto(image: photo, size: CGSize(width: Self.size.width, height: picture))
+                    .overlay(alignment: .top) { LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom).frame(height: 100) }
+                    .overlay { VerdictFade(ground: paint.fill ?? (content.rating ?? .obsessed).ground, pale: pale) }
             }
-            foot.padding(.horizontal, Self.side).frame(height: 520, alignment: .bottom)
+            lockup
+                .padding(.horizontal, Self.side).padding(.top, Self.top).padding(.bottom, Self.foot)
+                .frame(width: Self.size.width, height: Self.size.height, alignment: content.photo == nil ? .leading : .bottomLeading)
+            HStack(spacing: 6) {
+                Image("Logo").resizable().scaledToFill().frame(width: 24, height: 24).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                Text("chili").font(Typo.fixedDisplay(20)).fixedSize()
+            }
+            .padding(.trailing, Self.side).padding(.bottom, Self.foot)
+            .frame(width: Self.size.width, height: Self.size.height, alignment: .bottomTrailing)
         }
         .foregroundStyle(ink)
         .frame(width: Self.size.width, height: Self.size.height)
@@ -134,31 +137,42 @@ struct ShareCardView: View {
         .dynamicTypeSize(.large)
     }
 
-    /// The name, where it is and one thing worth passing on, with the verdict's mark and ours at the right.
-    private var foot: some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                if content.photo != nil {
-                    BigName(name: content.place.name, fit: fit(.large, width: 228, height: 120, lines: 3)).padding(.bottom, 4)
-                } else {
-                    Text(word).font(Typo.fixedDisplay(40)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.5)
-                }
-                Text([content.place.area, content.place.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(.system(size: 15)).lineLimit(1).minimumScaleFactor(0.8)
-                if let fact { Text(fact).font(.system(size: 15)).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+    private var whereabouts: String { [content.place.area, content.place.city].filter { !$0.isEmpty }.joined(separator: ", ") }
+
+    private var lockup: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                if let r = content.rating { Image(systemName: r.symbol).font(.system(size: 20, weight: .bold)) }
+                Text(content.rating?.word ?? String(localized: "Next on my list")).font(Typo.fixedDisplay(20)).fixedSize()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 16) {
-                if let r = content.rating { RatingMark(rating: r, size: 52, ground: !upright && paint == .rating, lit: upright) }
-                HStack(spacing: 6) {
-                    Image("Logo").resizable().scaledToFill().frame(width: 24, height: 24).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    Text("chili").font(Typo.fixedDisplay(20)).fixedSize()
-                }
+            .frame(height: 24)
+            BigName(name: content.place.name, fit: name)
+            VStack(alignment: .leading, spacing: 0) {
+                if !whereabouts.isEmpty { Text(whereabouts) }
+                if let fact { Text(fact).fixedSize(horizontal: false, vertical: true) }
             }
+            .font(.system(size: 15)).lineLimit(2).frame(width: Self.aside, alignment: .leading).opacity(0.9)
         }
     }
 
-    private func fit(_ step: TypoStep, width: CGFloat, height: CGFloat, lines: Int) -> NameFit {
-        .fit(content.place.name, from: step, width: width, height: height, maxLines: lines, traits: UITraitCollection(preferredContentSizeCategory: .large))
+    /// Clear of Chili's mark at the right.
+    private static let aside: CGFloat = 220
+
+    private var name: NameFit {
+        let whole = content.photo.map { Self.size.width / PictureShape.ratio($0) } ?? 0
+        // What a wide photo, or none, leaves for the name.
+        let free = Self.size.height - Self.foot - 100 - max(Self.top, whole), big = free > 160
+        return .fit(content.place.name, from: big ? .poster : .large, width: Self.size.width - Self.side * 2, height: big ? min(free, 300) : 126, maxLines: big ? 5 : 3,
+                    traits: UITraitCollection(preferredContentSizeCategory: .large))
+    }
+
+    /// How tall the words are, worked out and not measured: this is drawn once, straight into a picture.
+    private var words: CGFloat {
+        let p: CGFloat = switch name.face { case .step(let s): s.size; case .text(let s): s }
+        func tall(_ t: String) -> CGFloat {
+            (t as NSString).boundingRect(with: CGSize(width: Self.aside, height: 40), options: .usesLineFragmentOrigin, attributes: [.font: UIFont.systemFont(ofSize: 15)], context: nil).height.rounded(.up)
+        }
+        return 24 + 16 + CGFloat(name.lines.count) * (p * NameFit.leading(p)).rounded() + (whereabouts.isEmpty ? 0 : tall(whereabouts)) + (fact.map(tall) ?? 0)
     }
 
     /// What to order, or where you rank it.
@@ -232,7 +246,6 @@ struct ShareComposer: View {
     @State private var showOrder = true
     @State private var venuePhoto: UIImage?
     @State private var usePhoto = true
-    @State private var cut: FoodCut?
     @State private var rendered: UIImage?
     @State private var appear = false
     @State private var saved = false
@@ -250,7 +263,6 @@ struct ShareComposer: View {
     private var effective: ShareCardContent {
         var c = content
         c.photo = usePhoto ? (content.photo ?? venuePhoto) : nil
-        c.cut = content.cut ?? cut
         return c
     }
 
@@ -368,8 +380,6 @@ struct ShareComposer: View {
                 if content.photo == nil {
                     venuePhoto = await PlaceImages.shared.image(for: content.place, size: CGSize(width: 900, height: 810))
                 }
-                // Before it's shown, so the word never moves while you look at it.
-                if content.cut == nil, let photo = effective.photo, !PictureShape.wide(photo), let cg = photo.cgImage { cut = await FoodCut.of(cg) }
                 withAnimation(Weight.fade) { appear = true }
                 render()
             }

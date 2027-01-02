@@ -1,131 +1,102 @@
 import SwiftUI
 
-// MARK: - The verdict's cover
+// MARK: - The verdict's card
 //
-// The finished card after a log (MomentView) and the card you share (ShareCardView) are the same picture: your photo with
-// the verdict's word across it, standing behind the food where the iPhone can cut it out cleanly (FoodCut), and the
-// verdict's own colour lit from the top right. Art: drawn at a fixed size, so the two always match.
+// The finished card after a log (MomentView) and the card you share (ShareCardView) are the same picture: your photo, going
+// over into the verdict's colour, and on that colour the verdict, the name and where it is.
 
-extension Rating {
-    /// Top right to foot, all inside one hue. Words read 4.5:1 or better on every one from the second on.
-    fileprivate var lights: [Color] {
-        let s: [UInt32] = switch self {
-        case .never: [0x5E5650, 0x3F3833, 0x2B2622, 0x1B1714]
-        case .meh: [0xFFF1D6, 0xF3DFB8, 0xE8CFA0, 0xD6B980]
-        case .solid: [0xFFCB68, 0xF0B044, 0xE09A2A, 0xCC8318]
-        case .goBack: [0xDB4638, 0xCF3A2F, 0xC8332A, 0xA3241D]
-        case .obsessed: [0xC4203A, 0xA3142B, 0x8E0F1E, 0x6E0A17]
-        }
-        return s.map(Ember.c)
-    }
-    /// The colour itself, for words cut out of it: a button's label, the mark's symbol.
-    var ground: Color { lights[2] }
-    /// The foot of the light: what a button bar at the bottom sits on.
-    var foot: Color { lights[3] }
-    /// Words on it, and the roundel its symbol sits in.
-    var onGround: Color { pale ? Theme.inkOnLight : Ember.paper }
-}
-
-/// A verdict's colour, lit. Or any one colour, when a card wears another.
-struct VerdictLight: View {
-    var rating: Rating?
-    var paint: Color? = nil
-    private var colours: [Color] {
-        if let paint { return [paint.mix(with: .white, by: 0.14), paint.mix(with: .white, by: 0.05), paint, paint.mix(with: .black, by: 0.24)] }
-        return (rating ?? .obsessed).lights
+/// The colour of the whole card. With no photo on it, lit from the top right.
+struct VerdictGround: View {
+    let ground: Color, foot: Color
+    var lit = false
+    /// How far down it stays one colour, and where the deeper one is reached.
+    var from = 0.62, to = 0.86
+    init(rating: Rating?, paint: Color? = nil, lit: Bool = false) {
+        ground = paint ?? (rating ?? .obsessed).ground
+        foot = paint.map { $0.mix(with: .black, by: 0.24) } ?? (rating ?? .obsessed).foot
+        self.lit = lit
     }
     var body: some View {
-        Canvas { ctx, size in
-            guard size.width > 0, size.height > 0 else { return }
-            // An ellipse 1.2 wide by 0.9 high, from just outside the top right corner.
-            let c = CGPoint(x: size.width * 0.92, y: -size.height * 0.08), rx = size.width * 1.2, ry = size.height * 0.9, l = colours
-            let g = Gradient(stops: [.init(color: l[0], location: 0), .init(color: l[1], location: 0.3), .init(color: l[2], location: 0.58), .init(color: l[3], location: 1)])
-            ctx.translateBy(x: c.x, y: c.y)
-            ctx.scaleBy(x: rx / ry, y: 1)
-            let r = CGRect(x: -c.x * ry / rx, y: -c.y, width: size.width * ry / rx, height: size.height)
-            ctx.fill(Path(r), with: .radialGradient(g, center: .zero, startRadius: 0, endRadius: ry))
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// The mark as big as the card, quietly, where there's no photo.
-struct VerdictWatermark: View {
-    let rating: Rating
-    let side: CGFloat
-    var body: some View {
-        Image(systemName: rating.symbol).resizable().scaledToFit().fontWeight(.bold).foregroundStyle(rating.onGround.opacity(0.09))
-            .frame(width: side, height: side).accessibilityHidden(true)
-    }
-}
-
-/// The shape a picture was taken in, and what that means for a card.
-enum PictureShape {
-    /// Width over height. Never narrower than a phone's own upright photo, or wider than a film.
-    static func ratio(_ i: UIImage) -> CGFloat { i.size.height > 0 ? min(1.78, max(0.75, i.size.width / i.size.height)) : 1 }
-    /// Lying down: shown whole with the word above it, instead of cut to an upright one.
-    static func wide(_ i: UIImage) -> Bool { ratio(i) > 1.15 }
-}
-
-/// One word across the width, as big as it goes.
-struct CoverWord {
-    let text: String
-    let points: CGFloat, size: CGSize
-    private let font: UIFont
-    static func tracking(_ points: CGFloat) -> CGFloat { -0.035 * points }
-
-    init(_ text: String, across width: CGFloat) {
-        func measure(_ p: CGFloat) -> (UIFont, CGFloat) {
-            let f = UIFont(name: BrandFace.name(for: 76), size: p) ?? .systemFont(ofSize: p, weight: .semibold)
-            return (f, (text as NSString).size(withAttributes: [.font: f, .kern: Self.tracking(p)]).width)
-        }
-        let p = min(width * 0.37, 100 * width * 0.94 / max(1, measure(100).1)), (f, w) = measure(p)
-        self.text = text; points = p; font = f; size = CGSize(width: w, height: f.capHeight)
-    }
-    /// The word with the top of its capitals at `y`, in the middle of `width`.
-    func view(at y: CGFloat, in width: CGFloat) -> some View {
-        Text(text).font(.custom(BrandFace.name(for: 76), fixedSize: points)).tracking(Self.tracking(points)).lineLimit(1).fixedSize()
-            .position(x: width / 2 - Self.tracking(points) / -2, y: y - (font.ascender - font.capHeight) + font.lineHeight / 2)
-    }
-}
-
-/// The photo with the verdict's word. An upright one fills it; a wide one is whole at the foot, with the word above it on the colour.
-struct VerdictCover: View {
-    let photo: UIImage
-    var cut: FoodCut?
-    let word: String
-    let size: CGSize
-    /// The highest and the lowest the top of the word's capitals may be.
-    let band: ClosedRange<CGFloat>
-    /// The word's colour on the verdict's own, for a wide photo.
-    var ink: Color
-
-    var body: some View {
-        let w = CoverWord(word, across: size.width)
-        Group {
-            if PictureShape.wide(photo) {
-                let tall = min(size.width / PictureShape.ratio(photo), size.height - band.lowerBound - w.size.height - 16)
-                ZStack(alignment: .bottom) {
-                    w.view(at: size.height - tall - 16 - w.size.height, in: size.width).foregroundStyle(ink)
-                    fill(photo, CGSize(width: size.width, height: tall))
-                }
-            } else {
-                let spot = cut?.spot(in: size, word: w.size, letters: word.count, band: band) ?? .init(y: band.lowerBound, behind: false)
-                ZStack(alignment: .top) {
-                    fill(photo, size)
-                    // Under the word and the clock, not under the food.
-                    LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .black.opacity(0.38), location: 0.6), .init(color: .clear, location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                        .frame(height: min(size.height, spot.y + w.size.height + 110))
-                    w.view(at: spot.y, in: size.width).foregroundStyle(Ember.paper)
-                    if spot.behind, let cut { fill(UIImage(cgImage: cut.picture), size) }
+        LinearGradient(stops: [.init(color: ground, location: from), .init(color: foot, location: to)], startPoint: .top, endPoint: .bottom)
+            .overlay {
+                if lit {
+                    EllipticalGradient(colors: [.white.opacity(0.16), .white.opacity(0)], center: UnitPoint(x: 0.9, y: -0.06), startRadiusFraction: 0, endRadiusFraction: 0.9)
                 }
             }
-        }
-        .frame(width: size.width, height: size.height).clipped()
-        .accessibilityElement().accessibilityLabel(word).accessibilityAddTraits(.isImage)
+            .accessibilityHidden(true)
     }
-    private func fill(_ image: UIImage, _ size: CGSize) -> some View {
-        Image(uiImage: image).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
+}
+
+/// The photo's foot, going over into the card's colour. A deep colour comes up out of the dark: straight over a bright photo
+/// it turned pink. A pale one goes straight over, and quickly.
+struct VerdictFade: View {
+    let ground: Color
+    let pale: Bool
+    /// How much of the photo's foot words may stand on: the colour is solid, or as good as, from there down.
+    static func solid(_ pale: Bool) -> CGFloat { pale ? 24 : 40 }
+    private var stops: [Gradient.Stop] {
+        func s(_ dark: Double, _ a: Double, _ at: Double) -> Gradient.Stop { .init(color: ground.mix(with: .black, by: dark).opacity(a), location: at) }
+        return pale ? [s(0, 0, 0), s(0, 0.1, 0.26), s(0, 0.45, 0.48), s(0, 0.85, 0.66), s(0, 0.97, 0.76), s(0, 1, 0.84)]
+            : [s(0.72, 0, 0), s(0.72, 0.12, 0.14), s(0.72, 0.42, 0.34), s(0.72, 0.74, 0.52), s(0.52, 0.92, 0.66), s(0.22, 0.99, 0.82), s(0, 1, 0.96)]
+    }
+    var body: some View {
+        LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+            .frame(height: pale ? 170 : 210).frame(maxHeight: .infinity, alignment: .bottom)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// The shape a picture was taken in.
+enum PictureShape {
+    /// Width over height. Never narrower than 9 by 16, or wider than a film.
+    static func ratio(_ i: UIImage) -> CGFloat { i.size.height > 0 ? min(1.78, max(0.5625, i.size.width / i.size.height)) : 1 }
+}
+
+/// A photo filling its frame.
+struct CoverPhoto: View {
+    let image: UIImage
+    let size: CGSize
+    var body: some View {
+        Image(uiImage: image).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped().accessibilityHidden(true)
+    }
+}
+
+/// Who owes whom over this visit's bill, once somebody has said who paid. Nil when there's nothing left between you.
+struct BillBetween {
+    /// The one friend it's with (TabKey). Nil when several owe you.
+    let key: String?
+    let name: String
+    let friend: Friend?
+    let youOwe: Bool
+    let amount: String
+    let total: String
+    let half: Bool
+    let people: Int
+
+    @MainActor init?(_ v: Visit) {
+        let o = v.outingId.flatMap { OutingStore.shared.byId[$0] }
+        guard !v.isJustMe, v.clearBill != true, let bill = v.bill ?? o?.bill, bill.problem == nil, let by = v.paidBy ?? o?.paidBy, !by.isEmpty else { return nil }
+        let country = v.place.country, me = TabKey.me, back = Set(o?.paid ?? [])
+        func key(_ p: OutingBill.Part) -> String { p.userId == nil && p.name == nil || p.userId == "me" ? me : TabKey.of(userId: p.userId, name: p.name) }
+        let shares = zip(bill.parts, bill.amounts(digits: Currency.digits(bill.currency, country: country))).map { (part: $0, key: key($0), amount: $1) }
+        func money(_ x: Double) -> String { Money.exact(bill.currency, x, country: country) }
+        /// A face and a first name, from who came.
+        func who(_ k: String, _ p: OutingBill.Part?) -> (String, Friend?) {
+            let f = o?.people.first { "u:" + $0.id == k }?.friend ?? Store.shared.friends.first { "u:" + $0.id == k }
+            return (f.map { FirstName.of($0.name) } ?? p?.name.map(OutingBillCard.shown) ?? "", f)
+        }
+        total = money(bill.total); half = bill.mode == .even && shares.count == 2
+        if by == me {
+            let left = shares.filter { $0.key != me && $0.amount > 0 && !back.contains($0.key) }
+            guard let one = left.first else { return nil }
+            youOwe = false; people = left.count; amount = money(left.reduce(0) { $0 + $1.amount })
+            if left.count == 1 { (name, friend) = who(one.key, one.part); self.key = one.key } else { name = ""; friend = nil; self.key = nil }
+            if left.count == 1, name.isEmpty { return nil }
+        } else {
+            guard let mine = shares.first(where: { $0.key == me }), mine.amount > 0, !back.contains(me) else { return nil }
+            (name, friend) = who(by, shares.first { $0.key == by }?.part)
+            guard !name.isEmpty else { return nil }
+            youOwe = true; people = 1; amount = money(mine.amount); self.key = by
+        }
     }
 }

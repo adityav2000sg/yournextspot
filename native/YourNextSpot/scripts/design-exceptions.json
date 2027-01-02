@@ -48,7 +48,7 @@
   "second": 1
  },
  "LogMoment.swift": {
-  "design-ok": 5
+  "design-ok": 3
  },
  "LogVisitView.swift": {
   "design-ok": 2,
@@ -75,9 +75,6 @@
   "design-ok": 1
  },
  "PassportEmber.swift": {
-  "design-ok": 1
- },
- "PhotoPalette.swift": {
   "design-ok": 1
  },
  "PlaceExtras.swift": {

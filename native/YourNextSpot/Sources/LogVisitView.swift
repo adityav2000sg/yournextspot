@@ -672,7 +672,10 @@ struct LogVisitView: View {
                       matching: videoRoom > 0 ? .any(of: [.images, .videos]) : .images)
         .fullScreenCover(item: $savedVisit) { v in
             MomentView(visit: v, result: result ?? LogResult(spotNumber: store.spotCount, newArea: false, firstTime: true, visitsThisMonth: 1), coming: loadingPhotos) {
-                savedVisit = nil; dismiss()
+                // The form goes from under the card, and the card slides off what was there before. Taken away one by one, the
+                // form you finished shows again for a moment.
+                dismiss()
+                Task { try? await Task.sleep(for: .milliseconds(600)); savedVisit = nil }
                 PastVisits.shared.logScreenClosed()
             }
         }

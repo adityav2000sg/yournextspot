@@ -217,7 +217,7 @@ enum SE {
     static let ink2 = d(0xF7EEE6, 0x1E1A16, 0.64)
     static let wash = d(0xF7EEE6, 0x1E1A16, 0.08)
     static let line = d(0xFFECDC, 0x1E1A16, 0.10)
-    static let kicker = d(0xFF9A9A, 0xA3172B)
+    static let kicker = d(0xFF4438, 0xA3172B)
     static let fill = LinearGradient(colors: [d(0xC81E33, 0xC81E33), d(0xA3172B, 0xA3172B), d(0x8E0F1E, 0x8E0F1E)], startPoint: .topLeading, endPoint: .bottomTrailing)
     private static let paper = d(0xFFF5EA, 0xFFF5EA)
     /// The five discs people wear in the app (Monogram), in its order.

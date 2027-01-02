@@ -8,7 +8,7 @@ import SwiftUI
 struct ActivityPage: Hashable {}
 
 struct ActivityItem: Decodable, Identifiable {
-    enum Kind: String { case like, comment, reply, request, yes, added, joined, outing, because, followed, followRequest, followYes }
+    enum Kind: String { case like, comment, reply, request, yes, added, joined, outing, because, addedTo, tab, followed, followRequest, followYes }
     let id: String
     let kind: String
     let by: Friend
@@ -17,6 +17,8 @@ struct ActivityItem: Decodable, Identifiable {
     let placeName: String?
     let text: String?
     let createdAt: Date
+    /// The shared visit a friend added to.
+    var outingId: String? = nil
     /// Where you stand now, on who followed you and who said yes.
     var relation: Relation? = nil
     /// nil for something this version doesn't know yet: the row is left out.
@@ -39,13 +41,19 @@ final class ActivityStore: ObservableObject {
     func reset() { items = nil; unseen = 0; failed = false; more = false; before = nil; loadedAt = nil }
 
     /// What this version understands, so the server doesn't count anything it can't show.
-    private static var asks: [String: String] { Follows.on ? ["because": "1", "follows": "1"] : ["because": "1"] }
+    private static var asks: [String: String] { ["because": "1", "table": "1"].merging(Follows.on ? ["follows": "1"] : [:]) { $1 } }
 
     private struct Page: Decodable { let items: Lossy<ActivityItem>; let unseen: Int?; let nextBefore: String? }
 
     /// Friends is on screen: at most every 20 seconds, unless you pulled to refresh or opened the page.
     func load(force: Bool = false) async {
         if AppConfig.demo { if items == nil { items = Launch.early ? [] : Self.demo; unseen = Launch.early ? 0 : 2 }; return }
+        // The page opened while Friends was still asking: leaving Friends calls that one off, and with nobody asking again
+        // the page kept spinning. So it waits for that answer, and asks for itself when there wasn't one.
+        if force {
+            while loading { guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return } }
+            if let loadedAt, items != nil, Date.now.timeIntervalSince(loadedAt) < 1 { return }
+        }
         guard API.token != nil, !loading, force || loadedAt.map({ Date.now.timeIntervalSince($0) > 20 }) ?? true else { return }
         loading = true
         defer { loading = false }
@@ -240,6 +248,8 @@ struct ActivityView: View {
         case .joined: return Text("\(who) joined Chili")
         case .outing: return Text("\(who) logged \(place) with you")
         case .because: return Text("\(who) loved \(place), thanks to you")
+        case .addedTo: return Text("\(who) added to your visit to \(place)")
+        case .tab: return Text("\(who) sent you the tab")
         case .followed: return Text("\(who) started following you")
         case .followRequest: return Text("\(who) wants to follow you")
         case .followYes: return Text("\(who) said yes. You follow them now.")
@@ -253,16 +263,27 @@ struct ActivityView: View {
         switch a.what {
         case .request:
             // Still waiting: the requests page. Answered already: their Passport, if it was a yes.
-            if store.incoming.contains(where: { $0.id == a.by.id }) { router.openRequests = true } else if let friend { onFriend(friend) }
+            if store.incoming.contains(where: { $0.id == a.by.id }) { router.openRequests = true } else { onFriend(friend ?? a.by) }
         case .followRequest: router.openRequests = true
         case .followed, .followYes: onFriend(a.by)
         case .yes, .added:
-            if let friend { onFriend(friend) }
+            onFriend(friend ?? a.by)   // not friends any more: their page says so, rather than nothing happening
         case .joined:
             if let friend { onFriend(friend) } else { router.openJoined = JoinedRef(id: a.by.id, name: a.by.name) }
         case .outing:
             // "outing:<id>": the shared visit itself.
             if a.id.hasPrefix("outing:") { router.openOuting = OutingRef(id: String(a.id.dropFirst(7))) }
+        case .addedTo:
+            guard let id = a.outingId, opening == nil else { return }
+            opening = a.id
+            Task { await PushRoutes.openShared(id); opening = nil }
+        case .tab:
+            #if !APPCLIP
+            Task { await TabStore.shared.load() }
+            router.openTab = true
+            #else
+            break
+            #endif
         default:
             openVisit(a)
         }

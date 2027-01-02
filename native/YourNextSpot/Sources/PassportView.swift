@@ -19,7 +19,7 @@ struct PassportView: View {
     @AppStorage(InviteLadder.finishKey) private var finishKey = ""
     /// The status bar's height: the page runs up under it, so the type's art reaches the top edge.
     @State private var topInset: CGFloat = 59
-    /// Scrolled past the art: the status bar gets the page colour behind it again.
+    /// Scrolled at all: the status bar gets the page's colour behind it, or the pill and the big words run through the clock.
     @State private var pastHero = false
     /// Worked out when the filter or your visits change, not on every render.
     @State private var data: (key: String, d: PassportData)?
@@ -115,12 +115,18 @@ struct PassportView: View {
             .modifier(ScrolledTo(y: Launch.value("-scrollTo").flatMap(Double.init)))
             #endif
             // Pulled down: your visits from the server (another phone's logs), then your eating type on top of them.
+            .groundTabEdge()
             .pullToRefresh { await store.refresh(); await types.load() }
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 380 } action: { _, past in
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 20 } action: { _, past in
                 withAnimation(Weight.fade) { pastHero = past }
             }
             .overlay(alignment: .top) {
-                Theme.ground.frame(height: topInset).ignoresSafeArea(edges: .top).opacity(pastHero ? 1 : 0).allowsHitTesting(false)
+                VStack(spacing: 0) {
+                    Theme.ground.frame(height: topInset)
+                    // The art goes under it softly, not along a ruled line.
+                    LinearGradient(colors: [Theme.ground, Theme.ground.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16)
+                }
+                .ignoresSafeArea(edges: .top).opacity(pastHero ? 1 : 0).allowsHitTesting(false)
             }
             .onAppear { topInset = outer.safeAreaInsets.top }
             .onChange(of: outer.safeAreaInsets.top) { _, t in topInset = t }
@@ -380,7 +386,7 @@ struct PassportData {
             case nil: String(localized: "\(n) outings each")
             }
         }
-        func friend(_ p: Facts.Person) -> Friend { store.friends.first { "u:" + $0.id == p.key } ?? Friend(id: p.name, name: p.name) }
+        func friend(_ p: Facts.Person) -> Friend { store.friends.first { "u:" + $0.id == p.key } ?? Friend(id: "contact-" + p.name, name: p.name) }
         let tied = Facts.leaders(crew)
         var crewName = crew.first?.name ?? String(localized: "Just you")
         var crewFriend = crew.first.map(friend)

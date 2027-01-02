@@ -263,7 +263,7 @@ struct MeUser: Codable, Equatable {
     var photosShown: Bool { sharePhotos ?? false }
     var shareCompany: Bool?
     var shareSpend: Bool?
-    /// "Tell friends when you both want to try a place?" nil: not asked yet, so lists stay private.
+    /// "Hear when you and a friend want the same place?" nil: not asked yet, so lists stay private.
     var tellMatches: Bool?
     /// The server has that setting. nil from an older one: then nobody is asked.
     var asksMatches: Bool?
@@ -753,6 +753,7 @@ enum LocalData {
         ArchetypeStore.shared.reset()
         FriendProfiles.shared.reset()
         Follows.shared.reset()
+        FriendYes.shared.reset()
         UserDefaults.standard.removeObject(forKey: AccountChoice.askedKey)
         SpotlightIndex.clear()
         URLCache.shared.removeAllCachedResponses()   // what the server last answered: visits, friends, photos

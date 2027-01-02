@@ -133,6 +133,12 @@ enum Say {
 
     enum Ago { case now, lastNight, yesterday, yesterdayMorning }
 
+    /// Several places around, so none is named: it asks, and the tap opens the list. `area`: "Dubai Mall", when the map names it.
+    static func wereYouOut(_ area: String?) -> Line {
+        Line(title: area.map { String(localized: "Did you eat or drink at \($0)?") } ?? String(localized: "Did you eat or drink somewhere just now?"),
+             body: String(localized: "Tap to pick the place."))
+    }
+
     /// Friends are named, never what they thought: nobody's verdict is shown before yours is in.
     static func howWas(_ name: String, _ ago: Ago = .now, friends: [String] = []) -> Line {
         let title = switch ago {

@@ -82,7 +82,7 @@ struct HomeView: View {
             ListNameSheet(title: String(localized: "New list"), action: String(localized: "Create")) { name in
                 let id = store.newList(name)
                 // Land in the new, empty list, where Add spots fills it.
-                Task { try? await Task.sleep(for: .milliseconds(450)); path.append(.list(id)) }
+                NextSheet.once { path.append(.list(id)) }
             }
         }
     }
@@ -152,7 +152,7 @@ struct HomeView: View {
                     AwayCard(onSearch: { showSearch = true }).padding(.horizontal, Theme.margin).gapAbove(24)
 
                     HomeActions(onLog: { router.logNearest() }, onWhere: { withoutSlide { showNow = true } })
-                        .padding(.horizontal, Theme.margin).staggerIn(1).gapAbove(24)
+                        .padding(.horizontal, Theme.margin).gapAbove(24)   // there from the first frame: what Home is for doesn't arrive late
 
                     #if !APPCLIP
                     ProBanner().padding(.horizontal, Theme.margin).gapAbove(24)
@@ -229,6 +229,7 @@ struct HomeView: View {
                 let under = y > HomeHero.height - top - 60
                 if under != scrolled { withAnimation(Weight.fade) { scrolled = under } }
             }
+            .groundTabEdge()
             .overlay(alignment: .top) {
                 ChiliRefresh(pull: pull, refreshing: refreshing).offset(y: refreshing ? 6 : max(0, pull * 90 - 44) / 2)
                     .padding(.top, top)

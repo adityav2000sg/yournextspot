@@ -302,7 +302,9 @@ struct OpeningHours {
         let m = minutes % 1440
         var c = DateComponents(); c.hour = m / 60; c.minute = m % 60
         let date = Calendar.current.date(from: c) ?? .now
-        return m % 60 == 0 ? date.formatted(.dateTime.hour()) : date.formatted(.dateTime.hour().minute())
+        // "6 PM" says it; on a 24-hour clock the hour alone is just a number, so "18" is written 18:00.
+        let hour = date.formatted(.dateTime.hour())
+        return m % 60 == 0 && !hour.allSatisfy(\.isNumber) ? hour : date.formatted(.dateTime.hour().minute())
     }
 }
 
@@ -698,14 +700,16 @@ struct PlaceThumb: View {
     var badge = false
     /// A big card: the photo on the spot's own website may show here, because this writes whose it is in its top corner.
     var credited = false
+    /// The words over this follow the look when there's no photo, so the street under them does too.
+    var bothLooks = false
     @State private var image: UIImage?
     /// We've looked on the phone. Until then the square is a breath of ink, so no colour flashes before a photo we already have.
     @State private var looked = false
     @Environment(\.noStreet) private var noStreet
     @Environment(\.colorScheme) private var scheme
 
-    init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 160, height: 160), corner: CGFloat = 14, hero: Bool = false, words: CGFloat? = nil, street: CGFloat? = nil, badge: Bool = false, credited: Bool = false) {
-        self.place = place; self.item = item; self.size = size; self.corner = corner; self.hero = hero; self.words = words; self.street = street; self.badge = badge; self.credited = credited
+    init(place: Place, item: MKMapItem? = nil, size: CGSize = CGSize(width: 160, height: 160), corner: CGFloat = 14, hero: Bool = false, words: CGFloat? = nil, street: CGFloat? = nil, badge: Bool = false, credited: Bool = false, bothLooks: Bool = false) {
+        self.bothLooks = bothLooks; self.place = place; self.item = item; self.size = size; self.corner = corner; self.hero = hero; self.words = words; self.street = street; self.badge = badge; self.credited = credited
         let c = PlaceImages.shared.ready(place, size: size, credited: credited)
         _image = State(initialValue: c); _looked = State(initialValue: c != nil)
     }
@@ -741,9 +745,11 @@ struct PlaceThumb: View {
                         // Words in cream sit under it, so it's the street at night, whatever the mode.
                         VStack(spacing: 0) {
                             StreetMap(place: place).frame(height: end)
-                            if words != nil { Theme.card }   // a card's own ground: the page's would leave it without edges
+                            // On a plate (bothLooks) the plate itself shows: any colour of its own leaves a seam halfway down the card.
+                            // Elsewhere a card's own ground, since the page's would leave it without edges.
+                            if words != nil { bothLooks ? Color.clear : Theme.card }
                         }
-                        .environment(\.colorScheme, words == nil ? scheme : .dark)
+                        .environment(\.colorScheme, words == nil || bothLooks ? scheme : .dark)
                     } else {
                     KindLight(kind: place.experience, words: words.map { CGRect(x: 0, y: g.size.height * $0, width: g.size.width * 0.9, height: g.size.height * (1 - $0)) })
                     }
@@ -897,15 +903,15 @@ struct SpotHero: View {
 
 /// A gentle moving highlight, for anything still loading.
 struct Shimmer: View {
-    var tint: Color = Theme.primary
+    var tint: Color = Ember.ink
     @State private var phase: CGFloat = -1
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         GeometryReader { g in
             ZStack {
-                tint.opacity(0.10)
-                // A warm sweep in the brand's colours, not a grey one.
-                LinearGradient(colors: [.clear, tint.opacity(0.10), Ember.cream.opacity(0.5), tint.opacity(0.10), .clear],
+                tint.opacity(0.06)
+                // Ink on the page's own ground, with a cream light passing over it.
+                LinearGradient(colors: [.clear, Ember.cream.opacity(0.5), .clear],
                                startPoint: .leading, endPoint: .trailing)
                     .frame(width: g.size.width * 0.6)
                     .offset(x: phase * g.size.width)

@@ -230,8 +230,8 @@ struct FaceStack: View {
 struct TellMatchesQuestion: View {
     @ObservedObject private var session = Session.shared
     @EnvironmentObject private var store: Store
-    static var title: String { String(localized: "Tell friends when you both want to try a place?") }
-    static var detail: String { String(localized: "Chili looks at your hit list and your own lists. Friends only hear about places they've saved too.") }
+    static var title: String { String(localized: "Hear when you and a friend want the same place?") }
+    static var detail: String { String(localized: "Chili looks at your hit list and your own lists. You're both told about a place you've both saved, but only if you've both said yes.") }
     private var due: Bool {
         if AppConfig.demo { return Launch.has("-askMatches") && session.user?.tellMatches == nil }
         guard let me = session.user else { return false }
@@ -247,8 +247,8 @@ struct TellMatchesQuestion: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 24) { answers }
-                    VStack(alignment: .leading, spacing: 4) { answers }
+                    HStack(spacing: 8) { answers(wide: false) }
+                    VStack(spacing: 8) { answers(wide: true) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -257,9 +257,9 @@ struct TellMatchesQuestion: View {
             .transition(.opacity)
         }
     }
-    @ViewBuilder private var answers: some View {
-        TextLink(title: String(localized: "Yes, tell them"), chevron: false) { answer(true) }.tapTarget().accessibilityIdentifier("matches.yes")
-        TextLink(title: String(localized: "Keep private"), chevron: false) { answer(false) }.tapTarget().accessibilityIdentifier("matches.no")
+    @ViewBuilder private func answers(wide: Bool) -> some View {
+        EmberButton(title: String(localized: "Yes"), height: 44, wide: wide) { answer(true) }.accessibilityIdentifier("matches.yes")
+        GlassButton(title: String(localized: "Keep private"), wide: wide) { answer(false) }.accessibilityIdentifier("matches.no")
     }
     private func answer(_ yes: Bool) {
         Task {

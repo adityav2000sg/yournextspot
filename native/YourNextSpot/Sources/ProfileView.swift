@@ -99,7 +99,7 @@ struct ProfileView: View {
                             }
                             // Confirmed once: after that it's shown, ready to copy, and the pencil opens the page to ask for another.
                             if session.user?.hasFinalUsername == true, let mine = session.user?.username {
-                                EmberRowLabel(icon: "at", title: "@" + mine, subtitle: String(localized: "Your username, for good")) {
+                                EmberRowLabel(icon: "at", title: "@" + mine, subtitle: String(localized: "Your username")) {
                                     HStack(spacing: 8) {
                                     IconCircle(icon: copiedName ? "checkmark" : "doc.on.doc", label: copiedName ? String(localized: "Copied") : String(localized: "Copy your username"), size: 40) {
                                         UIPasteboard.general.string = "@" + mine; copiedName = true; copied = false
@@ -510,7 +510,7 @@ struct PrivacyPage: View {
                     .tint(Ember.ember)
                     if session.user?.asksMatches == true {
                     Section {
-                        Toggle("Tell friends when you both want to try a place", isOn: Binding(
+                        Toggle("Hear when you and a friend want the same place", isOn: Binding(
                             get: { session.user?.tellMatches ?? false },
                             set: { v in Task { await session.update(tellMatches: v); await Social.shared.refresh() } }))
                             .tint(Ember.ember)

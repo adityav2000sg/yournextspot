@@ -76,6 +76,7 @@ struct TripDaysView: View {
             withAnimation(Weight.settle) { page.scrollTo(d.id, anchor: .top) }
         }
         }
+        .groundTabEdge()
         .background(Theme.ground)
         .readsCalendar()
         // Hours that were slow to come while it was made: with time for them now, and said where nobody knows.

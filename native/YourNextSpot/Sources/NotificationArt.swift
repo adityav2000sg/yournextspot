@@ -114,6 +114,25 @@ enum NotificationArt {
         NudgeBook.add("dwell-" + p.id, .howWasIt, place: p.id, at: .now.addingTimeInterval(max(60, seconds)))
     }
 
+    /// Somewhere with several places around: no name, no verdict on the alert. The tap opens the list to pick from.
+    @discardableResult static func scheduleStop(_ s: Stop, after seconds: TimeInterval = 45 * 60) -> Bool {
+        guard NudgeBook.may(.howWasIt) else { return false }
+        let c = UNMutableNotificationContent()
+        c.say(Say.wereYouOut(s.area))
+        c.sound = .default
+        c.threadIdentifier = "nudges"
+        c.userInfo = ["kind": "stop", "lat": s.lat, "lng": s.lng, "at": s.at.timeIntervalSince1970, "area": s.area ?? ""]
+        AlertLine.add(UNNotificationRequest(identifier: Stops.note, content: c,
+                                            trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(60, seconds), repeats: false)))
+        NudgeBook.add(Stops.note, .howWasIt, at: .now.addingTimeInterval(max(60, seconds)))
+        return true
+    }
+
+    static func cancelStop() {
+        AlertLine.remove([Stops.note]); NudgeBook.remove(Stops.note)
+        Stops.tookBack()
+    }
+
     static func cancelDwell(_ placeID: String) {
         DwellLog.shared.remove(placeID)
         AlertLine.remove(["dwell-" + placeID]); NudgeBook.remove("dwell-" + placeID)

@@ -57,6 +57,12 @@ class ProAsk(val id: String, val photo: Int, val up: Float, val big: String, val
         fun tab(first: String?) = ProAsk("tab", R.drawable.ios_photo_oyster, 60f, L("Split bills with all your friends"),
             first?.let { L("Yours with %@ stays free. With Pro there's one for every friend, and a whole trip settles in as few payments as possible.", it) } ?: L("One for every friend, and a whole trip settles in as few payments as possible."),
             L("A tab with one friend is free."), null, ProFrom.tab)
+        /** Your calendar, for the past or for a trip. The phone only asks once they have Pro. */
+        fun calendar(trip: Boolean, other: String? = null) = ProAsk("calendar", if (trip) R.drawable.ios_photo_nigiri else R.drawable.ios_photo_old_fashioned, if (trip) 30f else 40f,
+            if (trip) L("Plan around your calendar") else L("Find past visits in your calendar"),
+            if (trip) L("Chili sees the flights, hotels and dinners you've booked, and finds somewhere good around them. Your calendar stays on your phone.")
+            else L("Chili finds the restaurants, cafés and bars you booked, and asks how they were. Your calendar stays on your phone."),
+            if (trip) L("Picking the dates yourself is free.") else L("Adding a place by hand is free."), other, ProFrom.calendar)
     }
 }
 

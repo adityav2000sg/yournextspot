@@ -38,6 +38,14 @@ object FreeRules {
         if (!d.contains("free.early")) d.edit().putBoolean("free.early", d.getBoolean("onboarded", false)).apply()
         Links.savedListAdded = SavedLists::add
     }
+    // Your calendar is Pro altogether, wherever Chili would read it: past visits, reminders and trips. Putting something into it
+    // ("Add to calendar") is the phone's own calendar app, reads nothing and stays free.
+    /** `--ez calendarPro true` in a test build: free, whatever else is on. */
+    var testCalendar: Boolean? = null
+    /** Chili may ask for the calendar and read it. Having been here before isn't enough, and neither is having connected it while it
+     *  was free (Boss, 2 January 2027): it stops being read, and what it found stays. */
+    val calendar: Boolean get() = testCalendar ?: (Pro.works || AppConfig.demo)
+
     /** December's year is everyone's. Any other time, and any city, is Pro. */
     fun hotTakesFree(year: Int?): Boolean = open || (com.adityavaidya.chili.app.passport.HotTakesSeason.on && year == com.adityavaidya.chili.app.passport.HotTakesSeason.year)
     val early: Boolean get() = d.getBoolean("free.early", false) || Session.user?.early == true

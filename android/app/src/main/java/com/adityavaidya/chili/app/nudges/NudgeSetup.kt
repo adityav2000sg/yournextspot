@@ -102,6 +102,8 @@ fun NotificationsPageBody() {
         if (off) rows += { TextLink(L("Turned off. Tap to allow it in Settings"), chevron = false) { openNoteSettings(c) } }
         for (k in NotifyKind.entries) {
             if (k == NotifyKind.walkPast) continue
+            // Before a table reads the calendar: with no way to it, the switch would do nothing.
+            if (k == NotifyKind.table && !com.adityavaidya.chili.app.pro.FreeRules.calendar) continue
             rows += {
                 ToggleRow(k.title, on[k] ?: true, subtitle = k.detail) { v ->
                     on = on + (k to v); Notify.set(k, v); if (!v) NudgeBook.off(k)

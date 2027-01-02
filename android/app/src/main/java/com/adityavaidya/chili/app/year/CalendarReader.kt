@@ -42,6 +42,7 @@ object CalendarReader {
     }
 
     suspend fun ask(): Boolean {
+        if (!com.adityavaidya.chili.app.pro.FreeRules.calendar) return false
         if (testAccess != null) { testAccess = Access.yes; asked += 1; return true }
         val ok = Here.ask(arrayOf(Manifest.permission.READ_CALENDAR))
         d.edit().putBoolean("calendar.asked", true).apply(); asked += 1
@@ -58,6 +59,7 @@ object CalendarReader {
     /** Everything from a month ago to a year ahead, copied into plain rows. */
     @SuppressLint("MissingPermission")
     suspend fun tripEvents(): List<TripEvent> {
+        if (!com.adityavaidya.chili.app.pro.FreeRules.calendar) return emptyList()
         testEvents?.let { return it() }
         if (access != Access.yes) return emptyList()
         return withContext(Dispatchers.IO) {

@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -72,6 +73,7 @@ import com.adityavaidya.chili.kit.Typo
 import com.adityavaidya.chili.kit.TypoStep
 import com.adityavaidya.chili.kit.art.PlaceThumb
 import com.adityavaidya.chili.kit.art.RatingSlider
+import com.adityavaidya.chili.kit.art.SmallPill
 import com.adityavaidya.chili.kit.pressable
 import com.adityavaidya.chili.kit.quiet
 import com.adityavaidya.chili.kit.rowPress
@@ -336,8 +338,9 @@ fun QuickLogView(start: QuickLogStart, dismiss: () -> Unit) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val m = loc(moment).lowercase()
                                     Text(if (m.isEmpty()) dayWord(date) else "${dayWord(date)}, $m", style = Typo.body, color = Ember.ink, modifier = Modifier.weight(1f))
-                                    Text(if (pickingDate) L("Done") else L("Change"), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.link,
-                                        modifier = Modifier.heightIn(min = 44.dp).padding(top = 10.dp).rowPress { pickingDate = !pickingDate })
+                                    Box(Modifier.pressable { pickingDate = !pickingDate }.semantics(mergeDescendants = true) { contentDescription = if (pickingDate) L("Done") else L("Change the day") }) {
+                                        if (pickingDate) SmallPill(L("Done")) else SmallPill(L("Change"), icon = "pencil")
+                                    }
                                 }
                                 AnimatedVisibility(pickingDate) {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

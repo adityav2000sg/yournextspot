@@ -32,7 +32,8 @@ import java.time.ZoneId
 // one card, never a stack. Closing one is a no for good, and the next waits for another day. All of it stays in Profile and Friends.
 
 object NextUp {
-    enum class Step(val raw: String) { HowWasIt("howWasIt"), Lists("lists"), SignIn("signIn"), Friend("friend"), Calendar("calendar"), Diet("diet"), Phone("phone") }
+    /** A friend comes early: the people who had some were the ones who came back to log on a second day. */
+    enum class Step(val raw: String) { HowWasIt("howWasIt"), SignIn("signIn"), Friend("friend"), Lists("lists"), Diet("diet"), Phone("phone") }
 
     /** Parts other screens build: "how was it" alerts (WalkPast), places waiting to be rated (RateQueue), the phone check. */
     var walkPastOn: () -> Boolean = { true }
@@ -71,7 +72,6 @@ object NextUp {
                 Step.SignIn -> !Session.signedIn
                 Step.Lists -> Store.visits.size + Store.wantToGo.size < 8 && rateQueueEmpty()
                 Step.Friend -> Session.signedIn && Store.friends.isEmpty()
-                Step.Calendar -> CalendarWatch.canAsk
                 // Anyone who has been here a while has had this question already.
                 Step.Diet -> Dietary.needs.isEmpty() && Store.visits.size < 15
                 Step.Phone -> Session.signedIn && phoneCheckAvailable() && Session.user?.phoneVerified != true
@@ -98,7 +98,6 @@ fun NextUpCard(modifier: Modifier = Modifier, listsAsked: Boolean = false) {
                     NextUp.Step.SignIn -> HomeDoors.profile()
                     NextUp.Step.Lists -> HomeDoors.import()
                     NextUp.Step.Friend -> sheet = "friend"
-                    NextUp.Step.Calendar -> scope.launch { CalendarWatch.connect(); NextUp.rest() }
                     NextUp.Step.Diet -> sheet = "diet"
                     NextUp.Step.Phone -> sheet = "phone"
                 }
@@ -129,7 +128,6 @@ private fun words(s: NextUp.Step): Triple<String, String, String> = when (s) {
     NextUp.Step.SignIn -> Triple("person.crop.circle.fill", L("Keep your spots safe"), L("Sign in and they're on any phone you pick up next."))
     NextUp.Step.Lists -> Triple("list.bullet", L("Bring in your list"), L("Notes, Google or Apple Maps, or a screenshot."))
     NextUp.Step.Friend -> Triple("person.badge.plus", L("Add a friend"), L("See their spots and settle where to go."))
-    NextUp.Step.Calendar -> Triple("calendar", L("Find your bookings"), L("From your calendar, on this phone only."))
     NextUp.Step.Diet -> Triple("leaf", L("Anything you don't eat?"), L("Picks lean your way."))
     NextUp.Step.Phone -> Triple("phone.fill", L("Let friends find you"), L("Confirm your number so friends see you in their contacts"))
 }
@@ -166,7 +164,7 @@ fun FirstThreeCard(modifier: Modifier = Modifier) {
                     Icon(sf("xmark"), null, Modifier.size(13.dp), tint = Ember.ink2)
                 }
             }
-            Text(L("Log one restaurant, one café and one bar, and Chili starts to know your taste."), style = Typo.secondary, color = Ember.ink2)
+            Text(L("Log a restaurant, a café and a bar, and your suggestions start to match what you like."), style = Typo.secondary, color = Ember.ink2)
             for (e in Experience.entries) {
                 val ok = done(e)
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).pressable(enabled = !ok) { HomeDoors.search(e) }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

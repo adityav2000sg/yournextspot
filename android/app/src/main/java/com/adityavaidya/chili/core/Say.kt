@@ -35,7 +35,7 @@ object Say {
     data class Last(val `when`: String, val who: String? = null, val dish: String? = null, val verdict: String) {
         val line: String get() {
             val been = who?.let { L("You were there in %@ with %@.", `when`, it) } ?: L("You were there in %@.", `when`)
-            return been + " " + (dish?.let { L("You starred the %@.", it) } ?: L("You said %@.", verdict))
+            return been + " " + (dish?.let { L("Your favourite was the %@.", it) } ?: L("You said %@.", verdict))
         }
     }
 
@@ -137,7 +137,7 @@ object Say {
 
     /** Somewhere you loved this week, its card ready to send. */
     fun share(name: String, day: String, verdict: String, dish: String?) =
-        Line(L("%@, %@", name, day), say(L("You said %@.", verdict), dish?.let { L("You starred the %@.", it) }, L("The card is ready to send.")))
+        Line(L("%@, %@", name, day), say(L("You said %@.", verdict), dish?.let { L("Your favourite was the %@.", it) }, L("The card is ready to send.")))
 
     /** The 1st: last month's best place. */
     fun month(month: String, best: String, day: String, who: String?, spots: Int) =

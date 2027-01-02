@@ -57,7 +57,7 @@ enum class Experience(val raw: String) {
     val questions: List<Question> get() {
         val cost = Question("cost", L("What did it cost?"), L("Roughly, in whatever you paid in"), listOf("The damage"))
         return when (this) {
-            Restaurant -> listOf(Question("order", L("What did you order?"), L("The dish you'd fight someone for"), listOf("The dish")), cost)
+            Restaurant -> listOf(Question("order", L("What did you order?"), L("Margherita pizza, pad thai"), listOf("The dish")), cost)
             Coffee -> listOf(Question("order", L("What did you order?"), L("Flat white, iced latte, karak"), listOf("Your order")), cost)
             Bar -> listOf(Question("order", L("What were you drinking?"), L("Negroni, a pint, a soda"), listOf("Your poison")), cost)
         }

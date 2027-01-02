@@ -239,7 +239,9 @@ fun AddOwnChip(onAdd: (String) -> Unit) {
 
 /** The order, as rows: dish name, a ×1 stepper on the right, and Add a dish under them. */
 @Composable
-fun DishListEditor(items: List<OrderItem>, onItems: (List<OrderItem>) -> Unit, placeholder: String, tint: Color = Ember.ember, onTyping: (String) -> Unit = {}) {
+fun DishListEditor(items: List<OrderItem>, onItems: (List<OrderItem>) -> Unit, placeholder: String, tint: Color = Ember.ember,
+                   /** Friends can open this visit, so they see its favourites. */
+                   friendsSee: Boolean = false, onTyping: (String) -> Unit = {}) {
     val context = LocalContext.current
     var draft by remember { mutableStateOf("") }
     fun add(typed: String): Boolean {
@@ -251,10 +253,18 @@ fun DishListEditor(items: List<OrderItem>, onItems: (List<OrderItem>) -> Unit, p
         return true
     }
     fun update(id: String, f: (OrderItem) -> OrderItem?) = onItems(items.mapNotNull { if (it.id == id) f(it) else it })
-    // How many times you've starred a dish: after three you know what it's for. Decided when the form opens, so the line
-    // never goes from under your finger.
-    val box = remember { context.getSharedPreferences("chili.defaults", 0) }
-    val explain = remember { box.getInt("dishes.starred", 0) < 3 }
+    // What the star is for, and once it's on, where that dish turns up ("I would never know how that would contribute to
+    // my passport", Boss, 2 Jan 2027).
+    val starLine = run {
+        val stars = items.filter { it.star && it.name.isNotEmpty() }.map { it.name }
+        when {
+            stars.isEmpty() -> L("Tap the star on a dish to make it a favourite.")
+            stars.size > 1 -> if (friendsSee) L("Your favourites are in your Passport, under What you order. Friends see them on your visit.")
+                else L("Your favourites are in your Passport, under What you order.")
+            friendsSee -> L("%@ is a favourite. It's in your Passport, under What you order, and friends see it on your visit.", stars[0])
+            else -> L("%@ is a favourite. It's in your Passport, under What you order.", stars[0])
+        }
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Column(Modifier.fillMaxWidth().clip(corner(Corner.small)).quiet(corner(Corner.small))) {
         items.forEach { item ->
@@ -263,8 +273,8 @@ fun DishListEditor(items: List<OrderItem>, onItems: (List<OrderItem>) -> Unit, p
                 BasicTextField(item.name, { n -> update(item.id) { it.copy(name = n) } }, maxLines = 3, textStyle = Typo.body.copy(color = Theme.ink),
                     cursorBrush = SolidColor(Ember.ember), modifier = Modifier.weight(1f))
                 val on = item.star
-                Box(Modifier.size(36.dp).pressable(feel = Feel.Selection, shrink = false) { if (!item.star) box.edit().putInt("dishes.starred", box.getInt("dishes.starred", 0) + 1).apply(); update(item.id) { it.copy(star = !it.star) } }
-                    .semantics { contentDescription = L("Standout dish"); stateDescription = if (on) L("On") else L("Off") }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp).pressable(feel = Feel.Selection, shrink = false) { update(item.id) { it.copy(star = !it.star) } }
+                    .semantics { contentDescription = L("Favourite dish"); stateDescription = if (on) L("On") else L("Off") }, contentAlignment = Alignment.Center) {
                     Icon(sf(if (on) "star.fill" else "star"), null, tint = if (on) Ember.ember else Ember.ink3, modifier = Modifier.size(18.dp))
                 }
                 Row(Modifier.clip(CircleShape).background(Theme.ink.copy(alpha = 0.06f), CircleShape), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -291,15 +301,15 @@ fun DishListEditor(items: List<OrderItem>, onItems: (List<OrderItem>) -> Unit, p
                 // Return adds the dish and the keyboard stays up for the next one.
                 BasicTextField(draft, { draft = it; onTyping(it) }, singleLine = true, textStyle = Typo.body.copy(color = Theme.ink), cursorBrush = SolidColor(tint),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { if (add(draft)) { draft = ""; onTyping("") } }),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint }.onFocusChanged { if (!it.isFocused && draft.isNotBlank()) { add(draft); draft = ""; onTyping("") } })
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = L("Add a dish") }.onFocusChanged { if (!it.isFocused && draft.isNotBlank()) { add(draft); draft = ""; onTyping("") } })
             }
             AnimatedVisibility(draft.isNotBlank(), enter = fadeIn(), exit = fadeOut()) {
                 Text(L("Add"), style = Typo.headline, color = tint, modifier = Modifier.heightIn(min = 44.dp).wrapContentHeight().rowPress { val n = draft; draft = ""; onTyping(""); add(n) })
             }
         }
     }
-    AnimatedVisibility(explain && items.isNotEmpty(), enter = fadeIn(Weight.fade()), exit = fadeOut(Weight.fade())) {
-        Text(L("Tap the star next to a dish you'd tell a friend to order."), style = Typo.subheadline, color = Ember.ink2)
+    AnimatedVisibility(items.isNotEmpty(), enter = fadeIn(Weight.fade()), exit = fadeOut(Weight.fade())) {
+        Text(starLine, style = Typo.subheadline, color = Ember.ink2)
     }
     }
 }

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -129,12 +130,12 @@ fun RatingSlider(
     val density = LocalDensity.current
     val still = LocalReduceMotion.current
     val fontScale = density.fontScale
-    val shortPhone = LocalConfiguration.current.screenHeightDp < 700
     val current by rememberUpdatedState(rating)
     val change by rememberUpdatedState(onChange)
     var drag by remember { mutableStateOf<Float?>(null) }
     var pulse by remember { mutableIntStateOf(0) }
-    val height = if (fontScale >= 1.6f) 400.dp else if (shortPhone && fontScale <= 1f) 220.dp else 250.dp
+    // No taller than its words need, so nothing looks missing before you've said. Bigger text needs the room.
+    val height = if (fontScale >= 1.6f) 400.dp else if (fontScale <= 1f) 220.dp else 250.dp
 
     BoxWithConstraints(modifier.fillMaxWidth().height(height)
         .semantics {
@@ -187,19 +188,27 @@ fun RatingSlider(
 private fun Asking(stepPx: Float, thumbPx: Float, cornerRadius: Float) {
     val density = LocalDensity.current
     val mark = 44.dp
-    val between = with(density) { (stepPx + (thumbPx - mark.toPx()) / 4).toDp() }
+    // Drawn in a little where there's room, so "Obsessed" keeps clear of the card's edge.
+    val inset = if (with(density) { stepPx.toDp() } > 70.dp) 6.dp else 0.dp
+    val between = with(density) { (stepPx + (thumbPx - mark.toPx()) / 4).toDp() } - inset / 2
     Column(Modifier.fillMaxSize().quiet(corner(cornerRadius)).padding(20.dp)) {
         FitText(L("So, how was it?"), TypoStep.Title.style, color = Ember.ink, minScale = 0.7f, maxLines = 2)
         Text(L("Tap one, or slide."), style = scaled(17f, cap = 1.8f), color = Ember.ink2, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.weight(1f).heightIn(min = 16.dp))
         Box(Modifier.fillMaxWidth().height(mark), contentAlignment = Alignment.CenterStart) {
             Box(Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(6.dp).background(Ember.ink.copy(alpha = 0.14f), CircleShape))
-            Rating.entries.forEach { r -> RatingMark(r, mark, modifier = Modifier.offset(x = between * (r.raw - 1))) }
+            Rating.entries.forEach { r -> RatingMark(r, mark, modifier = Modifier.offset(x = inset + between * (r.raw - 1))) }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        if (density.fontScale > 1.18f) Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Text(L("Never again"), style = scaled(13f, FontWeight.Medium, 1.8f), color = Ember.ink2)
             Spacer(Modifier.weight(1f))
             Text(L("Obsessed"), style = scaled(13f, FontWeight.Medium, 1.8f), color = Ember.ink2)
+        } else Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            // Each one's name under it, in the middle: nobody should have to guess what an arrow means.
+            Rating.entries.forEach { r ->
+                Text(r.short, Modifier.offset(x = inset + between * (r.raw - 1) + (mark - between) / 2).width(between).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
+                    style = scaled(13f, FontWeight.Medium, 1.2f), color = Ember.ink2, maxLines = 1, softWrap = false)
+            }
         }
     }
 }

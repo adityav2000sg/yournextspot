@@ -23,8 +23,8 @@ object VibeWords {
         val occ = occasionWords.toSet() + oldOccasions
         val neutral = e.vibes.filter { it !in occ && it !in praise }; val good = e.vibes.filter { it in praise }
         return when (rating) {
-            // No verdict yet: only the words that fit any night.
-            null -> neutral
+            // No verdict yet: the good words, as most visits are. A bad score swaps them.
+            null -> good + neutral
             Rating.Meh, Rating.Never -> gripes(e) + neutral
             Rating.Solid -> good.filter { it in setOf("Great value", "Good food", "Great coffee", "Great service") } + neutral + listOf("Overpriced", if (e == Experience.Coffee) "Slow" else "Slow service")
             else -> good + neutral

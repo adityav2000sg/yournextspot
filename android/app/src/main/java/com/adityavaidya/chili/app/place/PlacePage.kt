@@ -55,6 +55,7 @@ import com.adityavaidya.chili.core.Experience
 import com.adityavaidya.chili.core.Facts
 import com.adityavaidya.chili.core.MenuReading
 import com.adityavaidya.chili.kit.TextLink
+import com.adityavaidya.chili.kit.EmberChevron
 import com.adityavaidya.chili.kit.QuietButton
 import com.adityavaidya.chili.core.FirstName
 import com.adityavaidya.chili.core.FriendVisit
@@ -279,6 +280,8 @@ fun PlacePage(place: Place, take: FriendVisit? = null) {
                     }
                 }
                 com.adityavaidya.chili.app.tables.YourTableRow(place, table, Modifier.padding(top = 20.dp))
+                // Your plan for it, or a way to make one. A place that has closed leaves it out.
+                if (!com.adityavaidya.chili.core.ClosedPlaces.isClosed(place)) Box(Modifier.padding(top = 12.dp)) { com.adityavaidya.chili.app.chats.PlanRow(place) }
                 if (take != null) FriendLead(take, Modifier.padding(top = 32.dp))
                 Standing(history, Modifier.padding(top = 32.dp))
                 val friends = latestFriends(place)
@@ -427,6 +430,7 @@ private fun FriendLead(v: FriendVisit, modifier: Modifier = Modifier) {
                 Text(L("Went %@", longDay(v.visitDate)), style = Typo.secondary, color = Ember.ink2)
             }
             RatingMark(v.rating, 28.dp)
+            EmberChevron()
         }
         if (v.note.isNotEmpty()) Text("\u201C${v.note}\u201D", style = Typo.body, color = Ember.ink)
     }
@@ -446,6 +450,7 @@ private fun OtherFriends(friends: List<FriendVisit>, led: String?, titled: Boole
                 Text(FirstName.of(f.friend.name), style = Typo.body, color = Ember.ink, modifier = Modifier.weight(1f))
                 Text(f.rating.word, style = Typo.secondary, color = Ember.ink2)
                 RatingMark(f.rating, 20.dp)
+                EmberChevron()
             }
             if (i < rest.size - 1) Hairline()
         }
@@ -492,7 +497,7 @@ private fun menuSearch(context: android.content.Context, place: Place) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$q"))) }
 }
 
-/** What you've had, your standout first, with today's price beside it when the menu says. */
+/** What you've had, your favourite first, with today's price beside it when the menu says. */
 @Composable
 private fun HadSection(place: Place, history: List<Visit>, modifier: Modifier = Modifier) {
     val had = HadDish.of(history)
@@ -509,7 +514,7 @@ private fun HadSection(place: Place, history: List<Visit>, modifier: Modifier = 
                 if (i > 0) Hairline()
                 // Every place you've had it.
                 val page = dishes.firstOrNull { it.id == com.adityavaidya.chili.app.passport.BestDish.key(d.name) }
-                MenuDishRow(d.name, d.line, index?.find(d.name)?.shown(code) ?: "", opens = page != null,
+                MenuDishRow(d.name, d.line, index?.find(d.name)?.let { x -> m?.let { x.priced(it, place.country) } } ?: "", opens = page != null,
                     modifier = Modifier.rowPress(enabled = page != null) { page?.let { pages.push(com.adityavaidya.chili.app.passport.DishPage(it)) } })
             }
         }
@@ -531,7 +536,10 @@ private fun MenuSection(place: Place, history: List<Visit>, friendDishes: List<c
                 tips.forEachIndexed { i, f ->
                     if (i > 0) Hairline()
                     val d = index?.find(f.name)
-                    MenuDishRow(d?.name ?: f.name, f.menuLine, d?.shown(code) ?: "")
+                    // Opens the visit they had it on.
+                    val pages = LocalPages.current
+                    MenuDishRow(d?.name ?: f.name, f.menuLine, d?.priced(m!!, place.country) ?: "", opens = f.visit != null,
+                        modifier = Modifier.rowPress(enabled = f.visit != null) { f.visit?.let { pages.push(Route.TheirVisit(it)) } })
                 }
             }
         }
@@ -543,7 +551,7 @@ private fun MenuSection(place: Place, history: List<Visit>, friendDishes: List<c
             if (tips.isEmpty()) Column {
                 m.dishes.take(4).forEachIndexed { i, d -> if (i > 0) Hairline(); MenuDishRow(d.name, price = d.shown(code)) }
             }
-            QuietButton(L("See all %lld", m.dishes.size), Modifier.padding(top = 8.dp)) { open() }
+            QuietButton(L("See all %lld dishes", m.dishes.size), Modifier.padding(top = 8.dp)) { open() }
         } else {
             Text(L("We couldn't find one online."), style = Typo.subheadline, color = Ember.ink2)
             QuietButton(L("Search the web for their menu"), Modifier.padding(top = 8.dp)) { menuSearch(context, place) }

@@ -72,6 +72,7 @@ import com.adityavaidya.chili.kit.Chip
 import com.adityavaidya.chili.kit.Corner
 import com.adityavaidya.chili.kit.Ember
 import com.adityavaidya.chili.kit.EmberButton
+import com.adityavaidya.chili.kit.EmberRowLabel
 import com.adityavaidya.chili.kit.QuietButton
 import com.adityavaidya.chili.kit.Feel
 import com.adityavaidya.chili.kit.FullName
@@ -149,6 +150,8 @@ fun HomeView() {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val empty = Store.visits.isEmpty() && Store.wantToGo.isEmpty()
     val scroll = rememberScrollState()
+    // The third friend unlocks two card colours for good; they're tried on from Friends.
+    LaunchedEffect(Store.friends.size) { com.adityavaidya.chili.core.InviteReward.note() }
     val heroPx = with(LocalDensity.current) { (HomeHero.height().dp - top - 60.dp).toPx() }
     val scrolled by remember { derivedStateOf { scroll.value > heroPx } }
     var searching by remember { mutableStateOf(false) }
@@ -199,6 +202,8 @@ fun HomeView() {
                         if (!Store.justStarted) VisitStrip(Modifier.padding(horizontal = Theme.margin.dp).padding(top = 16.dp))
                     }
                 }
+                // What logging gets you, while there's little of it on Passport yet (Boss, 2 Jan 2027).
+                if (Store.spotCount in 1 until 5) PassportSoonRow(Store.spotCount, Modifier.padding(horizontal = Theme.margin.dp).gapAbove(24.dp))
                 // Just starting, with nobody here yet: three vouched places near you.
                 if (Store.justStarted && Store.friends.isEmpty()) {
                     FirstPicksShelf(Modifier.padding(top = SECTION))
@@ -670,4 +675,10 @@ private fun FirstPicksLookup() {
     DisposableEffect(control) { if (AppleSearch.control == null) AppleSearch.control = control; onDispose { if (AppleSearch.control === control) AppleSearch.control = null } }
     com.adityavaidya.chili.kit.map.AppleMap(emptyList(), LocalDark.current, Modifier.size(1.dp).graphicsLayer { alpha = 0f }, control = control,
         start = com.adityavaidya.chili.kit.map.MapRegion(Store.city.lat, Store.city.lng, 0.1, 0.1), still = true)
+}
+
+/** With a few spots: how many more until Passport says how you rate. Opens Passport. */
+@Composable
+private fun PassportSoonRow(spots: Int, modifier: Modifier = Modifier) = Box(modifier.rowPress { com.adityavaidya.chili.kit.nav.AppRouter.tab = "passport" }) {
+    EmberRowLabel("globe.europe.africa", L("See your Passport"), L("It has your map, your cities and what you order. At 5 spots it also shows how you rate. You have %lld.", spots))
 }

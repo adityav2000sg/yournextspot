@@ -156,19 +156,22 @@ fun ExploreView(close: () -> Unit, open: (Place) -> Unit) {
     LaunchedEffect(m.framing) { if (m.framing > 0) frame() }
     LaunchedEffect(m.loading) { if (!m.loading && !moved) frame() }
     // Settled on one, with its vote: that's a pick.
-    // The top pick whose name has been on the screen: until then it hasn't been given, and doesn't count.
+    // The top pick whose picture has been on the screen: until then, or until you ask for another, it doesn't count.
     var seen by remember { mutableStateOf<String?>(null) }
+    // This look's pick has been given.
+    fun count(t: ExploreSpot) {
+        if (!t.vouched || surprising || m.counted == m.look || !Pro.canPick) return
+        m.counted = m.look
+        val before = PickCount.used
+        Pro.usedPick(t.place)
+        passing = if (PickCount.used > before) t.place else null
+    }
     LaunchedEffect(if (m.loading) null else top?.id, m.look, seen == top?.id) {
         val t = top ?: return@LaunchedEffect
         // On a small phone the card starts below the screen.
         if (m.loading || !t.vouched || seen != t.id) return@LaunchedEffect
         delay(1200)
-        if (!surprising && m.counted != m.look && Pro.canPick) {
-            m.counted = m.look
-            val before = PickCount.used
-            Pro.usedPick(t.place)
-            passing = if (PickCount.used > before) t.place else null
-        }
+        count(t)
     }
     BackHandler(typing) { typing = false; m.type(""); focus.clearFocus() }
     BackHandler(!typing) { leave() }
@@ -207,6 +210,8 @@ fun ExploreView(close: () -> Unit, open: (Place) -> Unit) {
             val rest = shownSpots.filter { !it.vouched }
             val list = rememberLazyListState()
             LaunchedEffect(Pro.active) { if (Pro.active) { delay(500); list.animateScrollToItem(0) } }
+            // Another area, kind or filter is another list: from its top, not from the middle of where the last one was.
+            LaunchedEffect(m.loading) { if (m.loading) list.scrollToItem(0) }
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = Theme.margin.dp, end = Theme.margin.dp, bottom = bottomGap + 40.dp)) {
                 // The two other ways to settle it: Chili picks one, or everybody swipes.
                 item {
@@ -221,12 +226,11 @@ fun ExploreView(close: () -> Unit, open: (Place) -> Unit) {
                         Store.scope.launch { delay(700); com.adityavaidya.chili.app.showdown.Showdown.open() }
                     })
                 }
-                if (Store.friends.isNotEmpty()) item { WithFriends(m, Modifier.padding(top = 16.dp)) }
                 m.note?.let { n -> item { Text(n, Modifier.padding(top = 16.dp), style = Typo.secondary, color = Ember.ink2) } }
                 when {
                     top != null -> item(key = "top." + top.id) {
                         ExploreTopPick(top, m.distanceOrigin, m.ranking, !Pro.canPick, turns, { turns++ }, onOpen = { openPlace(top.place) },
-                            onAnother = { passing = null; m.note = null; m.another(top, shownSpots) }, onNotForMe = { why -> m.notForMe(top, why, shownSpots) }, modifier = Modifier.padding(top = 16.dp),
+                            onAnother = { count(top); passing = null; m.note = null; m.another(top, shownSpots) }, onNotForMe = { why -> m.notForMe(top, why, shownSpots) }, modifier = Modifier.padding(top = 16.dp),
                             onSeen = { on -> if (on) seen = top.id else if (seen == top.id) seen = null })
                     }
                     locked -> item { Box(Modifier.padding(top = 16.dp)) { MorePicksRow { offering = true } } }
@@ -315,6 +319,8 @@ private fun Bar(m: ExploreModel, typing: Boolean, setTyping: (Boolean) -> Unit, 
         }
         Row(Modifier.fillBleed().horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp), Arrangement.spacedBy(8.dp)) {
             val price = m.maxPrice?.let { if (it == 1) L("Budget") else L("Up to %@", ExploreFilterRules.prices[it - 1]) }
+            // Who's coming is set in the filters too, and the row says who.
+            if (m.withFriends.isNotEmpty()) FilterChipLike(L("With %@", com.adityavaidya.chili.core.Outing.list(m.withFriends.map { com.adityavaidya.chili.core.FirstName.of(it.name) })), "person.2", true, action = onFilters)
             FilterChipLike(L("Within %@", ExploreFilterRules.label(m.radius)), "point.topleft.down.to.point.bottomright.curvepath", false, action = onFilters)
             FilterChipLike(m.cuisine?.let(::loc) ?: L("Cuisine"), "fork.knife", m.cuisine != null, action = onFilters)
             FilterChipLike(price ?: L("Price"), "creditcard", price != null, action = onFilters)
@@ -413,23 +419,11 @@ private fun Ways(modifier: Modifier, surprise: () -> Unit, showdown: () -> Unit)
 }
 
 @Composable
-private fun WithFriends(m: ExploreModel, modifier: Modifier) {
-    val sharing = Store.friends.filter { FriendProfiles.summary(it).sharing }
-    if (sharing.isEmpty()) return
-    Column(modifier, Arrangement.spacedBy(8.dp)) {
-        Text(if (m.withFriends.isEmpty()) L("Who's coming?") else m.groupLine(ExploreModel.GroupLine.Picking), style = TypoStep.Group.style, color = Ember.ink)
-        Row(Modifier.fillBleed().horizontalScroll(rememberScrollState()).padding(start = (Theme.margin - 6).dp, end = Theme.margin.dp), Arrangement.spacedBy(8.dp), Alignment.Top) {
-            for (f in sharing) com.adityavaidya.chili.app.friends.FriendPickFace(f, m.withFriends.any { it.id == f.id }, 46.dp) { m.toggle(f) }
-        }
-    }
-}
-
-@Composable
 private fun Empty(m: ExploreModel) {
     Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(16.dp)) {
         Text(if (Connectivity.online) L("Nothing here yet. Try a wider area or another kind.") else L("You're offline, and picks need a signal."), style = TypoStep.Group.style, color = Ember.ink)
-        if (m.openNow || m.hitListOnly || m.friendsOnly || m.maxPrice != null || m.cuisine != null)
-            GlassButton(L("Clear filters"), icon = "line.3.horizontal.decrease") { m.openNow = false; m.hitListOnly = false; m.friendsOnly = false; m.maxPrice = null; m.chooseCuisine(null) }
+        if (m.openNow || m.hitListOnly || m.friendsOnly || m.maxPrice != null || m.cuisine != null || m.withFriends.isNotEmpty())
+            GlassButton(L("Clear filters"), icon = "line.3.horizontal.decrease") { m.openNow = false; m.hitListOnly = false; m.friendsOnly = false; m.maxPrice = null; m.withFriends.toList().forEach(m::toggle); m.chooseCuisine(null) }
         else if (m.radius < 40_000) GlassButton(L("Wider area"), icon = "arrow.up.left.and.arrow.down.right") { m.widen() }
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
@@ -37,8 +38,9 @@ fun VerdictButtons(picked: Rating?, modifier: Modifier = Modifier, said: Rating?
     val faces: @Composable () -> Unit = {
         Rating.entries.sortedBy { it.raw }.forEach { r ->
             val on = (picked ?: said) == r
-            val fade by animateFloatAsState(if (picked == null || on) 1f else 0.28f, Weight.fade(), label = "verdict")
-            val mark: @Composable () -> Unit = { Box(Modifier.size(34.dp, 28.dp), Alignment.Center) { Icon(sf(if (on) r.symbol else r.symbol.replace(".fill", "")), null, Modifier.size(24.dp), tint = Ember.ink) } }
+            val fade by animateFloatAsState(if (on || (picked ?: said) == null) 1f else if (picked == null) 0.5f else 0.28f, Weight.fade(), label = "verdict")
+            // The same coloured marks as on the log form and everywhere a verdict shows, always with the word under it.
+            val mark: @Composable () -> Unit = { RatingMark(r, 44.dp) }
             // Bold keeps its room, so the row never shifts when you pick.
             val word: @Composable () -> Unit = { val s = if (tall) 17f else 13f; val cap = if (tall) 1.4f else 1.2f
                 Box(contentAlignment = Alignment.Center) { Text(r.short, Modifier.alpha(0f).clearAndSetSemantics { }, style = scaled(s, FontWeight.Bold, cap), maxLines = 1); Text(r.short, Modifier.clearAndSetSemantics { }, style = scaled(s, if (on) FontWeight.Bold else FontWeight.Medium, cap), color = Ember.ink, maxLines = 1) } }
@@ -48,6 +50,15 @@ fun VerdictButtons(picked: Rating?, modifier: Modifier = Modifier, said: Rating?
         }
     }
     if (tall) Column(modifier.fillMaxWidth()) { faces() } else ByWidth(modifier.fillMaxWidth(), faces)
+}
+
+/** A small button on a line of words: "Not yet", "Change". The shape says it can be tapped. */
+@Composable
+fun SmallPill(title: String, modifier: Modifier = Modifier, icon: String? = null) {
+    Row(modifier.heightIn(min = 32.dp).clip(CircleShape).background(Ember.ink.copy(alpha = 0.08f)).padding(horizontal = 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+        if (icon != null) Icon(sf(icon), null, Modifier.size(13.dp), tint = Ember.ink)
+        Text(title, style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink)
+    }
 }
 
 /** A row whose children get the room their words need, and an equal share of what's left. */

@@ -423,17 +423,17 @@ private fun HookStep(start: () -> Unit, signIn: () -> Unit) {
                     FitText(L("Never forget"), TypoStep.Large.style, color = Ember.ink, minScale = 0.6f)
                     FitText(L("a good spot."), TypoStep.Large.style, color = Ember.ink, minScale = 0.6f)
                 }
-                Text(L("Every restaurant, café and bar you've been to, and what you thought of each."), style = Typo.body, color = Ember.ink2)
+                Text(L("Keep every restaurant, café and bar you've been to, and find good ones to go to next."), style = Typo.body, color = Ember.ink2)
             }
             Column(Modifier.padding(top = 8.dp).alpha(wayAlpha).offset(y = wayY), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Somebody a friend sent goes straight in on the main button. Anybody else is asked to look round first.
                 // ("Take a look", the eight cards of HowChiliWorks.swift, opens setup until those are copied.)
                 if (invite == null) {
-                    EmberButton(L("Take a look"), height = 52.dp) { start() }
+                    EmberButton(L("See how it works"), height = 52.dp) { start() }
                     SecondWay(startTitle) { start() }
                 } else {
                     EmberButton(startTitle, height = 52.dp) { start() }
-                    SecondWay(L("Take a look")) { start() }
+                    SecondWay(L("See how it works")) { start() }
                 }
                 if (guest) Text(L("Your invite is in. Make your account and the visit will be waiting."), style = Typo.secondary, color = Ember.ink2,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp))
@@ -765,7 +765,7 @@ private fun RevealStep(places: List<Place>, ratings: Map<String, Rating>, next: 
                     FitText(type.first, TypoStep.Hero.style, color = Ember.ember, minScale = 0.6f, maxLines = if (type.first.contains("-")) 1 else 2)
                     Text(type.second, style = Typo.body, color = Ember.ink2)
                 }
-                Text(if (places.size < 3) L("An early read. Every spot you add sharpens it.") else L("From %lld spots. Every one you add sharpens it.", places.size),
+                Text(L("This card is on your Passport. It changes as you log more places."),
                     style = Typo.secondary, color = Ember.ink2, modifier = Modifier.padding(horizontal = 4.dp).alpha(restAlpha))
             }
             Box(Modifier.padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = 8.dp).navigationBarsPadding()) {
@@ -793,7 +793,7 @@ private fun SaveStep(count: Int, places: List<Place>, leaving: Boolean, signedIn
         Column(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(horizontal = Theme.margin.dp).padding(bottom = 8.dp).alpha(cover),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(if (count > 0) L("Keep your %lld spots.", count) else L("Keep your spots."), style = TypoStep.Large.style, color = Ember.ink, modifier = Modifier.semantics { heading() })
-            Text(L("Backed up, back on any phone you pick up next, and ready to swap with friends."), style = Typo.body, color = Ember.ink2)
+            Text(L("Make an account so they're safe if you change phones, and so friends can find you."), style = Typo.body, color = Ember.ink2)
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
                     settling -> Box(Modifier.fillMaxWidth().heightIn(min = 58.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), color = Ember.ink2, strokeWidth = 2.dp) }

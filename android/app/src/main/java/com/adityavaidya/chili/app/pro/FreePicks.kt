@@ -38,9 +38,13 @@ val Pro.worthWaiting: Boolean get() = !works && !canBuy && loadingPlans && !Pick
 fun Pro.canPick(p: Place): Boolean = canPick || PickCount.had(p)
 /** It's on screen, with its vote. */
 fun Pro.usedPick(p: Place) { if (active) PickCount.tally.picked(p) else if (!notSold) PickCount.use(p) }
-/** Asking Chili shares the same three. The same question again the same day is the same one. */
+/** Asking Chili shares the same three, one for each conversation however long it goes on (AskTalk.isPaid). The same question again the same day is the same one. */
 fun Pro.canAsk(q: String): Boolean = canPick || PickCount.had(asking = q)
-fun Pro.usedAsk(q: String) { if (active) PickCount.tally.asked(q) else if (!notSold) PickCount.use(asking = q) }
+/** True when one of the free ones really went on it. */
+fun Pro.usedAsk(q: String): Boolean {
+    if (active) { PickCount.tally.asked(q); return false }
+    return !notSold && PickCount.use(asking = q)
+}
 /** The one that will use up the last of them, for a page that's made ready before it's on screen. */
 fun Pro.willBeLastFree(p: Place): Boolean = !works && canBuy && !notSold && !PickCount.off && PickCount.counts && PickCount.used == freePicks - 1 && !PickCount.had(p)
 /** The one that used up the last of them: say so on it. */
@@ -90,10 +94,10 @@ object PickCount {
 
     /** Not while you're offline. */
     val counts: Boolean get() = Connectivity.online
-    internal fun use(p: Place) = use(keys(p), had(p))
-    internal fun use(asking: String) = use(keys(asking), had(asking = asking))
-    private fun use(keys: List<String>, had: Boolean) {
-        if (off || !counts || had || used >= freePicks) return
+    internal fun use(p: Place): Boolean = use(keys(p), had(p))
+    internal fun use(asking: String): Boolean = use(keys(asking), had(asking = asking))
+    private fun use(keys: List<String>, had: Boolean): Boolean {
+        if (off || !counts || had || used >= freePicks) return false
         var k = kept
         if (newMonth) k = k.copy(used = 0, last = emptyList())
         k = k.copy(month = maxOf(k.month ?: 0, month))
@@ -102,6 +106,7 @@ object PickCount {
         if (k.used == freePicks) k = k.copy(last = keys)
         kept = k
         d.edit().putString(key, Api.json.encodeToString(Kept.serializer(), k)).apply()
+        return true
     }
 }
 

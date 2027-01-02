@@ -54,6 +54,9 @@ struct MomentView: View {
     /// A short phone with plenty on the card: the numbers need the room. The verdict's own words were under the slider a moment ago.
     private var tight: Bool { UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize && entries.count >= 3 }
 
+    /// Three lines or more on the card: there's no room to spare above the buttons.
+    private var full: Bool { entries.count >= 3 }
+
     private enum Stage: Int, Comparable {
         case start, card, badge, words, numbers, done
         static func < (a: Stage, b: Stage) -> Bool { a.rawValue < b.rawValue }
@@ -100,6 +103,8 @@ struct MomentView: View {
                 }
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tail = $0 }
+                // With plenty on the card the ask for alerts comes after it all: over the buttons it hid what you'd just been shown.
+                if full, !visit.isJustMe { NudgeAsk().padding(.top, 20).opacity(stage >= .done ? 1 : 0) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.margin)
@@ -418,7 +423,7 @@ struct MomentView: View {
                 Button(action: onDone) { mainLabel(String(localized: "Done")) }.buttonStyle(.pressable)
             } else {
                 // It talks about friends, so never after a visit you kept to yourself.
-                NudgeAsk()
+                if !full { NudgeAsk() }
                 // Side by side on a short phone, which leaves the card a whole button's height.
                 let beside = UIScreen.main.bounds.height < 700 && !type.isAccessibilitySize
                 let pair = beside ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 4))
@@ -433,6 +438,7 @@ struct MomentView: View {
         }
         // Its own height always: at the largest text the pill was squashed to fit.
         .fixedSize(horizontal: false, vertical: true)
+        .opacity(stage >= .done ? 1 : 0)
         .padding(.horizontal, Theme.margin).padding(.top, 32).padding(.bottom, UIScreen.main.bounds.height < 700 ? 12 : 4)
         .readableColumn()
         .background {
@@ -444,8 +450,9 @@ struct MomentView: View {
                 foot
             }
                 .ignoresSafeArea()
+                // There before the buttons are: what they'd cover is never shown first and then taken away.
+                .opacity(stage >= .card ? 1 : 0)
         }
-        .opacity(stage >= .done ? 1 : 0)
     }
     private func mainLabel(_ t: String) -> some View {
         Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(place.experience.deep)

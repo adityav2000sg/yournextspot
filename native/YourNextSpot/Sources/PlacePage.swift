@@ -463,7 +463,7 @@ struct PlacePage: View {
                     ForEach(Array(shown.enumerated()), id: \.offset) { i, d in
                         if i > 0 { Hairline() }
                         NavigationLink(value: Route.dish(BestDish.key(d.name))) {
-                            MenuDishRow(name: d.name, note: d.line, price: index?.find(d.name)?.shown(code) ?? "", opens: true)
+                            MenuDishRow(name: d.name, note: d.line, price: index?.find(d.name).flatMap { d in m.map { d.priced($0, in: place.country) } } ?? "", opens: true)
                         }
                         .buttonStyle(.row).accessibilityIdentifier("place.dish")
                     }
@@ -487,7 +487,7 @@ struct PlacePage: View {
                     ForEach(Array(tips.enumerated()), id: \.offset) { i, f in
                         if i > 0 { Hairline() }
                         let d = index?.find(f.name)
-                        MenuDishRow(name: d?.name ?? f.name, note: f.line, price: d?.shown(code) ?? "")
+                        MenuDishRow(name: d?.name ?? f.name, note: f.line, price: d.flatMap { d in m.map { d.priced($0, in: place.country) } } ?? "")
                     }
                 }
                 .padding(.bottom, 32)

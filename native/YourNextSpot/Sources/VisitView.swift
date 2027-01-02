@@ -457,7 +457,7 @@ struct VisitDetailView: View {
                     .frame(height: heroHeight).frame(maxWidth: .infinity).clipped()
                     // The street map takes no taps of its own, so the whole picture has to be named as the button.
                     .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "chevron.right").scaledFont(17, .bold, cap: 1.35).foregroundStyle(onStreet ? Ember.ink : Ember.paper).padding(24).accessibilityHidden(true)
+                        Image(systemName: "chevron.right").scaledFont(13, .bold, cap: 1.35).foregroundStyle(onStreet ? Ember.ink3 : Ember.paper).padding(.horizontal, 20).padding(.vertical, 24).accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
             }

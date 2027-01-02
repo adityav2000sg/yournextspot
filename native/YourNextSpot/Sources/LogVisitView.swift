@@ -1248,16 +1248,17 @@ struct LogVisitView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(spot.name).typo(.section)
                 Text(spot.kindLine).font(Typo.secondary).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                FlowLayout(spacing: 16) {
+                FlowLayout(spacing: 8) {
                     if let change = opening?.change {
                         Button { keeper.finish(draftKey, saved: false); change(rating) } label: {
-                            Label("Change place", systemImage: "pencil").labelStyle(TightLabel()).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link).frame(minHeight: 30)
+                            SmallPill(title: String(localized: "Change place"), icon: "pencil")
                         }
+                        .buttonStyle(.pressable)
                     }
                     Button { choosingKind = true } label: {
-                        Label("Change kind", systemImage: "pencil").labelStyle(TightLabel()).font(Typo.secondary.weight(.semibold)).foregroundStyle(Ember.link)
-                            .frame(minHeight: 30)
+                        SmallPill(title: String(localized: "Change kind"), icon: "pencil")
                     }
+                    .buttonStyle(.pressable)
                     .accessibilityLabel("Kind of place: \(loc(spot.experience.single)). Change")
                 }
             }
@@ -1306,9 +1307,9 @@ struct LogVisitView: View {
                 Text(whenLine).font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button { withAnimation(Weight.settle) { pickingDate.toggle() } } label: {
-                    if pickingDate { Text("Done") } else { Label("Change", systemImage: "pencil").labelStyle(TightLabel()) }
+                    if pickingDate { SmallPill(title: String(localized: "Done")) } else { SmallPill(title: String(localized: "Change"), icon: "pencil") }
                 }
-                    .buttonStyle(.textLink).tapTarget()
+                    .buttonStyle(.pressable)
                     .accessibilityLabel(pickingDate ? "Done" : "Change the day")
             }
             if pickingDate {
@@ -1624,9 +1625,8 @@ struct LogVisitView: View {
             Text(Outing.list(o.names)).font(Typo.headline).foregroundStyle(Theme.ink)
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            Button { withAnimation(Weight.settle) { changingWho = true } } label: { Label("Change", systemImage: "pencil").labelStyle(TightLabel()) }
-                .buttonStyle(.textLink)
-                .frame(minHeight: 44)
+            Button { withAnimation(Weight.settle) { changingWho = true } } label: { SmallPill(title: String(localized: "Change"), icon: "pencil") }
+                .buttonStyle(.pressable)
         }
     }
 

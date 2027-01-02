@@ -144,8 +144,16 @@ struct OpeningLook: View {
             // Started in the background (a notification's buttons, a refresh): it waits until there's somebody to see it.
             .task(id: phase == .background) {
                 guard phase != .background, !OpeningIcon.held else { return }
-                try? await Task.sleep(for: .milliseconds(350))
-                guard !Task.isCancelled else { return }
+                // Only time it's really on screen counts: while Home is being put together nothing is drawn, and a plain
+                // wait ran out before the icon had been seen. Two seconds at most, however slow the phone.
+                var seen = Duration.zero, last = ContinuousClock.now
+                let start = last
+                while seen < .milliseconds(350), last - start < .seconds(2) {
+                    try? await Task.sleep(for: .milliseconds(16))
+                    guard !Task.isCancelled else { return }
+                    let now = ContinuousClock.now
+                    seen += min(now - last, .milliseconds(34)); last = now
+                }
                 withAnimation(.easeOut(duration: 0.2)) { gone = true } completion: { done() }
             }
     }

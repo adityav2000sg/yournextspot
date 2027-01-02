@@ -66,7 +66,7 @@ test("a friend adding to your visit, and being sent the tab", { skip: !process.e
     await p.call("POST", `/outings/${one.id}/accept`); await quiet();
     assert.deepEqual(added(a), []);
     await p.log("one", { outingId: one.id }); await soon(() => added(a).length > 0);
-    assert.deepEqual(added(a).map((g) => [g.title, g.body, g.kind, g.data.outingId]), [["Priya added to your visit to Bar Cicheti", "Open the visit to see it.", "outing", one.id]]);
+    assert.deepEqual(added(a).map((g) => [g.title, g.body, g.kind, g.data.outingId]), [["Priya added to your visit", "Bar Cicheti", "outing", one.id]]);
     assert.deepEqual([added(m), added(p)], [[], []]);
     assert.deepEqual(await a.news(), [["addedTo", "Priya Shah", "Bar Cicheti", one.id]]);
     assert.deepEqual(await a.news("?because=1&follows=1"), [], "An app that doesn't know it isn't sent it");
@@ -88,7 +88,7 @@ test("a friend adding to your visit, and being sent the tab", { skip: !process.e
     await s.log("one", { outingId: one.id, justMe: true }); await quiet(); assert.equal(added(p).length, 1, "Just me");
     await s.log("one2", { outingId: one.id }); await soon(() => added(p).length > 1); await quiet();
     assert.deepEqual([added(a).length, added(p).length, added(m).length], [2, 2, 1]);
-    assert.equal(added(m)[0].title, "Sam ha añadido algo a tu visita a Bar Cicheti");
+    assert.deepEqual([added(m)[0].title, added(m)[0].body], ["Sam ha añadido algo a tu visita", "Bar Cicheti"]);
     assert.equal((await a.news()).length, 2, "Muted in Activity too");
 
     // Visits from weeks ago, linked after the fact.

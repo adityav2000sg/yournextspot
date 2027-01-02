@@ -188,6 +188,9 @@ struct HomeView: View {
                         .gapAbove(Self.section)
                     }
 
+                    // What logging gets you, while there's little of it on Passport yet (Boss, 2 Jan 2027).
+                    if (1..<5).contains(store.spotCount) { PassportSoonRow(spots: store.spotCount).padding(.horizontal, Theme.margin).gapAbove(24) }
+
                     #if !APPCLIP
                     // Just starting, with nobody here yet: three vouched places near you, and your verdicts beside the critics'.
                     if store.justStarted, store.friends.isEmpty {
@@ -279,6 +282,18 @@ struct HomeView: View {
             .fullScreenCover(isPresented: $showRate) { QuickRateView() }
             .onChange(of: router.openSearch) { _, open in if open { showSearch = true; router.openSearch = false } }
         }
+    }
+}
+
+/// With a few spots: how many more until Passport says how you rate. Opens Passport.
+private struct PassportSoonRow: View {
+    let spots: Int
+    var body: some View {
+        Button { AppRouter.shared.tab = "passport" } label: {
+            EmberRowLabel(icon: "globe.europe.africa", title: String(localized: "See your Passport"),
+                          subtitle: String(localized: "It has your map, your cities and what you order. At 5 spots it also shows how you rate. You have \(spots)."))
+        }
+        .buttonStyle(.row).accessibilityIdentifier("home.passport")
     }
 }
 

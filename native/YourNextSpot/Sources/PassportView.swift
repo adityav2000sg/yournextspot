@@ -446,12 +446,12 @@ struct EmptyPassport: View {
             }
             .padding(.bottom, 8)
 
-            LockedBlock(fill: Theme.card, ink: Ember.ink, title: String(localized: "Critic type"), unlock: String(localized: "Unlocks after 5")) {
+            LockedBlock(fill: Theme.card, ink: Ember.ink, title: String(localized: "How you rate"), unlock: String(localized: "After 5 spots")) {
                 Text("You're a would go back kind of person.").typo(.section)
                 FakeBars(count: 5, color: Theme.primary, height: 70)
             }
             
-            LockedBlock(fill: Theme.card, ink: Ember.ink, title: filter == .coffee ? String(localized: "Peak caffeine") : filter == .bar ? String(localized: "Peak thirst") : String(localized: "Peak hunger"), unlock: String(localized: "Unlocks after 3")) {
+            LockedBlock(fill: Theme.card, ink: Ember.ink, title: String(localized: "The day you go out most"), unlock: String(localized: "After 3 visits on the same day of the week")) {
                 Text(Facts.dayName(4)).typo(.title)
                 FakeBars(count: 7, color: accent, height: 60)
             }
@@ -475,14 +475,14 @@ struct ComingPages: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Still to come").typo(.section).foregroundStyle(Ember.ink).accessibilityAddTraits(.isHeader)
             if d.spots < 5 {
-                LockedBlock(fill: Theme.card, ink: Ember.ink, title: String(localized: "Critic type"), unlock: String(localized: "Spots so far: \(d.spots) of 5")) {
+                LockedBlock(fill: Theme.card, ink: Ember.ink, title: String(localized: "How you rate"), unlock: String(localized: "Spots so far: \(d.spots) of 5")) {
                     Text("You're a would go back kind of person.").typo(.section)
                     FakeBars(count: 5, color: Theme.primary, height: 70)
                 }
             }
             if (d.days.max() ?? 0) < 3 {
-                LockedBlock(fill: Theme.card, ink: Ember.ink, title: filter == .coffee ? String(localized: "Peak caffeine") : filter == .bar ? String(localized: "Peak thirst") : String(localized: "Peak hunger"),
-                            unlock: String(localized: "When one day takes the lead")) {
+                LockedBlock(fill: Theme.card, ink: Ember.ink, title: String(localized: "The day you go out most"),
+                            unlock: String(localized: "After 3 visits on the same day of the week")) {
                     Text(Facts.dayName(4)).typo(.title)
                     FakeBars(count: 7, color: accent, height: 60)
                 }

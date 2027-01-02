@@ -46271,35 +46271,6 @@
         }
       }
     },
-    "Log one restaurant, one café and one bar, and Chili starts to know your taste.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apunta un restaurante, un café y un bar, y Chili empezará a conocer tu gusto."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registre um restaurante, um café e um bar, e o Chili começa a entender seu gosto."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Regista um restaurante, um café e um bar, e o Chili começa a conhecer o teu gosto."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zapisz jedną restaurację, jedną kawiarnię i jeden bar, a Chili zacznie poznawać twój gust."
-          }
-        }
-      }
-    },
     "Log or save a spot first, then add it here.": {
       "extractionState": "manual",
       "localizations": {
@@ -76139,35 +76110,6 @@
         }
       }
     },
-    "Unlocks after 3": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se desbloquea tras 3"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desbloqueia depois de 3"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desbloqueia depois de 3"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odblokuje się po 3"
-          }
-        }
-      }
-    },
     "Unlocks with your first bar": {
       "extractionState": "manual",
       "localizations": {
@@ -97000,64 +96942,6 @@
         }
       }
     },
-    "An early read. Every spot you add sharpens it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una primera impresión. Cada sitio que añadas la afina."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma primeira leitura. Cada lugar que você adiciona deixa mais certeira."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma primeira leitura. Cada sítio que juntas afina-a."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pierwsze wrażenie. Każde dodane miejsce je wyostrza."
-          }
-        }
-      }
-    },
-    "From %lld spots. Every one you add sharpens it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A partir de %lld sitios. Cada uno que añadas lo afina."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Com base em %lld lugares. Cada um que você adiciona deixa mais certeiro."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Com base em %lld sítios. Cada um que juntas afina-o."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Na podstawie %lld miejsc. Każde kolejne go wyostrza."
-          }
-        }
-      }
-    },
     "This is a first guess, from one place.": {
       "extractionState": "manual",
       "localizations": {
@@ -97518,35 +97402,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twoja wizyta %@?"
-          }
-        }
-      }
-    },
-    "Unlocks after 5": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se desbloquea tras 5"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desbloqueia depois de 5"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desbloqueia depois de 5"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odblokuje się po 5"
           }
         }
       }
@@ -115902,35 +115757,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Miejsca do tej pory: %lld z 5"
-          }
-        }
-      }
-    },
-    "When one day takes the lead": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuando un día tome la delantera"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quando um dia sair na frente"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quando um dia passar à frente"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gdy jeden dzień wysunie się na prowadzenie"
           }
         }
       }
@@ -135098,35 +134924,6 @@
         }
       }
     },
-    "Every restaurant, café and bar you've been to, and what you thought of each.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos los restaurantes, cafés y bares donde has estado, y qué te parecieron."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos os restaurantes, cafés e bares onde você já foi, e o que achou."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos os restaurantes, cafés e bares onde já foste, e o que achaste."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoje restauracje, kawiarnie i bary i to, co o nich myślisz."
-          }
-        }
-      }
-    },
     "Find any place in the world.": {
       "extractionState": "manual",
       "localizations": {
@@ -138234,35 +138031,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Każdy w Chili może zobaczyć twoje zdjęcia. Konto możesz ustawić jako prywatne w Prywatności."
-          }
-        }
-      }
-    },
-    "Backed up, back on any phone you pick up next, and ready to swap with friends.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Con copia de seguridad, en cualquier móvil que tengas después y listo para compartir con amigos."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Com backup, de volta em qualquer celular que você usar e pronto para trocar com amigos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Com cópia de segurança, de volta em qualquer telemóvel que uses e pronto para trocar com amigos."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Z kopią zapasową, z powrotem na każdym kolejnym telefonie i gotowe do wymiany ze znajomymi."
           }
         }
       }
@@ -152935,6 +152703,296 @@
           "stringUnit": {
             "state": "translated",
             "value": "Twój hit: %@."
+          }
+        }
+      }
+    },
+    "Keep every restaurant, café and bar you've been to, and find good ones to go to next.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda todos los restaurantes, cafés y bares donde has estado y encuentra otros buenos a los que ir."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarde todos os restaurantes, cafés e bares onde você já foi e encontre outros bons para ir."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda todos os restaurantes, cafés e bares onde já foste e encontra outros bons para ir."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zachowaj wszystkie restauracje, kawiarnie i bary, w których byłeś, i znajdź kolejne dobre miejsca."
+          }
+        }
+      }
+    },
+    "This card is on your Passport. It changes as you log more places.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta tarjeta está en tu Pasaporte. Cambia a medida que registras más sitios."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este cartão fica no seu Passaporte. Ele muda conforme você registra mais lugares."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este cartão está no teu Passaporte. Muda à medida que registas mais locais."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta karta jest w Twoim Paszporcie. Zmienia się, gdy dodajesz kolejne miejsca."
+          }
+        }
+      }
+    },
+    "Make an account so they're safe if you change phones, and so friends can find you.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea una cuenta para no perderlos si cambias de móvil y para que tus amigos te encuentren."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crie uma conta para não perdê-los se trocar de celular e para seus amigos encontrarem você."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cria uma conta para não os perderes se mudares de telemóvel e para os teus amigos te encontrarem."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Załóż konto, aby nie stracić ich po zmianie telefonu i aby znajomi mogli cię znaleźć."
+          }
+        }
+      }
+    },
+    "How you rate": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo puntúas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como você avalia"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como avalias"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jak oceniasz"
+          }
+        }
+      }
+    },
+    "The day you go out most": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El día que más sales"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O dia em que você mais sai"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O dia em que mais sais"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dzień, w którym najczęściej wychodzisz"
+          }
+        }
+      }
+    },
+    "After 3 visits on the same day of the week": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tras 3 visitas el mismo día de la semana"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de 3 visitas no mesmo dia da semana"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de 3 visitas no mesmo dia da semana"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po 3 wizytach w ten sam dzień tygodnia"
+          }
+        }
+      }
+    },
+    "After 5 spots": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tras 5 sitios"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de 5 lugares"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depois de 5 locais"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Po 5 miejscach"
+          }
+        }
+      }
+    },
+    "Log a restaurant, a café and a bar, and your suggestions start to match what you like.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra un restaurante, un café y un bar, y las sugerencias empezarán a ajustarse a lo que te gusta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registre um restaurante, um café e um bar, e as sugestões começam a combinar com o que você gosta."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regista um restaurante, um café e um bar, e as sugestões começam a combinar com o que gostas."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj restaurację, kawiarnię i bar, a propozycje zaczną pasować do tego, co lubisz."
+          }
+        }
+      }
+    },
+    "See your Passport": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver tu Pasaporte"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver seu Passaporte"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver o teu Passaporte"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz swój Paszport"
+          }
+        }
+      }
+    },
+    "It has your map, your cities and what you order. At 5 spots it also shows how you rate. You have %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiene tu mapa, tus ciudades y lo que pides. Con 5 sitios también muestra cómo puntúas. Llevas %lld."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tem seu mapa, suas cidades e o que você pede. Com 5 lugares, também mostra como você avalia. Você tem %lld."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tem o teu mapa, as tuas cidades e o que pedes. Com 5 locais, também mostra como avalias. Tens %lld."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajdziesz tam mapę, miasta i to, co zamawiasz. Przy 5 miejscach pokaże też, jak oceniasz. Masz %lld."
           }
         }
       }

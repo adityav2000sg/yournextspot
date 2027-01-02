@@ -1,9 +1,6 @@
-money-small light friends money 2 small
-tab-small light friends tab 2 small
-tabperson-small light friends tabperson 2 small
-crewchat-small light friends crewchat 1 small
-sharein-small light friends sharein 1 small
-send-small dark friends send 0 small
-together-small light friends together 3 small
-all-small light friends all 1 small
-activity-small dark friends activity 1 small
+half light home half 1
+half-small dark home half 1 small
+halfall light home halfall 0
+halfall-small dark home halfall 1 small
+halfopen dark home halfopen 2
+halfopen-small light home halfopen 2 small

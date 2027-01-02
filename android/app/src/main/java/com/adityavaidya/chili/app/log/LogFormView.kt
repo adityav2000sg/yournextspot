@@ -155,7 +155,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
     }
     // Written down a moment after each change, on this phone only (FormDraft), until it's saved or thrown away.
     LaunchedEffect(Unit) {
-        snapshotFlow { f.fingerprint to (f.savedVisit != null || f.over) }.collectLatest { (_, done) ->
+        snapshotFlow { (f.fingerprint to f.typedDish) to (f.savedVisit != null || f.over) }.collectLatest { (_, done) ->
             if (done) { FormDrafts.finish(f.draftKey, saved = true); return@collectLatest }
             delay(500)
             val d = f.snap()
@@ -370,7 +370,7 @@ fun LogFormView(f: LogForm, dismiss: () -> Unit) {
                             f.costRow?.let { c -> f.answers = f.answers.toMutableList().also { it[c] = Money.precise(Currency.symbol(code), sum) } }
                         }
                         DishListEditor(f.dishes, { f.dishes = it }, if (VibeWords.low(f.rating)) L("What you wouldn't order again") else q.placeholder, Ember.ember,
-                            onTyping = { val some = it.isNotBlank(); if (f.typingDish != some) f.typingDish = some })
+                            onTyping = { f.typedDish = it })
                     } else {
                         QuietField(f.answers[i], { v -> f.answers = f.answers.toMutableList().also { it[i] = v } }, q.placeholder)
                     }

@@ -72,7 +72,7 @@ fun ColumnScope.WaitingAllView(onRate: () -> Unit) {
 @Composable
 private fun WaitingParts(items: List<WaitingItem>, leave: (() -> Unit) -> Unit, onRate: () -> Unit) = Column(Modifier.fillMaxWidth().animateContentSize(Weight.settle()), Arrangement.spacedBy(32.dp)) {
     Text(L("Waiting on you"), Modifier.semantics { heading() }, style = TypoStep.Large.style, color = Ember.ink)
-    fun part(k: Kind) = when (k) { is Kind.Invite, is Kind.Request, is Kind.Who -> 0; is Kind.Rate, is Kind.Unnamed -> 1; is Kind.Past, is Kind.Imports -> 2; is Kind.Trip -> 3 }
+    fun part(k: Kind) = when (k) { is Kind.Invite, is Kind.Request, is Kind.Who -> 0; is Kind.Rate, is Kind.Unnamed, is Kind.Unfinished, is Kind.Half -> 1; is Kind.Past, is Kind.Imports -> 2; is Kind.Trip -> 3 }
     val titles = listOf(L("People"), L("This week"), L("Your past"), L("Around you"))
     titles.forEachIndexed { n, t ->
         val mine = items.filter { part(it.kind) == n }; val rows = mine.filter { it.kind !is Kind.Past }; val past = mine.firstNotNullOfOrNull { (it.kind as? Kind.Past)?.past }
@@ -164,6 +164,8 @@ private fun WaitingRow(item: WaitingItem, opensSpots: Boolean, present: (() -> U
         is Kind.Trip -> ({ present { Social.showTrip = true } })
         is Kind.Unnamed -> ({ present { WaitingInbox.openUnnamed(k.log) } })
         is Kind.Past -> ({ present { AppRouter.openCalendar = true } })
+        is Kind.Unfinished -> ({ present { AppRouter.fullCard = AppRouter.FullCard(visitId = k.visit.id) } })
+        is Kind.Half -> ({ present { AppRouter.fullCard = AppRouter.FullCard(place = k.log.place, date = k.log.booked) } })
         else -> null
     }
     val about: @Composable (Modifier) -> Unit = { m ->
@@ -225,6 +227,8 @@ private fun title(k: Kind) = when (k) {
     is Kind.Trip -> L("In %@?", k.trip.city)
     is Kind.Unnamed -> L("Which place was it?")
     is Kind.Past -> pastTitle(k.past)
+    is Kind.Unfinished -> L("Finish your visit to %@", k.visit.place.name)
+    is Kind.Half -> L("Finish your visit to %@", k.log.place.name)
 }
 
 private fun pastTitle(p: WaitingInbox.Past) = L("%lld past visits found in your calendar", p.days.size)
@@ -245,6 +249,7 @@ private fun subtitle(item: WaitingItem, stage: Stage): String {
         is Kind.Trip -> L("%lld spots your friends love here", k.trip.places.size)
         is Kind.Unnamed -> L("%@, %@", k.log.rating.word, DayText.whenWords(k.log.date))
         is Kind.Past -> pastLine(k.past)
+        is Kind.Unfinished, is Kind.Half -> L("What you added isn't saved yet")
     }
 }
 
@@ -259,6 +264,8 @@ private fun Thumb(k: Kind) {
         is Kind.Imports -> k.places.firstOrNull()?.let { photo(it) }
         is Kind.Trip -> k.trip.places.firstOrNull()?.let { photo(it.place.place) }
         is Kind.Unnamed -> RatingMark(k.log.rating, 56.dp)
+        is Kind.Unfinished -> photo(k.visit.place)
+        is Kind.Half -> photo(k.log.place)
         is Kind.Past -> com.adityavaidya.chili.app.past.DayLeaf(k.past.days[0].first)
     }
 }

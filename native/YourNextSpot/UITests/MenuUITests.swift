@@ -235,7 +235,7 @@ final class MenuUITests: XCTestCase {
         find(has("What you've had"), "What you've had")
         find(has("Your favourite"), "Your favourite")
         find(has("last changed"), "How old the menu is"); fits(); shot("2-menu")
-        find(app.buttons["Visit options"].firstMatch, "A visit"); shot("3-visits")
+        find(app.buttons["place.visit"].firstMatch, "A visit"); shot("3-visits")
         find(has("Address"), "The address"); shot("4-details")
     }
 

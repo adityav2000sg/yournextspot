@@ -487,7 +487,10 @@ struct PlacePage: View {
                     ForEach(Array(tips.enumerated()), id: \.offset) { i, f in
                         if i > 0 { Hairline() }
                         let d = index?.find(f.name)
-                        MenuDishRow(name: d?.name ?? f.name, note: f.line, price: d.flatMap { d in m.map { d.priced($0, in: place.country) } } ?? "")
+                        ZoomLink(value: Route.friendVisit(f.visit)) {
+                            MenuDishRow(name: d?.name ?? f.name, note: f.line, price: d.flatMap { d in m.map { d.priced($0, in: place.country) } } ?? "", opens: true)
+                        }
+                        .buttonStyle(.row).accessibilityHint("Opens the visit they had it on")
                     }
                 }
                 .padding(.bottom, 32)
@@ -511,7 +514,7 @@ struct PlacePage: View {
                             }
                         }
                     }
-                    Button("See all \(m.dishes.count)") { sheet = .menu }.buttonStyle(.quiet).padding(.top, 8)
+                    Button("See all \(m.dishes.count) dishes") { sheet = .menu }.buttonStyle(.quiet).padding(.top, 8)
                 } else if m.asks {
                     MenuBranches(place: place, menu: m).padding(.top, 8)
                 } else {
@@ -888,32 +891,28 @@ struct VisitRow<Actions: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
-            ZoomLink(value: Route.visit(visit.id)) {
-                HStack(spacing: 12) {
-                    picture
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(visit.dayAndMeal).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                            if hasPicture { RatingMark(rating: visit.rating, size: 16) }
-                        }
-                        if !line.isEmpty { Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
+        ZoomLink(value: Route.visit(visit.id)) {
+            HStack(spacing: 12) {
+                picture
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(visit.dayAndMeal).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
+                        if hasPicture { RatingMark(rating: visit.rating, size: 16) }
                     }
-                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .words()
+                    if !line.isEmpty { Text(line).font(.system(.subheadline)).foregroundStyle(Ember.ink2) }
                 }
-                .padding(.vertical, 12).contentShape(Rectangle())
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .words()
+                EmberChevron()
             }
-            .buttonStyle(.row)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel([visit.rating.word, visit.dayAndMeal, line].filter { !$0.isEmpty }.joined(separator: ", "))
-            .accessibilityHint("Opens this visit")
-            Menu { MenuItems { actions } } label: {
-                Image(systemName: "ellipsis").scaledFont(15, .bold, cap: 1.35).foregroundStyle(Ember.ink2).frame(width: 34, height: 34).tapTarget()
-            }
-            .accessibilityLabel("Visit options")
+            .padding(.vertical, 12).contentShape(Rectangle())
         }
+        .buttonStyle(.row)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel([visit.rating.word, visit.dayAndMeal, line].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityHint("Opens this visit")
+        .accessibilityIdentifier("place.visit")
         .contextMenu { MenuItems { actions } }
     }
 

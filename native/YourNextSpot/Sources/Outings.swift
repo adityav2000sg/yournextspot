@@ -1503,7 +1503,7 @@ struct GuestLinkButton: View {
             .frame(maxWidth: wide ? .infinity : nil)
         }
         .menuStyle(.button)
-        .buttonStyle(CreamButtonStyle(height: 44))
+        .buttonStyle(QuietButtonStyle(height: 44))
         .lineLimit(1).fixedSize(horizontal: !wide, vertical: true)   // the name gives way, never the button
         .accessibilityHint("Sends \(name) a link to add their own rating")
     }

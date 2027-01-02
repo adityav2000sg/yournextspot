@@ -76614,35 +76614,6 @@
         }
       }
     },
-    "Visit options": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opciones de la visita"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opções da visita"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opções da visita"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opcje wizyty"
-          }
-        }
-      }
-    },
     "Visits": {
       "extractionState": "manual",
       "localizations": {
@@ -153352,6 +153323,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Najczęściej bywasz w okolicy %@"
+          }
+        }
+      }
+    },
+    "Of %lld places you've both been, %lld got the same verdict and %lld a close one": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De %1$lld sitios en común, %2$lld tienen el mismo veredicto y %3$lld uno parecido"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De %1$lld lugares em comum, %2$lld têm o mesmo veredito e %3$lld um parecido"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De %1$lld sítios em comum, %2$lld têm o mesmo veredito e %3$lld um parecido"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wspólne miejsca: %1$lld. Ten sam werdykt: %2$lld, zbliżony: %3$lld"
+          }
+        }
+      }
+    },
+    "Opens the visit they had it on": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre la visita en que lo pidió"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre a visita em que pediu"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre a visita em que o pediu"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwiera wizytę, podczas której to zamówiono"
           }
         }
       }

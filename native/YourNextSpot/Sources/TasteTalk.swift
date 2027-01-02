@@ -22,6 +22,8 @@ struct TasteTalk {
 
     let rows: [Row]
     var same: Int { rows.filter { $0.mine == $0.theirs }.count }
+    /// One verdict apart.
+    var close: Int { rows.indices.filter { gap($0) == 1 }.count }
     /// Both Obsessed; without any, the places you'd both go back to.
     var bothObsessed: Bool { rows.contains { $0.mine == 5 && $0.theirs == 5 } }
     var loved: [Int] { rows.indices.filter { bothObsessed ? rows[$0].mine == 5 && rows[$0].theirs == 5 : rows[$0].mine >= 4 && rows[$0].theirs >= 4 } }

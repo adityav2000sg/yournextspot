@@ -108,6 +108,7 @@ struct TasteMatchPart: View {
                     Text(v.name).typo(.group).foregroundStyle(Ember.ink)
                     Text(both.isEmpty ? String(localized: "Taste match, from \(taste.shared) places you've both been")
                          : t.same == taste.shared ? String(localized: "Same verdict at all \(taste.shared) places you've both been")
+                         : t.same > 0 && t.close > 0 ? String(localized: "Of \(taste.shared) places you've both been, \(t.same) got the same verdict and \(t.close) a close one")
                          : String(localized: "Same verdict at \(t.same) of the \(taste.shared) places you've both been"))
                         .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }

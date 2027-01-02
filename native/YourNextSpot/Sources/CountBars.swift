@@ -16,7 +16,8 @@ struct CountBar: View {
             .frame(height: n == 0 ? 4 : max(8, height * CGFloat(n) / CGFloat(max(1, top))))
     }
     /// A bar that isn't the busiest.
-    static var quiet: Color { Ember.yes.opacity(0.5) }
+    /// Ink, not a weaker red: half a red is pink on cream.
+    static var quiet: Color { Ember.ink.opacity(0.28) }
 }
 
 struct CountBars: View {

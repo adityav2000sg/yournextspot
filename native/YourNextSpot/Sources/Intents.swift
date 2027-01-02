@@ -131,8 +131,6 @@ final class AppRouter: ObservableObject {
     @Published var openOuting: OutingRef?
     /// The weekly "worth sharing" note: that visit's card, ready to send.
     @Published var shareVisit: ShareRef?
-    /// Everyone's verdicts, turned over together once yours is in.
-    @Published var reveal: OutingRef?
     /// The full card from a Waiting on you row: a friend's visit you're adding yours to, or one you rated with a tap.
     @Published var fullCard: FullCard?
     /// One of your lists, from iPhone search.

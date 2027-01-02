@@ -26,8 +26,6 @@ struct FriendVisitDetail: Decodable {
         let photosShared: Bool?
         /// A shared visit you were at too (newer servers).
         var outingId: String? = nil
-        /// You were there too and haven't rated it: what they thought waits for yours.
-        var sealed: Bool? = nil
         var chilis: Int? = nil
         var chilied: Bool? = nil
         var comments: Int? = nil
@@ -107,11 +105,7 @@ struct FriendVisitView: View {
     }
     private var rating: Rating { detail?.verdict.flatMap(Rating.init(rawValue:)) ?? visit.rating }
     private var date: Date { detail?.visitDate ?? visit.visitDate }
-    /// Their verdict waits for yours. Once you've rated it, it doesn't, whatever this page loaded before.
-    private var sealed: Bool {
-        (detail?.sealed ?? visit.sealed) == true && !store.visits.contains { $0.outingId != nil && $0.outingId == outingId }
-    }
-    private var vibes: [String] { sealed ? [] : detail?.vibes ?? [] }
+    private var vibes: [String] { detail?.vibes ?? [] }
     /// "With friends" says nothing on a page that's already about who came.
     private var occasions: [String] { vibes.filter { VibeWords.isOccasion($0) && !(together && $0.lowercased() == "with friends") } }
     private var otherVibes: [String] { vibes.filter { !VibeWords.isOccasion($0) } }
@@ -119,7 +113,7 @@ struct FriendVisitView: View {
         if let d = detail?.dishes, !d.isEmpty { return d.map { OrderItem(name: $0.name, qty: max(1, $0.qty ?? 1)) } }
         return []
     }
-    private var note: String { sealed ? "" : detail?.note ?? visit.note }
+    private var note: String { detail?.note ?? visit.note }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -138,8 +132,8 @@ struct FriendVisitView: View {
                     .accessibilityHint("Opens \(visit.place.name)")
                 }
                 VStack(alignment: .leading, spacing: 24) {
-                    if together || sealed { togetherHeading } else { heading }
-                    if together, let o = outing { takes(o) } else if together, !sealed { verdictPill }
+                    if together { togetherHeading } else { heading }
+                    if together, let o = outing { takes(o) } else if together { verdictPill }
                     // Their take on its way: a steady stand-in, not a spinner, so nothing jumps when it lands.
                     if detail == nil && !failed {
                         PlaceholderLines(lines: 3).frame(height: 56, alignment: .top).transition(.opacity)

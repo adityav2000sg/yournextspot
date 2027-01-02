@@ -291,7 +291,7 @@ enum NudgeShow {
         do { log("allowed: \(try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]))") } catch { log("asking failed: \(error)") }
         try? await Task.sleep(for: .seconds(2))
         // Somewhere a friend has been and written about, if the demo has one.
-        let written = FriendVisit.stillLoved(store.friendVisits).first { Said.note($0) != nil }?.place
+        let written = FriendVisit.stillLoved(store.friendVisits.filter { $0.sealed != true }).first { Said.note($0) != nil }?.place
         guard let loved = Said.loved(store.visits).first else { log("no loved place"); return }
         // Again every few seconds: a banner is gone in five, before a slow Mac has looked.
         for i in 0..<80 {

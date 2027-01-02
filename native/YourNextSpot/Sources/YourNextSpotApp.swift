@@ -112,6 +112,8 @@ enum Route: Hashable {
     case ranking(Experience?)
     /// Your spots, narrowed: one kind, one city or one area (from Passport).
     case spotsIn(SpotsScope)
+    /// Days, times and months you go out, all of them or at one kind of place.
+    case goingOut(Experience?)
     /// Your verdicts, charted.
     case verdicts(Experience?)
     case friend(Friend)
@@ -468,7 +470,6 @@ struct RootView: View {
         .fullScreenCover(isPresented: $router.openCalendar) { WalkBackView().environmentObject(store).environmentObject(session) }
         .sheet(item: $router.restoreFile) { f in BackupRestoreView(url: f.url).environmentObject(store).environmentObject(session) }
         .sheet(item: $router.importFile) { f in ImportHistoryView(file: f.url).environmentObject(store).environmentObject(session) }
-        .modifier(RevealHost(router: router))
         .sheet(item: $router.openOuting) { r in OutingInviteSheet(outingId: r.id).environmentObject(store).environmentObject(session) }
         .fullScreenCover(item: $router.shareVisit) { r in
             if let v = store.visits.first(where: { $0.id == r.id }) {
@@ -1007,6 +1008,7 @@ extension View {
                 case .ranking(let e): MySpotsView(order: .ranked, kind: e)
                 case .spotsIn(let s): MySpotsView(order: .recent, kind: s.kind, scope: s)
                 case .verdicts(let e): VerdictsView(kind: e)
+                case .goingOut(let e): GoingOutView(filter: e)
                 case .coverage: CoverageView()
                 case .eatingType: EatingTypeView()
                 #if APPCLIP

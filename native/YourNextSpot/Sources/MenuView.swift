@@ -111,11 +111,11 @@ enum FriendDishes {
     /// who found it meh isn't recommending anything. Asked for once each while Chili is open.
     static func at(_ place: Place, visits: [FriendVisit]) async -> [FriendDish] {
         var out: [FriendDish] = []
-        for v in FriendVisit.latest(visits.filter { $0.place.id == place.id }).filter({ $0.sealed != true && $0.rating.rawValue >= Rating.solid.rawValue }).prefix(4) {
+        for v in FriendVisit.latest(visits.filter { $0.place.id == place.id }).filter({ $0.rating.rawValue >= Rating.solid.rawValue }).prefix(4) {
             guard !Task.isCancelled else { return [] }
             if kept[v.id] == nil {
                 if AppConfig.demo { kept[v.id] = FriendVisitView.demo(v).dishes?.map(\.name) ?? [] }
-                else if let d = try? await API.call("GET", "/friends/\(v.friend.id)/visits/\(v.id)", as: FriendVisitDetail.self) { kept[v.id] = d.visit.sealed == true ? [] : (d.visit.dishes ?? []).map(\.name) }
+                else if let d = try? await API.call("GET", "/friends/\(v.friend.id)/visits/\(v.id)", as: FriendVisitDetail.self) { kept[v.id] = (d.visit.dishes ?? []).map(\.name) }
             }
             let who = FirstName.of(v.friend.name)
             for n in kept[v.id] ?? [] {

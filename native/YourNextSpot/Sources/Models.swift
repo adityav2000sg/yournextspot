@@ -391,7 +391,7 @@ struct FriendVisit: Identifiable, Codable {
     var withYou: Bool? = nil
     /// That shared visit, to show everyone's take together.
     var outingId: String? = nil
-    /// You were there and haven't rated it: their verdict waits for yours.
+    /// You were there and haven't rated it: no alert says what they thought before you have.
     var sealed: Bool? = nil
     /// Chilis and comments, as the feed last sent them (Reactions has anything newer from this phone).
     var social: VisitSocial? = nil
@@ -2322,7 +2322,7 @@ final class Store: ObservableObject {
             outgoing = (fr.outgoing ?? []).filter { !gone.contains($0.id) }
         }
         if let feed {
-            friendVisits = feed.items.items.filter { $0.sealed != true }.map(\.friendVisit).filter { !gone.contains($0.friend.id) }
+            friendVisits = feed.items.items.map(\.friendVisit).filter { !gone.contains($0.friend.id) }
             Reactions.shared.feedArrived()
         }
         if let br {
@@ -2874,7 +2874,7 @@ struct FeedItem: Decodable {
     let month: String?
     let withYou: Bool?
     let outingId: String?
-    /// You're tagged on it and haven't rated it yet: it stays out of the app until you have, so nothing gives it away.
+    /// You're tagged on it and haven't rated it yet: it shows like any other, but no alert is made of it.
     let sealed: Bool?
     let chilis: Int?
     let chilied: Bool?
@@ -2882,7 +2882,7 @@ struct FeedItem: Decodable {
     var friendVisit: FriendVisit {
         let day = visitDate ?? month.flatMap(VisitMonth.date) ?? .now
         return FriendVisit(id: visitId, friend: friend, place: place.place, visitDate: day, createdAt: createdAt ?? day,
-                    rating: Rating(rawValue: verdict) ?? .solid, note: note ?? "", withYou: withYou, outingId: outingId,
+                    rating: Rating(rawValue: verdict) ?? .solid, note: note ?? "", withYou: withYou, outingId: outingId, sealed: sealed,
                     social: chilis == nil && comments == nil ? nil : VisitSocial(chilis: chilis ?? 0, chilied: chilied ?? false, comments: comments ?? 0),
                     month: visitDate == nil ? month : nil)
     }

@@ -68,13 +68,13 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["chat.plan.change"].firstMatch.waitForExistence(timeout: 10), "It didn't open the chat"); look(app, "its chat")
     }
 
-    /// Added to a visit with a bill: after "I was there" it says what your part is and who paid.
+    /// Added to a visit with a bill: it says what your part is and who paid, before and after "I was there".
     func testAnInviteSaysWhatYouOwe() {
         let app = open("-invite", "-inviteBill")
         let yes = app.buttons["I was there"].firstMatch
         XCTAssertTrue(yes.waitForExistence(timeout: 30))
-        XCTAssertFalse(app.staticTexts["invite.owed"].exists, "The bill shows before the answer"); look(app, "asked"); yes.tap()
         let owed = app.staticTexts["invite.owed"]
+        XCTAssertTrue(owed.waitForExistence(timeout: 8), "The bill waits for the answer"); look(app, "asked"); yes.tap()
         XCTAssertTrue(owed.waitForExistence(timeout: 8), "It doesn't say what's owed"); look(app, "owed")
         XCTAssertTrue(owed.label.contains("Arjun paid the bill") && owed.label.contains("45"), owed.label)
     }
@@ -92,7 +92,29 @@ final class PlanUITests: XCTestCase {
         for _ in 0..<8 where !(day.exists && day.isHittable && day.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: .slow) }
         guard day.exists else { return XCTFail("The demo has no busiest day") }
         look(app, "busiest day"); day.tap()
-        XCTAssertTrue(day.waitForNonExistence(timeout: 8), "The day didn't open"); sleep(2); look(app, "that day's visits")
+        XCTAssertTrue(app.navigationBars["When you go out"].waitForExistence(timeout: 8), "The day didn't open"); sleep(2); look(app, "when you go out")
+        // Every bar there opens its visits.
+        let bar = app.buttons.matching(NSPredicate(format: "label MATCHES '(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, [0-9]+'")).firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5) && bar.isHittable, "No day to tap")
+        let n = bar.label.components(separatedBy: ", ").last ?? ""; bar.tap()
+        XCTAssertTrue(app.navigationBars["When you go out"].waitForNonExistence(timeout: 8), "The bar doesn't open"); sleep(2); look(app, "that day's visits, \(n)")
+    }
+
+    /// Each verdict on Passport opens its visits; the full list of dishes puts what was had once under its place.
+    func testPassportsVerdictsAndDishesOpen() {
+        let app = open("-tab", "passport")
+        let verdict = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'passport.verdict.'")).firstMatch
+        for _ in 0..<8 where !(verdict.exists && verdict.isHittable && verdict.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(verdict.exists, "No verdict to tap"); look(app, "verdicts"); verdict.tap()
+        XCTAssertTrue(verdict.waitForNonExistence(timeout: 8), "The verdict doesn't open"); sleep(2); look(app, "its visits")
+        app.navigationBars.buttons.firstMatch.tap()
+        let all = app.buttons.matching(NSPredicate(format: "label MATCHES 'See all [0-9]+.*'")).firstMatch
+        for _ in 0..<10 where !(all.exists && all.isHittable) { app.swipeUp() }
+        all.tap()
+        XCTAssertTrue(app.navigationBars["What you order"].waitForExistence(timeout: 8)); sleep(1); look(app, "what you order")
+        let once = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Had once'")).firstMatch
+        for _ in 0..<12 where !(once.exists && once.isHittable) { app.swipeUp() }
+        XCTAssertTrue(once.exists, "Nothing had once"); app.swipeUp(velocity: .slow); look(app, "had once")
     }
 
     /// A table booked in Chili is at the top of Trips, and opens its place.

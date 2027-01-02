@@ -44,10 +44,10 @@ final class LogWalkUITests: XCTestCase {
         open(ben)
         let how = app.staticTexts["How was it?"].firstMatch
         XCTAssertTrue(app.staticTexts["Were you there?"].waitForExistence(timeout: 20), "Ben wasn't asked. On screen: \(words())")
-        // Everyone on it sees what's there, before answering too. What Ana thought comes after Ben has said it himself.
+        // Everyone on it sees what's there, before answering too, what Ana thought with the rest.
         let asked = invites(ben).first ?? [:]
         XCTAssertEqual((asked["media"] as? [[String: Any]])?.count, 1, "The photo isn't on Ben's invite"); XCTAssertTrue(text(asked).contains("Burrata"), "Nor the dish")
-        XCTAssertFalse(text(asked).contains("Sit by the window") || text(asked).contains("\"verdict\""), "Ben is told what Ana thought before saying it himself")
+        XCTAssertTrue(text(asked).contains("Sit by the window") && text(asked).contains("\"verdict\""), "Ben isn't shown what Ana thought")
         XCTAssertTrue(app.buttons["\(ana.first)'s photo"].firstMatch.waitForExistence(timeout: 15), "The photo isn't on the page that asks him")
         reach(app.buttons.matching(identifier: "I was there")).tapWhenReady()
         XCTAssertTrue(how.waitForExistence(timeout: 10)); sleep(1)

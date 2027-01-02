@@ -98,7 +98,7 @@ struct FriendProfile: Decodable {
 
     /// The visits as the app's own type.
     func friendVisits() -> [FriendVisit] {
-        (visits ?? []).filter { $0.sealed != true }.map {
+        (visits ?? []).map {
             let day = $0.visitDate ?? $0.month.flatMap(VisitMonth.date) ?? .now
             return FriendVisit(id: $0.visitId, friend: friend, place: $0.place.place, visitDate: day, createdAt: $0.createdAt ?? day,
                                rating: Rating(rawValue: $0.verdict) ?? .solid, note: $0.note ?? "", month: $0.visitDate == nil ? $0.month : nil)

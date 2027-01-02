@@ -1,0 +1,97 @@
+import XCTest
+
+/// "Want Chili to ask how it was after each place?", once after Done on a finished visit's card (LeaveAsk.swift), and the
+/// list the alert for a crowded spot opens (Stops.swift). Runs on the demo; nothing reaches the server and iOS is asked for nothing.
+final class LeaveAskUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    private func launch(_ args: [String]) {
+        app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES"] + args
+            + (ProcessInfo.processInfo.environment["CHILI_ARGS"] ?? "").split(separator: " ").map(String.init)
+        app.launch()
+    }
+
+    private func text(_ start: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+    }
+
+    /// Logs Cicheti and stops on its finished card.
+    private func logToCard() {
+        launch(["-place", "cicheti", "-log", "-leaveAsk"])
+        XCTAssertTrue(app.asksHowItWas(25), "The form never came")
+        app.say("Would go back")
+        app.saveLog()
+        let done = app.buttons["Done"]
+        for _ in 0..<4 where !done.waitForExistence(timeout: 3) && app.staticTexts["Which one wins?"].exists { app.buttons["It's a tie"].tap(); sleep(1) }
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "No finished card")
+        sleep(4)
+    }
+
+    private var doneOnCard: XCUIElement? { app.buttons.matching(identifier: "Done").allElementsBoundByIndex.last(where: \.isHittable) }
+
+    private func tapDone() {
+        for _ in 0..<12 where doneOnCard == nil { sleep(1) }
+        guard let done = doneOnCard else { return XCTFail("No Done on the card") }
+        done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    /// The card doesn't ask for alerts as well; Done brings the one screen, everything on it is in reach, and "Not now" goes on
+    /// to where Done always went.
+    func testDoneAsksOnceAndNotNowGoesOn() {
+        logToCard()
+        XCTAssertFalse(app.staticTexts["Hear what friends think"].exists, "The card asks for alerts too: that's two asks")
+        tapDone()
+        XCTAssertTrue(text("Want Chili to ask how it was").waitForExistence(timeout: 8), "Done didn't bring the screen")
+        sleep(1)
+        for part in ["Alerts", "Location, set to Always"] { XCTAssertTrue(text(part).exists, "\(part) isn't explained") }
+        XCTAssertTrue(text("iPhone asks you for both next").exists, "It doesn't say where to turn it off")
+        let yes = app.buttons["leaveAskYes"], no = app.buttons["leaveAskNo"]
+        XCTAssertTrue(yes.isHittable && no.isHittable, "A button is out of reach")
+        XCTAssertLessThanOrEqual(no.frame.maxY, app.frame.height, "Not now runs off the screen")
+        XCTAssertGreaterThanOrEqual(yes.frame.height, 44); XCTAssertGreaterThanOrEqual(no.frame.height, 44)
+        XCTAssertLessThanOrEqual(text("Want Chili to ask how it was").frame.maxX, app.frame.width, "The title runs off the side")
+        no.tap()
+        XCTAssertTrue(text("Want Chili to ask how it was").waitForNonExistence(timeout: 8), "Not now did nothing")
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForNonExistence(timeout: 8), "The card stayed after Not now")
+    }
+
+    /// Yes closes it and goes on the same way. (In the demo iOS is asked for nothing.)
+    func testYesGoesOn() {
+        logToCard()
+        tapDone()
+        let yes = app.buttons["leaveAskYes"]
+        XCTAssertTrue(yes.waitForExistence(timeout: 8), "Done didn't bring the screen"); sleep(1)
+        yes.tap()
+        XCTAssertTrue(yes.waitForNonExistence(timeout: 8), "Yes did nothing")
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForNonExistence(timeout: 8), "The card stayed after Yes")
+    }
+
+    /// The alert for a crowded spot was tapped: no place is picked for you, both are offered, and picking one opens its form.
+    func testTheStopListAsksWhichOne() {
+        launch(["-stop", "cicheti,odette"])
+        XCTAssertTrue(app.staticTexts["Which one was it?"].waitForExistence(timeout: 25), "It didn't ask which place"); sleep(1)
+        XCTAssertFalse(app.asksHowItWas(1), "It picked a place by itself")
+        for name in ["Cicheti", "Odette"] { XCTAssertTrue(text(name).exists, "\(name) isn't offered") }
+        XCTAssertTrue(app.buttons["notOut"].exists && text("Chili won't ask at this spot again").exists, "No way to say the alert was wrong")
+        XCTAssertTrue(text("Find another place").exists, "No search for a place that isn't listed")
+        text("Odette").tap()
+        XCTAssertTrue(app.asksHowItWas(8), "Picking a place didn't open its form")
+        XCTAssertTrue(text("Odette").exists, "The form is for another place")
+    }
+
+    /// "I wasn't at any of them" closes it and nothing is logged.
+    func testNotOutClosesIt() {
+        launch(["-stop", "cicheti,odette"])
+        let out = app.buttons["notOut"]
+        XCTAssertTrue(out.waitForExistence(timeout: 25), "No way to say the alert was wrong"); sleep(1)
+        for _ in 0..<4 where !out.isHittable { app.swipeUp(velocity: .slow) }
+        out.tap()
+        XCTAssertTrue(app.staticTexts["Which one was it?"].waitForNonExistence(timeout: 8), "It stayed open")
+        XCTAssertFalse(app.asksHowItWas(1), "A form opened")
+    }
+}

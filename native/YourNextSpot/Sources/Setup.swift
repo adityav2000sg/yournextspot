@@ -84,6 +84,7 @@ struct SetupPage: View {
                         row("doc", String(localized: "A file"), String(localized: "CSV, Excel or a Google Maps export")) { sheet = .file }
                     }
                 }
+                #if !APPCLIP
                 if !calendarFirst {
                     VStack(alignment: .leading, spacing: 4) {
                         EmberTitle(title: String(localized: "Calendar"))
@@ -93,6 +94,7 @@ struct SetupPage: View {
                         .buttonStyle(.row).accessibilityIdentifier("setup.calendar")
                     }
                 }
+                #endif
                 if PhoneCheck.available {
                     VStack(alignment: .leading, spacing: 4) {
                         EmberTitle(title: String(localized: "Friends"))

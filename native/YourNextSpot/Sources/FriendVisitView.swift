@@ -275,7 +275,8 @@ struct FriendVisitView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(rating.color.opacity(0.13), in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        // The mark carries the verdict's colour. A paler one behind it turned the reds pink.
+        .background(Ember.wash, in: RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(name)'s verdict: \(rating.word), \(dateLine)")
     }
@@ -380,7 +381,7 @@ struct FriendVisitView: View {
             }
             if o.invited {
                 // You were tagged and haven't rated it: the page's one job is to get your take in.
-                CreamButton(title: String(localized: "Add your rating"), icon: "plus") { AppRouter.shared.openOuting = OutingRef(id: o.id) }
+                EmberButton(title: String(localized: "Add your rating"), icon: "plus") { AppRouter.shared.openOuting = OutingRef(id: o.id) }
                     .frame(maxWidth: .infinity)
                     .accessibilityHint("Rate it and it goes in your Passport too")
             }
@@ -427,10 +428,12 @@ struct FriendVisitView: View {
             // Their take sold you: one tap puts the place on your Hit list.
             if !store.visited(visit.place) {
                 let on = store.wantToGo.contains(visit.place)
-                CreamButton(title: on ? String(localized: "On your Hit list") : String(localized: "Add to Hit list"), icon: on ? "checkmark" : "plus") {
+                ZStack {
                     // Saved as from them: the Hit list row says "From Priya".
-                    store.wantFrom(visit)
+                    if on { GlassButton(title: String(localized: "On your Hit list"), icon: "checkmark", height: 52, wide: true) { store.wantFrom(visit) } }
+                    else { EmberButton(title: String(localized: "Add to Hit list"), icon: "plus") { store.wantFrom(visit) } }
                 }
+                .animation(Weight.fade, value: on)
                 .sensoryFeedback(.selection, trigger: on)
                 .accessibilityHint(on ? "Takes it off your Hit list" : "Saves \(visit.place.name) to your Hit list")
             }

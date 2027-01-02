@@ -302,3 +302,30 @@ enum Haptics {
         }
     }
 }
+
+// MARK: - From one sheet to the next
+
+/// iOS drops a page asked for while the one before it is still closing. Waiting a guessed half second for that is either a
+/// pause where nothing happens or, on a busy phone, not long enough, and then the next page never comes. This waits for exactly
+/// as long as the sheet on top takes to go.
+@MainActor
+enum NextSheet {
+    /// Call it as you close the sheet (before or after). `go` runs the moment it's gone, or after 2 seconds if it never went.
+    static func once(gone go: @escaping @MainActor () -> Void) {
+        weak let closing = top
+        Task { @MainActor in
+            for _ in 0..<125 where closing?.presentingViewController != nil { try? await Task.sleep(for: .milliseconds(16)) }
+            // SwiftUI hears about it a moment after UIKit.
+            try? await Task.sleep(for: .milliseconds(32))
+            go()
+        }
+    }
+
+    /// The sheet or full screen page over everything else. Banners live in a window of their own and don't count.
+    private static var top: UIViewController? {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        var v = windows.compactMap { $0.rootViewController?.presentedViewController }.first
+        while let next = v?.presentedViewController { v = next }
+        return v
+    }
+}

@@ -253,11 +253,11 @@ struct ActivityView: View {
         switch a.what {
         case .request:
             // Still waiting: the requests page. Answered already: their Passport, if it was a yes.
-            if store.incoming.contains(where: { $0.id == a.by.id }) { router.openRequests = true } else if let friend { onFriend(friend) }
+            if store.incoming.contains(where: { $0.id == a.by.id }) { router.openRequests = true } else { onFriend(friend ?? a.by) }
         case .followRequest: router.openRequests = true
         case .followed, .followYes: onFriend(a.by)
         case .yes, .added:
-            if let friend { onFriend(friend) }
+            onFriend(friend ?? a.by)   // not friends any more: their page says so, rather than nothing happening
         case .joined:
             if let friend { onFriend(friend) } else { router.openJoined = JoinedRef(id: a.by.id, name: a.by.name) }
         case .outing:

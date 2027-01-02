@@ -7296,13 +7296,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld friend in common"
+                  "value": "%lld mutual friend"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld friends in common"
+                  "value": "%lld mutual friends"
                 }
               }
             }
@@ -11769,13 +11769,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld person wants to be friends"
+                  "value": "%lld friend request"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld people want to be friends"
+                  "value": "%lld friend requests"
                 }
               }
             }
@@ -11787,19 +11787,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld persona quiere añadirte"
+                  "value": "%lld solicitud de amistad"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld personas quieren añadirte"
+                  "value": "%lld solicitudes de amistad"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld personas quieren añadirte"
+                  "value": "%lld solicitudes de amistad"
                 }
               }
             }
@@ -11811,19 +11811,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoa quer sua amizade"
+                  "value": "%lld pedido de amizade"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem sua amizade"
+                  "value": "%lld pedidos de amizade"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem sua amizade"
+                  "value": "%lld pedidos de amizade"
                 }
               }
             }
@@ -11835,19 +11835,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoa quer fazer amizade"
+                  "value": "%lld pedido de amizade"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem fazer amizade"
+                  "value": "%lld pedidos de amizade"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem fazer amizade"
+                  "value": "%lld pedidos de amizade"
                 }
               }
             }
@@ -11859,25 +11859,25 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld osoba zaprasza cię do znajomych"
+                  "value": "%lld zaproszenie"
                 }
               },
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld osoby zapraszają cię do znajomych"
+                  "value": "%lld zaproszenia"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld osób zaprasza cię do znajomych"
+                  "value": "%lld zaproszeń"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld osoby zaprasza cię do znajomych"
+                  "value": "%lld zaproszenia"
                 }
               }
             }
@@ -80451,35 +80451,6 @@
         }
       }
     },
-    "Make it five days, or start a day later.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Que sean cinco días, o empieza un día después."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Que sejam cinco dias, ou comece um dia depois."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Que sejam cinco dias, ou começa um dia depois."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Niech będzie pięć dni albo zacznij dzień później."
-          }
-        }
-      }
-    },
     "Change my trip": {
       "extractionState": "manual",
       "localizations": {
@@ -91549,35 +91520,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wybierz swoją"
-          }
-        }
-      }
-    },
-    "Your username, for good": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu nombre de usuario, para siempre"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seu nome de usuário, para sempre"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O teu nome de utilizador, para sempre"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twoja nazwa użytkownika, na zawsze"
           }
         }
       }
@@ -135544,35 +135486,6 @@
         }
       }
     },
-    "Go to the last one": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ir a la última"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ir para a última"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ir para a última"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przejdź do ostatniej"
-          }
-        }
-      }
-    },
     "Last 30 days": {
       "extractionState": "manual",
       "localizations": {
@@ -135656,35 +135569,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ostatnie 90 dni"
-          }
-        }
-      }
-    },
-    "Nothing with a price on it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada con precio."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada com preço."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada com preço."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nic z podaną ceną."
           }
         }
       }
@@ -137379,13 +137263,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld person wants to follow you"
+                  "value": "%lld follow request"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld people want to follow you"
+                  "value": "%lld follow requests"
                 }
               }
             }
@@ -137397,19 +137281,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld persona quiere seguirte"
+                  "value": "%lld quiere seguirte"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld personas quieren seguirte"
+                  "value": "%lld quieren seguirte"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld personas quieren seguirte"
+                  "value": "%lld quieren seguirte"
                 }
               }
             }
@@ -137421,19 +137305,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoa quer seguir você"
+                  "value": "%lld quer seguir você"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem seguir você"
+                  "value": "%lld querem seguir você"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem seguir você"
+                  "value": "%lld querem seguir você"
                 }
               }
             }
@@ -137445,19 +137329,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoa quer seguir-te"
+                  "value": "%lld quer seguir-te"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem seguir-te"
+                  "value": "%lld querem seguir-te"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem seguir-te"
+                  "value": "%lld querem seguir-te"
                 }
               }
             }
@@ -153903,6 +153787,441 @@
           "stringUnit": {
             "state": "translated",
             "value": "Żeby pytanie mogło do ciebie dotrzeć."
+          }
+        }
+      }
+    },
+    "See %@'s spots": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver los sitios de %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver os lugares de %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver os sítios de %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz miejsca: %@"
+          }
+        }
+      }
+    },
+    "New friends": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevas amistades"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novas amizades"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novas amizades"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nowi znajomi"
+          }
+        }
+      }
+    },
+    "Sent a request": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quiere añadirte"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviou um pedido"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviou um pedido"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaprasza cię"
+          }
+        }
+      }
+    },
+    "Request sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitud enviada"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedido enviado"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedido enviado"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaproszenie wysłane"
+          }
+        }
+      }
+    },
+    "%lld visits to %lld spots": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld visitas a %2$lld sitios"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld visitas a %2$lld lugares"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld visitas a %2$lld sítios"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wizyty: %1$lld, miejsca: %2$lld"
+          }
+        }
+      }
+    },
+    "Try “make it five days”": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba “que sean cinco días”"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimente “quero cinco dias”"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimenta “quero cinco dias”"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spróbuj „zrób z tego pięć dni”"
+          }
+        }
+      }
+    },
+    "No bills logged for these days.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay cuentas registradas en estos días."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma conta registrada nesses dias."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma conta registada nestes dias."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak zapisanych rachunków z tych dni."
+          }
+        }
+      }
+    },
+    "%@ gets it in Chili and just says yes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A %@ le llega en Chili y solo tiene que decir que sí."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ recebe no Chili e é só dizer sim."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ recebe-o no Chili e só tem de dizer que sim."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dostanie je w Chili i wystarczy „tak”."
+          }
+        }
+      }
+    },
+    "Your username": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu nombre de usuario"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seu nome de usuário"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O teu nome de utilizador"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoja nazwa użytkownika"
+          }
+        }
+      }
+    },
+    "You're not friends, so their spots are hidden.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No está entre tus amigos, así que sus sitios están ocultos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vocês não têm amizade no Chili, então os lugares ficam ocultos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não têm amizade no Chili, por isso os seus sítios estão escondidos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie jesteście znajomymi, więc te miejsca są ukryte."
+          }
+        }
+      }
+    },
+    "See spots": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver sitios"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver lugares"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver sítios"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zobacz miejsca"
+          }
+        }
+      }
+    },
+    "A crew shares a list of places to try and takes turns to pick. You and %@ become friends.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una pandilla comparte una lista de sitios por probar y elige por turnos. %@ y tú también seréis amigos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma turma divide uma lista de lugares para conhecer e se reveza na escolha. Você e %@ também viram amigos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um grupo partilha uma lista de sítios para experimentar e escolhe à vez. Tu e %@ também passam a ser amigos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekipa ma wspólną listę miejsc do sprawdzenia i wybiera na zmianę. Ty i %@ też będziecie znajomymi."
+          }
+        }
+      }
+    },
+    "Friends now": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya sois amigos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amizade feita"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amizade feita"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi"
+          }
+        }
+      }
+    },
+    "Easier to log, easier to find": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más fácil de registrar, más fácil de encontrar"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais fácil de registrar, mais fácil de encontrar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais fácil de registar, mais fácil de encontrar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Łatwiej zapisać, łatwiej znaleźć"
+          }
+        }
+      }
+    },
+    "The whole form at once, search by mall or landmark, and a clearer Passport.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo el formulario de una vez, búsqueda por centro comercial o lugar conocido y un Pasaporte más claro."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O formulário inteiro de uma vez, busca por shopping ou ponto conhecido e um Passaporte mais claro."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O formulário todo de uma vez, pesquisa por centro comercial ou ponto conhecido e um Passaporte mais claro."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cały formularz od razu, szukanie po galerii lub znanym miejscu i czytelniejszy Paszport."
           }
         }
       }

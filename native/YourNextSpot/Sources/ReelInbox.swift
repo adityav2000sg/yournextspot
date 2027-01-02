@@ -98,7 +98,7 @@ struct ReelInboxPage: View {
             if !inbox.reels.isEmpty {
                 Section("Which place is it?") {
                     ForEach(inbox.reels) { r in
-                        Button { close(); Task { try? await Task.sleep(for: .seconds(0.6)); ShareIn.shared.take([inbox.thing(r)]) } } label: {
+                        Button { close(); NextSheet.once { ShareIn.shared.take([inbox.thing(r)]) } } label: {
                             Label {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(r.names.first ?? String(localized: "A Reel")).foregroundStyle(Ember.ink)

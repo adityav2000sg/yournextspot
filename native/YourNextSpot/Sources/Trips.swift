@@ -87,6 +87,7 @@ final class Trips: NSObject, ObservableObject, UNUserNotificationCenterDelegate 
             let waits = await OpenLog.unfinished
             if waits { DispatchQueue.main.async(execute: done) }
             await opened(response)
+            await LaunchAlert.shared.landed()
             if !waits { DispatchQueue.main.async(execute: done) }
         }
     }
@@ -250,6 +251,24 @@ extension Experience {
     }
 }
 
+/// Chili was closed and an alert opened it: the launch screen stays until the alert's own page is there underneath.
+@MainActor final class LaunchAlert: ObservableObject {
+    static let shared = LaunchAlert()
+    @Published private(set) var holding = false
+
+    func hold() {
+        holding = true
+        // Whatever happens to the alert, Chili opens.
+        Task { try? await Task.sleep(for: .seconds(2)); release() }
+    }
+    func landed() async {
+        guard holding else { return }
+        try? await Task.sleep(for: .milliseconds(300))   // the page is put in place first
+        release()
+    }
+    private func release() { if holding { withAnimation(Weight.fade) { holding = false } } }
+}
+
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         PhoneCheck.configure()
@@ -262,6 +281,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             Pro.shared.start()
         }
         return true
+    }
+
+    /// Opened from an alert: known here, before the first frame, so Home isn't shown on the way to what the alert is about.
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if options.notificationResponse != nil { MainActor.assumeIsolated { LaunchAlert.shared.hold() } }
+        return UISceneConfiguration(name: nil, sessionRole: session.role)
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {

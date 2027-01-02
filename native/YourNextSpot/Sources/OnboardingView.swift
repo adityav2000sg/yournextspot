@@ -763,7 +763,7 @@ private struct NameStep: View {
     private func row(_ p: Place, on: Bool) -> some View {
         HStack(spacing: 16) {
             ExperienceIcon(experience: p.experience, color: Ember.ink).frame(width: 18, height: 18)
-                .frame(width: 36, height: 36).background(p.experience.color.opacity(0.14), in: Circle())
+                .frame(width: 36, height: 36).background(Ember.wash, in: Circle())
             VStack(alignment: .leading, spacing: 4) {
                 FullName(p.name).foregroundStyle(Ember.ink)
                 Text(whereabouts(p)).font(.subheadline).foregroundStyle(Ember.ink2).lineLimit(1)

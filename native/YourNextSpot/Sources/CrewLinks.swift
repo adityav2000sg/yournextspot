@@ -170,12 +170,11 @@ struct CrewLinkButton: View {
     let crewId: String
     @State private var getting = false
     var body: some View {
-        EmberButton(title: getting ? String(localized: "Getting the link…") : String(localized: "Share invite link"), icon: "square.and.arrow.up") {
+        EmberButton(title: String(localized: "Share invite link"), icon: "square.and.arrow.up", working: getting) {
             guard !getting else { return }
             getting = true
             Task { await Crews.shared.share(crewId); getting = false }
         }
-        .disabled(getting)
         .accessibilityHint("Anyone who opens it joins the crew and becomes your friend")
     }
 }

@@ -701,6 +701,7 @@ struct OutingInviteSheet: View {
             PlaceHero(place: o.place.place, title: o.place.name, subtitle: when(o), height: typeSize.isAccessibilitySize ? 180 : 260) {
                 if !o.faces.isEmpty { PeopleFaces(people: o.faces, size: 36) }
             }
+            .background(Theme.card)   // not on a plate here, so it brings its own ground
             .clipShape(Corner.shape(Corner.hero))
             // Not for the moment it takes to close after you've picked.
             if !o.invited, picked == nil {
@@ -708,13 +709,12 @@ struct OutingInviteSheet: View {
                 #if !APPCLIP
                 if let v = store.visits.first(where: { $0.outingId == o.id }) {
                     Button("Open the visit") {
-                        dismiss()
                         // Its page opens over the app, so this has to be gone first.
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(700))
+                        NextSheet.once {
                             AppRouter.shared.ownVisitToOpen = v.id
                             Trips.shared.showPlace = v.place
                         }
+                        dismiss()
                     }
                     .buttonStyle(QuietButtonStyle())
                 }
@@ -881,7 +881,7 @@ struct TakeGrid: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
-        .background(t.rating?.color.opacity(0.13) ?? Ember.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
+        .background(Ember.wash, in: RoundedRectangle(cornerRadius: Corner.tile, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(t.name): \(t.rating?.word ?? String(localized: "not rated yet"))")
     }

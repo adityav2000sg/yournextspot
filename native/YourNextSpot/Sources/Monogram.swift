@@ -48,7 +48,7 @@ enum PersonColour {
 
     static func hue(_ id: String) -> Double {
         if id == me || id == "me" { return 0.1 }
-        if let k = kept[id] { return (Double(k) + 0.5) / 5 }
+        if let k = kept[id] ?? met[id] { return (Double(k) + 0.5) / 5 }
         if id.hasPrefix("contact-") {
             // Somebody typed in: never the colour of a friend with the same first name, or both were the same red A.
             let taken = Set(FirstName.alike(String(id.dropFirst(8))).map { kept[$0] ?? own($0) })
@@ -59,6 +59,16 @@ enum PersonColour {
     }
     /// 1 to 4: chili, honey, green, brown.
     private static func own(_ id: String) -> Int { 1 + Int(id.unicodeScalars.reduce(UInt32(7)) { $0 &* 31 &+ $1.value } % 4) }
+
+    /// Somebody on an invite link, known only by its code: a colour none of your friends with that letter has, so it's still theirs
+    /// once you're friends. It went from green on the card to yellow in the list.
+    nonisolated(unsafe) private static var met: [String: Int] = [:]
+    static func meet(_ code: String, name: String, friends: [Friend]) {
+        let letter = name.prefix(1).lowercased()
+        let taken = Set(friends.filter { $0.name.prefix(1).lowercased() == letter }.map { kept[$0.id] ?? own($0.id) })
+        met[code] = (0..<4).map { 1 + (own(code) - 1 + $0) % 4 }.first { !taken.contains($0) } ?? own(code)
+    }
+    static func became(_ id: String, from code: String) { if kept[id] == nil, let k = met[code] { kept[id] = k } }
 
     static func settle(_ friends: [Friend]) {
         let had = kept.filter { k in friends.contains { $0.id == k.key } }

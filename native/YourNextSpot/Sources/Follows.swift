@@ -80,20 +80,30 @@ final class Follows: ObservableObject {
 
     @Published private var known: [String: Relation] = [:]
     /// Everyone waiting for your yes to follow you. Friend requests from before are in Store.incoming.
-    @Published private(set) var asking: [PersonCard] = []
+    @Published private(set) var asking: [PersonCard] = [] { didSet { Store.shared.settleColours() } }
 
     /// The ones you said yes to while looking. The server no longer lists them, but their row stays, so Follow back
     /// can't vanish under your thumb. They go when you leave.
     private var answered: Set<String> = []
     private var looking: Set<String> = []
 
-    func reset() { known = [:]; asking = []; answered = [] }
+    /// Yeses on their way: the row's tick turns until the server has it.
+    @Published private(set) var sending: Set<String> = []
+    /// Said no to a moment ago: an answer that left the server before it can't bring the question back.
+    private var refused: Set<String> = []
+
+    func reset() { known = [:]; asking = []; answered = []; sending = []; refused = [] }
+
+    /// The requests are on screen somewhere, so what's answered stays put until they aren't.
+    var someoneLooking: Bool { !looking.isEmpty }
 
     /// Friends' card and the requests page both show these rows. Going from one to the other isn't leaving.
     func opened(_ page: String) { looking.insert(page) }
     func left(_ page: String) {
         looking.remove(page)
-        guard looking.isEmpty, !answered.isEmpty else { return }
+        guard looking.isEmpty else { return }
+        FriendYes.shared.left()
+        guard !answered.isEmpty else { return }
         asking.removeAll { answered.contains($0.id) }
         answered = []
     }
@@ -106,6 +116,17 @@ final class Follows: ObservableObject {
     func learn(_ id: String, _ r: Relation?) { if let r, known[id] != r { known[id] = r } }
     func learn(_ people: [PersonCard]) { for p in people { learn(p.id, p.relation) } }
     func drop(_ id: String) { known[id] = nil; answered.remove(id); asking.removeAll { $0.id == id } }
+
+    /// The server has your yes: the row says so and offers Follow back, or goes if nobody's looking at it.
+    private func said(yesTo p: Friend, friends: Bool) {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation(Weight.fade) {
+            var now = known[p.id] ?? Relation()
+            now.followsYou = .following
+            known[p.id] = friends ? .friend : now
+            if looking.isEmpty { asking.removeAll { $0.id == p.id } } else { answered.insert(p.id) }
+        }
+    }
 
     /// Still waiting for an answer. One just answered stays in `asking`, so its row can offer Follow back.
     var waiting: [PersonCard] { asking.filter { relation($0.id)?.followsYou == .requested } }
@@ -124,11 +145,12 @@ final class Follows: ObservableObject {
         guard let r = got, Store.shared.owner == who else { return }
         let old = Set(Store.shared.incoming.map(\.id)), gone = Store.shared.hiddenPeople
         // An answer that left the server before your yes reached it still calls them waiting: your yes is newer.
-        let fresh = r.people.items.filter { !answered.contains($0.id) }
+        let fresh = r.people.items.filter { !answered.contains($0.id) && !refused.contains($0.id) }
         learn(fresh)
         var now = fresh.filter { !old.contains($0.id) && !gone.contains($0.id) }
         for (i, p) in asking.enumerated() where answered.contains(p.id) && !gone.contains(p.id) { now.insert(p, at: min(i, now.count)) }
-        asking = now
+        guard now.map(\.id) != asking.map(\.id) else { asking = now; return }
+        withAnimation(Weight.fade) { asking = now }
     }
 
     /// Follow, or ask to. Says where that left the two of you, nil when it didn't go through.
@@ -140,12 +162,17 @@ final class Follows: ObservableObject {
             var now = self.known[p.id] ?? Relation()
             now.youFollow = r.status == "requested" ? .requested : .following
             now.friends = r.status == "friends"
+            if now.friends { await FriendProfiles.shared.meet(p) }
             if now.friends { now.followsYou = .following }
-            self.known[p.id] = now
+            withAnimation(Weight.fade) {
+                self.known[p.id] = now
+                // They join your list in the same moment the button says Friends.
+                if now.friends { Store.shared.nowFriends(p) }
+            }
             if r.status == "requested" { Push.askForFriends() }
-            // A yes makes you friends, and someone who hasn't chosen an account gets a friend request: both are in the friends list.
-            if r.status != "following" { await Store.shared.pullFriends() }
-            await Session.shared.refresh()
+            // The rest comes in behind: the button has its answer and doesn't wait for it. Someone who hasn't chosen an account
+            // gets a friend request, which is in the friends list.
+            Task { if r.status == "requested" { await Store.shared.pullFriends() }; await Session.shared.refresh() }
         }
         return ok ? relation(p.id) : nil
     }
@@ -183,24 +210,42 @@ final class Follows: ObservableObject {
         if wereFriends { await Store.shared.pullFriends() }
     }
 
-    func answer(_ p: Friend, yes: Bool) async {
+    /// Yes waits for the server and says so meanwhile. No takes the question away at once; it comes back if that didn't go through.
+    @discardableResult
+    func answer(_ p: Friend, yes: Bool) async -> Bool {
         struct R: Decodable { let status: String }
-        let was = known[p.id] ?? Relation(followsYou: .requested)
-        var now = was
-        now.followsYou = yes ? .following : .none
-        known[p.id] = now
-        if yes, !looking.isEmpty { answered.insert(p.id) }
-        let ok = await Store.shared.saving(String(localized: "That didn't go through.")) {
-            if yes {
+        guard !sending.contains(p.id) else { return false }
+        if yes {
+            sending.insert(p.id)
+            defer { sending.remove(p.id) }
+            return await Store.shared.saving(String(localized: "That didn't go through.")) {
                 let r: R = try await API.call("POST", "/followers/\(p.id)/accept", body: [String: String]())
-                if r.status == "friends" { self.known[p.id] = .friend; await Store.shared.pullFriends() }
-            } else {
-                _ = try await API.call("DELETE", "/followers/\(p.id)", as: API.Empty.self)
-                self.asking.removeAll { $0.id == p.id }
+                if r.status == "friends" { await FriendProfiles.shared.meet(p) }
+                self.said(yesTo: p, friends: r.status == "friends")
+                if r.status == "friends" { Store.shared.nowFriends(p) }
+                Task { await Session.shared.refresh() }
             }
-            await Session.shared.refresh()
         }
-        if !ok { known[p.id] = was; answered.remove(p.id) }
+        let was = known[p.id] ?? Relation(followsYou: .requested), at = asking.firstIndex { $0.id == p.id }
+        let card = at.map { asking[$0] }
+        refused.insert(p.id)
+        withAnimation(Weight.fade) {
+            known[p.id, default: was].followsYou = .none
+            asking.removeAll { $0.id == p.id }
+        }
+        let ok = await Store.shared.saving(String(localized: "That didn't go through.")) {
+            _ = try await API.call("DELETE", "/followers/\(p.id)", as: API.Empty.self)
+            withAnimation(Weight.fade) { self.known[p.id, default: was].followsYou = .none; self.asking.removeAll { $0.id == p.id } }
+            Task { await Session.shared.refresh() }
+        }
+        refused.remove(p.id)
+        if !ok {
+            withAnimation(Weight.fade) {
+                known[p.id] = was
+                if let card, let at, !asking.contains(where: { $0.id == p.id }) { asking.insert(card, at: min(at, asking.count)) }
+            }
+        }
+        return ok
     }
 }
 
@@ -235,7 +280,7 @@ struct FollowButton: View {
     var body: some View {
         Group {
             if now.youFollow == .none {
-                EmberButton(title: title, height: height, wide: wide) { follow() }
+                EmberButton(title: title, height: height, wide: wide, working: working) { follow() }
             } else {
                 // The arrow says there's something behind it, and nothing ends on the first tap.
                 Menu {
@@ -249,9 +294,10 @@ struct FollowButton: View {
                     }
                 }
                 .buttonStyle(.glass(height: height, wide: wide))
+                .allowsHitTesting(!working)
             }
         }
-        .disabled(working)
+        .animation(Weight.fade, value: now.youFollow)
         .accessibilityLabel("\(title), \(person.name)")
         .confirmationDialog(now.youFollow == .requested ? "Cancel your request to \(first)?" : "Unfollow \(first)?", isPresented: $asking, titleVisibility: .visible) {
             Button(now.youFollow == .requested ? "Cancel request" : "Unfollow", role: .destructive) { unfollow() }
@@ -268,9 +314,9 @@ struct FollowButton: View {
         working = true
         Task {
             follows.learn(person.id, now)
-            let after = await follows.follow(person)
+            // No banner: the button says Friends where you tapped, and the row above it says so too.
+            await follows.follow(person)
             working = false
-            if after?.friends == true { store.banner = String(localized: "You and \(first) are friends now.") }
             changed()
         }
     }
@@ -327,29 +373,24 @@ struct PersonRow<Trailing: View>: View {
 struct FollowRequestRow: View {
     let card: PersonCard
     @ObservedObject private var follows = Follows.shared
-    private var answered: Bool { follows.relation(card.id)?.followsYou != .requested }
+    private var answered: Bool { follows.relation(card.id)?.followsYou == .following }
+    private var line: String {
+        !answered ? String(localized: "Wants to follow you") : follows.relation(card.id)?.friends == true ? String(localized: "Friends now") : String(localized: "Follows you now")
+    }
 
     var body: some View {
-        PersonRow(card: card, line: answered ? String(localized: "Follows you now") : String(localized: "Wants to follow you")) {
+        PersonRow(card: card, line: line) {
             if answered {
-                FollowButton(person: card.person, chosen: card.account != nil, last: card.relation)
+                FollowButton(person: card.person, chosen: card.account != nil, last: card.relation).transition(.opacity)
             } else {
-                HStack(spacing: 12) {
-                    YesNoButton(yes: false, label: String(localized: "Not now, \(card.person.name)")) { answer(false) }
-                        .accessibilityHint("Hides the request. They aren't told.")
-                    YesNoButton(yes: true, label: String(localized: "Accept \(card.person.name)")) { answer(true) }
+                AnswerButtons(name: card.person.name, working: follows.sending.contains(card.id)) { yes in
+                    Task { await follows.answer(card.person, yes: yes) }
                 }
+                .transition(.opacity)
             }
         }
         .animation(Weight.fade, value: answered)
         .transition(.opacity)
-    }
-
-    private func answer(_ yes: Bool) {
-        Task {
-            await follows.answer(card.person, yes: yes)
-            if yes { UINotificationFeedbackGenerator().notificationOccurred(.success) }
-        }
     }
 }
 

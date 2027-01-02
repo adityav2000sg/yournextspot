@@ -153,6 +153,9 @@ private fun TripsView() {
         val moves = !said.hasPlace && (said.shift != null || said.grow != null || ((said.around != null || said.first != null) && TripRules.isInstead(s)))
         TripDesk.order = TripOrder(s, if (!works || moves || TripRules.isChange(s)) BuiltTrips.next?.id else null, goes = BuiltTrips.next != null)
     }
+    // A trip is offered, and they'd rather say one of their own: the field opens.
+    var another by remember { mutableStateOf(false) }
+    LaunchedEffect(another) { if (another) { delay(300); runCatching { focus.requestFocus() } } }
     ReadsCalendar()
     // Once the keyboard is up, the button under the field stands clear of it.
     LaunchedEffect(typing) { if (typing) { delay(350); go.bringIntoView() } }
@@ -171,7 +174,7 @@ private fun TripsView() {
         TidyStack(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 16.dp, bottom = underTabs), 32.dp) {
             TidyStack(spacing = 20.dp) {
                 Text(L("Trips"), Modifier.semantics { heading() }, style = TypoStep.Large.style, color = Ember.ink)
-                com.adityavaidya.chili.app.tables.ComingTables()
+                ComingUp()
                 val offer = TripDiary.offers.firstOrNull()
                 if (next == null && offer != null) TripOfferCard(offer)
                 if (next != null) {
@@ -185,8 +188,12 @@ private fun TripsView() {
                     }
                 } else {
                     if (offer == null) WorldMap(beenCities(), Modifier.fillMaxWidth().height(if (low) 184.dp else 300.dp))
-                    TripHead(if (offer == null) L("Going somewhere?") else L("Going somewhere else?"), if (offer == null) L("Say where and when. Chili plans where to eat and drink each day, with a vote behind every place.") else null)
+                    // One thing to do here is the trip that's offered: a second red button lay half behind the tab bar on a small phone.
+                    if (offer != null && !another && TripDesk.draft.isEmpty()) Column(Modifier.rowPress { another = true }) { com.adityavaidya.chili.kit.PlainRowLabel(L("Going somewhere else?")) }
+                    else {
+                    TripHead(if (offer == null) L("Going somewhere?") else L("Going somewhere else?"), if (offer == null) L("Say where and when. Chili plans where to eat and drink each day, only in places somebody recommends.") else null)
                     say(L("I'm going to Italy next week. Make me a food trip."), L("Plan my trip"))
+                    }
                 }
             }
             if (next == null) { TripMonth(); TripConnectCard() }

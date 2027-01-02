@@ -57,6 +57,7 @@ import com.adityavaidya.chili.kit.EmberButton
 import com.adityavaidya.chili.kit.EmberChevron
 import com.adityavaidya.chili.kit.Flow
 import com.adityavaidya.chili.kit.GlassButton
+import com.adityavaidya.chili.core.Switches
 import com.adityavaidya.chili.kit.Hairline
 import com.adityavaidya.chili.kit.L
 import com.adityavaidya.chili.kit.LocalReduceMotion
@@ -90,7 +91,8 @@ fun TripMakeView(order: TripOrder) {
     var offering by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<Set<TripDay>>(emptySet()) }; var asking by remember { mutableStateOf(false) }
     val step = maker.step
-    LaunchedEffect(Unit) { if (step == TripMaker.Step.Reading && !maker.started) maker.start(order) }
+    val on = Switches.trips
+    LaunchedEffect(Unit) { if (on && step == TripMaker.Step.Reading && !maker.started) maker.start(order) }
     // Back stops it. Another tab doesn't: it's still being built when they return.
     DisposableEffect(Unit) { onDispose { if (TripDesk.order?.id != order.id && maker.trip == null) maker.stop() } }
     LaunchedEffect(Pro.active) { if (Pro.active) maker.carryOn() }
@@ -101,7 +103,7 @@ fun TripMakeView(order: TripOrder) {
         val t = TripCity(c.name, c.country.uppercase(), c.lat, c.lng)
         if (maker.step is TripMaker.Step.Nights) maker.answer(picked.sorted(), t) else maker.place(t)
     }
-    val mapping = !maker.needsAccount && (step == TripMaker.Step.Building || step == TripMaker.Step.Done || (step == TripMaker.Step.Reading && maker.early))
+    val mapping = on && !maker.needsAccount && (step == TripMaker.Step.Building || step == TripMaker.Step.Done || (step == TripMaker.Step.Reading && maker.early))
     Box(Modifier.fillMaxSize().background(Theme.ground)) {
         // The map is there from the first question: Apple's places are asked for through it, and it's drawn by the time it's shown.
         TripBuildView(maker, map)
@@ -109,14 +111,16 @@ fun TripMakeView(order: TripOrder) {
             Column(Modifier.fillMaxSize().background(Theme.ground)) {
                 PageBar("")
                 Box(Modifier.weight(1f)) {
-                    Crossfade(if (maker.needsAccount) null else step, animationSpec = Weight.fade(), label = "step") { s ->
+                    if (!on) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = underTabs)) {
+                        Ask(L("Planning trips is off for now."), L("We're fixing something. Trips you've already made are still here.")) { }
+                    } else Crossfade(if (maker.needsAccount) null else step, animationSpec = Weight.fade(), label = "step") { s ->
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = underTabs + if (s == TripMaker.Step.Ready) 80.dp else 0.dp)) {
                             if (s == null) Ask(L("Sign in first."), L("Picks come from your friends and everyone on Chili.")) { SignInButtons() }
                             else Question(s, maker, map, picked, { picked = it }, { picking = true }, { offering = true }, { pages.pop() })
                         }
                     }
                     // Always in reach, however much there is above it.
-                    if (step == TripMaker.Step.Ready && !maker.needsAccount) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().bottomGround().padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = underTabs)) {
+                    if (on && step == TripMaker.Step.Ready && !maker.needsAccount) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().bottomGround().padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = underTabs)) {
                         EmberButton(L("Build my trip")) { maker.build() }
                     }
                 }
@@ -305,7 +309,7 @@ private fun BuildWords(maker: TripMaker, slow: Boolean) {
         val (title, line) = when {
             s.routed -> all to L("Putting your days in order.")
             leg != null -> leg.to.shown to L("Finding places in the next city.")
-            at != null -> at.shown to if (s.kept > 0) L("Chose %lld of %lld places.", s.kept, s.count) else if (slow) L("Still looking. This can take a minute.") else if (s.count > 1) L("%lld places with a vote behind them.", s.count) else L("Looking for good places here.")
+            at != null -> at.shown to if (s.kept > 0) L("Chose %lld of %lld places.", s.kept, s.count) else if (slow) L("Still looking. This can take a minute.") else if (s.count > 1) L("%lld recommended places.", s.count) else L("Looking for good places here.")
             else -> (if (s.country.isEmpty()) " " else TripWords.country(s.country)) to if (s.cities.size > 1) L("Finding your cities.") else L("Looking for good places here.")
         }
         Text(title, style = TypoStep.Title.style, color = Ember.ink)

@@ -61,3 +61,10 @@ test("the daily email names the number furthest under its bar", () => {
   assert.match(composeDaily(n, { d1: null, d7: null, d30: null }, null, [], { week: 5, ever: 13, again: 6, people: 21 }).text,
     /5 in the last 7 days\. Of 21 accounts, 13 have logged and 6 logged on a second day/);
 });
+
+test("the daily email says how many new people Chili can reach, in one plain line", async () => {
+  const { firstWeeksLine } = await import("../server/src/lib/growth.ts");
+  assert.equal(firstWeeksLine({ people: 6, alerts: 2, friend: 3, logged: 4 }), "New in the last 14 days (without us): 6. Alerts on: 2. Has a friend: 3. Logged a place: 4.");
+  assert.equal(firstWeeksLine({ people: 0, alerts: 0, friend: 0, logged: 0 }), "");
+  assert.equal(firstWeeksLine(undefined), "");
+});

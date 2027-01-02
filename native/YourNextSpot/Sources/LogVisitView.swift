@@ -1261,6 +1261,7 @@ struct LogVisitView: View {
                     .buttonStyle(.pressable)
                     .accessibilityLabel("Kind of place: \(loc(spot.experience.single)). Change")
                 }
+                .padding(.top, 4)
             }
             .confirmationDialog("What kind of place is it?", isPresented: $choosingKind, titleVisibility: .visible) {
                 ForEach(Experience.allCases, id: \.self) { e in

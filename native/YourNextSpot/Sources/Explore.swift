@@ -1522,7 +1522,7 @@ struct ExploreTopPick: View {
             HStack(spacing: 12) {
                 Button(action: onOpen) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Top pick").kicker()
+                        Text("Best match").kicker()
                         Text(place.name).typo(.group).foregroundStyle(Ember.ink).lineLimit(2).multilineTextAlignment(.leading)
                     }
                     .contentShape(Rectangle())

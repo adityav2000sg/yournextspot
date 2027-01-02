@@ -45,6 +45,10 @@ data class SpotFilter(
     val onlyYear: Int? = null,
     /** One month of it, January is 1, opened from Your habits. */
     val onlyMonth: Int? = null,
+    /** Days of the week, 0 for Monday, opened from Passport's busiest day. */
+    val onlyDays: Set<Int> = emptySet(),
+    /** A time of day, its place in Facts.timeNames. */
+    val onlyTime: Int? = null,
 ) {
     enum class When {
         All, Week, Month, Year;
@@ -59,7 +63,7 @@ data class SpotFilter(
     private fun has(k: Kind): Boolean = when (k) {
         Kind.Verdict -> ratings.isNotEmpty()
         Kind.Place -> city != null || area != null || areas.isNotEmpty()
-        Kind.When -> `when` != When.All || onlyYear != null || onlyMonth != null
+        Kind.When -> `when` != When.All || onlyYear != null || onlyMonth != null || onlyDays.isNotEmpty() || onlyTime != null
         Kind.Vibes -> vibes.isNotEmpty()
         Kind.With -> with.isNotEmpty()
         Kind.BeenBack -> beenBack
@@ -71,7 +75,7 @@ data class SpotFilter(
     private fun clear(k: Kind): SpotFilter = when (k) {
         Kind.Verdict -> copy(ratings = emptySet())
         Kind.Place -> copy(city = null, area = null, areaCity = null, areas = emptySet())
-        Kind.When -> copy(`when` = When.All, onlyYear = null, onlyMonth = null)
+        Kind.When -> copy(`when` = When.All, onlyYear = null, onlyMonth = null, onlyDays = emptySet(), onlyTime = null)
         Kind.Vibes -> copy(vibes = emptySet())
         Kind.With -> copy(with = emptySet())
         Kind.BeenBack -> copy(beenBack = false)
@@ -94,6 +98,8 @@ data class SpotFilter(
         if (area != null && ((v.place.areaName ?: v.place.area) != area || (areaCity?.let { it.isNotEmpty() && v.place.areaCityLine != it } ?: false))) return false
         if (onlyYear != null && v.year != onlyYear) return false
         if (onlyMonth != null && v.month != onlyMonth) return false
+        if (onlyDays.isNotEmpty() && v.weekday !in onlyDays) return false
+        if (onlyTime != null && Facts.time(v) != onlyTime) return false
         if (`when` != When.All) {
             val d = v.visitDate.atZone(ZoneId.systemDefault()).toLocalDate(); val now = LocalDate.now()
             val same = when (`when`) {
@@ -115,7 +121,7 @@ data class SpotFilter(
     }
 
     sealed interface Chip {
-        data class Rate(val r: Rating) : Chip; data object City : Chip; data object Area : Chip; data object When : Chip; data object OnlyYear : Chip; data object OnlyMonth : Chip
+        data class Rate(val r: Rating) : Chip; data object City : Chip; data object Area : Chip; data object When : Chip; data object OnlyYear : Chip; data object OnlyMonth : Chip; data object OnlyDays : Chip; data object OnlyTime : Chip
         data class Vibe(val v: String) : Chip; data class With(val w: String) : Chip; data object BeenBack : Chip; data object Photos : Chip
         data class Cuisine(val c: String) : Chip; data class AreaPick(val a: String) : Chip; data class Price(val p: String) : Chip; data object Notes : Chip
     }
@@ -127,6 +133,8 @@ data class SpotFilter(
         area?.let { out += Shown(Chip.Area, it) }
         onlyMonth?.let { out += Shown(Chip.OnlyMonth, java.time.Month.of(it).getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, java.util.Locale.forLanguageTag(L10n.language))) }
         onlyYear?.let { out += Shown(Chip.OnlyYear, "$it") }
+        if (onlyDays.isNotEmpty()) out += Shown(Chip.OnlyDays, Facts.andList(onlyDays.sorted().map(Facts::dayName)))
+        onlyTime?.let { out += Shown(Chip.OnlyTime, Facts.timeNames[it]) }
         if (`when` != When.All) out += Shown(Chip.When, `when`.title)
         out += vibes.sorted().map { Shown(Chip.Vibe(it), loc(it)) }
         out += with.sorted().map { Shown(Chip.With(it), L("With %@", it)) }
@@ -146,6 +154,8 @@ data class SpotFilter(
         Chip.When -> copy(`when` = When.All)
         Chip.OnlyYear -> copy(onlyYear = null)
         Chip.OnlyMonth -> copy(onlyMonth = null)
+        Chip.OnlyDays -> copy(onlyDays = emptySet())
+        Chip.OnlyTime -> copy(onlyTime = null)
         is Chip.Vibe -> copy(vibes = vibes - c.v)
         is Chip.With -> copy(with = with - c.w)
         Chip.BeenBack -> copy(beenBack = false)

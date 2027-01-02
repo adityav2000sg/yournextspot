@@ -182,9 +182,10 @@ fun ChiliProView(from: ProFrom, fromPicker: Boolean = false, carriesOn: Boolean 
 private fun perks(from: ProFrom, short: Boolean): List<String> {
     val lead = when (from) {
         ProFrom.receipt -> L("Every receipt read for you"); ProFrom.list -> L("As many lists as you like"); ProFrom.filter -> L("Filters that work together")
-        ProFrom.past -> L("Your past, further back than a year"); ProFrom.tab -> L("A tab with every friend, and whole trips settled"); ProFrom.hottakes -> L("Hot Takes any time of the year"); else -> null
+        ProFrom.past -> L("Your past, further back than a year"); ProFrom.tab -> L("A tab with every friend, and whole trips settled"); ProFrom.hottakes -> L("Hot Takes any time of the year"); ProFrom.calendar -> L("Your calendar, for past visits and trips"); else -> null
     }
     return listOfNotNull(lead, L("Trip plans made for you"), L("Ask Chili as often as you like"), L("As many picks as you like").takeIf { lead == null || !short },
+        L("Your calendar, for past visits and trips").takeIf { lead == null && !short },
         L("Your own guide, metal cards, new icons"), L("No limit on receipts, lists or filters").takeIf { lead == null && !short })
 }
 

@@ -259,7 +259,7 @@ object CardWear {
 
 // MARK: - Counting the Chili Pro screen (ProSeen.swift). A count on the server, never who.
 
-enum class ProFrom { trip, picks, guide, ask, hottakes, setup, settings, open, answer, home, friends, receipt, list, filter, past, tab, other }
+enum class ProFrom { trip, picks, guide, ask, hottakes, setup, settings, open, answer, home, friends, receipt, list, filter, past, tab, calendar, other }
 
 object ProSeen {
     enum class Did { seen, trial, bought }

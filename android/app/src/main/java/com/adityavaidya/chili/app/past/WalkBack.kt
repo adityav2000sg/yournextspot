@@ -95,10 +95,10 @@ private class Walk {
 @Composable
 fun WalkBackView() {
     val w = remember { Walk() }; val pages = LocalPages.current; val close = LocalDismiss.current; val c = LocalContext.current; val scope = rememberCoroutineScope(); val big = LocalDensity.current.fontScale >= 1.6f
-    val asked = CalendarReader.asked; val access = remember(asked) { CalendarReader.access }; val refused = !AppConfig.demo && access == CalendarReader.Access.no
+    val asked = CalendarReader.asked; val access = remember(asked) { CalendarReader.access }; val refused = !AppConfig.demo && com.adityavaidya.chili.app.pro.FreeRules.calendar && access == CalendarReader.Access.no
     LaunchedEffect(Unit) {
         // Opened before Chili was ever allowed to look: this is where it asks.
-        if (access == CalendarReader.Access.ask && !AppConfig.demo) CalendarWatch.connect()
+        if (access == CalendarReader.Access.ask && !AppConfig.demo && com.adityavaidya.chili.app.pro.FreeRules.calendar) CalendarWatch.connect()
         w.next(); CalendarWatch.scan()
     }
     LaunchedEffect(pages.isEmpty) { if (pages.isEmpty) CalendarWatch.checking = null }
@@ -278,7 +278,7 @@ fun ColumnScope.CalendarFindsView() {
         EmberSection(L("To log"), rows = if (todo.isEmpty()) listOf({ Text(if (q.isNotBlank()) L("No match to log.") else if (w.scanning) L("Looking through your calendar…") else L("Nothing left to log."), Modifier.padding(vertical = 16.dp), style = Typo.secondary, color = Ember.ink2) }) else todo.map { b -> { BookingRow(b) } })
         if (done.isNotEmpty()) EmberSection(L("Logged"), L("Delete one of these visits and its booking comes back to log."), done.map { b -> { Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(sf("checkmark.circle.fill"), null, Modifier.size(22.dp), tint = Ember.mark); day(b, Modifier.weight(1f)) } } })
         if (hid.isNotEmpty()) EmberSection(L("Hidden"), rows = hid.map { b -> { Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { day(b, Modifier.weight(1f)); TextLink(L("Restore"), chevron = false) { w.restore(b) } } } })
-        EmberSection(L("Look back"), w.rangeLine + " " + L("It keeps events whose Location (or a title like \"Dinner at Burnt Ends\") is a restaurant, café or bar on Apple Maps. Nothing leaves your phone. It skips cancelled events, invites you declined, birthdays and video calls. Apple Maps allows about 45 searches a minute, so a big calendar takes a few minutes; it keeps going while Chili is open."),
+        if (com.adityavaidya.chili.app.pro.FreeRules.calendar) EmberSection(L("Look back"), w.rangeLine + " " + L("It keeps events whose Location (or a title like \"Dinner at Burnt Ends\") is a restaurant, café or bar on Apple Maps. Nothing leaves your phone. It skips cancelled events, invites you declined, birthdays and video calls. Apple Maps allows about 45 searches a minute, so a big calendar takes a few minutes; it keeps going while Chili is open."),
             listOfNotNull({ LookBackPicker() }, if (w.scanning && w.total > 0) ({ Column(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(8.dp)) { ReadBar(w.checked, w.total)
                 Text(L("Checked %lld of %lld events", w.checked, w.total) + (if (w.minutesLeft > 0) ", " + L("about %lld min left", w.minutesLeft) else ""), style = Typo.caption, color = Ember.ink2) } }) else null))
     }

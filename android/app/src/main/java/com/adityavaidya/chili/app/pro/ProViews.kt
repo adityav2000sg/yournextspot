@@ -182,9 +182,10 @@ fun ChiliProView(from: ProFrom, fromPicker: Boolean = false, carriesOn: Boolean 
 private fun perks(from: ProFrom, short: Boolean): List<String> {
     val lead = when (from) {
         ProFrom.receipt -> L("Every receipt read for you"); ProFrom.list -> L("As many lists as you like"); ProFrom.filter -> L("Filters that work together")
-        ProFrom.past -> L("Your past, further back than a year"); ProFrom.tab -> L("A tab with every friend, and whole trips settled"); ProFrom.hottakes -> L("Hot Takes any time of the year"); else -> null
+        ProFrom.past -> L("Your past, further back than a year"); ProFrom.tab -> L("A tab with every friend, and whole trips settled"); ProFrom.hottakes -> L("Hot Takes any time of the year"); ProFrom.calendar -> L("Your calendar, for past visits and trips"); else -> null
     }
     return listOfNotNull(lead, L("Trip plans made for you"), L("Ask Chili as often as you like"), L("As many picks as you like").takeIf { lead == null || !short },
+        L("Your calendar, for past visits and trips").takeIf { lead == null && !short },
         L("Your own guide, metal cards, new icons"), L("No limit on receipts, lists or filters").takeIf { lead == null && !short })
 }
 
@@ -203,10 +204,10 @@ private fun OfferPhoto(wide: Dp, tallHere: Dp, top: Dp) {
     if (tallHere <= 96.dp) return
     // It comes with the prices: before them its height isn't known yet.
     val shown by androidx.compose.animation.core.animateFloatAsState(if (Pro.plans.isEmpty() && Pro.loadingPlans) 0f else 1f, Weight.fade(), label = "photo")
-    // The fade is a pixel larger than the picture: a height between two pixels would leave a bright line under it.
     Canvas(Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).offset(y = -top).size(wide, tall).graphicsLayer { alpha = shown; compositingStrategy = CompositingStrategy.Offscreen }.clearAndSetSemantics {}) {
         val lift = min(max(0f, whole.toPx() * 0.36f - size.height * 0.45f), max(0f, whole.toPx() - size.height))
-        clipRect { drawImage(art, dstOffset = IntOffset(0, -lift.toInt()), dstSize = IntSize(size.width.toInt(), whole.toPx().toInt()), filterQuality = FilterQuality.High) }
+        // Kept off the last row: a height between two pixels leaves that one half outside the fade, and it shines as a line.
+        clipRect(bottom = kotlin.math.floor(size.height) - 1f) { drawImage(art, dstOffset = IntOffset(0, -lift.toInt()), dstSize = IntSize(size.width.toInt(), whole.toPx().toInt()), filterQuality = FilterQuality.High) }
         drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Transparent), 0f, size.height / 2))
         drawRect(Brush.verticalGradient(0.45f to Color.Black, 0.84f to Color.Black.copy(alpha = 0.2f), 1f to Color.Transparent), size = androidx.compose.ui.geometry.Size(size.width + 1f, size.height + 1f), blendMode = BlendMode.DstIn)
     }

@@ -57,6 +57,25 @@ test("a friend's list counts only when it's shared or you're on it", { skip }, a
     assert.deepEqual((await together(a, b)).find((p) => p.place.name === "Place one")!.wants.sort(), [b.id, "me"].sort());
     assert.deepEqual((await b.call("GET", "/lists")).lists.length, 2, "Nobody's own lists change");
 
+    // "Tell friends when you both want to try a place?" Both have to say yes. Then every list counts, but only for a place both saved.
+    await b.open("date-night", { shared: false }, "two22"); await a.list("hit-list", "one", "two22");
+    const me = async (p: typeof a, tellMatches: boolean) => (await p.call("PATCH", "/me", { tellMatches })).user.tellMatches;
+    assert.deepEqual([(await b.call("GET", "/me")).user.tellMatches, await wants(a)], [null, []], "Not asked");
+    assert.deepEqual([await me(b, false), await wants(a)], [false, []], "No");
+    assert.equal(await me(b, true), true);
+    const why = async () => (await together(a, b)).find((p) => p.place.name === "Place one")!.wants.sort();
+    assert.deepEqual([await wants(a), await wants(b), await why()], [[], [], ["me"]], "Ben's yes and no answer from Ann: neither hears");
+    await me(a, false);
+    assert.deepEqual([await wants(a), await wants(b), await why()], [[], [], ["me"]], "Ben's yes and Ann's no: neither hears");
+    await me(a, true);
+    assert.deepEqual([(await wants(a)).sort(), (await wants(b)).sort()], [["Place one", "Place two22"], ["Place one", "Place two22"]], "Both said yes: both hear");
+    assert.deepEqual(await wants(c), [], "Cat never answered");
+    const asked = await together(a, b);
+    assert.deepEqual(asked.find((p) => p.place.name === "Place one")!.wants.sort(), [b.id, "me"].sort());
+    assert.ok(!asked.some((p) => p.place.name === "Place three33"), "Only Ben saved it, so it stays his");
+    assert.deepEqual([await me(b, false), await wants(a)], [false, []], "Taken back");
+    assert.deepEqual(await wants(b), [], "And Ben hears nothing of hers either");
+
     // Neither has a list at all: the same shape as ever, only empty.
     await a.call("PUT", "/lists/hit-list", { name: "Hit list", items: [] }); await b.list("date-night"); await b.list("hit-list");
     const none = await a.call("GET", "/friends/matches");

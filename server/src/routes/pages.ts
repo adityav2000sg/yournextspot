@@ -208,7 +208,7 @@ pagesRouter.get("/privacy", (_req, res) => {
 <p><b>Public:</b> anyone signed in to Chili can open your profile and follow you, and sees your visits: the place, your verdict, what you ordered, your note, your photos and videos, and the month you went. They also see who follows you and who you follow.</p>
 <p><b>Private:</b> people ask to follow you, and see none of that until you say yes. Until then they see your name, username, profile photo, how many places you've logged, and how many people you follow and are followed by.</p>
 <p><b>Friends</b> are two people who follow each other. Only friends see the exact day of a visit, and only friends can see who you were with and what you paid, if you switch each of those on. If you turn off "Let people see my visits", nobody sees them, whichever account you have.</p>
-<p><b>Shared visits:</b> when you say you were on a visit with someone, everyone on it sees your name and its place, day and bill, and your rating there once you've added one, also people who aren't your friends and whichever settings you choose above. Your photos and videos on it are shown only to people who can see them on your other visits. If you had an account before 1.3.6 and haven't chosen public or private yet, the friends who were with you see them too.</p>
+<p><b>Shared visits:</b> when you say you were on a visit with someone, everyone on it, also someone who was asked and hasn't answered yet, sees your name and its place, day and bill, and your rating there once you've added one, also people who aren't your friends and whichever settings you choose above. If the form you saved it on says that everyone on the visit can see all of it (Chili does from the version after 1.3.6), they also see your photos, videos, dishes, vibes and notes on it, as soon as you add them, including someone who was invited and hasn't answered yet, whichever settings you choose above. On visits saved with an earlier version, your photos and videos are shown only to people who can see them on your other visits. If you had an account before 1.3.6 and haven't chosen public or private yet, the friends who were with you see them too.</p>
 <p>If you had an account before 1.3.6, nothing opens up by itself: until you choose public or private, only friends you've accepted can see your visits, as before. If you make a private account public, the people waiting for your yes become followers. If you make a public account private, the followers you have stay, and you can remove any of them; they aren't told.</p>
 <p>If you follow someone, or they follow you, your name and profile photo can appear in their lists of followers, even if your own account is private. Anyone you've blocked can't see you anywhere in Chili, and stops following you.</p>
 <p>If you turn on "Public best-spots page" in your profile, anyone with your link can see your top 10 places: each place's name, type and area, and whether you'd go back. Never dates, notes, photos or who you went with. It's off until you turn it on, search engines are asked not to list it, and turning it off hides it straight away.</p>
@@ -467,7 +467,7 @@ function guestMoney(link: GuestLink): { label: "owe" | "share" | "paid"; sum: st
   const show = (cents: number) => showMoney(bill.currency, cents, country);
   if (o.paidBy === mine) return bill.total > 0 ? { label: "paid", sum: show(toCents(bill.total)) } : null;
   if (o.paidBy) {
-    const d = debtsOf(bill, country, o.paidBy, o.tabMarks).find((x) => x.debtor === mine);
+    const d = debtsOf(bill, country, o.paidBy, o.tabMarks).find((x) => x.debtor === mine && !x.back);
     if (!d) return null;
     if (d.cents === 0) return { label: "share", sum: show(d.share), small: "All settled" };
     return { label: o.paidBy === userKey(link.invitedById) ? "owe" : "share", sum: show(d.cents), ...(d.claimed ? { small: "You've said it's paid" } : {}) };
@@ -535,8 +535,8 @@ pagesRouter.get("/o/:token", async (req, res) => {
     money ? row(label!, `${esc(money.sum)}${money.small ? `<small>${money.small}</small>` : ""}`) : "",
   ].join("");
   const did = await senderDid(link);
-  const why = did.photos ? `${who} has rated it and added ${did.photos === 1 ? "a photo" : `${did.photos} photos`}. Rate it in Chili to see ${did.photos === 1 ? "it" : "them"}, and if you two agree.`
-    : did.rated ? `${who} has rated it. Now it's your turn: rate it in Chili and see if you two agree.`
+  const why = did.photos ? `${who} has rated it and added ${did.photos === 1 ? "a photo" : `${did.photos} photos`}. Open it in Chili to see everything on it, and add your own rating.`
+    : did.rated ? `${who} has rated it. Open it in Chili to see what they said, and add your own rating.`
     : "It's waiting for you in Chili. Rate it, add your photos, and never lose the place.";
   const moment = MOMENT[link.outing?.moment?.trim().toLowerCase() ?? ""];
   // Both the versions out there read this one link after the install (first screen, Paste). From 1.3.6 the app knows
@@ -573,15 +573,15 @@ const GUEST_STYLE = `<style>
 
 pagesRouter.get("/showdown/:code", (req, res) => {
   const code = req.params.code.replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase();
-  res.type("html").send(brandPage("Showdown", `
-<p class="kick">A Chili Showdown</p>
+  res.type("html").send(brandPage("Pick a place with friends", `
+<p class="kick">Pick with friends</p>
 <h1>Where are we <span class="hot">going?</span></h1>
-<p>You've been pulled into a Showdown. Swipe on the spots, vote in the face-offs, and the group lands on a winner in about two minutes.</p>
+<p>Your friend wants to pick a place with you. Everyone swipes on the same spots, and the group lands on a winner in about two minutes.</p>
 <a class="btn ember" href="yournextspot://showdown/${code}">Join the game</a>
 <a class="btn glass" href="${storeLink("showdown")}">Get Chili on the App Store</a>
 <ol class="how">
 <li><span>No Chili yet? Get it from the App Store. It's free.</span></li>
-<li><span>Come back and tap this link again, or type <span class="code">${code}</span> in Showdown.</span></li>
+<li><span>Come back and tap this link again, or type <span class="code">${code}</span> under "Got a code?" in Chili.</span></li>
 </ol>`, `<meta name="robots" content="noindex"><meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=yournextspot://showdown/${code}${APP_CLIP_BUNDLE_ID ? `, app-clip-bundle-id=${APP_CLIP_BUNDLE_ID}, app-clip-display=card` : ""}">`));
 });
 

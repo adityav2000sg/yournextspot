@@ -24,7 +24,8 @@ import java.time.ZoneOffset
  * TripCalendar and nowhere else: nothing in it ever leaves the phone.
  */
 object CalendarReader {
-    enum class Access { yes, ask, no }
+    /** `pro`: Chili may not read it, or ask to, without Chili Pro. Only ever said of trips, by tripAccess. */
+    enum class Access { yes, ask, no, pro }
     private val d get() = ChiliApp.instance.getSharedPreferences("chili.defaults", 0)
     /** `--es tripAccess yes|ask|no` and `--es tripCalendar gap|full|...` in a test build. */
     var testAccess: Access? = null
@@ -41,7 +42,11 @@ object CalendarReader {
         else -> Access.ask
     }
 
+    /** The same, for a trip. */
+    val tripAccess: Access get() = if (com.adityavaidya.chili.app.pro.FreeRules.calendar) access else Access.pro
+
     suspend fun ask(): Boolean {
+        if (!com.adityavaidya.chili.app.pro.FreeRules.calendar) return false
         if (testAccess != null) { testAccess = Access.yes; asked += 1; return true }
         val ok = Here.ask(arrayOf(Manifest.permission.READ_CALENDAR))
         d.edit().putBoolean("calendar.asked", true).apply(); asked += 1
@@ -58,6 +63,7 @@ object CalendarReader {
     /** Everything from a month ago to a year ahead, copied into plain rows. */
     @SuppressLint("MissingPermission")
     suspend fun tripEvents(): List<TripEvent> {
+        if (!com.adityavaidya.chili.app.pro.FreeRules.calendar) return emptyList()
         testEvents?.let { return it() }
         if (access != Access.yes) return emptyList()
         return withContext(Dispatchers.IO) {

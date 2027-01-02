@@ -134,11 +134,11 @@ export const pushText = {
     }, l);
   },
   showdownInvite: (who: string, l: Lang) => pick({
-    en: { title: `${who} started a Showdown. Join?`, body: "Swipe on the spots and the group lands on a winner. About two minutes." },
-    es: { title: `${who} ha empezado un Showdown. ¿Te unes?`, body: "Desliza los sitios y el grupo elige ganador. Unos dos minutos." },
-    "pt-BR": { title: `${who} começou um Showdown. Bora?`, body: "Deslize nos lugares e o grupo escolhe o vencedor. Uns dois minutos." },
-    "pt-PT": { title: `${who} começou um Showdown. Alinha?`, body: "Desliza nos sítios e o grupo escolhe o vencedor. Uns dois minutos." },
-    pl: { title: `${who} odpalił(a) Showdown. Dołączysz?`, body: "Przesuwaj miejsca, a grupa wybierze zwycięzcę. Jakieś dwie minuty." },
+    en: { title: `${who} wants to pick a place with you`, body: "Swipe on the spots and the group lands on a winner. About two minutes." },
+    es: { title: `${who} quiere elegir un sitio contigo`, body: "Desliza los sitios y el grupo elige ganador. Unos dos minutos." },
+    "pt-BR": { title: `${who} quer escolher um lugar com você`, body: "Deslize nos lugares e o grupo escolhe o vencedor. Uns dois minutos." },
+    "pt-PT": { title: `${who} quer escolher um sítio contigo`, body: "Desliza nos sítios e o grupo escolhe o vencedor. Uns dois minutos." },
+    pl: { title: `${who} chce wybrać z tobą miejsce`, body: "Przesuwaj miejsca, a grupa wybierze zwycięzcę. Jakieś dwie minuty." },
   }, l),
   outing: (who: string, place: string, l: Lang) => {
     const p = short(place, l);
@@ -167,6 +167,25 @@ export const pushText = {
     "pt-BR": { title: `${who} vinculou visitas passadas com você`, body: "Avalie e elas entram no seu Passaporte também." },
     "pt-PT": { title: `${who} ligou visitas passadas contigo`, body: "Avalia-as e entram também no teu Passaporte." },
     pl: { title: `${who} połączył(a) z tobą dawne wizyty`, body: "Oceń je, a trafią też do twojego Paszportu." },
+  }, l),
+  /** A friend you tagged has rated it. What they thought stays out of it. */
+  addedTo: (who: string, place: string, l: Lang) => {
+    const p = short(place, l);
+    return pick({
+      en: { title: `${who} added to your visit to ${p}`, body: "Open the visit to see it." },
+      es: { title: `${who} ha añadido algo a tu visita a ${p}`, body: "Abre la visita para verlo." },
+      "pt-BR": { title: `${who} adicionou algo à sua visita a ${p}`, body: "Abra a visita para ver." },
+      "pt-PT": { title: `${who} acrescentou algo à tua visita a ${p}`, body: "Abre a visita para veres." },
+      pl: { title: `${who}: coś nowego w waszej wizycie, ${p}`, body: "Otwórz wizytę, żeby zobaczyć." },
+    }, l);
+  },
+  /** "Send Priya the tab", to Priya. */
+  tabSent: (who: string, amount: string, l: Lang) => pick({
+    en: { title: `${who} sent you the tab`, body: `You owe ${amount}. Open the tab to see the bills.` },
+    es: { title: `${who} te ha enviado la cuenta`, body: `Debes ${amount}. Abre la cuenta para ver los detalles.` },
+    "pt-BR": { title: `${who} enviou a conta para você`, body: `Você deve ${amount}. Abra a conta para ver os detalhes.` },
+    "pt-PT": { title: `${who} enviou-te a conta`, body: `Deves ${amount}. Abre a conta para veres os detalhes.` },
+    pl: { title: `${who}: wasze rozliczenie`, body: `Do oddania: ${amount}. Otwórz rozliczenia, żeby zobaczyć szczegóły.` },
   }, l),
   /** They say they've paid you back. Only you can say it arrived. */
   tabPaid: (who: string, amount: string, l: Lang) => pick({
@@ -250,6 +269,11 @@ export const pushText = {
     "pt-PT": { title: `${who} também quer ir`, body: `${place}. Agora escolham um dia.` },
     pl: { title: `${who} też chce iść`, body: `${place}. Teraz wybierzcie dzień.` },
   }, l),
+  /** A yes to a day that's picked already. */
+  chatComing: (who: string, place: string, when: string, l: Lang) => ({
+    title: { en: `${who} is coming`, es: `${who} se apunta`, "pt-BR": `${who} vai`, "pt-PT": `${who} vai`, pl: `${who} też idzie` }[l],
+    body: `${place}, ${when}`,
+  }),
   chatDay: (who: string, place: string, when: string, l: Lang) => pick({
     en: { title: `${place}, ${when}`, body: `${who} picked the day. Change it if it doesn't suit you.` },
     es: { title: `${place}, ${when}`, body: `${who} ha elegido el día. Cámbialo si no te va bien.` },

@@ -86,6 +86,20 @@ data class ChatCard(
     }
 }
 
+/** A day agreed on in a chat: which chat, and the place in it. */
+data class ChatPlan(
+    /** A friend's id, or "crew:<id>". */
+    val chat: String, val card: ChatCard,
+) {
+    val id: String get() = card.id
+    /** Changes when anything shown about it does. */
+    val key: String get() = listOf(chat, card.id, card.day ?: "", card.time ?: "", card.wants.sorted().joinToString(",")).joinToString("|")
+}
+
+/** A long chat is read a part at a time: a plan further back stays, one that was here and has gone doesn't. */
+internal fun plansNow(chat: String, cards: Map<String, ChatCard>, was: List<ChatPlan>, noted: Set<String>, me: String): List<ChatPlan> =
+    cards.values.filter { it.day != null && me in it.wants }.map { ChatPlan(chat, it) } + was.filter { it.card.id !in cards && it.card.id !in noted }
+
 /** A plan's day and time, as they're kept: plain words with no time zone, always in the everyday calendar. */
 object ChatDay {
     fun key(i: Instant): String = key(DayText.day(i))
@@ -239,7 +253,7 @@ object Chats {
      * send them a link instead. Off in the UK (Boss, 30 Dec 2026), and until the country is known. The server keeps the same
      * rule for every chat address (lib/chatDoor.ts); this only decides what's shown.
      */
-    val isOn: Boolean get() = !ChatCountry.isClosed
+    val isOn: Boolean get() = Switches.chats && !ChatCountry.isClosed
 
     data class Last(val mine: Boolean, val by: String? = null, val kind: String, val text: String? = null, val createdAt: Instant, val placeName: String? = null) {
         companion object { fun of(e: JsonElement?): Last? { val o = e.obj() ?: return null; return Last(o.yes("mine"), o.str("by"), o.str("kind") ?: return null, o.str("text"), o.at("createdAt") ?: return null, o.str("placeName")) } }
@@ -262,6 +276,10 @@ object Chats {
     var receipts by mutableStateOf(true); private set
     var failed by mutableStateOf(setOf<String>()); private set
     var outbox by mutableStateOf(listOf<ChatOutgoing>()); private set
+    /** Days you've agreed on in any chat, still to come. The server lists them all, and a chat you've opened keeps its own up to date. */
+    var agreed by mutableStateOf(listOf<ChatPlan>()); private set
+    /** Cards seen in each chat since Chili opened. */
+    private val noted = HashMap<String, Set<String>>()
     /** Words the server wouldn't take: they go back in the box, with why. */
     var refused by mutableStateOf<Refused?>(null)
     /** "Make a plan" was tapped: the place waits above the box in that chat, and goes when you send it. */
@@ -271,6 +289,13 @@ object Chats {
         val there = rooms[f.id]?.cards?.values?.any { it.place.id == p.id && !ChatDay.over(it) } == true
         ready = if (there) ready - f.id else ready + (f.id to p)
         com.adityavaidya.chili.kit.nav.AppRouter.tab = "friends"; com.adityavaidya.chili.kit.nav.AppRouter.openChat = f
+    }
+
+    /** That chat's plans, as its room has them now. */
+    private fun keepPlans(chat: String) {
+        val cards = rooms[chat]?.cards ?: emptyMap(); val now = plansNow(chat, cards, agreed.filter { it.chat == chat }, noted[chat] ?: emptySet(), me)
+        noted[chat] = (noted[chat] ?: emptySet()) + cards.keys
+        if (now.map { it.key }.toSet() != agreed.filter { it.chat == chat }.map { it.key }.toSet()) agreed = agreed.filter { it.chat != chat } + now
     }
 
     /** The friend whose chat is on screen: their alerts stay quiet, because you're reading them. */
@@ -321,7 +346,7 @@ object Chats {
             if (drafts.isNotEmpty()) e.putString("chats.parked.drafts.$parkFor", Api.json.encodeToString(drafts))
             e.apply()
         }
-        rows = emptyMap(); canChat = null; ready = emptyMap(); rooms = emptyMap(); crews = emptyMap(); failed = emptySet(); outbox = emptyList(); refused = null; onScreen = null; loadedAt = null; sending = emptySet()
+        rows = emptyMap(); canChat = null; ready = emptyMap(); rooms = emptyMap(); agreed = emptyList(); noted.clear(); crews = emptyMap(); failed = emptySet(); outbox = emptyList(); refused = null; onScreen = null; loadedAt = null; sending = emptySet()
         seen = emptyMap(); receipts = true; readUpTo.clear(); typedAt.clear(); drafts = emptyMap()
         prefs.edit().remove(boxKey).remove(draftKey).apply()
         Store.chatsWaiting = 0
@@ -337,7 +362,7 @@ object Chats {
 
     /** Blocked or removed: gone from here straight away. The server hides it from both sides too. */
     fun drop(id: String) {
-        rows = rows - id; rooms = rooms - id; seen = seen - id; crews = crews - id; canChat = canChat?.minus(id)
+        rows = rows - id; rooms = rooms - id; agreed = agreed.filter { it.chat != id }; seen = seen - id; crews = crews - id; canChat = canChat?.minus(id)
         keepDraft("", id)
         keep(outbox.filter { it.friendId != id })
         count(); forgetFace(id)
@@ -370,7 +395,9 @@ object Chats {
     /** Friends is on screen, or Chili has just come forward. */
     suspend fun load(force: Boolean = false) {
         start()
-        if (!isOn) { stayOut(); return }
+        if (ChatCountry.isClosed) { stayOut(); return }
+        // Switched off for everyone for a while: out of sight, and all still here when it's back on.
+        if (!Switches.chats) { Store.chatsWaiting = 0; return }
         if (prefs.contains(outKey)) { prefs.edit().remove(outKey).apply(); Session.user?.id?.let { back(it) } }
         if (AppConfig.demo) { seedDemo(); return }
         if (Api.token == null || !(force || loadedAt?.let { Instant.now().epochSecond - it.epochSecond > 10 } != false)) return
@@ -398,6 +425,9 @@ object Chats {
         if (out.isNotEmpty()) { rooms = rooms - out; seen = seen - out }
         canChat = r.rows("canChat").mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet()
         if (r.field("receipts") is JsonPrimitive) receipts = r.yes("receipts")
+        // An older server doesn't say: then only the chats you've opened are known.
+        if (r.field("plans") is JsonArray) r.rows("plans").mapNotNull { p -> ChatPlan(p.str("chat") ?: return@mapNotNull null, p.field("card")?.let(ChatCard::of) ?: return@mapNotNull null) }
+            .let { p -> if (p.map { it.key }.toSet() != agreed.map { it.key }.toSet()) agreed = p }
         count()
         flush(); ChatTrips.flush()
     }
@@ -442,7 +472,7 @@ object Chats {
         // The newest page replaces what was there; anything older that was scrolled to stays above it.
         val older = if (more) room.messages.filter { m -> new.firstOrNull()?.let { m.createdAt < it.createdAt } == true } else emptyList()
         val now = room.copy(rev = p.num("rev")?.toInt() ?: 0, canChat = p.field("canChat") !is JsonPrimitive || p.yes("canChat"), messages = older + new, more = if (older.isEmpty()) more else room.more).add(p, true)
-        rooms = rooms + (friendId to now)
+        rooms = rooms + (friendId to now); keepPlans(friendId)
         now.trips.values.forEach { t -> if (t.mine) t.tripId?.let(ChatTrips::wasSent) }
         // A crew's plan is only yours when you're going.
         now.cards.values.forEach { if (crewId(friendId) == null || me in it.wants) ChatPlans.remind(it) }
@@ -623,9 +653,9 @@ object Chats {
         rooms[friend.id]?.cards?.get(card.id)?.let(ChatPlans::remind)
     }
     private suspend fun change(old: ChatCard, new: ChatCard, friend: Friend, note: ChatMessage.Kind?, work: suspend () -> Unit) {
-        room(friend.id) { it.copy(cards = it.cards + (old.id to new)) }
+        room(friend.id) { it.copy(cards = it.cards + (old.id to new)) }; keepPlans(friend.id)
         if (AppConfig.demo) { if (note != null) room(friend.id) { it.copy(messages = it.messages + ChatMessage(newId(), true, me, note.raw, cardId = old.id, createdAt = Instant.now())) }; return }
-        if (!Store.saving(work = work)) room(friend.id) { it.copy(cards = it.cards + (old.id to old)) }
+        if (!Store.saving(work = work)) { room(friend.id) { it.copy(cards = it.cards + (old.id to old)) }; keepPlans(friend.id) }
         refresh(friend.id)
     }
 
@@ -799,7 +829,7 @@ object Chats {
             if (planned) listOf(m("d3", true, ChatMessage.Kind.Want, 40), m("d4", true, ChatMessage.Kind.Text, 39, "Only if you're buying the first round"), m("d5", false, ChatMessage.Kind.Day, 30)) else emptyList()
         val last = said.last()
         // Nobody has written to Arjun and Mei yet: an empty chat, as the server would answer.
-        rooms = mapOf("f-priya" to Room(1, true, said, mapOf(card.id to card), more = false), "f-arjun" to Room(1, true, emptyList(), more = false), "f-mei" to Room(1, !old, emptyList(), more = false))
+        rooms = mapOf("f-priya" to Room(1, true, said, mapOf(card.id to card), more = false), "f-arjun" to Room(1, true, emptyList(), more = false), "f-mei" to Room(1, !old, emptyList(), more = false)); keepPlans("f-priya")
         rows = mapOf("f-priya" to Row(Friend("f-priya", "Priya"), if (planned) 0 else 2, Last(last.mine, kind = last.kind, text = last.text, createdAt = last.createdAt, placeName = place.name)))
         seen = mapOf("f-priya" to ChatSeen("typing" in demoFlags, now, if (planned) now else null))
         seedCrew(); count()

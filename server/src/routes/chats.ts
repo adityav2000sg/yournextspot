@@ -9,7 +9,7 @@ import { pushToUser } from "../lib/push.js";
 import { slidingWindow, TOO_MANY } from "../lib/rateLimit.js";
 import { BLOCKED, isObjectionable } from "../lib/wordFilter.js";
 import { firstOf, pushText, yourSpot, type Lang } from "../lib/pushText.js";
-import { chatsClosed, closedClock } from "../lib/chatDoor.js";
+import { chatsClosed, chatsOff, closedClock } from "../lib/chatDoor.js";
 import { dayWords, isDay, stillAhead, leaveCrewChat, pairKey, placeNameOf, removeMessage, waitingFor } from "../lib/chats.js";
 import { validTimeZone } from "../lib/archetype.js";
 
@@ -60,12 +60,14 @@ export const chatsRouter = Router();
  * one, and send a link. What was said stays, for when they're somewhere it's open.
  */
 chatsRouter.use("/chats", requireAuth, async (req, res, next) => {
-  if (!(await chatsClosed(req))) return next();
-  await prisma.user.updateMany({ where: { id: me(req).userId, chatsAt: { not: null } }, data: { chatsAt: null } });
+  const off = chatsOff();
+  if (!off && !(await chatsClosed(req))) return next();
+  // Switched off for everyone for a while, they're still somebody who can get chats: all is as it was once it's back on.
+  if (!off) await prisma.user.updateMany({ where: { id: me(req).userId, chatsAt: { not: null } }, data: { chatsAt: null } });
   if (req.method === "GET" && req.path === "/") return res.set("Cache-Control", "private, no-store").json({ closed: true, receipts: true, chats: [], crews: [], canChat: [] });
   // Leaving is always possible.
   if (req.method === "POST" && /^\/crews\/[^/]+\/leave$/.test(req.path)) return next();
-  res.status(403).json(CLOSED);
+  res.status(403).json(off ? OFF : CLOSED);
 });
 const me = (req: Request) => (req as Request & { auth: AuthPayload }).auth;
 
@@ -94,6 +96,7 @@ const isTyping = (from: string, to: string) => {
 const NOT_FRIENDS = { error: "You two need to be friends on Chili to chat." };
 const NOT_NOW = { error: "Your account can't send messages right now. Write to Chili support if you think this is a mistake." };
 const CLOSED = { error: "Chats aren't open in your country yet." };
+const OFF = { error: "Chats are off for now. Try again later." };
 const OLD_APP = { error: "They can't get chats yet. Send it as a link for now.", code: "old-app" };
 const GONE = { error: "That message isn't there any more." };
 const NOT_THERE = { error: "That place isn't in your chat any more." };
@@ -263,7 +266,7 @@ chatsRouter.get("/chats", requireAuth, async (req, res) => {
   ]);
   const mine = await prisma.user.findUnique({ where: { id: userId }, select: { chatReceipts: true } });
   const ids = ships.map((s) => (s.requesterId === userId ? s.addresseeId : s.requesterId)).filter((id) => !blocked.has(id));
-  const lastOne = { card: { select: { place: true } }, trip: { select: { trip: true } } } satisfies Prisma.ChatMessageInclude;
+  const lastOne = { card: { select: { place: true, day: true } }, trip: { select: { trip: true } } } satisfies Prisma.ChatMessageInclude;
   const [friends, rooms, crewIds] = await Promise.all([
     prisma.user.findMany({ where: { id: { in: ids }, bannedAt: null }, select: somebody }),
     prisma.chatRoom.findMany({
@@ -316,8 +319,10 @@ chatsRouter.get("/chats", requireAuth, async (req, res) => {
   });
 });
 
-const showLast = (m: Shown & { card: { place: Prisma.JsonValue } | null; trip: { trip: Prisma.JsonValue } | null }, viewer: string) =>
-  ({ ...showMessage(m, viewer), placeName: placeNameOf(m.card?.place) || tripTitle(m.trip?.trip) || (m.kind === "stop" || m.kind === "list" ? m.text : null) || null });
+const showLast = (m: Shown & { card: { place: Prisma.JsonValue; day: string | null } | null; trip: { trip: Prisma.JsonValue } | null }, viewer: string) =>
+  ({ ...showMessage(m, viewer), placeName: placeNameOf(m.card?.place) || tripTitle(m.trip?.trip) || (m.kind === "stop" || m.kind === "list" ? m.text : null) || null,
+    // The newest thing said is a yes, and the day stands: it was picked before that yes.
+    ...(m.kind === "want" && m.card?.day ? { coming: true } : {}) });
 
 /** Not counted: people coming in and places going on the crew's list. They're there to read, and nobody waits on you. */
 const QUIET = ["in", "list"];
@@ -681,8 +686,11 @@ chatsRouter.put("/chats/places/:cardId/want", requireAuth, async (req, res) => {
   res.json({ place: showCard(out.card, at.chat.hidden), rev: out.room.rev });
   // In a crew, only the ones who are going hear that somebody else is.
   const going = new Set(out.card.wants.map((w) => w.userId));
-  if (out.isNew && going.size > 1) void tell(userId, at.chat, out.room.id, `want-${out.card.id}`, (who, l) => pushText.chatBoth(who, placeNameOf(out.card.place) || yourSpot[l], l),
-    (who, l) => `${pushText.chatBoth(who, "", l).title}. ${placeNameOf(out.card.place) || yourSpot[l]}`, going);
+  const place = (l: Lang) => placeNameOf(out.card.place) || yourSpot[l], { day, time: hour } = out.card;
+  if (out.isNew && going.size > 1) void tell(userId, at.chat, out.room.id, `want-${out.card.id}`,
+    (who, l) => (day ? pushText.chatComing(who, place(l), dayWords(day, hour, l), l) : pushText.chatBoth(who, place(l), l)),
+    (who, l) => (day ? `${pushText.chatComing(who, "", "", l).title}. ${place(l)}, ${dayWords(day, hour, l)}` : `${pushText.chatBoth(who, "", l).title}. ${place(l)}`), going);
+
 });
 
 chatsRouter.put("/chats/places/:cardId/day", requireAuth, async (req, res) => {

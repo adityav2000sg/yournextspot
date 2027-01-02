@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.adityavaidya.chili.ChiliApp
+import com.adityavaidya.chili.app.pro.Pro
+import com.adityavaidya.chili.app.pro.canAsk
 import com.adityavaidya.chili.app.passport.GuideProgress
 import com.adityavaidya.chili.app.past.PastMap
 import com.adityavaidya.chili.app.tables.*
@@ -109,6 +111,10 @@ class AskTalk {
                     /** They wrote it themselves, so it may be sent along with what they say next. */ val isTyped: Boolean = true,
                     /** Shown in full, not held behind Pro. */ val isOpen: Boolean = false)
     var turns by mutableStateOf<List<Turn>>(emptyList()); private set
+    /** One of the free three has gone on this conversation: the rest of it is part of that one, until a new one starts. */
+    var isPaid by mutableStateOf(false)
+    /** A conversation is one of the free three, however many answers are in it. */
+    fun mayAsk(q: String): Boolean = isPaid || Pro.canAsk(q)
     private fun last(change: (Turn) -> Turn) { if (turns.isNotEmpty()) turns = turns.dropLast(1) + change(turns.last()) }
     private fun keep() {
         val r = reply ?: return
@@ -161,7 +167,7 @@ class AskTalk {
     private var chosen: List<Friend> = emptyList()
 
     /** "New": forget the question before. */
-    fun clear() { run += 1; last = null; asked = null; halfTrip = null; halfTable = null; before = null; question = ""; turns = emptyList(); stage = Stage.Resting }
+    fun clear() { run += 1; isPaid = false; last = null; asked = null; halfTrip = null; halfTable = null; before = null; question = ""; turns = emptyList(); stage = Stage.Resting }
 
     suspend fun ask(raw: String, friends: List<Friend> = emptyList()) {
         val q = raw.trim().take(300)
@@ -279,7 +285,7 @@ class AskTalk {
     private fun steps(f: AskFilters): List<String> = listOf(when (f.intent) {
         Intent.memory, Intent.count, Intent.order -> Store.visits.map { it.place.id }.toSet().size.let { if (it == 0) L("Nothing logged yet") else L("Looking through %lld places", it) }
         Intent.opinion, Intent.friends -> if (Store.friends.isEmpty()) L("No friends on Chili yet") else L("Checking your %lld friends' spots", Store.friends.size)
-        Intent.places -> if (f.where.isEmpty()) L("What you love, near you") else L("Looking for votes in %@", f.where)
+        Intent.places -> if (f.where.isEmpty()) L("What you love, near you") else L("Looking for recommended places in %@", f.where)
         Intent.trip -> L("Reading your dates")
         Intent.book -> if (f.booking == "show" || f.booking == "cancel") L("Looking at your tables") else L("Finding how they take bookings")
         Intent.safety, Intent.vague, Intent.offtopic, Intent.chat -> L("Reading that")
@@ -308,7 +314,7 @@ class AskTalk {
         val t = TripAsk.read(q, TripDay.today); val place = f.where.ifEmpty { t.city?.name ?: t.country?.let(TripWords::country) ?: "" }; val mine = BuiltTrips.next
         if (place.isEmpty() && TripRules.isChange(q) && mine != null) return AskReply(AskPose.Holding(AskForm.Suitcase), L("Back to %@.", mine.title), listOf(L("I'll plan it again around what you just said.")), action = AskReply.Do.Plan(q) to L("Plan the trip"))
         if (place.isEmpty()) { halfTrip = q; return AskReply(AskPose.Holding(AskForm.Suitcase), L("Where to?"), listOf(L("Say the city or the country, and when you're going."))) }
-        return AskReply(AskPose.Holding(AskForm.Suitcase), L("A trip to %@", place), listOf(L("I'll plan where to eat and drink each day, with a vote behind every place.")), action = AskReply.Do.Plan(q) to L("Plan the trip"))
+        return AskReply(AskPose.Holding(AskForm.Suitcase), L("A trip to %@", place), listOf(L("I'll plan where to eat and drink each day, only in places somebody recommends.")), action = AskReply.Do.Plan(q) to L("Plan the trip"))
     }
 
     // MARK: Your own visits
@@ -323,7 +329,7 @@ class AskTalk {
         }
         // A count can't be guessed from loose words.
         if (guessed && f.intent == Intent.count) return AskReply(AskPose.Declining(AskForm.Question), L("I can't count that right now."),
-            listOf(if (AskConsent.said == false) L("Claude has to read your question for that. You can let it in Profile, under Privacy.") else L("Ask me again when you have a signal.")))
+            listOf(if (AskConsent.said == false) L("Claude has to read your question for that. You can let it in Profile, under Privacy.") else if (Connectivity.online) L("Ask me again in a moment.") else L("Ask me again when you have a signal.")))
         return when (val a = diary.answer(f, q)) {
             AskFound.NothingLogged -> AskReply(AskPose.Holding(AskForm.Ring), L("Nothing to remember yet."), listOf(L("Log the places you go to and I can find them for you later. I can still suggest where to go.")), action = AskReply.Do.AddPlace to L("Add a place you love"), more = listOf(L("Where should I eat now?")))
             is AskFound.One -> byId[a.visit.id]?.let { one(it, a.photoMayDiffer) } ?: missing(f, diary)
@@ -336,7 +342,12 @@ class AskTalk {
                 if (first == null) AskReply(AskPose.Holding(AskForm.Fork), if (a.visit.dishes.isEmpty()) L("You didn't write down what you had.") else L("Try something new."), listOfNotNull(skip), counts = skip != null)
                 else AskReply(AskPose.Holding(AskWords.form(first) ?: AskForm.Fork), L("Order the %@ again", first), listOfNotNull(if (a.best.size > 1) L("You loved the %@ too.", a.best[1]) else L("It's the one you loved."), skip), counts = true)
             }
-            is AskFound.Count -> counted(a.count, f)
+            is AskFound.Count -> {
+                // Early in January "this year" is empty, and last year is what they'd like to see.
+                val was = if (a.count.number == 0) f.lastYear(LocalDate.now()) else null; val l = was?.let { (diary.answer(it, q) as? AskFound.Count)?.count }
+                if (was != null && l != null && l.number > 0) counted(l, was).let { it.copy(title = L("None yet this year."), lines = listOf(L("Last year it was %@.", it.title)) + it.lines, more = emptyList()) }
+                else counted(a.count, f)
+            }
         }
     }
     private val card = AskPose.Photo(320f, 290f, -38f)
@@ -366,7 +377,7 @@ class AskTalk {
     private fun counted(c: AskCount, f: AskFilters): AskReply {
         if (f.measure == Measure.money) {
             val first = c.money.firstOrNull() ?: return AskReply(AskPose.Holding(AskForm.Ring), L("You haven't written down any prices."), listOf(L("Add what a visit cost and I'll keep the total.")))
-            val lines = listOfNotNull(if (c.money.size > 1) L("And %@.", Facts.andList(c.money.drop(1).take(3).map { Money.format(it.symbol, it.amount) })) else null,
+            val lines = listOfNotNull(if (c.money.size > 1) L("And %@.", Facts.andList(c.money.drop(1).map { Money.format(it.symbol, it.amount) })) else null,
                 // Never pass a part off as the whole.
                 if (c.priced < c.visits) L("From the %lld of %lld visits where you wrote the price.", c.priced, c.visits) else null)
             return AskReply(AskPose.Holding(AskForm.Fork), Money.format(first.symbol, first.amount), lines, rows = listed(c, f), counts = true)
@@ -473,7 +484,7 @@ class AskTalk {
             // On a slow line a lookup can take minutes to say no. The server knows most cities by name, so it's asked anyway.
             val m = withTimeoutOrNull(8_000) { town(if (country != null) "${f.where}, ${TripWords.country(country)}" else f.where) }
             // A country has many cities, and one is never picked for them.
-            if (country == null && m != null && m.isCountry) return AskReply(AskPose.Holding(AskForm.Suitcase), L("Where in %@?", f.where), listOf(L("Tell me the city and I'll look for votes there.")))
+            if (country == null && m != null && m.isCountry) return AskReply(AskPose.Holding(AskForm.Suitcase), L("Where in %@?", f.where), listOf(L("Tell me the city and I'll look for recommended places there.")))
             body = PlacesBody(f, f.where, country ?: m?.country?.ifEmpty { null }, m?.lat, m?.lng)
         }
         // None of the places already suggested, and what they said so far, so the three suit it.
@@ -497,7 +508,7 @@ class AskTalk {
         if (best == null) {
             if (body.not.isNotEmpty() && out.spots.none { f.suits(it.kind) }) return AskReply(AskPose.Holding(AskForm.Ring), L("Those were all I'd vouch for."), listOf(L("Anything else would be a guess. Try another dish, another area or another city.")), action = near,
                 more = (if (f.price == "any") emptyList() else listOf(anyPrice)) + if (shown.isEmpty()) emptyList() else listOf(those))
-            return AskReply(AskPose.Holding(AskForm.Ring), L("No votes in %@.", there), listOf(f.dishes.firstOrNull()?.let { L("Nobody I'd trust has vouched for %@ there, so I won't guess.", it) } ?: L("Nobody I'd trust has been yet, so I won't guess.")), action = near,
+            return AskReply(AskPose.Holding(AskForm.Ring), L("No recommended places in %@.", there), listOf(f.dishes.firstOrNull()?.let { L("Nobody I'd trust has vouched for %@ there, so I won't guess.", it) } ?: L("Nobody I'd trust has been yet, so I won't guess.")), action = near,
                 more = if (f.dishes.isEmpty()) emptyList() else listOf(L("Where should I eat in %@?", there)))
         }
         val say = out.say?.ifEmpty { null }

@@ -58,8 +58,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import androidx.compose.ui.unit.Constraints
 import com.adityavaidya.chili.app.pro.*
 import com.adityavaidya.chili.core.*
+import com.adityavaidya.chili.app.friends.fillBleed
 import com.adityavaidya.chili.kit.*
 import com.adityavaidya.chili.kit.art.PinFace
 import com.adityavaidya.chili.kit.art.PlaceHero
@@ -304,14 +306,14 @@ private fun Bar(m: ExploreModel, typing: Boolean, setTyping: (Boolean) -> Unit, 
             }
             if (typing) Text(L("Cancel"), Modifier.pressable(feel = Feel.Light) { m.type(""); setTyping(false); f.clearFocus() }, style = Typo.body, color = Ember.link)
         }
-        Row(Modifier.padding(horizontal = (-Theme.margin).dp).horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillBleed().horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp), Arrangement.spacedBy(8.dp)) {
             val a = m.areaName
             if (a != null) Removable(loc(a), "mappin", Modifier.semantics { contentDescription = L("%@. Clear, back to near me", loc(a)) }) { scope.launch { m.nearMe() } }
             else FilterChipLike(L("Near me"), "location.fill", !m.unplaced, chevron = false) { scope.launch { m.nearMe() } }
             m.text?.let { t -> Removable("\u201C$t\u201D", "magnifyingglass", Modifier.semantics { contentDescription = L("Clear %@", t) }) { m.clearText() } }
             for (e in Experience.entries) Chip(e.title, selected = m.text == null && m.kind == e) { m.chooseKind(e) }
         }
-        Row(Modifier.padding(horizontal = (-Theme.margin).dp).horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillBleed().horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp), Arrangement.spacedBy(8.dp)) {
             val price = m.maxPrice?.let { if (it == 1) L("Budget") else L("Up to %@", ExploreFilterRules.prices[it - 1]) }
             FilterChipLike(L("Within %@", ExploreFilterRules.label(m.radius)), "point.topleft.down.to.point.bottomright.curvepath", false, action = onFilters)
             FilterChipLike(m.cuisine?.let(::loc) ?: L("Cuisine"), "fork.knife", m.cuisine != null, action = onFilters)
@@ -385,15 +387,29 @@ private fun SuggestionRow(icon: String, title: String, subtitle: String, modifie
 }
 
 /** Tap who's coming: their spots and tastes go into the picks. */
-/** "Pick for me" and "Pick with friends": side by side when both fit, else one under the other. */
+/** "Pick for me" and "Pick with friends". Side by side they share the width, and the longer one keeps to its words.
+ *  On a small phone the longer one says it shorter; if even that doesn't fit, one goes under the other. */
 @Composable
 private fun Ways(modifier: Modifier, surprise: () -> Unit, showdown: () -> Unit) {
     val feel = com.adityavaidya.chili.kit.nav.rememberFeel()
-    val stacked = LocalDensity.current.fontScale >= 1.6f
-    val a = @Composable { m: Modifier -> QuietButton(L("Pick for me"), m, icon = "dice", height = 44.dp) { feel(Feel.Selection); surprise() } }
-    val b = @Composable { m: Modifier -> QuietButton(L("Pick with friends"), m, icon = "person.2", height = 44.dp) { feel(Feel.Selection); showdown() } }
-    if (stacked) Column(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { a(Modifier.fillMaxWidth()); b(Modifier.fillMaxWidth()) }
-    else Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { a(Modifier.weight(1f)); b(Modifier.weight(1f)) }
+    val door = com.adityavaidya.chili.core.Switches.pickForMe
+    val whole = L("Pick with friends")
+    val a = @Composable { QuietButton(L("Pick for me"), icon = "dice", height = 44.dp) { feel(Feel.Selection); surprise() } }
+    val b = @Composable { short: Boolean -> QuietButton(if (short) L("With friends") else whole, Modifier.semantics { contentDescription = whole }, icon = "person.2", height = 44.dp) { feel(Feel.Selection); showdown() } }
+    if (!door) { Box(modifier.fillMaxWidth()) { b(false) }; return }
+    androidx.compose.ui.layout.SubcomposeLayout(modifier.fillMaxWidth()) { c ->
+        val gap = 8.dp.roundToPx(); val room = c.maxWidth - gap
+        val first = subcompose("a") { a() }.first(); val wa = first.maxIntrinsicWidth(Constraints.Infinity)
+        for (short in listOf(false, true)) {
+            val second = subcompose(short) { b(short) }.first(); val wb = second.maxIntrinsicWidth(Constraints.Infinity)
+            if (wa + wb > room) continue
+            val x = (room / 2).coerceIn(wa, room - wb)
+            val p = first.measure(Constraints.fixedWidth(x)); val q = second.measure(Constraints.fixedWidth(room - x))
+            return@SubcomposeLayout layout(c.maxWidth, maxOf(p.height, q.height)) { p.place(0, 0); q.place(x + gap, 0) }
+        }
+        val w = Constraints.fixedWidth(c.maxWidth); val p = first.measure(w); val q = subcompose("under") { b(false) }.first().measure(w)
+        layout(c.maxWidth, p.height + gap + q.height) { p.place(0, 0); q.place(0, p.height + gap) }
+    }
 }
 
 @Composable
@@ -402,7 +418,7 @@ private fun WithFriends(m: ExploreModel, modifier: Modifier) {
     if (sharing.isEmpty()) return
     Column(modifier, Arrangement.spacedBy(8.dp)) {
         Text(if (m.withFriends.isEmpty()) L("Who's coming?") else m.groupLine(ExploreModel.GroupLine.Picking), style = TypoStep.Group.style, color = Ember.ink)
-        Row(Modifier.padding(horizontal = (-Theme.margin).dp).horizontalScroll(rememberScrollState()).padding(start = (Theme.margin - 6).dp, end = Theme.margin.dp), Arrangement.spacedBy(8.dp), Alignment.Top) {
+        Row(Modifier.fillBleed().horizontalScroll(rememberScrollState()).padding(start = (Theme.margin - 6).dp, end = Theme.margin.dp), Arrangement.spacedBy(8.dp), Alignment.Top) {
             for (f in sharing) com.adityavaidya.chili.app.friends.FriendPickFace(f, m.withFriends.any { it.id == f.id }, 46.dp) { m.toggle(f) }
         }
     }

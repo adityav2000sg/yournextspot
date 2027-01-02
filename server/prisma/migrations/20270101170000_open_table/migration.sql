@@ -1,0 +1,1 @@
+ALTER TABLE "VisitEntry" ADD COLUMN "openTable" BOOLEAN NOT NULL DEFAULT false;

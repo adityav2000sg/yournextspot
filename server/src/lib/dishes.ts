@@ -3,7 +3,8 @@
  * of {name, qty} (or the list itself). Older visits only have answers.order as typed ("Iced latte, chorizo, eggs and
  * avo"), which can't be split safely, since a comma can sit inside one dish, so that comes back as written.
  */
-export type Dish = { name: string; qty: number };
+/** star: a favourite of whoever had it. Only sent when it is one. */
+export type Dish = { name: string; qty: number; star?: true };
 
 export function parseDishes(raw: unknown): Dish[] {
   let list: unknown = raw;
@@ -16,7 +17,7 @@ export function parseDishes(raw: unknown): Dish[] {
     const name = typeof d === "string" ? d : typeof d?.name === "string" ? d.name : "";
     const qty = typeof d?.qty === "number" && Number.isFinite(d.qty) ? Math.min(99, Math.max(1, Math.round(d.qty))) : 1;
     const clean = name.replace(/\s+/g, " ").trim().slice(0, 80);
-    if (clean) out.push({ name: clean, qty });
+    if (clean) out.push({ name: clean, qty, ...(d?.star === true ? { star: true as const } : {}) });
     if (out.length >= 30) break;
   }
   return out;

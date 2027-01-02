@@ -72,6 +72,8 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
     private var known by mutableStateOf<List<TripCity>>(emptyList())
     var fromCalendar by mutableStateOf(false); private set
     var refused by mutableStateOf(false); private set
+    /** The calendar could have had the dates, with Chili Pro. */
+    var locked by mutableStateOf(false); private set
     /** Named, and not in this trip: another country. Where they live isn't somewhere they expect it to plan. */
     val leftOut: List<TripCity> get() = ask.others.filter { it.zone?.id != home.id }
     var trip by mutableStateOf<BuiltTrip?>(null); private set
@@ -169,7 +171,7 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         }
         country = ask.country
         val c = ask.country
-        if (goes && leftOut.isEmpty() && c != null && (around || TripRules.allows(c)) && ask.first != null && ask.last != null && (ask.city != null || carried?.gaps?.isEmpty() == true) && CalendarReader.access != CalendarReader.Access.ask) {
+        if (goes && leftOut.isEmpty() && c != null && (around || TripRules.allows(c)) && ask.first != null && ask.last != null && (ask.city != null || carried?.gaps?.isEmpty() == true) && CalendarReader.tripAccess != CalendarReader.Access.ask) {
             early = true
             scene.begin(c, (ask.cities.ifEmpty { ask.city?.let { listOf(it) } ?: was?.cities ?: emptyList() }).filter { it.lat != null })
         }
@@ -250,6 +252,13 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         found?.let { first = it.first.local; last = (it.last ?: it.first).local }
         found = null; to(Step.Dates)
     }
+    /** They got Pro while choosing the dates: the calendar may have them, so it starts where it would have with it. */
+    suspend fun unlocked() {
+        if (!locked || step != Step.Dates || CalendarReader.tripAccess == CalendarReader.Access.pro) return
+        locked = false; calendarRead = false; to(Step.Reading)
+        // They've just asked for it, whatever they answered another time.
+        if (CalendarReader.tripAccess == CalendarReader.Access.ask) useCalendar(true) else next()
+    }
     suspend fun answer(days: List<TripDay>, c: TripCity) { found?.let { found = TripCalendar.answer(it, days, c) }; next() }
     private fun take(t: TripFound) { found = t; fromCalendar = true }
 
@@ -258,9 +267,10 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         if (!around && !TripRules.allows(country)) return to(Step.Pro)
         if (known.isEmpty()) known = cities(country)
         if (!calendarRead) {
-            when (CalendarReader.access) {
+            when (CalendarReader.tripAccess) {
                 CalendarReader.Access.ask -> if (!TripDesk.noCalendar) return to(Step.Calendar)
                 CalendarReader.Access.no -> refused = true
+                CalendarReader.Access.pro -> locked = true
                 CalendarReader.Access.yes -> {
                     val r = TripCalendar.read(CalendarReader.tripEvents(), home, known)
                     read = r
@@ -451,7 +461,9 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
         val open = HashMap<String, String>()
         // A second and a half more for hours that are slow to come: then the trip is there without them.
         withTimeoutOrNull(1500) { waits.awaitAll() }?.forEach { h -> h.forEach { (k, v) -> open.putIfAbsent(k, v) } }
-        for (i in 0 until 3) {
+        // One place a round is found shut, and early in the evening many cafés are: three in a row left no coffee before a
+        // booked dinner, with a fourth open round the corner.
+        for (i in 0 until 6) {
             // By place, the days of the week it isn't open when they'd be there.
             val wrong = HashMap<String, MutableSet<Int>>()
             for (d in days) for (m in d.meals) { val s = m.spot ?: continue; val h = open[s.id] ?: continue; if (shut(h, d.day, m)) wrong.getOrPut(s.id) { mutableSetOf() } += d.day.weekday }
@@ -460,13 +472,13 @@ class TripMaker(private val scope: CoroutineScope, private val map: AppleMapCont
             val again = TripDays.plan(trip, pools, dishes.map { it.dish }, wants, now, home, here)
             if (again == days) break
             days = again
-            if (i < 2) for (c in order) hours(days, c, 1.0, open.keys.toSet()).forEach { (k, v) -> open.putIfAbsent(k, v) }
+            if (i < 5) for (c in order) hours(days, c, 1.0, open.keys.toSet()).forEach { (k, v) -> open.putIfAbsent(k, v) }
         }
         // Still shut at that time after all that, and nothing else to put there: left out. Known hours are never ignored.
         days = days.map { d -> d.copy(meals = d.meals.filterNot { m -> m.spot?.let { s -> open[s.id] }?.let { shut(it, d.day, m) } ?: false }) }
         currentCoroutineContext().ensureActive()
         // One dinner in four days isn't a trip: it says so, and they choose somewhere else or fewer days.
-        if (days.sumOf { it.meals.size } * 3 < days.size || days.none { it.meals.isNotEmpty() }) { sparse = true; return fail(L("There aren't enough places with a vote behind them there yet.")) }
+        if (days.sumOf { it.meals.size } * 3 < days.size || days.none { it.meals.isNotEmpty() }) { sparse = true; return fail(L("There aren't enough recommended places there yet.")) }
         days = days.map { d -> d.copy(meals = d.meals.map { m -> m.spot?.let { m.with(it.copy(hours = open[it.id])) } ?: m }) }
         val o = old
         if (fresh.isNotEmpty() && o != null) days = TripDays.only(days, fresh, o.days)

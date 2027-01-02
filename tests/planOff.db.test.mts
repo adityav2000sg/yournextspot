@@ -78,7 +78,9 @@ test("calling off a plan tells the other one", { skip: !process.env.DATABASE_URL
     assert.deepEqual(await plans(ben), [[ana.id, b, later, "20:00"]]);
     assert.deepEqual(await plans(ana), [], "She hasn't said yes");
     await call(ana, "PUT", `/chats/places/${b}/want`, { want: true });
-    await heard(1);
+    // The day stands already: she's coming, and nobody is told to pick one.
+    assert.deepEqual(await heard(1), [{ title: "Ana is coming", body: `Kinoya, ${dayWords(later, "20:00", "en")}` }]);
+    assert.equal((await call(ben, "GET", "/chats")).chats[0].last.coming, true);
     assert.deepEqual(await plans(ana), [[ben.id, b, later, "20:00"]]);
     await call(ana, "PUT", `/chats/places/${b}/day`, { day: null, time: null });
     assert.deepEqual(await heard(1), [{ title: "Ana called off Kinoya", body: dayWords(later, "20:00", "en") }]);

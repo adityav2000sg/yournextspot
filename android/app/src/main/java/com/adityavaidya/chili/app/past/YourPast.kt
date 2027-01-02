@@ -46,9 +46,9 @@ var walkTest = false
 fun YourPastView() {
     val w = CalendarWatch; val pages = LocalPages.current; val asked = CalendarReader.asked; val access = remember(asked) { CalendarReader.access }
     /** Null until a year is picked: the newest one with a day in it. */
-    var picked by remember { mutableStateOf<Int?>(null) }; var importing by remember { mutableStateOf(false) }; var photos by remember { mutableStateOf(false) }; var ask by remember { mutableStateOf<ProAsk?>(null) }
+    var picked by remember { mutableStateOf<Int?>(null) }; var importing by remember { mutableStateOf(false) }; var photos by remember { mutableStateOf(false) }; var ask by remember { mutableStateOf<ProAsk?>(null) }; var calendarAsked by remember { mutableStateOf(false) }
     /** The whole calendar has been asked for. */
-    val far = w.ranges.last().first; val allTheWay = FreeRules.open && w.monthsBack >= far; val allowed = access == CalendarReader.Access.yes || AppConfig.demo; val reading = w.scanning && w.searchesLeft > 0
+    val far = w.ranges.last().first; val allTheWay = FreeRules.open && w.monthsBack >= far; val allowed = FreeRules.calendar && (access == CalendarReader.Access.yes || AppConfig.demo); val reading = w.scanning && w.searchesLeft > 0
     // Every day you went somewhere: the visits on your map and what the calendar found.
     val visits = Store.visits; val finds = CalendarFind.all(w.unlogged); val zone = ZoneId.systemDefault()
     val lit = remember(visits, w.unlogged) { (visits.map { LitDay(it.visitDate.atZone(zone).toLocalDate(), it.place.experience) } + finds.flatMap { f -> f.bookings.map { LitDay(it.day, it.place.experience) } }).distinct() }
@@ -73,21 +73,28 @@ fun YourPastView() {
         if (finds.isNotEmpty() || !allowed) item("lead") { Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
             finds.firstOrNull()?.let { Lead(finds.size, it) }
             // The calendar leads until it has been allowed.
-            if (!allowed) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(L("Chili can find past visits in your calendar. It's read on this phone and stays here."), style = Typo.body, color = Ember.ink2); EmberButton(L("Look in your calendar")) { AppRouter.openCalendar = true } }
+            if (!allowed) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                    Text(L("Chili can find past visits in your calendar. It's read on this phone and stays here."), Modifier.weight(1f), style = Typo.body, color = Ember.ink2)
+                    if (!FreeRules.calendar) ProPill()
+                }
+                EmberButton(L("Look in your calendar")) { if (FreeRules.calendar) AppRouter.openCalendar = true else { calendarAsked = true; ask = ProAsk.calendar(trip = false, other = L("Add a place by hand")) } }
+            }
         } }
         item("ways") { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             TitleLine(L("Other ways to add visits"))
             val rows = buildList<Way> {
-                if (allowed && !allTheWay) add(Way("clock.arrow.circlepath", L("Look further back"), L("Up to five years of your calendar"), !FreeRules.open) { if (FreeRules.open) w.monthsBack = far else ask = ProAsk.past(null) })
+                if (allowed && !allTheWay) add(Way("clock.arrow.circlepath", L("Look further back"), L("Up to five years of your calendar"), !FreeRules.open) { if (FreeRules.open) w.monthsBack = far else { calendarAsked = false; ask = ProAsk.past(null) } })
                 if (WaitingInbox.imports().isNotEmpty()) add(Way("checkmark.circle", L("Rate the places you brought in"), L("One tap each")) { WaitingInbox.openImports() })
                 if (ProfileParts.importLists != null) add(Way("map", L("Bring in a list"), L("From Notes, Google Maps or Apple Maps")) { importing = true })
-                add(Way("camera", L("Start from your photos"), L("Pick a few and say where they were")) { photos = true })
+                if (PastFinds.on) add(Way("camera", L("Start from your photos"), L("Pick a few and say where they were")) { photos = true })
                 add(Way("plus", L("Add a place by hand"), L("Choose any date")) { AppRouter.openSearch = true })
             }
             Column { rows.forEachIndexed { i, r -> Lined(below = i < rows.lastIndex) { Row(Modifier.fillMaxWidth().rowPress { r.go() }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { IconTile(r.icon, glyph = 20.dp); Box(Modifier.weight(1f).words()) { PlainRowLabel(r.title, r.sub, if (r.pro) ({ ProPill() }) else null) } } } } }
         } }
     }
-    ProAsking(ask, { ask = null }) { w.monthsBack = far }
+    // The last ask was about connecting the calendar, not about going further back.
+    ProAsking(ask, { ask = null }, other = { calendarAsked = false; AppRouter.openSearch = true }) { if (calendarAsked) { calendarAsked = false; AppRouter.openCalendar = true } else w.monthsBack = far }
     Sheet(importing, { importing = false }) { ProfileParts.importLists?.invoke() }
     Sheet(photos, { photos = false }) { PastPhotosView() }
 }

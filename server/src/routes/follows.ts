@@ -2,7 +2,7 @@ import { NOT_REPORTED } from "../lib/moderation.js";
 import { Router, type Request } from "express";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
-import { acceptFollower, asAccount, closeness, endFollow, follow, followerIds, followingIds, relation, relations, requestIds } from "../lib/follows.js";
+import { acceptFollower, asAccount, closeness, endFollow, follow, followerIds, followingIds, relation, relations, requestIds, sharesTable } from "../lib/follows.js";
 import { hasR2 } from "../env.js";
 import { sendClean } from "../lib/cleanMedia.js";
 import { unmask } from "../lib/mask.js";
@@ -164,7 +164,8 @@ followsRouter.get("/people/:id/visits/:visitId/media/:mediaId", requireAuth, asy
   const viewer = me(req), id = String(req.params.id), gone = { error: "That photo isn't there any more." };
   if (!mediaTries.take(viewer)) return res.status(429).json(TOO_MANY);
   const owner = await someone(viewer, id);
-  if (!hasR2 || !owner?.shareVisits || !owner.sharePhotos || (await closeness(viewer, id)) === "none") return res.status(404).json(gone);
+  const may = owner && hasR2 && (owner.shareVisits && owner.sharePhotos && (await closeness(viewer, id)) !== "none" || await sharesTable(viewer, id, String(req.params.visitId)));
+  if (!may) return res.status(404).json(gone);
   const visit = await prisma.visitEntry.findFirst({ where: { id: String(req.params.visitId), userId: id, verdict: { not: null }, justMe: false, ...NOT_REPORTED }, select: { clientKey: true } });
   const photo = visit?.clientKey ? await prisma.cloudPhoto.findFirst({ where: { id: String(req.params.mediaId), userId: id, visitClientKey: visit.clientKey, uploaded: true } }) : null;
   if (!photo) return res.status(404).json(gone);

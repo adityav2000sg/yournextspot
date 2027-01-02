@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.adityavaidya.chili.app.ask.AskDiary
 import com.adityavaidya.chili.app.pro.Pro
 import com.adityavaidya.chili.app.pro.ProTally
 import com.adityavaidya.chili.core.Facts
@@ -101,7 +102,8 @@ fun TripDaysView(opened: BuiltTrip) {
     // The days by the hour, one at a time, instead of the list.
     var hours by remember { mutableStateOf(false) }; var swapping by remember { mutableStateOf<Swapping?>(null) }
     val went = remember(trip, Store.visits) { TripFacts.went(trip, Store.visits) }
-    val next = if (off) null else remember(trip) { trip.days.filter { it.day >= today }.firstNotNullOfOrNull { d -> d.meals.firstOrNull { it.spot != null && ahead(it, d, off) }?.let { "${d.id}|${it.id}" } } }
+    val booked = if (off) emptyList() else Ahead.all
+    val next = if (off) null else remember(trip, booked, went) { trip.days.filter { it.day >= today }.firstNotNullOfOrNull { d -> d.meals.firstOrNull { it.spot != null && ahead(it, d, off) && !taken(it, d, booked, went) }?.let { "${d.id}|${it.id}" } } }
     val scroll = rememberScrollState(); val tops = remember { HashMap<TripDay, Float>() }
     LaunchedEffect(Unit) {
         // Under way: it opens on today.
@@ -140,7 +142,7 @@ fun TripDaysView(opened: BuiltTrip) {
                 else if (trip.isOver) Text(L("Been to any of these? Tap one to log it."), style = Typo.body, color = Ember.ink2)
             }
             if (!off) Box(margin) { TripParts.tabRow(trip) }
-            if (!off && !trip.isOver) { Box(margin) { TripNewsCard(trip) }; Box(margin) { TripConnectCard() } }
+            if (!off && !trip.isOver) { Box(margin) { TripNewsCard(trip) }; if (TripDiary.access != com.adityavaidya.chili.app.year.CalendarReader.Access.pro) Box(margin) { TripConnectCard() } }
             if (off && !trip.isOver) EmberButton(L("Bring it back"), margin) { BuiltTrips.restore(trip.id) }
             if (trip.days.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 GlassButton(if (hours) L("Show as a list") else L("Show as a calendar"), margin, icon = if (hours) "list.bullet" else "calendar", wide = true) {
@@ -151,7 +153,7 @@ fun TripDaysView(opened: BuiltTrip) {
                 if (trip.days.size > 1) DayChips(trip.days.map { it.day }, only, all = !hours, label = { if (it == today) L("Today") else it.chip }) { d -> only = if (d == only && !hours) null else d }
             }
             if (hours && trip.days.isNotEmpty()) TripHours(trip, trip.days.firstOrNull { it.day == only } ?: trip.days.first(), went, margin)
-            else for (d in trip.days) if (only == null || d.day == only) Box(margin.onGloballyPositioned { tops[d.day] = it.positionInParent().y }) { Day(trip, d, went, next, off, asked) { swapping = it } }
+            else for (d in trip.days) if (only == null || d.day == only) Box(margin.onGloballyPositioned { tops[d.day] = it.positionInParent().y }) { Day(trip, d, went, booked, next, off, asked) { swapping = it } }
             if (!off && only == null) Box(margin) { TripParts.addedByFriends(trip) }
         }
     }
@@ -164,21 +166,29 @@ private fun ahead(m: TripMeal, d: TripDayPlan, off: Boolean) = !off && (m.at?.le
 // MARK: A day
 
 /** A stop, or something from their calendar, in the order of the day. */
-private sealed interface Line { data class Meal(val m: TripMeal) : Line; data class Event(val e: TripFixed) : Line }
-private fun lines(d: TripDayPlan): List<Line> {
+private sealed interface Line { data class Meal(val m: TripMeal) : Line; data class Event(val e: TripFixed) : Line; data class Booked(val a: Ahead) : Line }
+private fun zone(d: TripDayPlan) = d.cities.lastOrNull()?.zone ?: ZoneId.systemDefault()
+private fun time(m: TripMeal, d: TripDayPlan): Instant = m.booked?.at ?: m.at ?: d.day.at(TripFit.window(m.slot).likes, m.city.zone ?: ZoneId.systemDefault())
+/** That meal is at a table they've booked or a plan they've made, so that is on the page and the meal isn't. Somewhere they've been stays. */
+internal fun taken(m: TripMeal, d: TripDayPlan, booked: List<Ahead>, went: Map<String, Visit>): Boolean {
+    val name = m.booked?.name ?: m.spot?.let { if (it.id in went) return false; it.name } ?: return false
+    return booked.any { it.day == d.day && if (m.booked != null) AskDiary.sameName(it.place.name, name) else it.takes(name, time(m, d), zone(d)) }
+}
+private fun lines(d: TripDayPlan, booked: List<Ahead>, went: Map<String, Visit>): List<Line> {
     val events = (d.fixed ?: emptyList()).filter { !it.table && !it.stay }
-    val timed = d.meals.map { m -> (m.booked?.at ?: m.at ?: d.day.at(TripFit.window(m.slot).likes, m.city.zone ?: ZoneId.systemDefault())) to Line.Meal(m) } + events.filter { it.days == null }.map { it.start to Line.Event(it) }
+    val timed = d.meals.filter { !taken(it, d, booked, went) }.map { time(it, d) to Line.Meal(it) } + events.filter { it.days == null }.map { it.start to Line.Event(it) } + booked.filter { it.day == d.day }.map { it.at(zone(d)) to Line.Booked(it) }
     return events.filter { it.days != null }.map { Line.Event(it) } + timed.sortedBy { it.first }.map { it.second }
 }
 private fun point(l: Line, d: TripDayPlan): TripPoint? = when (l) {
     is Line.Event -> if (l.e.days == null) l.e.at else null
+    is Line.Booked -> l.a.place.takeIf { it.lat != 0.0 || it.lng != 0.0 }?.let { TripPoint(it.lat, it.lng) }
     is Line.Meal -> l.m.booked?.let { b -> d.fixed?.firstOrNull { it.id == b.id }?.at } ?: l.m.spot?.point
 }
 /** Minutes on foot from the stop before, when that's how anyone would go. */
 private fun walk(a: Line?, b: Line, d: TripDayPlan): Int? {
     val p = point(a ?: return null, d) ?: return null; val q = point(b, d) ?: return null
     // The place already says how far it is from the event beside it.
-    fun event(l: Line) = when (l) { is Line.Event -> l.e.id; is Line.Meal -> l.m.booked?.id }
+    fun event(l: Line) = when (l) { is Line.Event -> l.e.id; is Line.Meal -> l.m.booked?.id; is Line.Booked -> null }
     fun near(l: Line) = (l as? Line.Meal)?.m?.near?.event
     event(a)?.let { if (near(b) == it) return null }; event(b)?.let { if (near(a) == it) return null }
     val n = (TripCalendar.km(p.lat, p.lng, q.lat, q.lng) * 1.3 / 4.8 * 60).roundToInt()
@@ -186,8 +196,8 @@ private fun walk(a: Line?, b: Line, d: TripDayPlan): Int? {
 }
 
 @Composable
-private fun Day(trip: BuiltTrip, d: TripDayPlan, went: Map<String, Visit>, next: String?, off: Boolean, asked: Boolean, swap: (Swapping) -> Unit) {
-    val all = remember(d) { lines(d) }
+private fun Day(trip: BuiltTrip, d: TripDayPlan, went: Map<String, Visit>, booked: List<Ahead>, next: String?, off: Boolean, asked: Boolean, swap: (Swapping) -> Unit) {
+    val all = remember(d, booked, went) { lines(d, booked, went) }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (d.day == TripDay.today && !off) Text(L("Today"), style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.mark)
@@ -204,6 +214,7 @@ private fun Day(trip: BuiltTrip, d: TripDayPlan, went: Map<String, Visit>, next:
             }
             when (l) {
                 is Line.Event -> TripEventRow(l.e.name, TripWords.span(l.e, d.cities.firstOrNull()))
+                is Line.Booked -> AheadStop(l.a)
                 is Line.Meal -> Meal(trip, d, l.m, went, next == "${d.id}|${l.m.id}", off, swap)
             }
         }
@@ -226,7 +237,7 @@ private fun Meal(trip: BuiltTrip, d: TripDayPlan, m: TripMeal, went: Map<String,
             ), Modifier.weight(1f)) { Box(Modifier.rowPress { pages.push(Route.Place(p)) }) { SpotRow(trip, d, m, s, v, ahead(m, d, off)) } }
             if (swaps && !first) IconCircle("arrow.left.arrow.right", L("Swap %@", s.name), size = 44.dp) { swap(Swapping(d, m)) }
         }
-        val book = tripBooking.takeIf { s.kind != "coffee" }
+        val book = tripBooking.takeIf { com.adityavaidya.chili.app.tables.Tables.isOn && s.kind != "coffee" }
         if (first && v == null && (book != null || swaps)) {
             val buttons = @Composable { mod: Modifier ->
                 // The place's own page, with its table asked for already.

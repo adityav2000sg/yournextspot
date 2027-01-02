@@ -263,7 +263,7 @@ export function inRoomCity(r: Room, c: Card): boolean {
 export function getRoom(code: string): Room {
   const r = rooms.get(code.toUpperCase());
   // Older apps look for "finished" or "wrong" in this message, so both words stay.
-  if (!r) throw new ShowdownError(404, "No game on that code right now. It may have finished, or the code is wrong. If it's a friend's code, ask them to open Showdown first.");
+  if (!r) throw new ShowdownError(404, "No game on that code right now. It may have finished, or the code is wrong. If it's a friend's code, ask them to open the game first.");
   return r;
 }
 

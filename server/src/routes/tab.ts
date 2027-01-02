@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { env } from "../env.js";
 import { prisma } from "../prisma.js";
 import { requireAuth, type AuthPayload } from "../lib/auth.js";
@@ -12,7 +13,7 @@ import { firstOf, pushText, type Lang } from "../lib/pushText.js";
 import { slidingWindow } from "../lib/rateLimit.js";
 import { fewestPayments, isKey, nameKey, shareKey, showMoney, userKey, type Key } from "../lib/tab.js";
 import { between, billsOf, type TabBill } from "../lib/tabData.js";
-import { dropIfEmpty } from "./outings.js";
+import { dropIfEmpty, friendIdsOf } from "./outings.js";
 import { APP_STORE_ID, brandPage, esc, storeLink } from "./pages.js";
 
 /**
@@ -31,6 +32,7 @@ const linkTries = slidingWindow(40, 24 * 3_600_000, "tab.links");
 const pageMisses = slidingWindow(60, 3_600_000, "tab.pageMisses");
 const pageClaims = slidingWindow(20, 3_600_000, "tab.pageClaims");
 const LINK_MS = 90 * 86_400_000;
+const WEEK_MS = 7 * 86_400_000;
 
 type Total = { currency: string; country: string | null; cents: number; amount: number };
 /** What's open between two people, one sum for each kind of money. */
@@ -47,8 +49,16 @@ const nameOf = (bills: TabBill[], k: Key) => k.startsWith("u:")
   ? bills.flatMap((b) => b.people).find((p) => userKey(p.id) === k)?.displayName ?? null
   : bills.flatMap((b) => b.names).find((n) => nameKey(n) === k) ?? k.slice(2);
 
+/** One line for each bill: what's still to pay on it, or what's owed back. Apps tell the lines apart by their bill. */
+function lines(b: TabBill, mine: Key, k: Key) {
+  const ds = between(b, mine, k), back = ds.filter((d) => d.back && d.cents > 0);
+  const share = ds.filter((d) => !d.back);
+  // Taken off the split and paid back: there's no share left to show, only that.
+  return back.length ? back : share.length ? share : ds;
+}
+
 function person(bills: TabBill[], mine: Key, k: Key) {
-  const rows = bills.flatMap((b) => between(b, mine, k).map((d) => ({ b, d })));
+  const rows = bills.flatMap((b) => lines(b, mine, k).map((d) => ({ b, d })));
   const u = bills.flatMap((b) => b.people).find((p) => userKey(p.id) === k);
   return {
     key: k, userId: u?.id ?? null, name: nameOf(bills, k), avatarVersion: u?.avatarAt?.getTime() ?? null,
@@ -59,7 +69,9 @@ function person(bills: TabBill[], mine: Key, k: Key) {
     bills: rows.map(({ b, d }) => ({
       outingId: b.outingId, clientKey: b.clientKey, place: b.place, country: b.country, visitDate: b.visitDate, currency: b.currency,
       // What it was, whichever way it goes: + they owe you.
-      amount: (d.payer === mine ? d.share : -d.share) / 100, left: d.signed / 100, youPaid: d.payer === mine, claimed: d.claimed && d.cents > 0, settled: d.cents === 0,
+      amount: (d.payer === mine ? d.share : -d.share) / 100, left: d.signed / 100, youPaid: (d.payer === mine) !== Boolean(d.back), claimed: d.claimed && d.cents > 0, settled: d.cents === 0,
+      // They paid too much (or you did), before the bill went down.
+      ...(d.back ? { back: true } : {}),
     })),
   };
 }
@@ -70,10 +82,58 @@ tabRouter.get("/tab", requireAuth, async (req, res) => {
   const [bills, blocked, user] = await Promise.all([billsOf(id), blockedIds(id), prisma.user.findUnique({ where: { id }, select: { tabFree: true } })]);
   const keys = new Set(bills.flatMap((b) => b.debts.flatMap((d) => (d.payer === mine ? [d.debtor] : d.debtor === mine ? [d.payer] : []))));
   const people = [...keys].filter((k) => !(k.startsWith("u:") && blocked.has(k.slice(2)))).map((k) => person(bills, mine, k));
+  const tell = await tellable(id, people.flatMap((p) => (p.userId && p.totals.some((t) => t.cents > 0) && !p.claimed ? [p.userId] : [])), bills, blocked);
   const size = (p: (typeof people)[number]) => Math.max(0, ...p.totals.map((t) => Math.abs(t.cents)));
   people.sort((a, b) => size(b) - size(a) || (a.name ?? "").localeCompare(b.name ?? ""));
-  res.json({ people, free: await freeKey(id, user?.tabFree ?? null) });
+  res.json({ people: people.map((p) => ({ ...p, ...(p.userId && tell.has(p.userId) ? { tell: tell.get(p.userId) } : {}) })), free: await freeKey(id, user?.tabFree ?? null) });
   void sweep(id).catch((e) => console.warn("Tab not swept:", (e as Error).message));
+});
+
+/** What they owe you on the bills they can open themselves: their tab adds up to this, whatever yours says. */
+const theySee = (bills: TabBill[], mine: Key, them: Key) => totalsOf(bills.filter((b) => b.sees.has(them)), mine, them).filter((t) => t.cents > 0);
+
+/**
+ * Who can be sent the tab inside Chili, and when that last happened. A friend with something to see on their own tab, and a
+ * phone that gets alerts about it. Everyone else is sent the link, which always reaches them.
+ */
+async function tellable(id: string, ids: string[], bills: TabBill[], blocked: Set<string>): Promise<Map<string, { sentAt: Date | null }>> {
+  const owing = ids.filter((x) => !blocked.has(x) && theySee(bills, userKey(id), userKey(x)).length);
+  if (!owing.length) return new Map();
+  const [friends, phones, mutes, sent] = await Promise.all([
+    friendIdsOf(id),
+    // `friendNewsSince`: 1.3.6 or later, which is when the app got a tab to open.
+    prisma.pushToken.findMany({ where: { userId: { in: owing }, friends: true, friendNewsSince: { not: null }, NOT: { offKinds: { has: "tab" } } }, select: { userId: true } }),
+    prisma.friendMute.findMany({ where: { mutedId: id, userId: { in: owing } }, select: { userId: true } }),
+    prisma.tabSent.findMany({ where: { fromId: id, toId: { in: owing } } }),
+  ]);
+  const reach = new Set(phones.map((p) => p.userId)), no = new Set(mutes.map((m) => m.userId)), at = new Map(sent.map((s) => [s.toId, s.sentAt]));
+  return new Map(owing.filter((x) => friends.has(x) && reach.has(x) && !no.has(x)).map((x) => {
+    const last = at.get(x);
+    return [x, { sentAt: last && Date.now() - last.getTime() < WEEK_MS ? last : null }];
+  }));
+}
+
+/** "Send Priya the tab" to a friend on Chili: an alert that opens hers, once a week at most. `sentAt` is when it went, also if that was before. */
+tabRouter.post("/tab/tell", requireAuth, async (req, res) => {
+  const body = z.object({ with: key }).safeParse(req.body);
+  if (!body.success || !body.data.with.startsWith("u:")) return res.status(400).json({ error: "Whose tab?" });
+  const id = me(req), mine = userKey(id), them = body.data.with, toId = them.slice(2);
+  const [bills, blocked] = await Promise.all([billsOf(id), blockedIds(id)]);
+  const p = person(bills, mine, them);
+  if (!p.totals.some((t) => t.cents > 0) || p.claimed) return res.status(404).json({ error: p.claimed ? "They say they've paid." : "You're all square." });
+  const can = (await tellable(id, [toId], bills, blocked)).get(toId);
+  if (!can) return res.status(409).json({ error: "Send them the link instead." });
+  if (can.sentAt) return res.json({ sentAt: can.sentAt, sent: false });
+  const sentAt = new Date(), pair = { fromId: id, toId };
+  // Two taps, or two phones: one of them sends it.
+  const again = await prisma.tabSent.updateMany({ where: { ...pair, sentAt: { lte: new Date(sentAt.getTime() - WEEK_MS) } }, data: { sentAt } });
+  const first = again.count ? again : await prisma.tabSent.createMany({ data: [{ ...pair, sentAt }], skipDuplicates: true });
+  if (!first.count) return res.json({ sentAt: (await prisma.tabSent.findUnique({ where: { fromId_toId: pair } }))?.sentAt ?? sentAt, sent: false });
+  await prisma.activityNote.create({ data: { userId: toId, kind: "tab", byId: id } });
+  res.json({ sentAt, sent: true });
+  const from = await prisma.user.findUnique({ where: { id }, select: { displayName: true } });
+  const amount = theySee(bills, mine, them).map((t) => showMoney(t.currency, t.cents, t.country)).join(", ");
+  await pushToUser(toId, (l: Lang) => pushText.tabSent(firstOf(from?.displayName, l), amount, l), { thread: "tab", kind: "tab", collapseId: `tab-sent-${id}`, data: { tab: "1", with: id }, from: id });
 });
 
 /** A visit everyone deleted was only kept for its bill (stillOwed): it goes once that's settled. */
@@ -121,17 +181,28 @@ tabRouter.put("/outings/:id/payer", requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
-type Hit = { bill: TabBill; debtor: Key; payer: Key; share: number };
+type Hit = { bill: TabBill; debtor: Key; payer: Key; had: number; full: number; back?: true };
 /** Ticks them off in one go. Whoever is owed says it's paid; whoever owes only says so. A paid one is never turned back into a claim. */
 async function tick(userId: string, hits: Hit[], sure: (h: Hit) => boolean): Promise<string | null> {
   if (!hits.length) return null;
   const batch = newBatch();
   for (const h of hits) {
     const id = { outingId_debtor_payer: { outingId: h.bill.outingId, debtor: h.debtor, payer: h.payer } };
-    const data = { cents: h.share, claimed: !sure(h), batch, byId: userId, createdAt: new Date() };
+    const data = { cents: h.full, before: h.had || null, claimed: !sure(h), batch, byId: userId, createdAt: new Date() };
     await prisma.tabMark.upsert({ where: id, create: { ...id.outingId_debtor_payer, ...data }, update: data });
   }
   return batch;
+}
+
+/** Gone again, down to what had been agreed before it. */
+async function takeBack(where: Prisma.TabMarkWhereInput): Promise<number> {
+  const marks = await prisma.tabMark.findMany({ where });
+  for (const m of marks) {
+    const id = { outingId_debtor_payer: { outingId: m.outingId, debtor: m.debtor, payer: m.payer } };
+    if (m.before) await prisma.tabMark.update({ where: id, data: { cents: m.before, before: null, claimed: false, batch: newBatch() } });
+    else await prisma.tabMark.delete({ where: id });
+  }
+  return marks.length;
 }
 
 /** One person's share of one bill: the tick beside their name. */
@@ -140,25 +211,20 @@ tabRouter.put("/outings/:id/paid", requireAuth, async (req, res) => {
   if (!body.success) return res.status(400).json({ error: "Whose share?" });
   const id = me(req), mine = userKey(id);
   const bill = (await billsOf(id, [String(req.params.id)]))[0];
-  const d = bill?.debts.find((x) => x.debtor === body.data.who);
+  const d = bill?.debts.find((x) => x.debtor === body.data.who && !x.back);
   if (!bill || !d) return res.status(404).json({ error: "That share isn't on the bill any more." });
   // Whoever paid the bill, or whoever owes it. When a name without Chili paid, there's nobody else to say so.
   if (d.payer !== mine && d.debtor !== mine && !d.payer.startsWith("n:")) return res.status(403).json({ error: "Only they can say that." });
-  if (body.data.paid) await tick(id, d.cents ? [{ bill, debtor: d.debtor, payer: d.payer, share: d.share }] : [], (h) => h.payer === mine || h.payer.startsWith("n:"));
+  if (body.data.paid) await tick(id, d.cents ? [{ bill, debtor: d.debtor, payer: d.payer, had: d.had, full: d.full }] : [], (h) => h.payer === mine || h.payer.startsWith("n:"));
   else {
     // Whoever owes can take back what they said, not what the other one agreed.
-    await prisma.tabMark.deleteMany({ where: { outingId: bill.outingId, debtor: { in: await aliases(bill.outingId, d.debtor) }, ...(d.payer === mine || d.payer.startsWith("n:") ? {} : { claimed: true }) } });
+    const names = bill.aliases(d.debtor);
+    if (d.payer === mine || d.payer.startsWith("n:")) await prisma.tabMark.deleteMany({ where: { outingId: bill.outingId, OR: [{ debtor: { in: names } }, { payer: { in: names }, debtor: { in: bill.aliases(d.payer) } }] } });
+    else await takeBack({ outingId: bill.outingId, debtor: { in: names }, claimed: true });
   }
   res.json({ ok: true });
   if (body.data.paid && d.debtor === mine && d.payer.startsWith("u:")) void tell(d.payer.slice(2), id, showMoney(bill.currency, d.cents, bill.country));
 });
-
-/** A tick made under the typed name, before they joined. */
-async function aliases(outingId: string, k: Key): Promise<Key[]> {
-  if (!k.startsWith("u:")) return [k];
-  const links = await prisma.outingGuest.findMany({ where: { outingId, claimedById: k.slice(2) }, select: { name: true } });
-  return [k, ...links.map((l) => nameKey(l.name))];
-}
 
 async function tell(toId: string, fromId: string | null, amount: string, name?: string) {
   if (!claims.take(`${fromId ?? name}>${toId}`)) return;
@@ -167,7 +233,7 @@ async function tell(toId: string, fromId: string | null, amount: string, name?: 
     { thread: "tab", kind: "tab", collapseId: `tab-${fromId ?? "guest"}`, data: { tab: "1" }, ...(fromId ? { from: fromId } : {}) }).catch(() => undefined);
 }
 
-const open = (bills: TabBill[], a: Key, b: Key): Hit[] => bills.flatMap((bill) => between(bill, a, b).filter((d) => d.cents > 0).map((d) => ({ bill, debtor: d.debtor, payer: d.payer, share: d.share })));
+const open = (bills: TabBill[], a: Key, b: Key): Hit[] => bills.flatMap((bill) => between(bill, a, b).filter((d) => d.cents > 0).map((d) => ({ bill, debtor: d.debtor, payer: d.payer, had: d.had, full: d.full, back: d.back })));
 
 /** "Arjun has paid": everything between the two of you. The one who's owed says it's done; the one who owes says they've paid. */
 tabRouter.post("/tab/settle", requireAuth, async (req, res) => {
@@ -177,8 +243,10 @@ tabRouter.post("/tab/settle", requireAuth, async (req, res) => {
   const bills = await billsOf(id);
   const totals = totalsOf(bills, mine, them), owe = totals.filter((t) => t.cents < 0);
   // You owe them anything: only they can say it arrived. Someone who isn't on Chili can't, so there your word does.
-  const sure = !owe.length || them.startsWith("n:");
-  const batch = await tick(id, open(bills, mine, them), () => sure);
+  // Nor can someone who can't open that bill, for what they paid on it and get back: they've come off the visit, or never said yes.
+  const hits = open(bills, mine, them), alone = (h: Hit) => h.back === true && h.payer === them && !h.bill.sees.has(them);
+  const sure = !owe.length || them.startsWith("n:") || hits.every((h) => h.payer === mine || alone(h));
+  const batch = await tick(id, hits, (h) => sure || alone(h));
   res.json({ batch, claimed: !sure });
   if (!sure && batch) void tell(them.slice(2), id, owe.map((t) => showMoney(t.currency, -t.cents, t.country)).join(", "));
 });
@@ -187,7 +255,7 @@ tabRouter.post("/tab/settle", requireAuth, async (req, res) => {
 tabRouter.post("/tab/undo", requireAuth, async (req, res) => {
   const body = z.object({ batch: z.string().min(6).max(20) }).safeParse(req.body);
   if (!body.success) return res.status(400).json({ error: "Nothing to undo." });
-  res.json({ undone: (await prisma.tabMark.deleteMany({ where: { batch: body.data.batch, byId: me(req) } })).count });
+  res.json({ undone: await takeBack({ batch: body.data.batch, byId: me(req) }) });
 });
 
 /** Every bill from a trip, settled in as few payments as possible. Bills with nobody down as paying are only counted. */
@@ -199,7 +267,7 @@ tabRouter.post("/tab/trip", requireAuth, async (req, res) => {
   let batch: string | null = null;
   if (body.data.settle) {
     // Payments between two people cover debts between others, so the whole trip is ticked off together.
-    batch = await tick(id, bills.flatMap((bill) => bill.debts.filter((d) => d.cents > 0).map((d) => ({ bill, debtor: d.debtor, payer: d.payer, share: d.share }))), () => true);
+    batch = await tick(id, bills.flatMap((bill) => bill.debts.filter((d) => d.cents > 0).map((d) => ({ bill, debtor: d.debtor, payer: d.payer, had: d.had, full: d.full }))), () => true);
   }
   const pots = new Map<string, TabBill[]>();
   if (!body.data.settle) for (const b of bills) pots.set(b.pot, [...(pots.get(b.pot) ?? []), b]);
@@ -257,7 +325,7 @@ tabPages.get("/t/:token", async (req, res: Response) => {
   const owed = totals.filter((t) => t.cents > 0), other = totals.filter((t) => t.cents < 0);
   const say = (ts: Total[]) => ts.map((t) => esc(showMoney(t.currency, Math.abs(t.cents), t.country))).join(" and ");
   const said = rows.length > 0 && rows.every(({ d }) => d.claimed);
-  const list = rows.length ? `<div class="rows">${rows.map(({ b, d }) => `<div class="row"><span>${esc(b.place || "A bill")}<small>${day(b.visitDate)}, ${d.payer === mine ? `${who} paid` : "you paid"}</small></span><b>${esc(showMoney(b.currency, d.signed, b.country))}</b></div>`).join("")}</div>` : "";
+  const list = rows.length ? `<div class="rows">${rows.map(({ b, d }) => `<div class="row"><span>${esc((b.here.has(them) && b.place) || "A bill")}<small>${b.here.has(them) ? `${day(b.visitDate)}, ` : ""}${d.back ? (d.payer === mine ? `${who} paid too much` : "you paid too much") : d.payer === mine ? `${who} paid` : "you paid"}</small></span><b>${esc(showMoney(b.currency, d.signed, b.country))}</b></div>`).join("")}</div>` : "";
   const body = !totals.length ? `<h1>You and ${who} are all square</h1><p>Nothing left to pay.</p>`
     : `<h1>${owed.length ? "Your share comes to" : `${who} owes you`}</h1><div class="sum">${say(owed.length ? owed : other)}</div>${owed.length && other.length ? `<p>${who} owes you ${say(other)}.</p>` : ""}${list}
 ${owed.length ? said ? `<p role="status">You've said it's paid. ${who} will tick it off when it arrives.</p>`

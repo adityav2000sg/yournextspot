@@ -16,6 +16,9 @@ export const closedClock = (zone: string | null | undefined) => !!zone && shut()
 
 const said = (req: Request, h: string) => String(req.get(h) ?? "").trim();
 
+/** Switched off for everyone on the switches page. On never opens them where they're closed: that is `chatsClosed`. */
+export const chatsOff = () => !env.appSwitches.chats;
+
 /** Chats are closed to whoever is asking. Not said which country: closed too, unless their app got the list from an open one. */
 export async function chatsClosed(req: Request): Promise<boolean> {
   if (!shut().length) return false;

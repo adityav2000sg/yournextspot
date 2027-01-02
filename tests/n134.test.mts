@@ -38,7 +38,7 @@ test("New Year names last year's favourite place, and says nothing to people wit
   assert.equal(favourite([...four, kinoya])?.place, "Kinoya", "their own ranking settles it between two they're obsessed with");
   assert.equal(favourite([...four, kinoya, v("Kinoya", 2, "2026-08-01")])?.place, "A", "gone off it since");
   assert.deepEqual(newYearAlert("en", 2027, kinoya, "Asia/Dubai"), {
-    title: "Your favourite of 2026 was Kinoya", body: "You went in March with Sara and starred the spicy miso. Happy New Year.",
+    title: "Your favourite of 2026 was Kinoya", body: "You went in March with Sara and your favourite was the spicy miso. Happy New Year.",
   });
   assert.equal(newYearAlert("en", 2027, v("A", 5, "2026-02-01", { who: ["Sara", "Omar"] })).body, "You went in February. Happy New Year.");
   assert.equal(newYearAlert("es", 2027, kinoya).body, "Fuiste en marzo con Sara. Lo que destacaste: spicy miso. Feliz año nuevo.");
@@ -60,4 +60,11 @@ test("the daily email names the number furthest under its bar", () => {
   const n = { day: "2026-12-20", users: 21, newUsers: 0, dau: 3, wau: 9, mau: 20, visits: 110, newVisits: 2, friendships: 15, bySource: {} };
   assert.match(composeDaily(n, { d1: null, d7: null, d30: null }, null, [], { week: 5, ever: 13, again: 6, people: 21 }).text,
     /5 in the last 7 days\. Of 21 accounts, 13 have logged and 6 logged on a second day/);
+});
+
+test("the daily email says how many new people Chili can reach, in one plain line", async () => {
+  const { firstWeeksLine } = await import("../server/src/lib/growth.ts");
+  assert.equal(firstWeeksLine({ people: 6, alerts: 2, friend: 3, logged: 4 }), "New in the last 14 days (without us): 6. Alerts on: 2. Has a friend: 3. Logged a place: 4.");
+  assert.equal(firstWeeksLine({ people: 0, alerts: 0, friend: 0, logged: 0 }), "");
+  assert.equal(firstWeeksLine(undefined), "");
 });

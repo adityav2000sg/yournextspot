@@ -117,9 +117,117 @@ test("two dinners, one number, and only whoever is owed can say it's paid", { sk
     await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(120, { userId: a.id }, { userId: b.id }) });
     assert.equal((await a.call("GET", "/tab")).people[0].bills.find((x: Json) => x.outingId === one.id).left, 10);
 
+    // She says she's sent the last 10: what he'd agreed already stays agreed, and taking it back leaves it so.
+    await a.call("PUT", `/outings/${two.id}/payer`, { who: null });
+    const more = await b.call("POST", "/tab/settle", { with: `u:${a.id}` });
+    const left = async (who = a) => (await who.call("GET", "/tab")).people[0].totals.map((x: Json) => x.amount);
+    assert.deepEqual(await left(), [10]);
+    await b.call("POST", "/tab/undo", { batch: more.batch });
+    assert.deepEqual(await left(), [10]);
+
+    // Ticked off at 60, then the bill goes down to 80: her part is 40, and he owes her 20 back.
+    await a.call("PUT", `/outings/${one.id}/paid`, { who: `u:${b.id}`, paid: true });
+    assert.deepEqual(await left(), []);
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(80, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [-20]); assert.deepEqual(await left(b), [20]);
+    const row = (await a.call("GET", "/tab")).people[0].bills;
+    assert.deepEqual(row.map((x: Json) => [x.amount, x.left, x.youPaid, x.settled, x.back]), [[-20, -20, true, false, true]]);
+    assert.deepEqual((await a.call("GET", `/outings/${one.id}`)).outing.paid, [`u:${b.id}`], "Her share is paid all the same");
+    // He can only say he's sent it back; she says it arrived.
+    assert.equal((await a.call("POST", "/tab/settle", { with: `u:${b.id}` })).claimed, true);
+    assert.deepEqual(await left(), [-20]);
+    const back = await b.call("POST", "/tab/settle", { with: `u:${a.id}` });
+    assert.equal(back.claimed, false); assert.deepEqual(await left(), []); assert.ok((await a.call("GET", "/tab")).people[0].settledAt);
+    // Up again to 100: her part is 50, she has paid 40 in all.
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(100, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [10]);
+    await a.call("POST", "/tab/settle", { with: `u:${b.id}` }); assert.deepEqual(await left(), []);
+    // His tick taken off her share: nothing was paid, either way.
+    await a.call("PUT", `/outings/${one.id}/paid`, { who: `u:${b.id}`, paid: false });
+    assert.deepEqual(await left(), [50]);
+
+    // Ticked off with the wrong one down as paying, then put right: he owes his half, not his half and hers.
+    await a.call("PUT", `/outings/${one.id}/paid`, { who: `u:${b.id}`, paid: true });
+    await a.call("PUT", `/outings/${one.id}/payer`, { who: `u:${b.id}` });
+    assert.deepEqual(await left(), [-50]);
+    await b.call("POST", "/tab/settle", { with: `u:${a.id}` }); assert.deepEqual(await left(), []);
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(120, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [-10], "Only what it went up by");
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(80, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [10], "He paid 50 for a part of 40");
+
+    // Back part of the way, up again, a claim on top and taken back: nothing agreed is lost or counted twice.
+    await a.call("POST", "/tab/settle", { with: `u:${b.id}` }); assert.deepEqual(await left(), []);
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(100, { userId: a.id }, { userId: b.id }) });
+    assert.deepEqual(await left(), [-10]);
+    const again = await a.call("POST", "/tab/settle", { with: `u:${b.id}` }); assert.deepEqual(await left(), [-10]);
+    await a.call("POST", "/tab/undo", { batch: again.batch }); assert.deepEqual(await left(), [-10]);
+    await b.call("POST", "/tab/settle", { with: `u:${a.id}` }); assert.deepEqual(await left(), []);
+
     // The first tab opened stays the free one.
     assert.equal((await a.call("POST", "/tab/free", { with: `u:${b.id}` })).free, `u:${b.id}`);
     assert.equal((await a.call("POST", "/tab/free", { with: `u:${c.id}` })).free, `u:${b.id}`);
+  } finally { await t.done(); }
+});
+
+test("a friend who paid and is taken off the split is owed it back", { skip }, async () => {
+  const t = await table();
+  try {
+    const a = await t.join("Aditya Vaidya"), b = await t.join("Priya Shah"), c = await t.join("Ana Lopez"), d = await t.join("Sam Lee");
+    for (const x of [b, c, d]) await t.befriend(a, x);
+    const row = async (who: typeof a, other: string) => (await who.call("GET", "/tab")).people.find((p: Json) => p.key === other);
+    const short = (p: Json | undefined) => p && [p.name, p.totals.map((x: Json) => x.amount), p.bills.map((x: Json) => [x.place, x.amount, x.left, x.settled, x.back])];
+    await a.log("one");
+    const all = [{ userId: a.id }, { userId: b.id }, { userId: c.id }, { userId: d.id }];
+    const one = (await a.tag("one", { friendIds: [b.id, c.id, d.id], takenOff: [], bill: even(200, ...all) })).outing;
+    await a.call("PUT", `/outings/${one.id}/payer`, { who: `u:${a.id}` });
+    await b.log("one-b", { outingId: one.id });
+    await c.call("POST", `/outings/${one.id}/accept`);
+    await a.call("PUT", `/outings/${one.id}/paid`, { who: `u:${b.id}`, paid: true });
+    await a.call("PUT", `/outings/${one.id}/paid`, { who: `u:${c.id}`, paid: true });
+
+    // Priya's only off the split; Ana's off the visit; Sam never paid.
+    await a.tag("one", { friendIds: [b.id], takenOff: [c.id, d.id], bill: even(200, { userId: a.id }) });
+    assert.deepEqual(short(await row(a, `u:${b.id}`)), ["Priya Shah", [-50], [["Orto", -50, -50, false, true]]]);
+    assert.deepEqual(short(await row(b, `u:${a.id}`)), ["Aditya Vaidya", [50], [["Orto", 50, 50, false, true]]]);
+    assert.deepEqual(short(await row(a, `u:${c.id}`)), ["Ana Lopez", [-50], [["Orto", -50, -50, false, true]]]);
+    assert.equal(await row(a, `u:${d.id}`), undefined, "Sam never paid");
+    assert.deepEqual((await c.call("GET", "/tab")).people, [], "Ana can't open that visit any more");
+    await c.call("GET", `/outings/${one.id}`, undefined, 404);
+    assert.deepEqual((await a.call("GET", `/outings/${one.id}`)).outing.paid, []);
+
+    // The page sent to Ana says how much, not where or when.
+    const page = await t.page(new URL((await a.call("POST", "/tab/link", { with: `u:${c.id}` })).url).pathname);
+    assert.match(page.text, /50\.00/); assert.doesNotMatch(page.text, /Orto|December/);
+
+    // Priya can say it arrived, so he only claims. Ana can't, so his word does; and Undo brings it back.
+    assert.equal((await a.call("POST", "/tab/settle", { with: `u:${b.id}` })).claimed, true);
+    assert.equal((await b.call("POST", "/tab/settle", { with: `u:${a.id}` })).claimed, false);
+    assert.deepEqual(short(await row(a, `u:${b.id}`)), ["Priya Shah", [], [["Orto", -50, 0, true, true]]]);
+    const sent = await a.call("POST", "/tab/settle", { with: `u:${c.id}` });
+    assert.equal(sent.claimed, false); assert.deepEqual((await row(a, `u:${c.id}`)).totals, []);
+    await a.call("POST", "/tab/undo", { batch: sent.batch });
+    assert.equal((await row(a, `u:${c.id}`)).totals[0].amount, -50);
+    // Ana deletes her account: nobody to owe.
+    await t.prisma.user.delete({ where: { id: c.id } });
+    assert.equal(await row(a, `u:${c.id}`), undefined);
+
+    // Back on the split after getting it back: the share's owed again.
+    await a.tag("one", { friendIds: [b.id], takenOff: [], bill: even(200, { userId: a.id }, { userId: b.id }) });
+    assert.equal((await row(a, `u:${b.id}`)).totals[0].amount, 100);
+
+    // "Sam" typed in and ticked, then Sam tagged in his place: paid, and nothing to give back. Unticked, he owes it.
+    await a.log("two", { place: { ...cafe, key: "I2", applePlaceId: "I2", name: "Atlas" } });
+    const two = (await a.tag("two", { friendIds: [], guests: ["Sam"], namesOff: [], takenOff: [], bill: even(60, { userId: a.id }, { name: "Sam" }) })).outing;
+    await a.call("PUT", `/outings/${two.id}/payer`, { who: `u:${a.id}` });
+    await a.call("PUT", `/outings/${two.id}/paid`, { who: "n:sam", paid: true });
+    await a.tag("two", { friendIds: [], guests: ["Sam Lee"], namesOff: ["Sam"], takenOff: [], bill: even(60, { userId: a.id }, { name: "Sam Lee" }) });
+    assert.equal(await row(a, "n:sam"), undefined); assert.deepEqual((await row(a, "n:sam lee")).totals, [], "The name written out is the same person");
+    await a.tag("two", { friendIds: [d.id], guests: [], namesOff: ["Sam Lee"], takenOff: [], bill: even(60, { userId: a.id }, { userId: d.id }) });
+    assert.equal(await row(a, "n:sam"), undefined);
+    assert.deepEqual((await row(a, `u:${d.id}`)).totals, []);
+    await a.call("PUT", `/outings/${two.id}/paid`, { who: `u:${d.id}`, paid: false });
+    assert.equal((await row(a, `u:${d.id}`)).totals[0].amount, 30);
   } finally { await t.done(); }
 });
 

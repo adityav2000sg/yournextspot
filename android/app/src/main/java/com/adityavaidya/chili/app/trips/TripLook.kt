@@ -41,6 +41,8 @@ import com.adityavaidya.chili.core.HereCity
 import com.adityavaidya.chili.core.Place
 import com.adityavaidya.chili.core.Store
 import com.adityavaidya.chili.core.Whereabouts
+import com.adityavaidya.chili.app.pro.ProAsk
+import com.adityavaidya.chili.app.pro.ProAsking
 import com.adityavaidya.chili.kit.Ember
 import com.adityavaidya.chili.kit.GlassButton
 import com.adityavaidya.chili.kit.Hairline
@@ -112,8 +114,10 @@ internal fun TripHead(title: String, line: String? = null) = Column(verticalArra
 }
 /** A plate with its words and one button: TripConnectCard and TripNewsCard. */
 @Composable
-private fun TripCard(title: String, line: String, button: String, go: () -> Unit) = Column(Modifier.fillMaxWidth().plate(corner(com.adityavaidya.chili.kit.Corner.card)).padding(16.dp), Arrangement.spacedBy(16.dp)) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(title, style = Typo.headline, color = Ember.ink); Text(line, style = Typo.body, color = Ember.ink2) }
+private fun TripCard(title: String, line: String, button: String, pro: Boolean = false, go: () -> Unit) = Column(Modifier.fillMaxWidth().plate(corner(com.adityavaidya.chili.kit.Corner.card)).padding(16.dp), Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text(title, Modifier.weight(1f), style = Typo.headline, color = Ember.ink); if (pro) com.adityavaidya.chili.app.money.ProPill() }
+        Text(line, style = Typo.body, color = Ember.ink2) }
     GlassButton(button, wide = true) { go() }
 }
 
@@ -121,13 +125,15 @@ private fun TripCard(title: String, line: String, button: String, go: () -> Unit
 @Composable
 fun TripConnectCard(modifier: Modifier = Modifier) {
     if (TripDiary.access == CalendarReader.Access.yes) return
-    val scope = rememberCoroutineScope(); val context = LocalContext.current; val ask = TripDiary.access == CalendarReader.Access.ask
+    val scope = rememberCoroutineScope(); val context = LocalContext.current; val no = TripDiary.access == CalendarReader.Access.no; val pro = TripDiary.access == CalendarReader.Access.pro
+    var asking by remember { mutableStateOf<ProAsk?>(null) }
+    // Just got Pro, and the phone had said yes before: nothing left to ask.
+    fun connect() { scope.launch { if (CalendarReader.tripAccess == CalendarReader.Access.ask) CalendarReader.ask() else if (CalendarReader.tripAccess == CalendarReader.Access.no) openSettings(context); TripDiary.look() } }
     Box(modifier) {
         TripCard(L("Plan around your calendar"), L("Chili sees the flights, hotels and dinners you've booked, and finds somewhere good around them. Your calendar stays on your phone."),
-            if (ask) L("Use my calendar") else L("Allow it in Settings")) {
-            if (ask) scope.launch { CalendarReader.ask(); TripDiary.look() } else openSettings(context)
-        }
+            if (no) L("Allow it in Settings") else L("Use my calendar"), pro) { if (pro) asking = ProAsk.calendar(trip = true) else connect() }
     }
+    ProAsking(asking, { asking = null }) { connect() }
 }
 internal fun openSettings(context: android.content.Context) {
     context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)))
@@ -153,7 +159,8 @@ internal fun ReadsCalendar() {
         val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) n += 1 }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
     }
-    LaunchedEffect(n) { TripDiary.look() }
+    // Again when Pro comes or goes: it opens and closes the calendar.
+    LaunchedEffect(n, com.adityavaidya.chili.app.pro.FreeRules.calendar) { TripDiary.look() }
 }
 
 // MARK: - Asking Apple's map about towns and streets

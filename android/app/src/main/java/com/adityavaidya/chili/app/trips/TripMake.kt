@@ -57,6 +57,7 @@ import com.adityavaidya.chili.kit.EmberButton
 import com.adityavaidya.chili.kit.EmberChevron
 import com.adityavaidya.chili.kit.Flow
 import com.adityavaidya.chili.kit.GlassButton
+import com.adityavaidya.chili.core.Switches
 import com.adityavaidya.chili.kit.Hairline
 import com.adityavaidya.chili.kit.L
 import com.adityavaidya.chili.kit.LocalReduceMotion
@@ -89,8 +90,11 @@ fun TripMakeView(order: TripOrder) {
     val pages = LocalPages.current
     var offering by remember { mutableStateOf(false) }; var picking by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<Set<TripDay>>(emptySet()) }; var asking by remember { mutableStateOf(false) }
+    var calendarAsk by remember { mutableStateOf<com.adityavaidya.chili.app.pro.ProAsk?>(null) }
     val step = maker.step
-    LaunchedEffect(Unit) { if (step == TripMaker.Step.Reading && !maker.started) maker.start(order) }
+    // As it was when the page opened: an answer that comes in later never takes a trip away half made.
+    val on = remember { Switches.trips }
+    LaunchedEffect(Unit) { if (on && step == TripMaker.Step.Reading && !maker.started) maker.start(order) }
     // Back stops it. Another tab doesn't: it's still being built when they return.
     DisposableEffect(Unit) { onDispose { if (TripDesk.order?.id != order.id && maker.trip == null) maker.stop() } }
     LaunchedEffect(Pro.active) { if (Pro.active) maker.carryOn() }
@@ -101,7 +105,7 @@ fun TripMakeView(order: TripOrder) {
         val t = TripCity(c.name, c.country.uppercase(), c.lat, c.lng)
         if (maker.step is TripMaker.Step.Nights) maker.answer(picked.sorted(), t) else maker.place(t)
     }
-    val mapping = !maker.needsAccount && (step == TripMaker.Step.Building || step == TripMaker.Step.Done || (step == TripMaker.Step.Reading && maker.early))
+    val mapping = on && !maker.needsAccount && (step == TripMaker.Step.Building || step == TripMaker.Step.Done || (step == TripMaker.Step.Reading && maker.early))
     Box(Modifier.fillMaxSize().background(Theme.ground)) {
         // The map is there from the first question: Apple's places are asked for through it, and it's drawn by the time it's shown.
         TripBuildView(maker, map)
@@ -109,14 +113,16 @@ fun TripMakeView(order: TripOrder) {
             Column(Modifier.fillMaxSize().background(Theme.ground)) {
                 PageBar("")
                 Box(Modifier.weight(1f)) {
-                    Crossfade(if (maker.needsAccount) null else step, animationSpec = Weight.fade(), label = "step") { s ->
+                    if (!on) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = underTabs)) {
+                        Ask(L("Planning trips is off for now."), L("We're fixing something. Trips you've already made are still here.")) { }
+                    } else Crossfade(if (maker.needsAccount) null else step, animationSpec = Weight.fade(), label = "step") { s ->
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = underTabs + if (s == TripMaker.Step.Ready) 80.dp else 0.dp)) {
                             if (s == null) Ask(L("Sign in first."), L("Picks come from your friends and everyone on Chili.")) { SignInButtons() }
-                            else Question(s, maker, map, picked, { picked = it }, { picking = true }, { offering = true }, { pages.pop() })
+                            else Question(s, maker, map, picked, { picked = it }, { picking = true }, { offering = true }, { pages.pop() }, { calendarAsk = com.adityavaidya.chili.app.pro.ProAsk.calendar(trip = true, other = L("I'll pick the dates")) })
                         }
                     }
                     // Always in reach, however much there is above it.
-                    if (step == TripMaker.Step.Ready && !maker.needsAccount) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().bottomGround().padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = underTabs)) {
+                    if (on && step == TripMaker.Step.Ready && !maker.needsAccount) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().bottomGround().padding(horizontal = Theme.margin.dp).padding(top = 12.dp, bottom = underTabs)) {
                         EmberButton(L("Build my trip")) { maker.build() }
                     }
                 }
@@ -124,6 +130,7 @@ fun TripMakeView(order: TripOrder) {
         }
     }
     com.adityavaidya.chili.kit.FullCover(offering, { offering = false }) { TripParts.pro { offering = false } }
+    com.adityavaidya.chili.app.pro.ProAsking(calendarAsk, { calendarAsk = null }) { scope.launch { maker.unlocked() } }
     Sheet(picking, { picking = false }) { CityPicker(map, L("Where to?")) { pick(it) } }
     Sheet(asking, { asking = false; if (maker.step == TripMaker.Step.Calendar) scope.launch { maker.useCalendar(false) } }, Detent.Snug) {
         TripCalendarSheet(maker.saidWhen) { yes -> asking = false; scope.launch { maker.useCalendar(yes) } }
@@ -146,7 +153,7 @@ private fun TripPlaceQuestion(said: String, go: (String) -> Unit, pick: () -> Un
 private fun Ask(title: String, line: String? = null, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp)) { TripHead(title, line); content() }
 
 @Composable
-private fun Question(step: TripMaker.Step, maker: TripMaker, map: AppleMapControl, picked: Set<TripDay>, pick: (Set<TripDay>) -> Unit, choose: () -> Unit, offer: () -> Unit, back: () -> Unit) {
+private fun Question(step: TripMaker.Step, maker: TripMaker, map: AppleMapControl, picked: Set<TripDay>, pick: (Set<TripDay>) -> Unit, choose: () -> Unit, offer: () -> Unit, back: () -> Unit, calendar: () -> Unit) {
     val scope = rememberCoroutineScope(); val context = LocalContext.current
     when (step) {
         TripMaker.Step.Reading, TripMaker.Step.Calendar, TripMaker.Step.Building, TripMaker.Step.Done -> LateSpinner()
@@ -181,6 +188,9 @@ private fun Question(step: TripMaker.Step, maker: TripMaker, map: AppleMapContro
                     DateRow(L("Last day"), maxOf(maker.last, maker.first), from = maker.first) { maker.last = it }
                 }
                 EmberButton(L("Continue")) { scope.launch { maker.setDates() } }
+                if (maker.locked) Row(Modifier.rowPress { calendar() }.heightIn(min = 44.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Text(L("Your calendar could fill this in."), Modifier.weight(1f, fill = false), style = Typo.secondary, color = Ember.ink2); com.adityavaidya.chili.app.money.ProPill()
+                }
                 if (maker.refused) Box(Modifier.rowPress { openSettings(context) }.heightIn(min = 44.dp), Alignment.CenterStart) { Text(L("Your calendar could fill this in. Allow it in Settings."), style = Typo.secondary, color = Ember.ink2) }
             }
         }
@@ -305,7 +315,7 @@ private fun BuildWords(maker: TripMaker, slow: Boolean) {
         val (title, line) = when {
             s.routed -> all to L("Putting your days in order.")
             leg != null -> leg.to.shown to L("Finding places in the next city.")
-            at != null -> at.shown to if (s.kept > 0) L("Chose %lld of %lld places.", s.kept, s.count) else if (slow) L("Still looking. This can take a minute.") else if (s.count > 1) L("%lld places with a vote behind them.", s.count) else L("Looking for good places here.")
+            at != null -> at.shown to if (s.kept > 0) L("Chose %lld of %lld places.", s.kept, s.count) else if (slow) L("Still looking. This can take a minute.") else if (s.count > 1) L("%lld recommended places.", s.count) else L("Looking for good places here.")
             else -> (if (s.country.isEmpty()) " " else TripWords.country(s.country)) to if (s.cities.size > 1) L("Finding your cities.") else L("Looking for good places here.")
         }
         Text(title, style = TypoStep.Title.style, color = Ember.ink)

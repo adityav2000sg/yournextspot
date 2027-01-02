@@ -72,6 +72,9 @@ import { startRateStore } from "./lib/rateStore.js";
 import { startInbox } from "./lib/instagram.js";
 import { instagramApi, instagramHook } from "./routes/instagram.js";
 import { linkPlacesRouter } from "./routes/linkPlaces.js";
+import { siteRouter } from "./routes/sitePage.js";
+import { switchesApi, switchesPage } from "./routes/switches.js";
+import { startSwitches } from "./lib/switches.js";
 import { startGrowthSnapshots } from "./lib/growth.js";
 
 // A stray rejected promise is logged, not fatal: one bad request mustn't take the server down for everyone.
@@ -159,6 +162,7 @@ api.use("/native", outingsRouter);
 api.use("/native", tabRouter);
 api.use("/native", boardsRouter);
 api.use("/native", placePhotosRouter);
+api.use("/native", switchesApi);
 api.use("/native", mapkitRouter);
 api.use("/native", placeFindRouter);
 api.use("/native", receiptReadRouter);
@@ -188,7 +192,9 @@ api.use("/", photosRouter);
 api.use("/", lockersRouter);
 api.use("/", spotsRouter);
 app.use("/api", api);
+app.use("/", siteRouter);
 app.use("/", pagesRouter);
+app.use("/", switchesPage);
 app.use("/", tabPages);
 app.use("/", typePageRouter);
 app.use("/", eatPageRouter);
@@ -211,6 +217,9 @@ if (fs.existsSync(clientDist)) {
 // Every async handler above now sends its errors to finalErrorHandler instead of crashing the process.
 catchAsyncErrors(app);
 app.use(finalErrorHandler);
+
+// Before anyone is answered, so a deploy never brings back what was switched off on the page.
+await startSwitches();
 
 ensureDemoFriend().catch((e) => console.error("Demo friend setup failed:", e));
 startBuzzRefresh();

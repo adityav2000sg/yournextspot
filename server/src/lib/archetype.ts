@@ -43,7 +43,7 @@ export const TYPES: Record<string, Type> = {
   brunch: { key: "brunch", title: "The Brunch Romantic", line: "Eggs, good light and nowhere to be.", accent: [255, 190, 140] },
   ritual: { key: "ritual", title: "The Morning Ritualist", line: "Same cup, right time, every single day.", accent: [226, 160, 90] },
   cafe: { key: "cafe", title: "The Café Hopper", line: "Never the same flat white twice.", accent: [214, 140, 62] },
-  cocktail: { key: "cocktail", title: "The Cocktail Scout", line: "You know the bartender's name and the off-menu drink.", accent: [200, 40, 78] },
+  cocktail: { key: "cocktail", title: "The Cocktail Scout", line: "You know the bartender's name and the off-menu drink.", accent: [200, 81, 30] },
   aesthete: { key: "aesthete", title: "The Aesthete", line: "If the room isn't beautiful, you're not staying.", accent: [255, 224, 196] },
   connoisseur: { key: "connoisseur", title: "The Connoisseur", line: "Tasting menus, a proper wine list, no regrets.", accent: [232, 190, 120] },
   street: { key: "street", title: "The Street Food Purist", line: "Plastic stools, perfect food.", accent: [240, 110, 50] },

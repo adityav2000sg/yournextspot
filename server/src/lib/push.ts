@@ -135,7 +135,7 @@ export type Alert = { title: string; body: string };
 
 /** The Showdown invite, in the app's voice. Opens the game when tapped. */
 export function showdownInviteAlert(fromName: string | null | undefined): Alert {
-  return { title: `${firstName(fromName)} started a Showdown. Join?`, body: "Swipe on the spots and the group lands on a winner. About two minutes." };
+  return { title: `${firstName(fromName)} wants to pick a place with you`, body: "Swipe on the spots and the group lands on a winner. About two minutes." };
 }
 
 /**
@@ -189,7 +189,7 @@ export async function pushToUser(toUserId: string, alertIn: Alert | ((l: Lang) =
 }
 
 /** Which Friends sub-switch (PUT /me/push `kinds`) a push kind sits under. Null: only the Friends switch itself. */
-export const ALERT_GROUPS = ["requests", "likes", "comments", "showdowns", "lists", "messages"] as const;
+export const ALERT_GROUPS = ["requests", "likes", "comments", "showdowns", "lists", "messages", "tab"] as const;
 export type AlertGroup = (typeof ALERT_GROUPS)[number];
 export function alertGroup(kind: string): AlertGroup | null {
   switch (kind) {
@@ -199,6 +199,7 @@ export function alertGroup(kind: string): AlertGroup | null {
     case "showdown": return "showdowns";
     case "list": return "lists";
     case "chat": return "messages";
+    case "tab": return "tab";
     default: return null;
   }
 }
@@ -226,7 +227,8 @@ export async function pushFriendEvent(toUserId: string, fromUserId: string, ev: 
     }, {
       thread: "friends", kind: "friends", collapseId: `friend-${ev}-${fromUserId}`,
       // 1.3.5 opens the right screen from these, not from the (now translated) title.
-      data: { event: ev, userId: fromUserId },
+      // "asks": it's about a visit they may have been on, which is answered on Friends. Without it, the app opens their page.
+      data: { event: ev, userId: fromUserId, ...(place ? { asks: "1" } : {}) },
       badge: waiting,
     });
   } catch (e) {

@@ -124,6 +124,11 @@ dark small verdicts 8 --es page verdicts
 light big verdicts 8 --es page verdicts
 light big years 8 --es page years
 dark small years 8 --es page years
+light small setup 8 --es tab home --es open setup
+dark big setup 8 --es tab home --es open setup
+light big signins 8 --es tab home --es open signins
+dark small notifications 8 --es tab home --es open notifications
+light big notifications 8 --es tab home --es open notifications
 light big ask 25 --es tab ask
 dark small ask 25 --es tab ask
 dark big ask-consent 20 --es tab ask --es ask 'Where should I eat tonight?' --ez askConsent true
@@ -145,3 +150,5 @@ light small import-beli 10 --es import beli
 light big import-done 10 --es import done
 light big import-rate 9 --ez rateQueue true
 dark small import-rate 9 --ez rateQueue true
+light big past-pro 10 --es page past --ez calendarPro true
+dark small setup-pro 8 --es tab home --es open setup --ez calendarPro true

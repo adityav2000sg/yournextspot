@@ -16,6 +16,8 @@ struct TasteTalk {
         case kinds(best: String, same: Int, of: Int, worst: String, worstSame: Int, worstOf: Int)
         /// Somewhere they keep going back to and you hardly go.
         case regular(name: String, theirs: Int, mine: Int)
+
+        var isHarder: Bool { if case .harder = self { true } else { false } }
     }
 
     let rows: [Row]

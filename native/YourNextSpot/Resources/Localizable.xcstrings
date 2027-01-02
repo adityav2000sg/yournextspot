@@ -39362,35 +39362,6 @@
         }
       }
     },
-    "From their latest posts": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De sus últimas publicaciones"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dos posts mais recentes do lugar"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das suas últimas publicações"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Z ich najnowszych postów"
-          }
-        }
-      }
-    },
     "From you": {
       "extractionState": "manual",
       "localizations": {
@@ -153187,6 +153158,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Najlepsze dopasowanie"
+          }
+        }
+      }
+    },
+    "From their latest visits": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De sus últimas visitas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das visitas mais recentes"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das visitas mais recentes"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z ostatnich wizyt"
           }
         }
       }

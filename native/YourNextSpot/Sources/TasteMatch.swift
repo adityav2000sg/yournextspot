@@ -132,6 +132,9 @@ struct TasteMatchPart: View {
         let apart = t.apart.prefix(3).map { Shared(id: $0, both: both[$0]) }
         if !apart.isEmpty {
             part(String(localized: "Where you disagree")) {
+                if let h = t.lines.first(where: \.isHarder) {
+                    Text(words(h).detail).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
+                }
                 VStack(spacing: 0) {
                     ForEach(apart) { s in
                         ZoomLink(value: Route.place(s.both.place.place)) { BothBeenRow(friend: friend, both: s.both) }.buttonStyle(.row)
@@ -140,7 +143,7 @@ struct TasteMatchPart: View {
                 }
             }
         }
-        ForEach(Array(t.lines.enumerated()), id: \.offset) { _, l in
+        ForEach(Array(t.lines.filter { apart.isEmpty || !$0.isHarder }.enumerated()), id: \.offset) { _, l in
             let w = words(l)
             VStack(alignment: .leading, spacing: 4) {
                 Text(w.title).typo(.group).foregroundStyle(Ember.ink)

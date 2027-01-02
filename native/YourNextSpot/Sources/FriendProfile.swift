@@ -519,8 +519,7 @@ struct FriendProfileView: View {
             if let t = s.type {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(t.name).typo(.group).foregroundStyle(Ember.ink)
-                    // Their top cred, the same quiet way as yours.
-                    Text(Cred.also(t.creds, max: 1) ?? String(localized: "\(first)'s eating type")).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
+                    Text("\(first)'s eating type").font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
@@ -588,10 +587,12 @@ struct FriendProfileView: View {
                 stat(s.spots, countLabel(String(localized: "\(s.spots) spots")))
                 Rectangle().fill(Ember.line).frame(width: 1, height: 40)
                 stat(s.cities, countLabel(String(localized: "\(s.cities) cities"))).padding(.leading, 16)
-                Rectangle().fill(Ember.line).frame(width: 1, height: 40)
-                stat(s.monthSpots, String(localized: "this month")).padding(.leading, 16)
+                if s.monthSpots > 0 {
+                    Rectangle().fill(Ember.line).frame(width: 1, height: 40)
+                    stat(s.monthSpots, String(localized: "this month")).padding(.leading, 16)
+                }
             }
-            if s.partial { Text("From their latest posts").font(.footnote).foregroundStyle(Ember.ink2) }
+            if s.partial { Text("From their latest visits").font(.footnote).foregroundStyle(Ember.ink2) }
         }
     }
 
@@ -716,7 +717,8 @@ struct CompactVisitRow: View {
         // The day they went, as the feed says it, never when they got round to logging it.
         let cal = Calendar.current, d = visit.visitDate
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: .now)).day ?? 0
-        return days < 2 ? MySpotsView.dayTitle(d) : days < 7 ? d.formatted(.dateTime.weekday(.abbreviated)) : MySpotsView.shortDay(d)
+        return days < 2 ? MySpotsView.dayTitle(d) : days < 7 ? d.formatted(.dateTime.weekday(.abbreviated))
+            : days < 300 ? d.formatted(.dateTime.day().month(.abbreviated)) : MySpotsView.shortDay(d)   // no year while it can't be mistaken
     }
     /// "Obsessed, with you", "Would go back, Singapore".
     private var line: String {
@@ -737,6 +739,7 @@ struct CompactVisitRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .words()
             Text(shortWhen).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(1).fixedSize()
+            EmberChevron()
         }
         .padding(.vertical, 12)
         .contentShape(Rectangle())

@@ -39,7 +39,7 @@ final class FriendPageUITests: XCTestCase {
         open("f-priya")
         XCTAssertTrue(says("You and Priya").waitForExistence(timeout: 25)); sleep(3); shot("friend page")
         XCTAssertTrue(app.buttons["profile.message"].isHittable, "No Message button")
-        for (i, line) in ["You both love", "Where you disagree", "You're harder to please", "All 8 places", "Where Priya goes", "Recent spots"].enumerated() { reach(line); shot("friend page \(i + 2)") }
+        for (i, line) in ["You both love", "Where you disagree", "yours is the lower one", "All 8 places", "Where Priya goes", "Recent spots"].enumerated() { reach(line); shot("friend page \(i + 2)") }
     }
 
     func testTooFewPlacesInCommon() {

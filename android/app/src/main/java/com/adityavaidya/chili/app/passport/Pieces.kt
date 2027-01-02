@@ -39,8 +39,8 @@ import kotlin.math.min
 
 // MARK: One bar for each day, month or time of day
 
-/** A bar that isn't the busiest. */
-val quietBar: Color @Composable get() = Ember.yes.copy(alpha = 0.5f)
+/** A bar that isn't the busiest. Ink, not a weaker red: half a red is pink on cream. */
+val quietBar: Color @Composable get() = Ember.ink.copy(alpha = 0.28f)
 
 /** [grown]: 0 before it has come up, 1 after. None at all is a thin line. */
 @Composable

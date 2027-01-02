@@ -296,8 +296,9 @@ fun ListDetailView(listId: String, whereNow: Boolean = false) {
             if (places.isNotEmpty()) {
                 if (selecting) Text(L("Done"), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink,
                     modifier = Modifier.heightIn(min = 44.dp).wrapContentHeight().pressable { endSelecting() }.padding(horizontal = 8.dp))
-                // The same mark as on Your spots.
-                else IconCircle("checkmark.circle", L("Select"), size = 44.dp) { Haptics.play(context, Feel.Light); selecting = true }
+                // The word, as on Your spots: a tick on its own read as "done".
+                else Text(L("Select"), style = Typo.body, color = Ember.ink,
+                    modifier = Modifier.heightIn(min = 44.dp).wrapContentHeight().pressable { Haptics.play(context, Feel.Light); selecting = true }.padding(horizontal = 8.dp))
             }
             if (!isHitList && !selecting) {
                 Spacer(Modifier.width(8.dp))

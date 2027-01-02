@@ -31,8 +31,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -273,8 +276,9 @@ fun MySpotsView(
     } else null
     val heading = if (mode == SpotsMode.Spots) picked?.let { SpotsText.bestFor(it.first) } ?: bestTitle ?: L("Your spots") else L("Your visits")
 
-    fun summary(n: Int): String {
-        if (mode == SpotsMode.Visits) return L("%lld visits", n)
+    fun summary(n: Int, spots: Int = 0): String {
+        // "13 visits to 12 spots": what the two sides of the switch are.
+        if (mode == SpotsMode.Visits) return if (n > 1 && spots > 1) L("%lld visits to %lld spots", n, spots) else L("%lld visits", n)
         return country?.let { L("%lld spots in %@", n, Store.countryName(it)) } ?: L("%lld spots", n)
     }
 
@@ -310,7 +314,7 @@ fun MySpotsView(
         endSelecting()
     }
 
-    val visits = matching()
+    val visits = matching(); val filtersOn = filter.count + (if (picked == null) 0 else 1)
     val numbered = order == SpotsOrder.Ranked && filter.isEmpty && query.isEmpty()
 
     Column(Modifier.fillMaxSize().background(Theme.ground)) {
@@ -322,12 +326,8 @@ fun MySpotsView(
                 Text(L("Done"), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink,
                     modifier = Modifier.heightIn(min = 44.dp).wrapContentHeight().pressable { endSelecting() }.padding(horizontal = 8.dp))
             } else {
-                // A mark, not the word: beside the filter the word was so wide it pushed the title off centre.
-                IconCircle("checkmark.circle", L("Select"), Modifier.alpha(if (visitsAll.isEmpty()) 0.45f else 1f), size = 44.dp) { if (visitsAll.isNotEmpty()) selecting = true }
-                Spacer(Modifier.width(8.dp))
-                val on = filter.count + (if (picked == null) 0 else 1)
-                IconCircle(if (on == 0) "line.3.horizontal.decrease" else "line.3.horizontal.decrease.circle.fill",
-                    if (on == 0) L("Filter and sort") else L("Filter and sort, %lld on", on), size = 44.dp) { Haptics.play(context, Feel.Light); filtering = true }
+                Text(L("Select"), style = Typo.body, color = Ember.ink,
+                    modifier = Modifier.alpha(if (visitsAll.isEmpty()) 0.45f else 1f).heightIn(min = 44.dp).wrapContentHeight().pressable(enabled = visitsAll.isNotEmpty()) { selecting = true }.padding(horizontal = 8.dp))
             }
         }
         Box(Modifier.weight(1f)) {
@@ -357,7 +357,7 @@ fun MySpotsView(
                     if (mode == SpotsMode.Spots) {
                         val cut = picked
                         val list = rows(visits).filter { r -> (cut?.second?.contains(r.id) ?: true) && (country == null || Store.countryKey(r.place) == country) }
-                        if (visitsAll.isNotEmpty()) item("header") { Header(summary(list.size), mode) { mode = it; ticked = emptySet() }; Spacer(Modifier.height(16.dp)) }
+                        if (visitsAll.isNotEmpty()) item("header") { Header(summary(list.size), mode, filtersOn, { Haptics.play(context, Feel.Light); filtering = true }) { mode = it; ticked = emptySet() }; Spacer(Modifier.height(16.dp)) }
                         if (cut != null) item("cut-${cut.first}") {
                             Text(SpotsText.bestFor(cut.first), style = TypoStep.Title.style, color = Ember.ink, modifier = Modifier.semantics { heading() })
                             Spacer(Modifier.height(16.dp))
@@ -375,7 +375,7 @@ fun MySpotsView(
                             item("gap-${s.first}") { Spacer(Modifier.height(16.dp)) }
                         }
                     } else {
-                        if (visitsAll.isNotEmpty()) item("header") { Header(summary(visits.size), mode) { mode = it; ticked = emptySet() }; Spacer(Modifier.height(16.dp)) }
+                        if (visitsAll.isNotEmpty()) item("header") { Header(summary(visits.size, visits.map { Outlet.key(it.place) }.toSet().size), mode, filtersOn, { Haptics.play(context, Feel.Light); filtering = true }) { mode = it; ticked = emptySet() }; Spacer(Modifier.height(16.dp)) }
                         if (visits.isEmpty()) item("empty") { Empty(query, filter, { adding = true }, { query = "" }) }
                         else visitList(visits, visitOrder, selecting, ticked, ::toggle) { pages.push(com.adityavaidya.chili.app.log.VisitRoute(it.id)) }
                     }
@@ -429,13 +429,22 @@ private fun SpotsSearchField(query: String, onQuery: (String) -> Unit, mode: Spo
     }
 }
 
-/** Spots or visits, then how many: the segment on the left, the count on the right. */
+/** Spots or visits, the filters, then how many. */
 @Composable
-private fun Header(count: String, mode: SpotsMode, onMode: (SpotsMode) -> Unit) {
-    // Large text: the count goes under the switch rather than into a sliver beside it.
-    TidyRowOrColumn(Modifier.padding(top = 4.dp), {
-        Segment(SpotsMode.entries.map { it to loc(it.raw) }, mode, onMode)
-    }, { Text(count, style = Typo.secondary, color = Ember.ink2, maxLines = 2) })
+private fun Header(count: String, mode: SpotsMode, on: Int, onFilters: () -> Unit, onMode: (SpotsMode) -> Unit) = Column(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(12.dp)) {
+    // Large text: the filters go under the switch.
+    TidyRowOrColumn(Modifier, { Segment(SpotsMode.entries.map { it to loc(it.raw) }, mode, onMode) }, { FiltersChip(on, onFilters) })
+    Text(count, style = Typo.subheadline, color = Ember.ink2)
+}
+/** The same button as on Find a spot, with its name on it. Three lines alone in the corner said nothing. */
+@Composable
+private fun FiltersChip(on: Int, open: () -> Unit) { val said = if (on == 0) L("Filter and sort") else L("Filter and sort, %lld on", on); val ink = if (on > 0) Ember.selectedText else Ember.ink
+    Box(Modifier.pressable { open() }.heightIn(min = 44.dp).clearAndSetSemantics { contentDescription = said; role = Role.Button }, Alignment.Center) {
+        Row(Modifier.heightIn(min = 34.dp).background(if (on > 0) Ember.selectedFill else Ember.wash, Capsule).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Icon(sf("line.3.horizontal.decrease"), null, Modifier.size(15.dp), tint = ink)
+            Text(L("Filters"), style = Typo.subheadline.copy(fontWeight = FontWeight.SemiBold), color = ink, maxLines = 1)
+        }
+    }
 }
 
 /** One line if both fit side by side, the second under the first if not. */

@@ -176,7 +176,8 @@ fun TripPlanView(id: String) {
                 val hits = Store.wantToGo.filter { it.cityKey.equals(p.city.name, true) || it.city.equals(p.city.name, true) || (it.lat != 0.0 && metres(it.lat, it.lng, p.city.lat, p.city.lng) < 25_000) }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(p.city.label, style = TypoStep.Large.style, color = Ember.ink)
-                    Text(if (p.friendCount > 0) L("%lld friends have favourites here.", p.friendCount) else L("None of your friends have a favourite here yet."), style = Typo.body, color = Ember.ink2)
+                    // Not before it's been looked up: "none" turning into "4" reads as a mistake.
+                    if (p.friendCount > 0 || p.fetched != null) Text(if (p.friendCount > 0) L("%lld friends have favourites here.", p.friendCount) else L("None of your friends have a favourite here yet."), style = Typo.body, color = Ember.ink2)
                     if (id in TripPlans.failed) Text(if (p.fetched == null) L("No connection. We'll fill this in when you're back online.") else L("No connection. Showing what's saved on your phone."), style = Typo.secondary, color = Ember.kicker)
                 }
                 if (p.guides.isNotEmpty()) AppleMap(emptyList(), com.adityavaidya.chili.kit.LocalDark.current, Modifier.size(1.dp), map, still = true)

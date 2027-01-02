@@ -98,7 +98,7 @@ private fun You() {
                     {
                         val mine = u.username
                         // Confirmed once: after that it's shown, ready to copy, and the pencil opens the page to ask for another.
-                        if (u.hasFinalUsername && mine != null) EmberRowLabel("at", "@$mine", L("Your username, for good")) {
+                        if (u.hasFinalUsername && mine != null) EmberRowLabel("at", "@$mine", L("Your username")) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 IconCircle(if (copiedName) "checkmark" else "doc.on.doc", if (copiedName) L("Copied") else L("Copy your username")) { Leave.copy(c, "@$mine"); copiedName = true; copied = false }
                                 IconCircle("pencil", L("Ask for a different username")) { open("username") { UsernamePage() } }

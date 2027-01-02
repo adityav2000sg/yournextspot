@@ -277,7 +277,8 @@ private fun Panel(maker: TripMaker, tall: (Int) -> Unit) {
     val ink = Ember.ink.copy(alpha = 0.12f); val ember = Ember.ember
     Column(
         Modifier.fillMaxWidth().onSizeChanged { tall(it.height) }
-            .background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.27f to ground.copy(alpha = 0.94f), 0.5f to ground))
+            // Full by the first words: a city's name on the map never runs into them.
+            .background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.14f to ground.copy(alpha = 0.94f), 0.25f to ground))
             .padding(horizontal = Theme.margin.dp).padding(top = 48.dp, bottom = underTabs - if (problem == null) 24.dp else 8.dp),
         Arrangement.spacedBy(16.dp),
     ) {

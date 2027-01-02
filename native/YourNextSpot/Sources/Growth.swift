@@ -218,6 +218,7 @@ struct InviteAskCard: View {
 
     private func shown() {
         guard stage == .looking else { return }
+        if let n = crew?.first ?? name { PersonColour.meet(ask.code, name: n, friends: Store.shared.friends) }
         withAnimation(Weight.fade) { stage = .asking }
     }
 

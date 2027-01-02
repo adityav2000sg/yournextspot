@@ -655,8 +655,10 @@ final class Store: ObservableObject {
     @Published private(set) var visits: [Visit] = [] { didSet { memo.visitsChanged() } }     // newest first
     @Published private(set) var wantToGo: [Place] = [] { didSet { memo.placesChanged() } }
     @Published private(set) var lists: [SpotList] = [] { didSet { memo.placesChanged() } }
-    @Published private(set) var friends: [Friend] = [] { didSet { PersonColour.settle(friends); FirstName.know(friends) } }
-    @Published private(set) var incoming: [Friend] = [] { didSet { requestsChanged() } }
+    @Published private(set) var friends: [Friend] = [] { didSet { settleColours(); FirstName.know(friends) } }
+    @Published private(set) var incoming: [Friend] = [] { didSet { settleColours(); requestsChanged() } }
+    /// Whoever is asking has the colour they'll have as a friend: nobody changes colour on a yes.
+    private func settleColours() { PersonColour.settle(friends + incoming.filter { f in !friends.contains { $0.id == f.id } }) }
     /// Friends is on screen, so a request that arrives now has been seen.
     var friendsOpen = false { didSet { if friendsOpen { requestsChanged(); Task { await ActivityStore.shared.load() } } } }
     private func requestsChanged() {
@@ -1646,6 +1648,7 @@ final class Store: ObservableObject {
                 throw e
             }
             InviteWaiting.clear(code: code)
+            PersonColour.became(r.friend.id, from: code)
             let name = FirstName.of(r.friend.name), friends = r.status != "requested"
             if friends { self.nowFriends(r.friend) } else { Push.askForFriends(); await self.pullFriends() }
             if let then { then(r.friend, friends); return }
@@ -1701,9 +1704,10 @@ final class Store: ObservableObject {
         // Any list of friends already on its way here was written before this.
         generation["f:" + f.id, default: 0] += 1
         withAnimation(Weight.fade) {
+            // Friends first, so their colour is never without an owner in between.
+            if !friends.contains(where: { $0.id == f.id }) { friends.append(f) }
             incoming.removeAll { $0.id == f.id }
             outgoing.removeAll { $0.id == f.id }
-            if !friends.contains(where: { $0.id == f.id }) { friends.append(f) }
         }
         save()
         guard !demo else { return }

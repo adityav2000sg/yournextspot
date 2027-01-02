@@ -252,6 +252,8 @@ final class FriendProfiles: ObservableObject {
     func load(_ f: Friend, force: Bool = false) async {
         guard API.token != nil, !AppConfig.demo else { return }
         if !force, let t = fetchedAt[f.id], Date.now.timeIntervalSince(t) < 300 { return }
+        // Their whole page in one go, so opening it from the list has everything on it from the first moment.
+        if Follows.on { _ = await loadPage(f); return }
         do {
             let who = Store.shared.owner
             let p: FriendProfile = try await API.call("GET", "/friends/\(f.id)/profile", query: ["tz": TimeZone.current.identifier])
@@ -330,6 +332,7 @@ struct FriendProfileView: View {
                 }
             }
             .animation(Weight.fade, value: isFriend)
+            .animation(Weight.fade, value: page == nil)
             .padding(.horizontal, Theme.margin).padding(.bottom, 32)
             .readableColumn()
         }
@@ -429,7 +432,10 @@ struct FriendProfileView: View {
             }
         } else if isFriend {
             // Friends are kept on this phone, so there's something to show while it loads, or with no connection.
-            MessageButton(friend: friend)
+            HStack(spacing: 12) {
+                MessageButton(friend: friend)
+                FollowButton(person: friend, last: .friend, height: 52, wide: true) { Task { await load() } }
+            }
             if s.sharing { spots(s) } else { note(String(localized: "Keeps their visits to themselves.")) }
         } else if failed {
             LoadFailedRow { await load() }
@@ -549,7 +555,7 @@ struct FriendProfileView: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let since = s.since, !s.partial { Text("On Chili since \(since.formatted(Self.monthYear))") }
                 if let k = page?.followedBy, let line = Self.followedBy(k) { Text(line).fixedSize(horizontal: false, vertical: true) }
-                if page?.account == nil, let n = s.friendCount, isFriend { friendsStat(n, open: s.publicProfile) }
+                if !Follows.on || page.map({ $0.account == nil }) == true, let n = s.friendCount, isFriend { friendsStat(n, open: s.publicProfile) }
             }
             .font(.system(.subheadline)).foregroundStyle(Ember.ink2)
         }

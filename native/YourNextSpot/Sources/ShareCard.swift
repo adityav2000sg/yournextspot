@@ -51,6 +51,8 @@ struct ShareCardContent: Identifiable {
     var rankLine: String?
     var dateLine: String?
     var photo: UIImage?
+    /// What's in the photo, cut out, when whoever opens this has done it already.
+    var cut: FoodCut?
 
     @MainActor
     static func make(place: Place, visit: Visit?, store: Store, compared: Bool? = nil) -> ShareCardContent {
@@ -72,116 +74,94 @@ struct ShareCardContent: Identifiable {
 
 }
 
-/// The shape a picture was taken in, and what that means for a card.
-enum PictureShape {
-    /// Width over height. Never narrower than a phone's own upright photo, or wider than a film.
-    static func ratio(_ i: UIImage) -> CGFloat { i.size.height > 0 ? min(1.78, max(0.75, i.size.width / i.size.height)) : 1 }
-    /// Lying down: shown whole, with colour above it, instead of cut to an upright one.
-    static func wide(_ i: UIImage) -> Bool { ratio(i) > 1.15 }
-}
-
-/// What colour the card is. The verdict's own, or cream; the other two are earned.
+/// What colour the card is: the verdict's own. The other two are earned.
 enum CardPaint: String, CaseIterable, Identifiable {
-    case rating, cream
+    case rating
     /// Unlocked by bringing three friends.
     case ember, saffron
     var id: String { rawValue }
-    func fill(for r: Rating?) -> Color {
+    /// Nil: the verdict's.
+    var fill: Color? {
         switch self {
-        case .rating: r?.ground ?? Ember.emberLo
-        case .cream: Ember.paper
+        case .rating: nil
         case .ember: Color(uiColor: UIColor(hex: 0x3A1410))
         case .saffron: Color(uiColor: UIColor(hex: 0x8A4A0C))
-        }
-    }
-    func ink(for r: Rating?) -> Color {
-        switch self {
-        case .rating: r?.onGround ?? Ember.paper
-        case .cream: Theme.inkOnLight
-        case .ember, .saffron: Ember.paper
         }
     }
     /// What the colour's called, for VoiceOver.
     var name: String {
         switch self {
         case .rating: String(localized: "Verdict colour")
-        case .cream: String(localized: "Cream")
         case .ember: String(localized: "Ember")
         case .saffron: String(localized: "Saffron")
         }
     }
 }
 
-/// The card itself: 360 × 640 points, rendered at 3x (1080 × 1920) for Stories. The finished card after a log (MomentView),
-/// in a story's shape: the picture with nothing printed on it, then the verdict, the name and where it is.
-/// Instagram draws over the top 87 points and the bottom 64: only picture and colour up there, only the logo down here.
+/// The card itself: 360 × 640 points, rendered at 3x (1080 × 1920) for Stories. The finished card after a log (MomentView) in
+/// a story's shape. Instagram draws over the top and the bottom 120 points: only picture and colour there, never a word.
 struct ShareCardView: View {
     let content: ShareCardContent
     var paint: CardPaint = .rating
     var showOrder = true
 
-    private var bg: Color { paint.fill(for: content.rating) }
-    private var ink: Color { paint.ink(for: content.rating) }
-    private static let side: CGFloat = 24, width: CGFloat = 360
+    private static let side: CGFloat = 24, size = CGSize(width: 360, height: 640)
+    private var word: String { content.rating?.word ?? String(localized: "Next on my list") }
+    private var upright: Bool { content.photo.map { !PictureShape.wide($0) } ?? false }
+    private var ink: Color { upright || paint != .rating ? Ember.paper : content.rating?.onGround ?? Ember.paper }
 
     var body: some View {
-        let wide = content.photo.map(PictureShape.wide) ?? false
-        VStack(alignment: .leading, spacing: 0) {
-            // The picture takes whatever the words leave, so the words never get squeezed or cut off at the bottom.
-            if let photo = content.photo, !wide {
-                Color.clear.overlay { Image(uiImage: photo).resizable().scaledToFill() }.frame(maxHeight: .infinity).clipped()
+        ZStack(alignment: .topLeading) {
+            VerdictLight(rating: content.rating, paint: paint.fill)
+            if let photo = content.photo {
+                VerdictCover(photo: photo, cut: content.cut, word: word, size: CGSize(width: Self.size.width, height: upright ? Self.size.height : 408), band: (upright ? 104 : 72)...290, ink: ink)
+                if upright {
+                    let shade = paint.fill ?? Ember.c(0x1A0A06)   // design-ok: share poster
+                    LinearGradient(stops: [.init(color: shade.opacity(0), location: 0), .init(color: shade.opacity(0.72), location: 0.38), .init(color: shade.opacity(0.95), location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 290).frame(maxHeight: .infinity, alignment: .bottom)
+                }
             } else {
-                // A wide picture, whole, with the name above it. No picture: the name takes its room.
-                let tall = Self.width / (content.photo.map(PictureShape.ratio) ?? 1)
-                bigName(height: content.photo == nil ? 340 : max(56, 440 - tall - 112), lines: content.photo == nil ? 5 : 3)
-                    .padding(.top, 96)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: content.photo == nil ? .topLeading : .bottomLeading)
-                    .padding(.bottom, 16)
-                if let photo = content.photo {
-                    Color.clear.overlay { Image(uiImage: photo).resizable().scaledToFill() }.frame(height: tall).clipped()
-                }
+                if let r = content.rating { VerdictWatermark(rating: r, side: 380).offset(x: 90, y: 60) }
+                BigName(name: content.place.name, fit: fit(.poster, width: Self.size.width - Self.side * 2, height: 300, lines: 5)).padding(.horizontal, Self.side).padding(.top, 104)
             }
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 12) {
-                    Text(content.rating?.word ?? String(localized: "Next on my list")).font(Typo.fixedDisplay(52)).tracking(-0.8)
-                        .lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                    if let r = content.rating {
-                        // On its own colour the symbol is cut out of the words' colour; on cream and the earned ones it keeps its own.
-                        RatingMark(rating: r, size: 48, ground: paint == .rating)
-                    }
-                }
-                if content.photo != nil, !wide {
-                    Text(content.place.name).font(.system(size: 19, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8)
-                        .fixedSize(horizontal: false, vertical: true).padding(.top, 4)
-                }
-                Text([content.place.area, content.place.city].filter { !$0.isEmpty }.joined(separator: ", "))
-                    .font(.system(size: 15)).opacity(0.9).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 4)
-                if let fact { Text(fact).font(.system(size: 15)).opacity(0.9).lineLimit(2).fixedSize(horizontal: false, vertical: true).padding(.top, 4) }
-                HStack(spacing: 8) {
-                    Image("Logo").resizable().scaledToFill().frame(width: 26, height: 26).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    Text("chili").font(Typo.fixedDisplay(20))
-                }
-                .padding(.top, 20)
-            }
-            .padding(.horizontal, Self.side).padding(.top, 16).padding(.bottom, 28)
-            .fixedSize(horizontal: false, vertical: true)
+            foot.padding(.horizontal, Self.side).frame(height: 520, alignment: .bottom)
         }
         .foregroundStyle(ink)
-        .frame(width: Self.width, height: 640)
-        .background(bg)
+        .frame(width: Self.size.width, height: Self.size.height)
         .clipped()
         .environment(\.colorScheme, .light)
         // Drawn at a fixed size: the text never grows with Dynamic Type.
         .dynamicTypeSize(.large)
     }
 
-    private func bigName(height: CGFloat, lines: Int) -> some View {
-        BigName(name: content.place.name, fit: .fit(content.place.name, from: content.photo == nil ? .poster : .hero, width: Self.width - Self.side * 2, height: height, maxLines: lines,
-                                                    traits: UITraitCollection(preferredContentSizeCategory: .large)))
-            .padding(.horizontal, Self.side)
+    /// The name, where it is and one thing worth passing on, with the verdict's mark and ours at the right.
+    private var foot: some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                if content.photo != nil {
+                    BigName(name: content.place.name, fit: fit(.large, width: 228, height: 120, lines: 3)).padding(.bottom, 4)
+                } else {
+                    Text(word).font(Typo.fixedDisplay(40)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.5)
+                }
+                Text([content.place.area, content.place.city].filter { !$0.isEmpty }.joined(separator: ", ")).font(.system(size: 15)).lineLimit(1).minimumScaleFactor(0.8)
+                if let fact { Text(fact).font(.system(size: 15)).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 16) {
+                if let r = content.rating { RatingMark(rating: r, size: 52, ground: !upright && paint == .rating, lit: upright) }
+                HStack(spacing: 6) {
+                    Image("Logo").resizable().scaledToFill().frame(width: 24, height: 24).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    Text("chili").font(Typo.fixedDisplay(20)).fixedSize()
+                }
+            }
+        }
     }
 
-    /// One thing worth passing on: what to order, or where you rank it.
+    private func fit(_ step: TypoStep, width: CGFloat, height: CGFloat, lines: Int) -> NameFit {
+        .fit(content.place.name, from: step, width: width, height: height, maxLines: lines, traits: UITraitCollection(preferredContentSizeCategory: .large))
+    }
+
+    /// What to order, or where you rank it.
     private var fact: String? {
         if showOrder, let o = OrderText.summary(content.order) { return String(localized: "Get the") + " " + o }
         return content.rankLine
@@ -252,6 +232,7 @@ struct ShareComposer: View {
     @State private var showOrder = true
     @State private var venuePhoto: UIImage?
     @State private var usePhoto = true
+    @State private var cut: FoodCut?
     @State private var rendered: UIImage?
     @State private var appear = false
     @State private var saved = false
@@ -269,6 +250,7 @@ struct ShareComposer: View {
     private var effective: ShareCardContent {
         var c = content
         c.photo = usePhoto ? (content.photo ?? venuePhoto) : nil
+        c.cut = content.cut ?? cut
         return c
     }
 
@@ -287,7 +269,7 @@ struct ShareComposer: View {
         HStack(spacing: 4) {
             ForEach(swatches) { p in
                 Button { withAnimation(Weight.fade) { paint = p } } label: {
-                    Circle().fill(p.fill(for: content.rating))
+                    Circle().fill(p.fill ?? content.rating?.ground ?? Ember.emberLo)
                         .overlay(Circle().strokeBorder(Ember.line, lineWidth: 1))
                         .frame(width: 28, height: 28)
                         .overlay(Circle().inset(by: -4).strokeBorder(paint == p ? Ember.ink : .clear, lineWidth: 2))
@@ -323,10 +305,10 @@ struct ShareComposer: View {
                         .opacity(appear ? 1 : 0)
                         .animation(Weight.fade, value: paint)
                         .accessibilityElement().accessibilityLabel("\(content.rating?.word ?? String(localized: "Next on my list")), \(content.place.name)").accessibilityAddTraits(.isImage)
-                    // Its colour and what's on it, in one row under it.
+                    // What's on it, and its colour once you've earned others, in one row under it.
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 16) { colours; chips }
-                        VStack(spacing: 16) { colours; chips }
+                        HStack(spacing: 16) { if swatches.count > 1 { colours }; chips }
+                        VStack(spacing: 16) { if swatches.count > 1 { colours }; chips }
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -383,10 +365,12 @@ struct ShareComposer: View {
             }
             .alert("The picture couldn't be saved. Check that your iPhone has room.", isPresented: $notSaved) { Button("OK", role: .cancel) {} }
             .task {
-                withAnimation { appear = true }
                 if content.photo == nil {
                     venuePhoto = await PlaceImages.shared.image(for: content.place, size: CGSize(width: 900, height: 810))
                 }
+                // Before it's shown, so the word never moves while you look at it.
+                if content.cut == nil, let photo = effective.photo, !PictureShape.wide(photo), let cg = photo.cgImage { cut = await FoodCut.of(cg) }
+                withAnimation(Weight.fade) { appear = true }
                 render()
             }
             .onChange(of: paint) { _, _ in render() }

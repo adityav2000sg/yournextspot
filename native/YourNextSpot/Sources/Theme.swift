@@ -180,12 +180,15 @@ struct RatingMark: View {
     var inverted = false
     /// For a page in the verdict's colour (Rating.ground): the words' colour behind, the symbol cut out of it.
     var ground = false
+    /// Over a photo: the verdict's own colour, lit, in the words' colour.
+    var lit = false
     var body: some View {
         Image(systemName: rating.symbol)
             .font(.system(size: size * 0.5, weight: .bold))
-            .foregroundStyle(ground ? rating.ground : inverted ? rating.markInk : rating.on)
+            .foregroundStyle(ground ? rating.ground : lit ? rating.onGround : inverted ? rating.markInk : rating.on)
             .frame(width: size, height: size)
-            .background(ground ? rating.onGround : inverted ? Color.white : rating.color, in: Circle())
+            .background { if lit { VerdictLight(rating: rating).clipShape(Circle()) } }
+            .background(lit ? Color.clear : ground ? rating.onGround : inverted ? Color.white : rating.color, in: Circle())
             .accessibilityHidden(true)
     }
 }

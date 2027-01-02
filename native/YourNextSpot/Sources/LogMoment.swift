@@ -34,6 +34,8 @@ struct MomentView: View {
     @State private var cover: String?
     /// The spot's own photo, when you took none and it came before the card did.
     @State private var venue: UIImage?
+    /// What's in each photo, cut out, by its file. The spot's own photo is under "".
+    @State private var cuts: [String: FoodCut] = [:]
     /// What there is to lay out in, each part measured apart from the picture, so its height never feeds back into them.
     @State private var words: CGFloat = 0
     @State private var extra: CGFloat = 0
@@ -43,7 +45,6 @@ struct MomentView: View {
 
     /// Three lines or more under the numbers: there's no room to spare above the buttons.
     private var full: Bool { entries.count >= 3 }
-    private var ground: Color { visit.rating.ground }
     private var ink: Color { visit.rating.onGround }
 
     private enum Stage: Int, Comparable {
@@ -98,14 +99,13 @@ struct MomentView: View {
         let height = pictureHeight(size, clock: clock)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                picture(CGSize(width: size.width, height: height)).padding(.top, underClock ? 0 : clock)
+                picture(CGSize(width: size.width, height: height), clock: clock)
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        verdict
-                        said.opacity(stage >= .words ? 1 : 0)
-                        numbers.padding(.top, 16).opacity(stage >= .numbers ? 1 : 0)
+                        HStack(alignment: .center, spacing: 16) { said; badge.zIndex(-1) }
+                        numbers.padding(.top, 20).opacity(stage >= .numbers ? 1 : 0)
                     }
-                    .padding(.top, 20)
+                    .padding(.top, 24)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words = $0 }
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in row(e).padding(.top, 12).opacity(rows > i ? 1 : 0) }
@@ -118,9 +118,12 @@ struct MomentView: View {
                 }
                 .padding(.horizontal, Theme.margin)
                 .readableColumn()
+                .padding(.bottom, 16)
+                .frame(maxWidth: .infinity, minHeight: lead == nil ? nil : max(0, size.height - foot - height + Self.lap), alignment: .top)
+                .background { if lead != nil { panel } }
+                .padding(.top, lead == nil ? 0 : -Self.lap)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, 16)
             .animation(stage == .done ? Weight.settle : nil, value: height)
             // One solid piece, up from below the screen: nothing in it lags behind on the way.
             .geometryGroup()
@@ -128,10 +131,10 @@ struct MomentView: View {
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
-        .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y > (underClock ? height - clock : 1) } action: { _, now in past = now }
+        .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y > (lead == nil ? 1 : height - Self.lap - clock) } action: { _, now in past = now }
         .ignoresSafeArea(edges: .top)
         // Words that scroll up that far stop at the clock instead of running through it.
-        .overlay(alignment: .top) { Color.clear.frame(height: 0).background { ground.ignoresSafeArea(edges: .top) }.opacity(past ? 1 : 0) }
+        .overlay(alignment: .top) { Color.clear.frame(height: 0).background { visit.rating.foot.ignoresSafeArea(edges: .top) }.opacity(past ? 1 : 0) }
         .safeAreaInset(edge: .bottom, spacing: 0) { buttons.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 } }
     }
 
@@ -142,79 +145,82 @@ struct MomentView: View {
     /// Upright pictures run up behind the clock. A wide one, or the name in its place, starts below it.
     private var underClock: Bool { lead.map { !PictureShape.wide($0) } ?? false }
 
+    /// How far the panel's round corners come up over the picture.
+    private static let lap = Corner.hero
+    /// The verdict's colour, standing proud of the photo.
+    private var panel: some View {
+        VerdictLight(rating: visit.rating)
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: Self.lap, topTrailingRadius: Self.lap, style: .continuous))
+            .shadow(color: .black.opacity(0.4), radius: 20, y: -8)
+    }
+
     /// The shape it was taken in, as wide as the screen. It gives up a little of its height when that's all it takes to show
     /// everything under it; with more than that, the page scrolls.
     private func pictureHeight(_ size: CGSize, clock: CGFloat) -> CGFloat {
         let short = UIScreen.main.bounds.height < 700
+        guard let lead else {
+            // No picture: the name takes whatever the rest leaves.
+            return min(size.width * 1.1, max(size.width * (short ? 0.7 : 0.9), size.height - foot - words - extra - 16)).rounded()
+        }
         // On an iPad or a wide window the picture never pushes the words off the screen.
-        let most = min(size.height * 0.62, lead.map { size.width / PictureShape.ratio($0) } ?? size.width * (short ? 0.7 : 0.9))
-        guard words > 0, foot > 0, lead == nil || underClock else { return most.rounded() }
-        let room = size.height - foot - (underClock ? 0 : clock) - 16
-        let least = most * (short ? 0.7 : 0.86), all = room - words - extra
+        let whole = size.width / PictureShape.ratio(lead) + Self.lap + (underClock ? 0 : clock + 24 + CoverWord(visit.rating.word, across: size.width).size.height + 16)
+        let most = min(size.height * 0.66, whole)
+        guard words > 0, foot > 0, underClock else { return most.rounded() }
+        let room = size.height - foot + Self.lap - 16
+        let least = most * (short ? 0.72 : 0.86), all = room - words - extra
         return (all >= least ? min(most, all) : max(least, min(most, room - words))).rounded()
     }
 
-    @ViewBuilder private func picture(_ size: CGSize) -> some View {
+    @ViewBuilder private func picture(_ size: CGSize, clock: CGFloat) -> some View {
+        // Under the clock, and clear of the panel.
+        let low = clock + 24, band = low...max(low, size.height - Self.lap - 130)
         if files.count > 1 {
             // Several: the one you leave showing is the cover.
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
-                    ForEach(Array(files.enumerated()), id: \.element) { i, f in
-                        fill(PhotoCache.large(f), size).accessibilityElement().accessibilityLabel("Photo \(i + 1)").accessibilityAddTraits(.isImage)
-                    }
+                    ForEach(files, id: \.self) { f in page(PhotoCache.large(f), cuts[f], size, band) }
                 }
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.paging).scrollIndicators(.hidden).scrollPosition(id: $cover)
             .frame(height: size.height)
-            .overlay(alignment: .top) { veil }
             .overlay(alignment: .bottom) { dots }
             .onChange(of: cover) { old, now in if let now, now != old ?? files.first { store.setCover(now, of: visit.id) } }
             .accessibilityIdentifier("moment.photos")
         } else if let lead {
-            fill(lead, size).overlay(alignment: .top) { veil }
-                .accessibilityElement().accessibilityLabel(place.name).accessibilityAddTraits(.isImage)
+            page(lead, cuts[files.first ?? ""], size, band)
         } else {
             // No picture: the name, as big as it goes.
-            BigName(name: place.name, fit: .fit(place.name, from: .poster, width: min(size.width, Pad.column) - Theme.margin * 2, height: size.height - 32, maxLines: 5,
+            BigName(name: place.name, fit: .fit(place.name, from: .poster, width: min(size.width, Pad.column) - Theme.margin * 2, height: size.height - clock - 48, maxLines: 5,
                                                 traits: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(type))))
-                .padding(.horizontal, Theme.margin).padding(.top, 24)
+                .padding(.horizontal, Theme.margin).padding(.top, clock + 24)
                 .readableColumn()
                 .frame(minHeight: size.height, alignment: .top)
         }
     }
-    private func fill(_ image: UIImage?, _ size: CGSize) -> some View {
-        Color.clear.overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }
-            .frame(width: size.width, height: size.height).clipped()
-    }
-    /// Just enough shade for the clock.
-    @ViewBuilder private var veil: some View {
-        if underClock { LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom).frame(height: 96).allowsHitTesting(false) }
+    @ViewBuilder private func page(_ photo: UIImage?, _ cut: FoodCut?, _ size: CGSize, _ band: ClosedRange<CGFloat>) -> some View {
+        if let photo { VerdictCover(photo: photo, cut: cut, word: visit.rating.word, size: size, band: band, ink: ink) }
+        else { Color.clear.frame(width: size.width, height: size.height) }
     }
     private var dots: some View {
         HStack(spacing: 8) {
             ForEach(files, id: \.self) { f in Circle().fill(.white.opacity(f == (cover ?? files.first) ? 1 : 0.5)).frame(width: 8, height: 8) }
         }
         .shadow(color: .black.opacity(0.4), radius: 4)
-        .padding(.bottom, 16).allowsHitTesting(false).accessibilityHidden(true)
+        .padding(.bottom, Self.lap + 12).allowsHitTesting(false).accessibilityHidden(true)
     }
 
     // MARK: Behind it all
 
-    private var light: some View {
-        GeometryReader { g in
-            let origin = g.frame(in: .global).origin
-            ZStack {
-                ground
-                if waving {
-                    // One soft ring of warmer light, out from the verdict and gone.
-                    Circle()
-                        .fill(RadialGradient(colors: [.clear, Ember.glow.opacity(0.7), .clear], center: .center, startRadius: 120, endRadius: 300))
-                        .frame(width: 600, height: 600)
-                        .scaleEffect(0.2 + wave * 2.6)
-                        .opacity(1 - wave)
-                        .position(x: badgeAt.x - origin.x, y: badgeAt.y - origin.y)
-                }
+    @ViewBuilder private var light: some View {
+        Group {
+            if lead == nil {
+                VerdictLight(rating: visit.rating)
+                    .overlay(alignment: .topTrailing) { VerdictWatermark(rating: visit.rating, side: 420).offset(x: 110, y: 60) }
+            } else if underClock {
+                visit.rating.foot
+            } else {
+                VerdictLight(rating: visit.rating)
             }
         }
         .clipped()
@@ -224,26 +230,18 @@ struct MomentView: View {
 
     // MARK: Words
 
-    /// The verdict, as big as it goes on one line, with its mark landing beside it.
-    private var verdict: some View {
-        HStack(spacing: 16) {
-            ViewThatFits(in: .horizontal) {
-                ForEach([TypoStep.hero, .large, .title], id: \.size) { s in Text(visit.rating.word).typo(s).fixedSize() }
-                Text(visit.rating.word).typo(.title).fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            badge
-        }
-        .accessibilityElement(children: .ignore).accessibilityLabel("Logged").accessibilityValue(visit.rating.word).accessibilityAddTraits(.isHeader)
-    }
-
+    /// Under a picture, the name: the word is on the picture. Without one the name is up there, and this is the verdict.
     private var said: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if lead != nil { Text(place.name).font(.system(.body, weight: .semibold)).fixedSize(horizontal: false, vertical: true) }
-            Text(place.kindLine).font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true)
-            Text(line).font(.system(.subheadline)).opacity(0.9).fixedSize(horizontal: false, vertical: true)
+            PosterText(lead == nil ? visit.rating.word : place.name, step: .title).accessibilityAddTraits(.isHeader)
+            Group {
+                Text(place.kindLine).fixedSize(horizontal: false, vertical: true)
+                Text(line).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.system(.subheadline)).opacity(0.9)
         }
-        .padding(.top, 8)
+        .opacity(stage >= .words ? 1 : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
@@ -253,6 +251,17 @@ struct MomentView: View {
             .scaleEffect(stage >= .badge ? 1 : landing.from)
             .offset(y: stage >= .badge ? 0 : landing.drop)
             .opacity(stage >= .badge ? 1 : 0)
+            .background {
+                if waving {
+                    // One soft ring of warmer light, out from the verdict and gone.
+                    Circle()
+                        .fill(RadialGradient(colors: [.clear, Ember.glow.opacity(0.7), .clear], center: .center, startRadius: 120, endRadius: 300))
+                        .frame(width: 600, height: 600)
+                        .scaleEffect(0.2 + wave * 2.6)
+                        .opacity(1 - wave)
+                }
+            }
+            .accessibilityLabel("Logged")
     }
 
     private struct Entry: Identifiable {
@@ -430,8 +439,8 @@ struct MomentView: View {
         .background {
             // Whatever scrolls under it has faded out completely 8 points before it reaches the button.
             VStack(spacing: 0) {
-                LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom).frame(height: 16)
-                ground
+                LinearGradient(colors: [visit.rating.foot.opacity(0), visit.rating.foot], startPoint: .top, endPoint: .bottom).frame(height: 16)
+                visit.rating.foot
             }
             .ignoresSafeArea()
             // There before the buttons and the card's lines are: what they'd cover is never shown first and then taken away.
@@ -440,7 +449,7 @@ struct MomentView: View {
         }
     }
     private func mainLabel(_ t: String) -> some View {
-        Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(ground)
+        Text(t).font(.system(.body, weight: .semibold)).foregroundStyle(visit.rating.ground)
             .frame(maxWidth: .infinity, minHeight: 52).background(ink, in: Capsule())
     }
 
@@ -475,7 +484,8 @@ struct MomentView: View {
     /// What you share is what you're looking at, also when this spot's cover elsewhere is its own photo.
     private var posterContent: ShareCardContent {
         var c = ShareCardContent.make(place: place, visit: shown, store: store, compared: result.compared)
-        if c.photo == nil { c.photo = shown.photoFiles.first.flatMap(Photos.load) ?? venue }
+        c.photo = lead ?? c.photo
+        c.cut = cuts[shown.photoFiles.first ?? ""]
         return c
     }
 
@@ -500,6 +510,21 @@ struct MomentView: View {
         return YearGoal.goal(year) == spots.count && spots.contains { $0.id == visit.id }
     }
 
+    /// Cuts the leading photo while the screen slides up. Not ready by then, and the word stays on top of the photo: nothing
+    /// moves once you're looking at it. The other photos follow when they can.
+    private func cutOut() async {
+        let first = files.first ?? "", rest = files.dropFirst()
+        guard underClock, let cg = lead?.cgImage else { return }
+        let work = Task { await FoodCut.of(cg) }
+        var over = false
+        Task { let c = await work.value; if !over { cuts[first] = c }; over = true }
+        for _ in 0..<18 where !over { try? await Task.sleep(for: .milliseconds(50)) }
+        over = true
+        Task {
+            for f in rest { if let p = PhotoCache.large(f), !PictureShape.wide(p), let cg = p.cgImage, let c = await FoodCut.of(cg) { cuts[f] = c } }
+        }
+    }
+
     private func play() async {
         // Once. Coming back from the photo picker or the share screen isn't a second landing.
         guard stage == .start, frozen == nil else { return }
@@ -511,6 +536,7 @@ struct MomentView: View {
         if files.isEmpty, coming == 0 { venue = await PlaceImages.shared.image(for: place, size: CGSize(width: 900, height: 810)) }
         let s = store.standing(of: place, place.experience)
         frozen = (s, work(s))
+        await cutOut()
         if still {
             stage = .done; rows = entries.count
             Haptics.landed(visit.rating)

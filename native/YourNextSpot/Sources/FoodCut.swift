@@ -9,11 +9,14 @@ import Vision
 // behind only where it still reads, and everywhere else it stands on the photo, in the same place and size. Nobody sees a
 // half-cut picture. scripts/food-cut-test.sh tries it on ordinary photos.
 
-struct FoodCut {
+struct FoodCut: @unchecked Sendable {
     /// The picture with everything but the subject gone, the same size as the one it came from.
     let picture: CGImage
     /// How solid the subject is, row by row from the top, in a small copy: 0 to 1.
     let grid: [Float], columns: Int, rows: Int
+
+    /// Off the main thread.
+    static func of(_ image: CGImage) async -> FoodCut? { await Task.detached(priority: .userInitiated) { make(image) }.value }
 
     /// Nil when there's nothing clear to cut out.
     static func make(_ image: CGImage) -> FoodCut? {

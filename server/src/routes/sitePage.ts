@@ -44,7 +44,7 @@ export function sitePage(html: string, o: { url: string; image: string; campaign
     .replace("<!--head-->", () => head).replace("<!--links-->", LINKS).replace(/<!--qr-->.*?(?=<span>)/s, () => o.qr)
     .replaceAll('href="index.html"', 'href="/"').replaceAll('href="merch.html"', 'href="/merch"')
     .replaceAll("https://apps.apple.com/app/id6843389615", storeLink(o.campaign).replaceAll("&", "&amp;"))
-    .replace(/(src="|srcset="|href="|url\()(img\/|fonts\/|site\.)/g, "$1/site/$2")
+    .replace(/(src="|poster="|srcset="|href="|url\()(img\/|fonts\/|site\.)/g, "$1/site/$2")
     .replace(/\/site\/site\.(css|js)"/g, `/site/site.$1?v=${stamp}"`);
 }
 

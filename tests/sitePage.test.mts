@@ -9,7 +9,7 @@ const made = (f: string, next = true, merch = true) => sitePage(fs.readFileSync(
 for (const f of ["index.html", "merch.html"]) for (const next of [true, false]) {
   test(`${f}${next ? "" : " before 1.3.6"}: every address works on the server and every file exists`, () => {
     const html = made(f, next);
-    assert.doesNotMatch(html, /href="(index|merch)\.html"|(src="|srcset="|href="|url\()(img|fonts|site)[/.]/);
+    assert.doesNotMatch(html, /href="(index|merch)\.html"|(src="|poster="|srcset="|href="|url\()(img|fonts|site)[/.]/);
     assert.doesNotMatch(html, /<!--(head|links|qr|if|end)/);
     assert.match(html, /apps\.apple\.com\/app\/id\d+\?pt=\d+&amp;ct=site/);
     for (const [, p] of html.matchAll(/(?:src="|srcset="|href="|url\()\/site\/([^")?]+)/g)) if (!p.includes("${")) assert.ok(fs.existsSync(new URL(p, dir)), p);
@@ -17,6 +17,11 @@ for (const f of ["index.html", "merch.html"]) for (const next of [true, false]) 
 }
 test("merch sells nothing until Boss says so", () => {
   assert.doesNotMatch(made("merch.html"), /checkout|add to (cart|bag)|[$₹€£]\s?\d|AED/i);
+});
+test("Pro costs what the App Store charges", () => {
+  const plan = JSON.stringify([...made("index.html").matchAll(/data-sum="\$([\d.]+)" data-per="a (\w+)"/g)].map((m) => [m[1], m[2]]));
+  assert.equal(plan, '[["49.99","year"],["5.99","month"]]'); // Boss, 29 Dec 2026; the same as ChiliPro.storekit
+  assert.doesNotMatch(made("index.html"), /29\.99|3\.99|2\.50/);
 });
 test("before 1.3.6 the page says what people can't have yet", () => {
   const h = made("index.html", false, false);

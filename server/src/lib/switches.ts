@@ -74,12 +74,12 @@ export const SWITCHES: Switch[] = [
   inApp("trips", {
     title: "Planning trips", about: "Making a new trip and changing one. The Trips tab itself always stays.",
     on: "People can make and change trips again the next time they open Chili.",
-    off: "The next time people open Chili, they can't make or change a trip. The page says \"Planning trips is off for now. We're fixing something. Trips you've already made are still here.\" iPhones on 1.3.6 (81) and older don't read this switch, and Android doesn't yet, so planning stays there.",
+    off: "The next time people open Chili, they can't make or change a trip. The page says \"Planning trips is off for now. We're fixing something. Trips you've already made are still here.\" iPhones on 1.3.6 (81) and older don't read this switch, so planning stays there.",
   }),
   inApp("pickForMe", {
     title: "Pick for me", about: "The button that picks one place for you and keeps it behind a door.",
     on: "The button comes back the next time people open Chili.",
-    off: "The button goes the next time people open Chili. Find a spot still suggests places, and Pick with friends stays. iPhones on 1.3.6 (81) and older don't read this switch, and Android doesn't yet, so the button stays there.",
+    off: "The button goes the next time people open Chili. Find a spot still suggests places, and Pick with friends stays. iPhones on 1.3.6 (81) and older don't read this switch, so the button stays there.",
   }),
   inApp("siteDishes", {
     title: "Dishes from restaurants' websites", about: "Showing a menu read from the place's own website. Leave this off: in the December test most of the menus it read were wrong, and Apple doesn't allow switching on a feature it hasn't seen in review.",

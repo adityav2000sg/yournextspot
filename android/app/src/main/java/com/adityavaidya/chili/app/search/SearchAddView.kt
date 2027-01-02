@@ -174,7 +174,7 @@ fun SearchAddView(startFilter: Experience? = null, pick: ((Place) -> Unit)? = nu
                 Icon(sf("info.circle"), null, tint = Ember.ink2, modifier = Modifier.size(16.dp)); Text(it, style = Typo.secondary, color = Ember.ink2)
             } }
             if (apple.query.isBlank()) {
-                WaysIn(pick == null, onSurprise = { note = null; focus.clearFocus(); SearchDoors.surprise() }, onLink = {
+                WaysIn(pick == null && com.adityavaidya.chili.core.Switches.pickForMe, onSurprise = { note = null; focus.clearFocus(); SearchDoors.surprise() }, onLink = {
                     val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
                     when { clip.isNullOrEmpty() -> note = L("Copy a link first, then tap Paste a link."); clip.startsWith("http") -> note = L("Couldn't read a place from that link. Type the name instead."); else -> apple.type(clip) }
                 })

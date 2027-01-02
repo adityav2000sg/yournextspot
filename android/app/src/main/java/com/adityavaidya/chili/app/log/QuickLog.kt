@@ -165,6 +165,10 @@ fun LogHost() {
     var start by remember { mutableStateOf<QuickLogStart?>(null) }
     androidx.compose.runtime.SideEffect { LogDoors.open = { start = it } }
     QuickLogCover(start) { start = null }
+    // Asked for from outside: Your past's "Add a place by hand" and a trip's note open Search, and the log link opens Log it.
+    com.adityavaidya.chili.app.search.SearchAddCover(com.adityavaidya.chili.kit.nav.AppRouter.openSearch, { com.adityavaidya.chili.kit.nav.AppRouter.openSearch = false })
+    val asked = com.adityavaidya.chili.kit.nav.AppRouter.quickLog
+    androidx.compose.runtime.LaunchedEffect(asked) { if (asked) { start = QuickLogStart(); com.adityavaidya.chili.kit.nav.AppRouter.quickLog = false } }
     LogFormHost()
     VisitHost()
     com.adityavaidya.chili.app.surprise.SurpriseHost()

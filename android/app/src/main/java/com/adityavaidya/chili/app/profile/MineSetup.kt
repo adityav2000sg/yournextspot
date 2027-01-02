@@ -66,6 +66,7 @@ import com.adityavaidya.chili.app.tables.*
 import com.adityavaidya.chili.app.trips.tripBooking
 import com.adityavaidya.chili.core.Dietary
 import com.adityavaidya.chili.core.Facts
+import com.adityavaidya.chili.core.Friend
 import com.adityavaidya.chili.core.Store
 import com.adityavaidya.chili.kit.Sheet
 import com.adityavaidya.chili.kit.L
@@ -195,12 +196,15 @@ object MineSetup {
         i.getStringExtra("import")?.let { ImportDoor.test = it; ImportDoor.now = ImportDoor.Open() }
         if (i.getBooleanExtra("rateQueue", false)) { Store.wantToGo.take(3).forEachIndexed { n, p -> RateQueue.add(p, if (n == 0) listOf(ImportStamp(java.time.LocalDate.now().minusDays(12), 20), ImportStamp(java.time.LocalDate.now().minusDays(90), 13)) else emptyList()) }; RateQueue.rating = true }
         if (i.getBooleanExtra("table", false)) Store.visits.firstOrNull { it.place.experience == com.adityavaidya.chili.core.Experience.Restaurant }?.place?.let { p -> Tables.pretend(com.adityavaidya.chili.app.tables.BookedTable("test", p, TableWant(com.adityavaidya.chili.app.trips.TripDay.today.adding(3), 20 * 60, 4), java.time.ZoneId.systemDefault().id)) }
+        // A day agreed on with Priya, for Trips and for the chat opened at its card.
+        if (i.getBooleanExtra("plan", false)) { Chats.demoFlags += "plan"; Chats.demoAgain() }
         i.getStringExtra("make")?.let { TripDesk.order = TripOrder(it, null, goes = false) }
         i.getIntExtra("down", -1).let { if (it >= 0) test = PassportTest(it, com.adityavaidya.chili.core.Experience.entries.firstOrNull { e -> e.name.equals(i.getStringExtra("only"), true) }) }
         WrappedTest.slide = i.getIntExtra("slide", -1); YearGoals.test = i.getIntExtra("goal", -1).takeIf { it >= 0 }; YearFinal.test = i.getBooleanExtra("final", false); HotTakesSeason.test = i.getBooleanExtra("hotTakes", false)
         i.getStringExtra("typeKey")?.let { ArchetypeStore.testKey = it }
         when (val p = i.getStringExtra("page")) {
             null -> {}
+            "plan" -> AppRouter.open(com.adityavaidya.chili.app.chats.ChatAt(Friend("f-priya", "Priya"), "demo-card"), "trips")
             "trip" -> BuiltTrips.all.firstOrNull()?.let { AppRouter.open(Route.Built(it.id), "trips") }
             else -> pages[p]?.let { AppRouter.open(Sub(p, it), "home") }
         }

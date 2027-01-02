@@ -81,6 +81,8 @@ struct OnboardingView: View {
     @State private var joining: Task<Friend?, Never>?
     /// The friend whose invite it was, and their places, once they're in.
     @State private var met: FriendSummary?
+    /// A link to a visit, a list or a guide brought them here: that opens as soon as they're in, with no page in between.
+    @State private var awaited = false
     /// The rating being given, for the back button: it goes back a place first.
     @State private var rating = 0
     @StateObject private var starter = StarterModel()
@@ -181,7 +183,7 @@ struct OnboardingView: View {
 
     /// Your name is settled. Somebody invited you: you're friends by now, so their places come next. Otherwise, your own friends.
     private func named() {
-        guard AppConfig.demo || InviteWaiting.ask?.crew == nil else { arrive(); return }
+        guard AppConfig.demo || (InviteWaiting.ask?.crew == nil && !awaited) else { arrive(); return }
         #if DEBUG
         if AppConfig.demo { if let met { self.met = met; go(.met) } else { go(.share) }; return }
         #endif
@@ -273,6 +275,7 @@ struct OnboardingView: View {
     private func signedIn() {
         guard !settling else { return }
         settling = true
+        awaited = ["outing.waiting", "list.waiting", "guide.waiting"].contains { UserDefaults.standard.string(forKey: $0) != nil }
         joinThem()
         Task {
             // The account's own spots are on their way down. Not waited for long.
@@ -627,7 +630,7 @@ private struct HookStep: View {
 
     @ViewBuilder private func pane(_ one: OpeningScene) -> some View {
         VStack(alignment: .leading, spacing: 24) {
-            if one == .keep { if invite != nil { invited } } else { OpeningExample(scene: one) }
+            if one == .keep { if invite != nil { invited } } else if !size.isAccessibilitySize { OpeningExample(scene: one) }   // at the largest text the words need the room
             VStack(alignment: .leading, spacing: 12) {
                 Text(one.title).typo(.large).foregroundStyle(Ember.ink)
                     .lineLimit(3).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
@@ -654,7 +657,7 @@ private struct HookStep: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(inviter.map { String(localized: "\($0) invited you to Chili") } ?? String(localized: "A friend invited you to Chili"))
                     .font(.headline).foregroundStyle(Ember.ink)
-                if crew == nil { Text("You'll be friends as soon as you've joined.").font(.subheadline).foregroundStyle(Ember.ink2) }
+                if crew == nil, !size.isAccessibilitySize { Text("You'll be friends as soon as you've joined.").font(.subheadline).foregroundStyle(Ember.ink2) }
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)

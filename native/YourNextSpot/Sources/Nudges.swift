@@ -255,7 +255,7 @@ enum TableTonight {
 
     /// Between opens, a few times a day: a table that moved or was cancelled is put right, and new facts are used.
     static func recheck() {
-        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess, !tables.isEmpty else { return }
+        guard FreeRules.calendar, EKEventStore.authorizationStatus(for: .event) == .fullAccess, !tables.isEmpty else { return }
         let ek = EKEventStore()
         let soon = ek.events(matching: ek.predicateForEvents(withStart: .now, end: .now.addingTimeInterval(3 * 86_400), calendars: nil))
         for t in tables where t.start < .now.addingTimeInterval(2 * 86_400) {

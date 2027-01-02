@@ -16,7 +16,7 @@ struct ProfileView: View {
     @State private var copiedName = false
     @State private var copied = false
     #if !APPCLIP
-    @State private var how = false
+    @State private var how = Launch.value("-how") != nil
     #endif
     /// DEBUG `-demo -profile -growthAdmin`: opens straight on the Growth screen.
     @State private var openGrowth = GrowthAdminView.demoData && Launch.once("-growthAdmin")
@@ -53,7 +53,10 @@ struct ProfileView: View {
 
     /// Get set up stays only while something in it is still to do.
     private var setupIncomplete: Bool {
-        !session.signedIn || CalendarWatch.shared.canAsk || setupNote != nil
+        #if DEBUG
+        if Launch.has("-setupLeft") { return true }   // UI tests: the demo has nothing left to set up
+        #endif
+        return !session.signedIn || CalendarWatch.shared.canAsk || setupNote != nil
             || (session.signedIn && PhoneCheck.available && session.user?.phoneVerified != true)
     }
 

@@ -39,7 +39,8 @@ final class TripDiary: ObservableObject {
         read = TripCalendar.read(events, home: .current, also: BuiltTrips.shared.all.flatMap(\.cities))
     }
     func connect() async {
-        if CalendarWatch.tripAccess == .ask { _ = await CalendarWatch.shared.askForTrip() } else if let u = URL(string: UIApplication.openSettingsURLString) { _ = await UIApplication.shared.open(u) }
+        // Just got Pro, and iOS had said yes before: nothing left to ask.
+        if CalendarWatch.tripAccess == .ask { _ = await CalendarWatch.shared.askForTrip() } else if CalendarWatch.tripAccess == .no, let u = URL(string: UIApplication.openSettingsURLString) { _ = await UIApplication.shared.open(u) }
         await look()
     }
     /// What's in the calendar on each day of a trip.
@@ -54,26 +55,33 @@ extension View {
 }
 private struct ReadsCalendar: ViewModifier {
     @Environment(\.scenePhase) private var phase
-    func body(content: Content) -> some View { content.task(id: phase) { if phase == .active { await TripDiary.shared.look() } } }
+    @ObservedObject private var pro = Pro.shared
+    // Again when Pro comes or goes: it opens and closes the calendar.
+    func body(content: Content) -> some View { content.task(id: "\(phase) \(pro.works)") { if phase == .active { await TripDiary.shared.look() } } }
 }
 
 /// The calendar isn't connected: what it would do here, and the way to it. Gone once it is.
 struct TripConnectCard: View {
     @ObservedObject private var diary = TripDiary.shared
+    @State private var ask: ProAsk?
     var body: some View {
         if diary.access != .yes {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Plan around your calendar").font(Typo.headline).foregroundStyle(Ember.ink)
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text("Plan around your calendar").font(Typo.headline).foregroundStyle(Ember.ink).frame(maxWidth: .infinity, alignment: .leading)
+                        if diary.access == .pro { ProPill() }
+                    }
                     Text("Chili sees the flights, hotels and dinners you've booked, and finds somewhere good around them. Your calendar stays on your phone.").font(Typo.body).foregroundStyle(Ember.ink2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                GlassButton(title: diary.access == .ask ? String(localized: "Use my calendar") : String(localized: "Allow it in Settings"), wide: true) { Task { await diary.connect() } }.accessibilityIdentifier("trips.connect")
+                GlassButton(title: diary.access == .no ? String(localized: "Allow it in Settings") : String(localized: "Use my calendar"), wide: true) { if diary.access == .pro { ask = .calendar(trip: true) } else { Task { await diary.connect() } } }.accessibilityIdentifier("trips.connect")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
             .plate(Corner.shape(Corner.card))
             .accessibilityElement(children: .contain)
+            .proAsk($ask, then: { Task { await diary.connect() } })
         }
     }
 }

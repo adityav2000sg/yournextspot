@@ -48,7 +48,7 @@ final class WalkUITests: XCTestCase {
             start(name, "-ageBand", band)
             skipPlaces()
             app.buttons["Continue with Google"].tapWhenReady(15)
-            XCTAssertTrue(app.staticTexts["This is you on Chili."].waitForExistence(timeout: 15), "\(band): no account")
+            XCTAssertTrue(app.staticTexts["Your username"].waitForExistence(timeout: 15), "\(band): no account")
             XCTAssertEqual(app.switches["privateAccount"].firstMatch.value as? String, account == "private" ? "1" : "0", band)
             until("a username") { self.app.buttons["keepUsername"].isEnabled }
             app.buttons["keepUsername"].tapWhenReady()
@@ -302,7 +302,7 @@ final class WalkUITests: XCTestCase {
 
     /// Setup, naming no places, as far as the way to sign in.
     private func skipPlaces() {
-        let start = app.buttons["Log my first place"], skip = app.buttons["Skip for now"]
+        let start = app.buttons["Add my first place"], skip = app.buttons["Skip for now"]
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         for _ in 0..<8 where !skip.exists { if start.exists { start.tap() }; _ = skip.waitForExistence(timeout: 2) }
         skip.tapWhenReady()
@@ -311,7 +311,7 @@ final class WalkUITests: XCTestCase {
     private func home() {
         let home = app.buttons["Settings"].firstMatch
         for _ in 0..<20 where !(home.exists && home.isHittable) {
-            for x in [app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
+            for x in [app.buttons["shareDone"].firstMatch, app.buttons["met.done"].firstMatch, app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
             sleep(1)
         }
         XCTAssertTrue(home.exists && home.isHittable, "Home never came")

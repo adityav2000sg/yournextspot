@@ -1204,7 +1204,7 @@ final class SharedVisitUITests: XCTestCase {
         shot("the invite is in")
 
         // Through setup, naming no places.
-        let start = app.buttons["Log my first place"], skip = app.buttons["Skip for now"]
+        let start = app.buttons["Add my first place"], skip = app.buttons["Skip for now"]
         for _ in 0..<8 where !skip.exists { if start.exists { start.tap() }; _ = skip.waitForExistence(timeout: 2) }
         skip.tapWhenReady()
         app.buttons["Continue with Google"].tapWhenReady(15)

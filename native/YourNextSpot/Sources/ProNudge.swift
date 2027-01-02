@@ -120,12 +120,14 @@ final class ProNudge: ObservableObject {
     }
     /// How often, as the server last said. Kept with the account, so it holds without signal too.
     private var every: Int { Session.shared.user?.proAskEvery ?? 1 }
+    /// Different days they've logged on. Visits from before Chili kept that go by their own day. The places named in setup don't count.
+    private var days: Int { ProTiming.days(Store.shared.visits.filter { !$0.isUndated }.map { $0.loggedAt ?? $0.visitDate }) }
     private var turn: ProTiming.Turn? {
-        ProTiming.turn(seen, places: Store.shared.spotCount, sells: !Pro.shared.active, ratingDue: ReviewAsk.due(logs: Store.shared.visits.count), every: every)
+        ProTiming.turn(seen, places: Store.shared.spotCount, days: days, sells: !Pro.shared.active, ratingDue: ReviewAsk.due(logs: Store.shared.visits.count), every: every)
     }
     /// Another place about to put up the price screen without being asked (a good answer in Ask) checks this first: not when
-    /// it has been up on this opening, not before their third place, not when the server has switched it off.
-    var mayOffer: Bool { !Pro.shared.active && !AppConfig.demo && !shown && every > 0 && Store.shared.spotCount >= ProTiming.places }
+    /// it has been up on this opening, not before their third place or second day, not when the server has switched it off.
+    var mayOffer: Bool { !Pro.shared.active && !AppConfig.demo && !shown && every > 0 && Store.shared.spotCount >= ProTiming.places && days >= ProTiming.days }
     /// The price screen is up, asked for or not.
     func priceShown() { shown = true }
 

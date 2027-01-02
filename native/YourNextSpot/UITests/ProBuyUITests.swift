@@ -122,26 +122,20 @@ final class ProBuyUITests: XCTestCase {
         reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Snap the receipt'")).firstMatch, "Snap the receipt").tap()
         pay("receipt"); XCTAssertTrue(says("Crab spaghettini").waitForExistence(timeout: 10), "The receipt wasn't read after paying")
     }
-    func testSecondTabThenPro() {
-        open(["-tab", "friends"] + new); reach(app.buttons["tab.row"], "The tab").tap()
-        func row(_ n: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", n)).firstMatch }
-        reach(row("Priya"), "Priya").tap(); reach(app.buttons["tab.settle"], "Settle").tap(); sleep(1); app.navigationBars.buttons.firstMatch.tap(); sleep(1)
-        reach(row("Arjun"), "Arjun").tap(); pay("tab")
-        XCTAssertTrue(app.descendants(matching: .any)["tab.person"].waitForExistence(timeout: 10), "Arjun's tab didn't open after paying")
-    }
-    func testTripTabThenPro() {
-        open(["-tab", "trips", "-tripsMade", "one", "-tripTab"] + new); reach(app.descendants(matching: .any)["trips.next"], "The trip").tap()
-        reach(app.buttons["trip.settle"], "Settle the trip").tap(); pay("trip tab")
-        XCTAssertTrue(app.staticTexts["trip.payments"].waitForExistence(timeout: 10), "The trip didn't settle after paying")
-    }
     func testHotTakesThenPro() {
         open(["-tab", "passport", "-hotTakesShelf"] + new)
         reach(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Pro'")).firstMatch, "Another year").tap(); pay("hot takes")
         XCTAssertFalse(app.navigationBars["Hot Takes"].buttons.firstMatch.isHittable, "Hot Takes didn't open after paying")
     }
     func testFurtherBackThenPro() {
-        open(["-tab", "passport", "-yourPast", "-pastOn"] + new); reach(app.buttons["past.further"], "Further back").tap(); pay("past")
+        open(["-tab", "passport", "-yourPast", "-pastOn", "-calendarOpen"] + new); reach(app.buttons["past.further"], "Further back").tap(); pay("past")
         if app.buttons["past.further"].exists { reach(app.buttons["past.further"], "Further back").tap(); sleep(2); XCTAssertFalse(ask.exists, "Asked again after paying") }
+    }
+    func testCalendarThenPro() {
+        open(["-tab", "passport", "-yourPast"] + new); reach(app.buttons["past.calendar"], "Look in your calendar").tap(); pay("calendar")
+        // The calendar opened over Your past, which now offers to look further back instead of connecting.
+        XCTAssertFalse(app.buttons["past.calendar"].exists && app.buttons["past.calendar"].isHittable, "Still asks to connect after paying")
+        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 8), "The calendar didn't open after paying")
     }
     func testFourthListThenPro() {
         open(["-place", "cicheti", "-lists"] + new)

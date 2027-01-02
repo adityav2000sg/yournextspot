@@ -34,7 +34,7 @@ final class FollowsUITests: XCTestCase {
         // Past the one offer after setup.
         let home = app.buttons["Settings"].firstMatch
         for _ in 0..<20 where !(home.exists && home.isHittable) {
-            for x in [app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
+            for x in [app.buttons["shareDone"].firstMatch, app.buttons["met.done"].firstMatch, app.buttons["xmark"].firstMatch, app.buttons["Close"].firstMatch] where x.exists && x.isHittable { x.tap(); break }
             sleep(1)
         }
         XCTAssertTrue(home.exists && home.isHittable, "Home never came")
@@ -202,12 +202,12 @@ final class FollowsUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-freshStart", "-localSignIn", first + " " + tag, "-api", Self.api, "-whatsnew.seen", "9"] + extra
         app.launch()
-        let start = app.buttons["Log my first place"], skip = app.buttons["Skip for now"]
+        let start = app.buttons["Add my first place"], skip = app.buttons["Skip for now"]
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         for _ in 0..<8 where !skip.exists { if start.exists { start.tap() }; _ = skip.waitForExistence(timeout: 2) }
         skip.tapWhenReady()
         app.buttons["Continue with Google"].tapWhenReady(15)
-        XCTAssertTrue(app.staticTexts["This is you on Chili."].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["Your username"].waitForExistence(timeout: 12))
         until("a username") { self.app.buttons["keepUsername"].isEnabled }
     }
 

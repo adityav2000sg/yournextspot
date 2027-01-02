@@ -100,7 +100,7 @@ object HotTakesLink {
 
 /** Hot Takes' fixed night palette. */
 internal object HT {
-    val char = Color(0xFF0B0807); val cream = Color(0xFFFFF3E8); val cream2 = cream.copy(alpha = 0.62f); val kicker = Color(0xFFFF9A9A); val saffron = Color(0xFFFFC46B); val line = Color.White.copy(alpha = 0.12f)
+    val char = Color(0xFF0B0807); val cream = Color(0xFFFFF3E8); val cream2 = cream.copy(alpha = 0.62f); val kicker = Color(0xFFFF4438); val saffron = Color(0xFFFFC46B); val line = Color.White.copy(alpha = 0.12f)
     /** The kind colours as they look at night. */
     fun kind(e: Experience) = Color(when (e) { Experience.Restaurant -> 0xFFF0433A; Experience.Coffee -> 0xFFF2A93B; Experience.Bar -> 0xFFB6F03C })
 }

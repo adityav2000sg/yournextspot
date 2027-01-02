@@ -115,9 +115,13 @@ fun PassportView() {
                 }
             }
         }
-        // Scrolled past the art: the status bar gets the page colour behind it again.
-        val past = with(LocalDensity.current) { scroll.value.toDp() > 380.dp }; val veil by animateFloatAsState(if (past) 1f else 0f, Weight.fade(), label = "veil")
-        Box(Modifier.fillMaxWidth().height(top).alpha(veil).background(Theme.ground))
+        // Scrolled at all: the status bar gets the page's colour behind it, or the pill and the big words run through the clock.
+        val past = with(LocalDensity.current) { scroll.value.toDp() > 20.dp }; val veil by animateFloatAsState(if (past) 1f else 0f, Weight.fade(), label = "veil")
+        Column(Modifier.fillMaxWidth().alpha(veil)) {
+            Box(Modifier.fillMaxWidth().height(top).background(Theme.ground))
+            // The art goes under it softly, not along a ruled line.
+            Box(Modifier.fillMaxWidth().height(16.dp).background(Brush.verticalGradient(listOf(Theme.ground, Theme.ground.copy(alpha = 0f)))))
+        }
     }
     PassportExtras.recap?.invoke(recap) { recap = false }
 }

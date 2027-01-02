@@ -282,7 +282,10 @@ fun AskView() {
                 Box(Modifier.fillMaxWidth().onGloballyPositioned { if (resting && isOn) bottom = with(density) { it.positionInRoot().y.toDp().value } }) {
                     val more = when (stage) { AskTalk.Stage.Resting -> if (writing || text.isNotEmpty()) emptyList() else AskTalk.starters(); is AskTalk.Stage.Answered -> if (locked) emptyList() else stage.reply.more; else -> emptyList() }
                     if (naming && !resting) FriendBubbles(text, { text = it }, Modifier.padding(vertical = 8.dp)) { pick(it) } else if (more.isNotEmpty()) key(talk.turn, resting) {
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) { for (q in more) Suggestion(q) { send(q) } }
+                        val sideways = @Composable { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) { for (q in more) Suggestion(q) { send(q) } } }
+                        // At rest, three under each other, each read in full: something you had, where to go now, a whole trip.
+                        // In a row all but the first were off the screen, and nobody new could tell what to ask.
+                        if (resting) WhenItFits({ Column(Modifier.padding(horizontal = Theme.margin.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) { for (q in more.take(3)) Suggestion(q) { send(q) } } }, sideways) else sideways()
                     }
                 }
                 if (stage == AskTalk.Stage.Consent) AskConsentButtons { yes -> Session.scope.launch { talk.consent(yes) } } else Box {
@@ -487,6 +490,14 @@ private fun Field(text: String, writing: Boolean, focus: FocusRequester, onWriti
 }
 
 /** Something to say next, ready to tap: plainly a button, and never mistaken for a sentence. */
+/** [wanted] when it's no wider than the room there is, [other] when it is. */
+@Composable
+private fun WhenItFits(wanted: @Composable () -> Unit, other: @Composable () -> Unit) = androidx.compose.ui.layout.SubcomposeLayout(Modifier.fillMaxWidth()) { c ->
+    val free = androidx.compose.ui.unit.Constraints(maxHeight = c.maxHeight)
+    val first = subcompose(0, wanted).map { it.measure(free) }
+    val p = if (first.all { it.width <= c.maxWidth }) first else subcompose(1, other).map { it.measure(c.copy(minHeight = 0)) }
+    layout(c.maxWidth, p.maxOfOrNull { it.height } ?: 0) { p.forEach { it.place(0, 0) } }
+}
 @Composable
 private fun Suggestion(text: String, go: () -> Unit) = Box(Modifier.pressable(action = go).heightIn(min = 40.dp).background(Ember.ink.copy(alpha = 0.1f), Capsule).border(1.dp, Ember.ink.copy(alpha = 0.22f), Capsule).padding(horizontal = 16.dp), Alignment.Center) {
     Text(text, style = Typo.secondary.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

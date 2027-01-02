@@ -406,6 +406,7 @@ struct PlacePage: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     RatingMark(rating: v.rating, size: 28)
+                    EmberChevron()
                 }
                 if !v.note.isEmpty {
                     Text("\u{201C}\(v.note)\u{201D}").font(.system(.body)).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true)
@@ -436,6 +437,7 @@ struct PlacePage: View {
                                 Text(FirstName.of(f.friend.name)).font(.system(.body)).foregroundStyle(Ember.ink).frame(maxWidth: .infinity, alignment: .leading).words()
                                 Text(f.rating.word).font(.system(.subheadline)).foregroundStyle(Ember.ink2)
                                 RatingMark(rating: f.rating, size: 20)
+                                EmberChevron()
                             }
                             .padding(.vertical, 12).frame(minHeight: 52).contentShape(Rectangle())
                         }
@@ -703,12 +705,11 @@ struct PlacePage: View {
         if !facts.isEmpty {
             VStack(alignment: .leading, spacing: Theme.inside) {
                 EmberTitle(title: String(localized: "Good to know"))
-                FlowLayout(spacing: 8) {
+                // Plain words: a pill is something you tap.
+                FlowLayout(spacing: 16) {
                     ForEach(Array(facts.enumerated()), id: \.element) { i, f in
                         Label(loc(f.text), systemImage: f.icon)
                             .scaledFont(15, .medium, cap: 1.8).foregroundStyle(Ember.ink)
-                            .padding(.horizontal, 12).frame(minHeight: 34)
-                            .quiet(Capsule())
                             .staggerIn(i, step: 0.04)
                     }
                 }

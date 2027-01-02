@@ -324,7 +324,7 @@ struct ListDetailView: View {
                         }
                         // What you've done, under what's left. The Hit list's ticks aren't on it any more, so they can't be moved.
                         if !done.isEmpty, !(selecting && isHitList) {
-                            EmberTitle(title: String(localized: "Ticked off"), count: "\(done.count)").padding(.top, 16)
+                            EmberTitle(title: String(localized: "Been"), count: "\(done.count)").padding(.top, 16)
                                 .accessibilityAddTraits(.isHeader)
                             LazyVStack(spacing: 0) {
                                 ForEach(Array(done.enumerated()), id: \.element.id) { i, p in

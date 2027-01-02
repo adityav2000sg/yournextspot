@@ -194,8 +194,6 @@ struct FitsYouChip: View {
         }
         .font(.system(.footnote, weight: .semibold))
         .foregroundStyle(Ember.ink)
-        .padding(.horizontal, 12).frame(minHeight: 26)
-        .background(Ember.ink.opacity(0.08), in: Capsule())
         .accessibilityLabel("Fits what you eat")
     }
 }

@@ -369,11 +369,11 @@ private struct HookStep: View {
     private var ways: some View {
         VStack(spacing: 8) {
             if invite == nil {
-                EmberButton(title: String(localized: "Take a look"), height: 52) { look(true) }.accessibilityIdentifier("hook.look")
+                EmberButton(title: String(localized: "See how it works"), height: 52) { look(true) }.accessibilityIdentifier("hook.look")
                 second(startTitle, "hook.start") { begin() }
             } else {
                 EmberButton(title: startTitle, height: 52) { begin() }.accessibilityIdentifier("hook.start")
-                second(String(localized: "Take a look"), "hook.look") { look(true) }
+                second(String(localized: "See how it works"), "hook.look") { look(true) }
             }
         }
     }

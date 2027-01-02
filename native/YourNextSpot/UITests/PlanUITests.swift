@@ -117,6 +117,18 @@ final class PlanUITests: XCTestCase {
         XCTAssertTrue(once.exists, "Nothing had once"); app.swipeUp(velocity: .slow); look(app, "had once")
     }
 
+    /// The verdict, and each word a visit was given, open the visits like it.
+    func testAVisitsWordsOpenTheVisitsLikeIt() {
+        let app = open("-place", "cicheti", "-visit")
+        for id in ["visit.verdict", "visit.word"] {
+            let pill = app.descendants(matching: .any)[id].firstMatch
+            XCTAssertTrue(pill.waitForExistence(timeout: 30), "No \(id) on the visit"); sleep(1); look(app, id)
+            pill.tap()
+            XCTAssertTrue(pill.waitForNonExistence(timeout: 8), "\(id) doesn't open"); sleep(2); look(app, "\(id) opened")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
     /// A table booked in Chili is at the top of Trips, and opens its place.
     func testATableIsOnTrips() {
         let app = open("-tab", "trips", "-outBooked", "-outTable", "7200")

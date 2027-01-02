@@ -1,5 +1,6 @@
 package com.adityavaidya.chili.app.explore
 
+import com.adityavaidya.chili.app.passport.bleed
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -304,14 +305,14 @@ private fun Bar(m: ExploreModel, typing: Boolean, setTyping: (Boolean) -> Unit, 
             }
             if (typing) Text(L("Cancel"), Modifier.pressable(feel = Feel.Light) { m.type(""); setTyping(false); f.clearFocus() }, style = Typo.body, color = Ember.link)
         }
-        Row(Modifier.padding(horizontal = (-Theme.margin).dp).horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.bleed(Theme.margin.dp).horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp), Arrangement.spacedBy(8.dp)) {
             val a = m.areaName
             if (a != null) Removable(loc(a), "mappin", Modifier.semantics { contentDescription = L("%@. Clear, back to near me", loc(a)) }) { scope.launch { m.nearMe() } }
             else FilterChipLike(L("Near me"), "location.fill", !m.unplaced, chevron = false) { scope.launch { m.nearMe() } }
             m.text?.let { t -> Removable("\u201C$t\u201D", "magnifyingglass", Modifier.semantics { contentDescription = L("Clear %@", t) }) { m.clearText() } }
             for (e in Experience.entries) Chip(e.title, selected = m.text == null && m.kind == e) { m.chooseKind(e) }
         }
-        Row(Modifier.padding(horizontal = (-Theme.margin).dp).horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.bleed(Theme.margin.dp).horizontalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp), Arrangement.spacedBy(8.dp)) {
             val price = m.maxPrice?.let { if (it == 1) L("Budget") else L("Up to %@", ExploreFilterRules.prices[it - 1]) }
             FilterChipLike(L("Within %@", ExploreFilterRules.label(m.radius)), "point.topleft.down.to.point.bottomright.curvepath", false, action = onFilters)
             FilterChipLike(m.cuisine?.let(::loc) ?: L("Cuisine"), "fork.knife", m.cuisine != null, action = onFilters)
@@ -402,7 +403,7 @@ private fun WithFriends(m: ExploreModel, modifier: Modifier) {
     if (sharing.isEmpty()) return
     Column(modifier, Arrangement.spacedBy(8.dp)) {
         Text(if (m.withFriends.isEmpty()) L("Who's coming?") else m.groupLine(ExploreModel.GroupLine.Picking), style = TypoStep.Group.style, color = Ember.ink)
-        Row(Modifier.padding(horizontal = (-Theme.margin).dp).horizontalScroll(rememberScrollState()).padding(start = (Theme.margin - 6).dp, end = Theme.margin.dp), Arrangement.spacedBy(8.dp), Alignment.Top) {
+        Row(Modifier.bleed(Theme.margin.dp).horizontalScroll(rememberScrollState()).padding(start = (Theme.margin - 6).dp, end = Theme.margin.dp), Arrangement.spacedBy(8.dp), Alignment.Top) {
             for (f in sharing) com.adityavaidya.chili.app.friends.FriendPickFace(f, m.withFriends.any { it.id == f.id }, 46.dp) { m.toggle(f) }
         }
     }

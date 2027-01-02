@@ -431,7 +431,7 @@ struct ShareInSheet: View {
                     HStack(spacing: 16) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(p.name).font(.headline).foregroundStyle(Ember.ink).lineLimit(4)
-                            Text(p.kindLine).font(.subheadline).foregroundStyle(Ember.ink2)
+                            Text(p.searchLine).font(.subheadline).foregroundStyle(Ember.ink2)
                         }
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)

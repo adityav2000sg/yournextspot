@@ -17,13 +17,8 @@ struct GoingOutView: View {
         let vs = visits, peak = Facts.peak(vs)
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let p = peak {
-                        Text("You go out most on \(p.often)").typo(.title).foregroundStyle(Ember.ink).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                        Text("\(p.visits) of your \(vs.count) visits").font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Text("Tap a bar to see those visits.").font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
-                }
+                // The day itself is the headline they've just tapped on Passport: not again here.
+                Text("Tap a bar to see those visits.").font(.system(.body)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true)
                 days(vs, peak)
                 if let peak { usual(vs, peak) }
                 times(vs)

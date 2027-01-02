@@ -331,7 +331,7 @@ struct RootView: View {
         // iPad, wide window: the tabs become a sidebar. Narrow (iPhone, iPad Split View): the same tab bar as ever.
         .padSidebar()
         // Ember: the system tab bar (Liquid Glass on iOS 26), the selected tab in chili red. The pages in it have a tint of their own.
-        .tint(Ember.mark)
+        .tint(Ember.tab)
         .environment(\.zoomSpace, zoomSpace)
         .environment(\.zoomSources, zoomSources)
         // Banners sit in a window of their own, above any sheet.

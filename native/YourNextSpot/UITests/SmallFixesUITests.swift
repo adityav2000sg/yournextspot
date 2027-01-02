@@ -47,6 +47,18 @@ final class SmallFixesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 15), "Not logged")
     }
 
+    /// A place's name goes into the bar as it scrolls up, and comes out of it again.
+    func testTheNameGoesIntoTheBar() {
+        open(["-place", "cicheti"])
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 25)); sleep(1)
+        let bar = app.navigationBars.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Cicheti'")).firstMatch
+        XCTAssertFalse(bar.exists, "In the bar before anything moved")
+        app.swipeUp(velocity: .slow); app.swipeUp(velocity: .slow)
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "Not in the bar")
+        for _ in 0..<4 { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "Still in the bar at the top")
+    }
+
     /// The menu that comes when you hold a visit on a place's page.
     func testAVisitsMenu() {
         open(["-place"])

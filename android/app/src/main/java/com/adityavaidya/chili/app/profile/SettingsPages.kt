@@ -72,7 +72,7 @@ fun PrivacyPage() {
                 row { choice("person.2.fill", L("Public account"), if (visits) L("Friends see the photos and videos on your visits, and can open your friends list.") else L("Friends can open your friends list."), me.isPublic && me.photosShown) { set { Session.update(publicProfile = true) } } }
                 row { choice("lock.fill", L("Private account"), if (visits) L("Friends still see where you went and how many friends you have. No photos, and your friends list stays closed.") else L("Friends only see how many friends you have. Your friends list stays closed."), !me.isPublic && !me.photosShown) { set { Session.update(publicProfile = false) } } }
             }
-            section(L("Your visits"), (if (follows) L("When it's off, nobody can see where you've been, friends included.") else L("When it's off, friends can't see where you've been.")) + " " + L("People on a shared visit with you see your rating there.")) {
+            section(L("Your visits"), (if (follows) L("When it's off, nobody can see where you've been, friends included.") else L("When it's off, friends can't see where you've been.")) + " " + L("Everyone on a shared visit sees all of it: photos, what you ordered, ratings, notes and the bill.")) {
                 row { SettingsSwitch(if (follows) L("Let people see my visits") else L("Let friends see my visits"), visits) { v -> set { Session.update(shareVisits = v) } } }
             }
             if (visits) {
@@ -109,8 +109,7 @@ fun PrivacyPage() {
                 shares && me?.account == "public" -> L("Your photos are backed up to your account. Anyone on Chili can see them on your visits, without where or when they were taken.")
                 shares && me?.account == "private" -> L("Your photos are backed up to your account. Your followers can see them on your visits.")
                 me?.photosShown == true && shares -> L("Your photos are backed up to your account. Friends can see them on your visits.")
-                shares && me?.account == null -> L("Your photos are backed up to your account. Only you, and friends on a shared visit with you, can see them.")
-                else -> L("Your photos are backed up to your account and only you can see them.")
+                else -> L("Your photos are backed up to your account. Only you, and friends on a shared visit with you, can see them.")
             }, strong = false) }
             row { SettingsLabel("checkmark.shield.fill", L("We store your photos and videos securely, never sell them or use them for ads, and you can delete them at any time."), strong = false) }
             row { SettingsLabel("location.fill", L("Walk-past nudges watch your location on your phone. It never leaves it."), strong = false) }

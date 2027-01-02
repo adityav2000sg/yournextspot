@@ -43,6 +43,8 @@ data class SpotFilter(
     val withNotes: Boolean = false,
     /** One year, opened from Your years. */
     val onlyYear: Int? = null,
+    /** One month of it, January is 1, opened from Your habits. */
+    val onlyMonth: Int? = null,
 ) {
     enum class When {
         All, Week, Month, Year;
@@ -57,7 +59,7 @@ data class SpotFilter(
     private fun has(k: Kind): Boolean = when (k) {
         Kind.Verdict -> ratings.isNotEmpty()
         Kind.Place -> city != null || area != null || areas.isNotEmpty()
-        Kind.When -> `when` != When.All || onlyYear != null
+        Kind.When -> `when` != When.All || onlyYear != null || onlyMonth != null
         Kind.Vibes -> vibes.isNotEmpty()
         Kind.With -> with.isNotEmpty()
         Kind.BeenBack -> beenBack
@@ -69,7 +71,7 @@ data class SpotFilter(
     private fun clear(k: Kind): SpotFilter = when (k) {
         Kind.Verdict -> copy(ratings = emptySet())
         Kind.Place -> copy(city = null, area = null, areaCity = null, areas = emptySet())
-        Kind.When -> copy(`when` = When.All, onlyYear = null)
+        Kind.When -> copy(`when` = When.All, onlyYear = null, onlyMonth = null)
         Kind.Vibes -> copy(vibes = emptySet())
         Kind.With -> copy(with = emptySet())
         Kind.BeenBack -> copy(beenBack = false)
@@ -91,6 +93,7 @@ data class SpotFilter(
         if (city != null && v.place.cityKey != city) return false
         if (area != null && ((v.place.areaName ?: v.place.area) != area || (areaCity?.let { it.isNotEmpty() && v.place.areaCityLine != it } ?: false))) return false
         if (onlyYear != null && v.year != onlyYear) return false
+        if (onlyMonth != null && v.month != onlyMonth) return false
         if (`when` != When.All) {
             val d = v.visitDate.atZone(ZoneId.systemDefault()).toLocalDate(); val now = LocalDate.now()
             val same = when (`when`) {
@@ -112,7 +115,7 @@ data class SpotFilter(
     }
 
     sealed interface Chip {
-        data class Rate(val r: Rating) : Chip; data object City : Chip; data object Area : Chip; data object When : Chip; data object OnlyYear : Chip
+        data class Rate(val r: Rating) : Chip; data object City : Chip; data object Area : Chip; data object When : Chip; data object OnlyYear : Chip; data object OnlyMonth : Chip
         data class Vibe(val v: String) : Chip; data class With(val w: String) : Chip; data object BeenBack : Chip; data object Photos : Chip
         data class Cuisine(val c: String) : Chip; data class AreaPick(val a: String) : Chip; data class Price(val p: String) : Chip; data object Notes : Chip
     }
@@ -122,6 +125,7 @@ data class SpotFilter(
         val out = Rating.entries.reversed().filter { it in ratings }.map { Shown(Chip.Rate(it), it.word) }.toMutableList()
         city?.let { out += Shown(Chip.City, SpotsText.cityShown(it)) }
         area?.let { out += Shown(Chip.Area, it) }
+        onlyMonth?.let { out += Shown(Chip.OnlyMonth, java.time.Month.of(it).getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, java.util.Locale.forLanguageTag(L10n.language))) }
         onlyYear?.let { out += Shown(Chip.OnlyYear, "$it") }
         if (`when` != When.All) out += Shown(Chip.When, `when`.title)
         out += vibes.sorted().map { Shown(Chip.Vibe(it), loc(it)) }
@@ -141,6 +145,7 @@ data class SpotFilter(
         Chip.Area -> copy(area = null, areaCity = null)
         Chip.When -> copy(`when` = When.All)
         Chip.OnlyYear -> copy(onlyYear = null)
+        Chip.OnlyMonth -> copy(onlyMonth = null)
         is Chip.Vibe -> copy(vibes = vibes - c.v)
         is Chip.With -> copy(with = with - c.w)
         Chip.BeenBack -> copy(beenBack = false)

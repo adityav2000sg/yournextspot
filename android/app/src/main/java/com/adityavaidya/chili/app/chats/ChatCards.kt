@@ -56,7 +56,12 @@ fun ChatPlaceCard(card: ChatCard, friend: Friend, onDay: () -> Unit, onBook: () 
     val c = LocalContext.current; val pages = LocalPages.current; val me = Chats.myId
     val iWant = me in card.wants; val isCrew = friend.crewId != null
     /** Everyone else who wants to go. */
-    val others = ChatPlans.company(card, friend).filter { it.id in card.wants }; val theyWant = others.isNotEmpty(); val over = ChatDay.over(card); val first = FirstName.of(friend.name)
+    val others = ChatPlans.company(card, friend).filter { it.id in card.wants }; val over = ChatDay.over(card); val first = FirstName.of(friend.name)
+    // They've said so here, or Friends says already that you both want to: nobody has to say it twice before there's a day.
+    val theyWant = others.isNotEmpty() || (!isCrew && iWant && Social.bothWant.any { w -> w.place.place.id == card.place.id && w.friends.any { it.id == friend.id } })
+    var callingOff by remember(card.id) { mutableStateOf(false) }
+    /** What either of you can do to a day that's been picked. */
+    val changes = listOf(MenuItem(L("Change the day"), "calendar", action = onDay), MenuItem(L("Call it off"), "xmark.circle", destructive = true) { callingOff = true })
     fun want(on: Boolean) { Store.scope.launch { Chats.want(card, on, friend) } }
     @Composable fun faces(words: String) = Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         OverlapRow(8.dp) {
@@ -68,9 +73,10 @@ fun ChatPlaceCard(card: ChatCard, friend: Friend, onDay: () -> Unit, onBook: () 
     val names = Outing.list(others.map { FirstName.of(it.name) })
     HoldMenu(buildList {
         add(MenuItem(L("Open in Maps"), "map") { PlaceLink.maps(c, card.place) })
-        if (card.day != null && !over) add(MenuItem(L("Change the day"), "calendar", action = onDay))
+        if (card.day != null && !over) addAll(changes)
         if (iWant && card.day == null) add(MenuItem(L("I don't want to go"), "minus.circle") { want(false) })
-        if (onUnsend != null) add(MenuItem(L("Take it back"), "arrow.uturn.backward", destructive = true, action = onUnsend))
+        // With a day picked it's a plan, and that's called off, so that the other one hears about it.
+        if (onUnsend != null && (card.day == null || over)) add(MenuItem(L("Take it back"), "arrow.uturn.backward", destructive = true, action = onUnsend))
     }) {
         Column(Modifier.fillMaxWidth().plate(corner(Corner.card)).clip(corner(Corner.card))) {
             // Its photo. With a Reel or a TikTok behind it, a play mark opens that.
@@ -91,13 +97,15 @@ fun ChatPlaceCard(card: ChatCard, friend: Friend, onDay: () -> Unit, onBook: () 
                     day != null -> {
                         Text(ChatDay.words(day, card.time, card.place.experience), style = Typo.headline, color = Ember.ink)
                         if (isCrew) {
-                            val all = others.map { FirstName.of(it.name) } + if (iWant) listOf(L("you")) else emptyList()
+                            val all = (if (iWant) listOf(L("you")) else emptyList()) + others.map { FirstName.of(it.name) }
                             faces(if (all.isEmpty()) L("Nobody has said they're coming yet") else if (all.size == 1 && !iWant) L("%@ is going", all[0]) else L("Going: %@", Outing.list(all)))
-                            if (!iWant) EmberButton(L("I'll come")) { want(true) }
-                        }
+                        } else if (iWant && others.isEmpty()) Text(L("%@ hasn't answered yet", first), style = Typo.subheadline, color = Ember.ink2)
+                        // Also between two: the day can be picked before you've said yes here, and only a yes puts it on your Trips.
+                        if (!iWant) EmberButton(L("I'll come")) { want(true) }
                         Pair({ m -> if (card.place.experience != Experience.Coffee) CreamButton(L("Book a table"), m, height = 52.dp) { onBook() } }, { m -> QuietButton(L("Add to calendar"), m) { addToCalendar(c, card, if (isCrew) names else first) } }, card.place.experience != Experience.Coffee)
+                        Box(Modifier.fillMaxWidth(), Alignment.Center) { TapMenu(changes, L("Change or call off")) { Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 8.dp), Alignment.Center) { Text(L("Change or call off"), style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.link) } } }
                     }
-                    iWant && theyWant -> { faces(if (isCrew) L("%@ want to go", Outing.list(others.map { FirstName.of(it.name) } + L("you"))) else L("You both want to go")); CreamButton(L("Pick a day"), Modifier.fillMaxWidth()) { onDay() } }
+                    iWant && theyWant -> { faces(if (isCrew) (if (others.size == 1) L("You and %@ want to go", names) else L("You, %@ want to go", names)) else L("You both want to go")); CreamButton(L("Pick a day"), Modifier.fillMaxWidth()) { onDay() } }
                     iWant -> faces(if (isCrew) L("You want to go. Waiting for the others.") else L("Waiting for %@", first))
                     else -> {
                         faces(when { others.size > 1 -> L("%@ want to go", names); others.size == 1 -> L("%@ wants to go", names); isCrew -> L("Who's in?"); else -> L("%@ says go", first) })
@@ -106,6 +114,31 @@ fun ChatPlaceCard(card: ChatCard, friend: Friend, onDay: () -> Unit, onBook: () 
                 }
             }
         }
+    }
+    Choice(callingOff, { callingOff = false }, L("Call off %@?", card.place.name), if (isCrew) L("Everyone who's going will be told.") else L("%@ will be told.", first),
+        listOf(DialogButton(L("Call it off"), ButtonKind.Destructive) { Store.scope.launch { Chats.pick(card, null, false, friend) } }, DialogButton(L("Keep it"), ButtonKind.Cancel)))
+}
+
+/** On a place's own page: your plan for it, or a way to make one. */
+@Composable
+fun PlanRow(place: Place) {
+    if (!Chats.isOn || Chats.partners.isEmpty()) return
+    val pages = LocalPages.current; var choosing by remember { mutableStateOf(false) }; val plan = Chats.planned(place)
+    Box(Modifier.rowPress { if (plan != null) pages.push(ChatAt(plan.second, plan.first.id)) else choosing = true }) {
+        if (plan != null) PlainRowLabel(L("Your plan with %@", plan.second.short), plan.first.day?.let { ChatDay.words(it, plan.first.time, place.experience) }) else PlainRowLabel(L("Make a plan with a friend"))
+    }
+    PlanWithSheet(choosing, { choosing = false }, place) { f -> choosing = false; Chats.offer(place, f); pages.push(Route.Chat(f)) }
+}
+
+@Composable
+private fun PlanWithSheet(show: Boolean, onDismiss: () -> Unit, place: Place, pick: (Friend) -> Unit) = Sheet(show, onDismiss, Detent.Medium) {
+    val all = Chats.partners
+    SheetBar(L("Who's going with you?"), close = onDismiss)
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Theme.margin.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+        all.forEach { f -> key(f.id) { Lined(below = f.id != all.last().id) { Row(Modifier.fillMaxWidth().rowPress { pick(f) }.padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            Box(Modifier.clearAndSetSemantics { }) { ChatFace(f, 44.dp) }
+            Text(f.name, Modifier.weight(1f), style = Typo.headline, color = Ember.ink); EmberChevron()
+        } } } }
     }
 }
 
@@ -307,7 +340,7 @@ private fun BillPlate(title: String, line: String, content: @Composable () -> Un
 /** A bill from a visit that wasn't planned here. */
 @Composable fun ChatBillCard(bill: TabPerson.Bill, friend: Friend) = BillPlate(bill.place, L("The bill, %@", DayText.dayMonth(bill.visitDate))) { ChatBillState(bill, friend) }
 /** A dinner the crew was at: the bill as its visit has it, everyone's share and who has paid. */
-@Composable fun CrewBillCard(outing: Outing) { if (outing.bill != null) BillPlate(outing.place.name, DayText.full(outing.visitDate)) { com.adityavaidya.chili.app.outings.OutingBillCard(outing) } }
+@Composable fun CrewBillCard(outing: Outing) { if (outing.bill != null) BillPlate(outing.place.name, DayText.dayWords(outing.visitDate)) { com.adityavaidya.chili.app.outings.OutingBillCard(outing) } }
 
 /** Opens your visit to put the bill on it, then looks again: the visit saves on its own, and the sums follow it. */
 private fun addBill(v: Visit, id: String) {

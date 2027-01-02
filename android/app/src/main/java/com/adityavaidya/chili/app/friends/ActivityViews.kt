@@ -33,10 +33,13 @@ import kotlinx.serialization.json.*
 
 /** The heart at the top of Friends, with a number on it while there's something new. */
 @Composable
-fun ActivityButton() {
-    val pages = LocalPages.current; val n = ActivityStore.unseen
-    Box(Modifier.semantics { contentDescription = L("Activity"); if (n > 0) stateDescription = L("%lld new", n) }) {
-        Box(Modifier.pressable(feel = Feel.Light) { pages.push(ActivityPage) }.size(44.dp).quiet(CircleShape), Alignment.Center) { Icon(sf("heart"), null, Modifier.size(23.dp), tint = Ember.ink) }
+fun ActivityButton() { val pages = LocalPages.current; HeaderIcon("heart", L("Activity"), ActivityStore.unseen) { pages.push(ActivityPage) } }
+
+/** A round button at the top of a page, with how much is new behind it. */
+@Composable
+fun HeaderIcon(icon: String, label: String, n: Int, action: () -> Unit) {
+    Box(Modifier.semantics { contentDescription = label; if (n > 0) stateDescription = L("%lld new", n) }) {
+        Box(Modifier.pressable(feel = Feel.Light, action = action).size(44.dp).quiet(CircleShape), Alignment.Center) { Icon(sf(icon), null, Modifier.size(23.dp), tint = Ember.ink) }
         if (n > 0) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).defaultMinSize(18.dp, 18.dp).background(Ember.ember, Capsule).padding(horizontal = 4.dp), Alignment.Center) {
             Text(if (n > 99) "99+" else "$n", style = Typo.caption2.copy(fontSize = fixedSp(11f), fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1)
         }
@@ -130,7 +133,7 @@ private fun said(a: ActivityItem, who: String): String {
 fun CompactVisitRow(v: FriendVisit) {
     // The day they went, as the feed says it, never when they got round to logging it.
     val d = DayText.day(v.visitDate); val days = java.time.temporal.ChronoUnit.DAYS.between(d, java.time.LocalDate.now())
-    val short = when { v.month != null -> v.`when`; days < 2 -> com.adityavaidya.chili.app.spots.SpotsText.dayTitle(d); days < 7 -> d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.forLanguageTag(L10n.language)); else -> com.adityavaidya.chili.app.spots.SpotsText.shortDay(v.visitDate) }
+    val short = when { v.month != null -> v.`when`; days < 2 -> com.adityavaidya.chili.app.spots.SpotsText.dayTitle(d); days < 7 -> d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.forLanguageTag(L10n.language)); days < 300 -> DayText.text(d, "dMMM") /* no year while it can't be mistaken */; else -> com.adityavaidya.chili.app.spots.SpotsText.shortDay(v.visitDate) }
     val line = if (v.withYou == true) L("%@, with you", v.rating.word) else listOf(v.rating.word, v.place.city.ifEmpty { v.place.area }).filter { it.isNotEmpty() }.joinToString(", ")
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         PlaceThumb(v.place, Modifier.size(56.dp), side = 56.dp, cornerRadius = 16f)
@@ -139,6 +142,7 @@ fun CompactVisitRow(v: FriendVisit) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { RatingMark(v.rating, 14.dp); Text(line, style = Typo.caption, color = Ember.ink2) }
         }
         Text(short, style = Typo.caption, color = Ember.ink2, maxLines = 1)
+        EmberChevron()
     }
 }
 
@@ -188,7 +192,7 @@ fun FriendFeedView() {
             // The cursor is the server's own when following: it can't be read here, only passed back.
             val from = if (follow) cursor.takeIf { !fresh } else cursor ?: Store.friendVisits.minOfOrNull { it.createdAt }?.let(FeedDate::text)
             val r = Api.call<JsonElement>("GET", "/feed", query = (if (follow) mapOf("following" to "1") else emptyMap()) + (from?.let { mapOf("before" to it) } ?: emptyMap()))
-            val got = lossyList<FeedItem>(r.field("items")); val new = got.filter { it.sealed != true }.map { it.friendVisit }; val next = r.str("nextBefore")
+            val got = lossyList<FeedItem>(r.field("items")); val new = got.map { it.friendVisit }; val next = r.str("nextBefore")
             older = if (follow && fresh) new else older + new
             // null is the end. Never a "Show more" with nothing behind it.
             done = next == null || (!follow && (got.isEmpty() || next == from))

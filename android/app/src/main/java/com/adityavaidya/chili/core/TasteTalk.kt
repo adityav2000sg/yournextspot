@@ -20,6 +20,8 @@ class TasteTalk(val rows: List<Row>) {
     }
 
     val same: Int get() = rows.count { it.mine == it.theirs }
+    /** One verdict apart. */
+    val close: Int get() = rows.indices.count { gap(it) == 1 }
     /** Both Obsessed; without any, the places you'd both go back to. */
     val bothObsessed: Boolean get() = rows.any { it.mine == 5 && it.theirs == 5 }
     val loved: List<Int> get() { val five = bothObsessed; return rows.indices.filter { if (five) rows[it].mine == 5 && rows[it].theirs == 5 else rows[it].mine >= 4 && rows[it].theirs >= 4 } }

@@ -30,6 +30,9 @@ object Social {
     @Serializable private data class Matches(val bothWant: List<Want> = emptyList(), val bothBeen: List<Been> = emptyList())
 
     var bothWant by mutableStateOf(listOf<Want>()); private set
+    /** Demo only (-askMatches, -bothWant): the question, and a match, which the demo otherwise has neither of. */
+    var demoAsk by mutableStateOf(false)
+    fun demoMatch() { bothWant = listOf(Want(PlaceDTO.of(DemoSpots.place("odette")), listOf(Person("f-mei", "Mei")), "want")) }
     var bothBeen by mutableStateOf(listOf<Been>()); private set
     /** Friends' favourites where you are right now, when that isn't your home city. */
     var trip by mutableStateOf<Trip?>(null); private set

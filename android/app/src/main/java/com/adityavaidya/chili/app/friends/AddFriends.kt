@@ -382,6 +382,9 @@ fun FriendCodeCard(onContacts: () -> Unit, onEnterCode: () -> Unit) {
     }
 }
 
+/** Opened from somewhere else than its own button. */
+object AddFriends { var open by mutableStateOf(false) }
+
 @Composable
 fun AddFriendsSheet(show: Boolean, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -398,7 +401,12 @@ fun AddFriendsSheet(show: Boolean, onDismiss: () -> Unit) {
                     if (search.isEmpty()) UsernameCard()
                     PeopleSearch(search) { search = it }
                     // Out of the way while you're searching.
-                    if (search.isEmpty()) FriendCodeCard({ contacts = true }) { entering = true }
+                    if (search.isEmpty()) {
+                        FriendCodeCard({ contacts = true }) { entering = true }
+                        ClinkEntry { Clinking.open = true }
+                        // 1 friend a Host seal, 3 Ember and Saffron, 10 the Scoville finish.
+                        InviteLadderCard()
+                    }
                 }
             }
         }

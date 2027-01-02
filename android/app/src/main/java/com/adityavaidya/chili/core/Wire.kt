@@ -190,6 +190,15 @@ object Currency {
         return symbols.entries.firstOrNull { it.value == t && it.key !in listOf("CNY", "LKR", "NPR") }?.key
     }
 
+    /** How an amount paid in a country is written down, so it reads back as the same money. US dollars in Singapore go down as "100 USD": as "$100" they came back as Singapore's. */
+    fun written(c: String, country: String): String { val s = symbol(c); return if (code(s, country) == c) s else c }
+
+    /** One way of writing each kind of money, for sums over many countries: Canada's "$" is C$, "USD" is "$", and yuan, which share yen's sign, go by their code. */
+    fun apart(s: String, country: String): String {
+        val c = (if (s.isEmpty()) code(country) else code(s, country)) ?: return s
+        return if (c in listOf("CNY", "LKR", "NPR")) c else symbol(c)
+    }
+
     /** The symbol for what a bill prints. Nothing printed, or a word that's no currency: the spot's own. */
     fun printed(s: String, country: String): String {
         val local = code(country)
@@ -202,7 +211,7 @@ object Currency {
         }
         val c = code(t, country)
         if (c == null || (symbols[c] == null && c !in iso)) return own
-        return symbol(c)
+        return written(c, country)
     }
 
     /** Money nobody pays in fractions of. */
@@ -273,6 +282,9 @@ object Money {
         if (d == 0 && symbol == "¥" && country.isEmpty() && v != v.swRounded()) d = 2
         return join(symbol, grouped(fmt("%.${d}f", v)))
     }
+
+    /** What one visit cost, as its own page says it: 425.50 is never 426, and 45 stays 45. */
+    fun paid(symbol: String, v: Double): String = if (v == v.swRounded()) format(symbol, v) else exact(symbol, v)
 
     /** 21400 → 21,400. `parse` reads it back. */
     private fun grouped(n: String): String {
@@ -443,6 +455,8 @@ data class VisitDTO(
     val outingId: String? = null,
     /** Left out until it's been chosen. */
     val justMe: Boolean? = null,
+    /** Everyone on the shared visit sees all of this one. Left out until the form has said so. */
+    val openTable: Boolean? = null,
     /** Only the place is new: the server leaves the rest of the visit as it has it. */
     val placeOnly: Boolean? = null,
     /** What's different from the copy it was edited on: the server takes only those. Null: a new visit, taken whole. */
@@ -458,7 +472,7 @@ data class VisitDTO(
             if (v.fromHitList == true) a[FROM_ANSWER] = FROM_HIT_LIST_VALUE
             return VisitDTO(place = PlaceDTO.of(v.place), visitDate = v.visitDate, verdict = v.rating.raw, rank = v.rank,
                 moment = v.moment, vibes = v.vibes, answers = a, withNames = v.with, note = v.note.ifEmpty { null },
-                outingId = v.outingId, justMe = v.justMe)
+                outingId = v.outingId, justMe = v.justMe, openTable = v.openTable)
         }
 
         fun of(v: Visit, since: Visit?): VisitDTO {
@@ -575,7 +589,7 @@ data class FeedItem(
     val month: String? = null,
     val withYou: Boolean? = null,
     val outingId: String? = null,
-    /** You're tagged on it and haven't rated it yet. */
+    /** You're tagged on it and haven't rated it yet: it shows like any other, but no alert is made of it. */
     val sealed: Boolean? = null,
     val chilis: Int? = null,
     val chilied: Boolean? = null,
@@ -585,7 +599,7 @@ data class FeedItem(
         val day = visitDate ?: month?.let(VisitMonth::date) ?: Instant.now()
         return FriendVisit(id = visitId, friend = friend, place = place.place, visitDate = day, createdAt = createdAt ?: day,
             rating = Rating.entries.firstOrNull { it.raw == verdict } ?: Rating.Solid, note = note ?: "", withYou = withYou,
-            outingId = outingId,
+            outingId = outingId, sealed = sealed,
             social = if (chilis == null && comments == null) null else VisitSocial(chilis ?: 0, chilied ?: false, comments ?: 0),
             month = if (visitDate == null) month else null)
     }

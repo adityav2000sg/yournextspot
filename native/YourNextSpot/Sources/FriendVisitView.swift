@@ -7,7 +7,7 @@ import AVKit
 struct FriendVisitDetail: Decodable {
     struct Who: Decodable { let id: String; let name: String; let avatarVersion: Int64? }
     struct Media: Decodable { let id: String; let kind: String; let contentType: String?; let url: String }
-    struct Dish: Decodable { let name: String; let qty: Int?; let star: Bool? }
+    struct Dish: Decodable { let name: String; let qty: Int?; var star: Bool? = nil }
     struct Body: Decodable {
         let visitId: String
         let place: PlaceDTO?

@@ -164,7 +164,7 @@ struct DishListEditor: View {
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                     KeepTypingField(placeholder: "", text: $draft, emptied: emptied, tint: UIColor(tint), onReturn: { if add($0) { next += 1 } }, onEnd: { add($0) })
-                        .accessibilityLabel(hint)
+                        .accessibilityLabel("Add a dish")   // the examples in the hint don't say what it's for
                 }
                 .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                 if !draft.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -317,8 +317,6 @@ struct KeepTypingField: UIViewRepresentable {
         context.coordinator.parent = self
         if context.coordinator.emptied != emptied { context.coordinator.emptied = emptied; f.text = "" }
         if f.placeholder != placeholder { f.placeholder = placeholder }
-        // The examples in it don't say what it's for.
-        f.accessibilityLabel = String(localized: "Add a dish")
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {

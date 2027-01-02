@@ -626,6 +626,21 @@ extension View {
     @ViewBuilder func noTopEdgeEffect(_ hidden: Bool = true) -> some View {
         if #available(iOS 26, *) { scrollEdgeEffectHidden(hidden, for: .top) } else { self }
     }
+    /// Over a page with a map in it, iOS shades the tab bar's edge grey, which looks like dirt on cream. The page's own ground
+    /// fades in there instead. `height`: the tab bar's room.
+    func groundTabEdge(_ height: CGFloat) -> some View {
+        noBottomEdgeEffect().overlay(alignment: .bottom) {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: height + 24)
+            }
+            .ignoresSafeArea(edges: .bottom).allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+    @ViewBuilder private func noBottomEdgeEffect() -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectHidden(true, for: .bottom) } else { self }
+    }
     /// Under a button that stays at the bottom of a page: what scrolls beneath fades out before it reaches the button,
     /// never a hard cut and never a line. The one edge for every such button.
     func bottomGround() -> some View {

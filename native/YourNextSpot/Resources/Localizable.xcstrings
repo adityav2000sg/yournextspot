@@ -153432,35 +153432,6 @@
         }
       }
     },
-    "A crew shares a list of places to try and takes turns to pick. You and %@ become friends too.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una pandilla comparte una lista de sitios por probar y elige por turnos. %@ y tú también seréis amigos."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uma turma divide uma lista de lugares para conhecer e se reveza na escolha. Você e %@ também viram amigos."
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um grupo partilha uma lista de sítios para experimentar e escolhe à vez. Tu e %@ também passam a ser amigos."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ekipa ma wspólną listę miejsc do sprawdzenia i wybiera na zmianę. Ty i %@ też będziecie znajomymi."
-          }
-        }
-      }
-    },
     "Sent a request": {
       "extractionState": "manual",
       "localizations": {
@@ -153486,6 +153457,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zaprasza cię"
+          }
+        }
+      }
+    },
+    "A crew shares a list of places to try and takes turns to pick. You and %@ become friends.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una pandilla comparte una lista de sitios por probar y elige por turnos. %@ y tú también seréis amigos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma turma divide uma lista de lugares para conhecer e se reveza na escolha. Você e %@ também viram amigos."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um grupo partilha uma lista de sítios para experimentar e escolhe à vez. Tu e %@ também passam a ser amigos."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekipa ma wspólną listę miejsc do sprawdzenia i wybiera na zmianę. Ty i %@ też będziecie znajomymi."
           }
         }
       }

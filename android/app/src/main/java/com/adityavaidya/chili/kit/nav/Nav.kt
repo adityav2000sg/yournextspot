@@ -18,8 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +45,6 @@ import com.adityavaidya.chili.core.Friend
 import com.adityavaidya.chili.core.FriendVisit
 import com.adityavaidya.chili.kit.Ember
 import com.adityavaidya.chili.kit.IconCircle
-import com.adityavaidya.chili.kit.LocalDark
 import com.adityavaidya.chili.kit.L
 import com.adityavaidya.chili.kit.LocalReduceMotion
 import com.adityavaidya.chili.kit.Theme
@@ -152,12 +153,16 @@ fun HideTabBar() {
 /** The clock and battery in white while `on`: a page whose top is a photo or a dark colour, in the light look (`toolbarColorScheme(.dark)`). Only while it's the page in front. */
 @Composable
 fun WhiteClock(on: Boolean) {
-    val dark = LocalDark.current; val e = LocalEntry.current; val front = LocalPages.current.entries.lastOrNull { !it.leaving } === e; val view = androidx.compose.ui.platform.LocalView.current
-    var c: android.content.Context? = androidx.compose.ui.platform.LocalContext.current; while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
-    val w = (c as? android.app.Activity)?.window
-    if (w != null && !dark && on && front) DisposableEffect(w) {
-        val bars = androidx.core.view.WindowCompat.getInsetsController(w, view); bars.isAppearanceLightStatusBars = false
-        onDispose { bars.isAppearanceLightStatusBars = true }
+    val e = LocalEntry.current; val front = LocalPages.current.entries.lastOrNull { !it.leaving } === e
+    if (on && front) DisposableEffect(Unit) { ClockLook.whites++; onDispose { ClockLook.whites-- } }
+}
+/** What the app's own window is told about its clock: one place says it, so nothing sets it back a moment later. */
+object ClockLook {
+    internal var whites by mutableIntStateOf(0)
+    @Composable
+    fun Keep(dark: Boolean) {
+        val view = androidx.compose.ui.platform.LocalView.current; val w = (androidx.compose.ui.platform.LocalContext.current as? android.app.Activity)?.window ?: return; val white = dark || whites > 0
+        SideEffect { androidx.core.view.WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = !white; isAppearanceLightNavigationBars = !dark } }
     }
 }
 

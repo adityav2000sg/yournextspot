@@ -85,7 +85,9 @@ enum APIError: LocalizedError {
     }
     var errorDescription: String? {
         switch self {
-        case .offline: String(localized: "You're offline. We'll sync when you're back.")
+        // Only visits, lists and chat messages wait and send themselves, and they never show this. Everything else is lost when
+        // it fails: "We'll sync when you're back" was under "I've paid", and nothing was ever sent.
+        case .offline: String(localized: "No connection. Try again when you're back online.")
         case .unauthorized: String(localized: "You've been signed out. Sign in again to keep syncing.")
         // The server writes its refusals in English: here in the phone's language, for the ones we have.
         case .server(let m): loc(m)

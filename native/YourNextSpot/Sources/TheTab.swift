@@ -91,7 +91,7 @@ final class TabStore: ObservableObject {
 
     private func change(_ go: () async throws -> Void) async -> Bool {
         do { try await go(); await load(); return true }
-        catch { problem = (error as? APIError)?.errorDescription ?? String(localized: "That didn't go through. Try again."); return false }
+        catch { problem = (error as? APIError)?.errorDescription ?? String(localized: "That didn't go through. Try again."); await load(); return false }   // it may have arrived and only the answer got lost
     }
 
     func payer(_ who: String, on outing: String) async {

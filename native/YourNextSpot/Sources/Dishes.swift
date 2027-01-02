@@ -317,6 +317,8 @@ struct KeepTypingField: UIViewRepresentable {
         context.coordinator.parent = self
         if context.coordinator.emptied != emptied { context.coordinator.emptied = emptied; f.text = "" }
         if f.placeholder != placeholder { f.placeholder = placeholder }
+        // The examples in it don't say what it's for.
+        f.accessibilityLabel = String(localized: "Add a dish")
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {

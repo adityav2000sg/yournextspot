@@ -25,9 +25,9 @@ import { MAX_GUESTS, MAX_TAGGED, billSchema, guestLinkExpired, checkBill, claimS
  * Shared visits: log a spot with friends and they're tagged. Each tagged friend gets one push, and the visit goes
  * into their Passport only once they add their own rating (PUT /visits/:clientKey with `outingId`). The place, the
  * day, who came and the bill are shared. Everyone rates it for themselves, and everyone on it sees everyone's rating,
- * photos, dishes, vibes and notes (Boss, 1 Jan 2027: "It's like communal"): whoever was asked and hasn't answered yet sees the photos, the
- * dishes and the bill, and what people thought once they've said it themselves. That goes for visits saved by an app that says so on its
- * form (VisitEntry.openTable). From older apps, photos only reach who sees them elsewhere. Mounted under /native.
+ * photos, dishes, vibes and notes as soon as they're added (Boss, 1 Jan 2027: "It's like communal", "will always show immediately"), also
+ * whoever was asked and hasn't answered yet. Dishes, vibes and notes go for visits saved by an app that says so on its form
+ * (VisitEntry.openTable). From older apps, photos only reach who sees them elsewhere. Mounted under /native.
  */
 export const outingsRouter = Router();
 
@@ -95,10 +95,9 @@ async function yourMatch(userId: string, o: { place: Prisma.JsonValue; visitDate
 }
 
 /**
- * Everything the viewer may see of one outing. Invited: the place, the day, who tagged them and who's in, and from visits
- * open to the table their photos, dishes and bill. Said yes: the bill either way. Joined: also everyone's rating, vibes
- * and notes, and from visits that aren't open the photos of whoever shows you theirs (photosSeen). Anyone blocked either
- * way is left out.
+ * Everything the viewer may see of one outing, the same whether they've answered or not: the place, the day, who's in,
+ * everyone's rating and the bill. From visits open to the table also the photos, dishes, vibes and notes; from the others
+ * the photos of whoever shows you theirs (photosSeen). Anyone blocked either way is left out.
  */
 async function outingView(outingId: string, viewerId: string) {
   const o = await prisma.outing.findUnique({
@@ -111,9 +110,9 @@ async function outingView(outingId: string, viewerId: string) {
   const shown = o.members.filter((m) => (m.status === "invited" || m.status === "joined") && !blocked.has(m.userId));
   const joined = mine.status === "joined";
 
-  // Each joined person's own visit. Not joined yourself yet: only the ones open to the whole table.
+  // Each joined person's own visit.
   const visits = await prisma.visitEntry.findMany({
-    where: { outingId: o.id, userId: { in: shown.filter((m) => m.status === "joined").map((m) => m.userId) }, justMe: false, user: { bannedAt: null }, ...(joined ? {} : { openTable: true }), AND: [{ OR: [{ userId: viewerId }, NOT_REPORTED] }] },
+    where: { outingId: o.id, userId: { in: shown.filter((m) => m.status === "joined").map((m) => m.userId) }, justMe: false, user: { bannedAt: null }, AND: [{ OR: [{ userId: viewerId }, NOT_REPORTED] }] },
     select: { id: true, userId: true, clientKey: true, verdict: true, openTable: true, answers: true, note: true, vibes: true },
   });
   const seen = hasR2 && visits.length ? await photosSeen(viewerId, visits.map((v) => v.userId)) : new Map<string, Closeness>();
@@ -143,9 +142,7 @@ async function outingView(outingId: string, viewerId: string) {
   const guestVerdicts = links.filter((l) => !l.claimedById && atTable.has(lower(l.name)))
     .map((l) => ({ name: guests.find((g) => lower(g) === lower(l.name))!, verdict: l.verdict! }));
   const yourVerdict = links.find((l) => l.claimedById === viewerId)?.verdict;
-  // Said yes, not rated yet: the bill too, or the form opens empty and theirs is typed over the one that's there.
-  const openBill = visits.some((v) => v.openTable && v.userId === (mine.invitedById ?? o.creatorId));
-  const bill = (joined || mine.acceptedAt || openBill) && o.bill ? nameShares(o.bill as unknown as Bill, shown.map((m) => m.user)) : null;
+  const bill = o.bill ? nameShares(o.bill as unknown as Bill, shown.map((m) => m.user)) : null;
   const amounts = bill ? shares(bill, (o.place as { country?: string | null } | null)?.country) : null;
   // Someone who has since taken it off their own phone keeps their name on the bill.
   const split = amounts?.map((s) => {
@@ -165,7 +162,7 @@ async function outingView(outingId: string, viewerId: string) {
     guests,
     // What you tapped in the browser before you had Chili, for the app to start from.
     ...(yourVerdict ? { yourVerdict } : {}),
-    ...(joined && guestVerdicts.length ? { guestVerdicts } : {}),
+    ...(guestVerdicts.length ? { guestVerdicts } : {}),
     you: { status: mine.status, clientKey: mine.visitClientKey, accepted: mine.status === "joined" || mine.acceptedAt !== null },
     invitedBy: inviter && !blocked.has(inviter.id) ? person(inviter) : null,
     people: shown.filter((m) => m.userId !== viewerId).map((m) => {
@@ -174,12 +171,10 @@ async function outingView(outingId: string, viewerId: string) {
       return {
         ...person(m.user),
         status: m.status,
-        // In or not, never what they said, until you've said yours.
         rated: m.status === "joined",
         // The id comes along whenever something of theirs shows, so it can be reported.
-        ...(v ? { visitId: v.id } : {}), ...(joined && v ? { verdict: v.verdict } : {}),
-        // The dishes show before you've answered. Notes and vibes say what they thought, so they come with the ratings.
-        ...(v?.openTable ? { ...visitDishes((v.answers ?? {}) as Record<string, unknown>), ...(joined ? { note: v.note, vibes: v.vibes } : {}) } : {}),
+        ...(v ? { visitId: v.id } : {}), ...(v ? { verdict: v.verdict } : {}),
+        ...(v?.openTable ? { ...visitDishes((v.answers ?? {}) as Record<string, unknown>), note: v.note, vibes: v.vibes } : {}),
         ...(was ? { was } : {}),
       };
     }),

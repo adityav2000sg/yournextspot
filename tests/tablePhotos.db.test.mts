@@ -89,12 +89,12 @@ test("a private guest, a friend and a stranger at one table", { skip }, async ()
     assert.equal((now.o.people as Json[]).find((p) => p.id === nils.id)!.note, undefined, "Nils saved his on an older app");
     assert.equal(await sharesTable(oscar.id, vera.id, (await prisma.visitEntry.findUniqueOrThrow({ where: veras })).id), true);
 
-    // Asked and not answered: photos, dishes and the bill, and nothing of what anyone thought.
+    // Asked and not answered: all of it, at once.
     const zoe = await join("Zoe");
     await prisma.outingMember.create({ data: { outingId: outing.id, userId: zoe.id, status: "invited", invitedById: vera.id } });
     const asked = await sees(zoe);
     assert.deepEqual([asked.of(vera).length, asked.of(nils).length, row(asked).dishes.length, asked.o.bill.total], [1, 0, 1, 80]);
-    assert.deepEqual([row(asked).verdict, row(asked).note, row(asked).vibes], [undefined, undefined, undefined], "say yours first");
+    assert.deepEqual([row(asked).verdict, row(asked).note, row(asked).vibes], [4, "Ask for the window", ["Cosy"]], "what people thought too");
     assert.ok(row(asked).visitId, "and it can be reported");
     await prisma.outingMember.updateMany({ where: { outingId: outing.id, userId: zoe.id }, data: { status: "declined" } });
     const veraVisit = (await prisma.visitEntry.findUniqueOrThrow({ where: veras })).id;

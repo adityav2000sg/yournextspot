@@ -1132,7 +1132,7 @@ nativeRouter.get("/me/taste-twin", requireAuth, async (req, res) => {
   if (!friends.length) return res.json({ twin: null, friends: [] });
   const select = { userId: true, applePlaceId: true, customName: true, customCategory: true, city: true, lat: true, lng: true, verdict: true, visitDate: true };
   const visits = await prisma.visitEntry.findMany({
-    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: friends.map((f) => f.id) }, justMe: false, ...NOT_REPORTED, NOT: sealedFor(userId) }] },
+    where: { verdict: { not: null }, OR: [{ userId }, { userId: { in: friends.map((f) => f.id) }, justMe: false, ...NOT_REPORTED }] },
     select,
     orderBy: { visitDate: "desc" },
     take: 50_000,
@@ -1205,22 +1205,21 @@ nativeRouter.get("/friends/:id/profile", requireAuth, async (req, res) => {
 export async function passportFor(userId: string, owner: { id: string; timeZone: string | null }, near: Closeness, tz: unknown, lang: Lang = "en") {
   const other = owner.id, close = near === "friend" || near === "self";
 
-  // `all` for how many places and when; what they thought only from the ones that aren't sealed (lib/sealed.ts).
-  const [all, sealedRows, mine] = await Promise.all([
+  // The ones you're asked about and haven't rated are marked, for apps that still wait with them (lib/sealed.ts).
+  const [visits, sealedRows, mine] = await Promise.all([
     prisma.visitEntry.findMany({ where: { userId: other, verdict: { not: null }, justMe: false, ...NOT_REPORTED }, orderBy: [{ visitDate: "desc" }, { createdAt: "desc" }] }),
     prisma.visitEntry.findMany({ where: { userId: other, ...sealedFor(userId) }, select: { id: true } }),
     prisma.visitEntry.findMany({ where: { userId, verdict: { not: null } }, orderBy: [{ visitDate: "desc" }, { createdAt: "desc" }], take: 3000 }),
   ]);
   const sealed = new Set(sealedRows.map((v) => v.id));
-  const visits = all.filter((v) => !sealed.has(v.id));
   // "You've both been": only on this friend's page, every place the two of you have logged.
   const both = sharedPlaces(mine, visits);
   // Their type reads their week in their own zone (the one their phone last sent), not the viewer's.
   const { a, creds } = await archetypeFor(other, validTimeZone(owner.timeZone) ?? "UTC", { forOthers: true, lang });
-  const stats = profileStats(all, new Date(), safeTimeZone(tz));
+  const stats = profileStats(visits, new Date(), safeTimeZone(tz));
   return {
     stats: close ? stats : { ...stats, since: stats.since && `${stats.since.slice(0, 7)}-01T00:00:00.000Z` },
-    cities: cityBreakdown(all),
+    cities: cityBreakdown(visits),
     type: { key: a.key, name: a.title, card: cardFor(a.key), creds: (close ? creds : []).slice(0, 3).map(({ key, title, fact, quip }) => ({ key, title, fact, quip })) },
     favourites: favouritePlaces(visits, 12).map((v) => placeFor(visitPlace(v), v, close)),
     // How close your verdicts are on the places you've both been, and why (both loved, where you split).
@@ -1234,7 +1233,7 @@ export async function passportFor(userId: string, owner: { id: string; timeZone:
       theirVisits: b.theirCount,
       ...(close ? { lastAt: b.at } : {}),
     })),
-    visits: all.slice(0, 300).map((v) => ({
+    visits: visits.slice(0, 300).map((v) => ({
       visitId: close ? v.id : mask(v.id),
       ...(sealed.has(v.id) ? { sealed: true } : {}),
       place: placeFor(serializeVisit(v).place, v, close),

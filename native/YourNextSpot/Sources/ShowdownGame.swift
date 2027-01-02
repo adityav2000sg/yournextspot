@@ -55,8 +55,8 @@ struct SDPlayer: Codable, Identifiable, Hashable {
     var city: String? = nil
     var away: Bool? = nil
     var initial: String { String(name.prefix(1)).uppercased() }
-    /// A steady colour per name (hashValue changes every launch, so it can't be used).
-    var hue: Double { Double(name.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) % 997 }) / 997 }
+    /// The colour this name has everywhere else.
+    var hue: Double { PersonColour.hue("contact-" + name) }
 }
 
 struct SDMatch: Codable, Hashable {

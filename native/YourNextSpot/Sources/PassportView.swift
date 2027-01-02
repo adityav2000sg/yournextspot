@@ -380,7 +380,7 @@ struct PassportData {
             case nil: String(localized: "\(n) outings each")
             }
         }
-        func friend(_ p: Facts.Person) -> Friend { store.friends.first { "u:" + $0.id == p.key } ?? Friend(id: p.name, name: p.name) }
+        func friend(_ p: Facts.Person) -> Friend { store.friends.first { "u:" + $0.id == p.key } ?? Friend(id: "contact-" + p.name, name: p.name) }
         let tied = Facts.leaders(crew)
         var crewName = crew.first?.name ?? String(localized: "Just you")
         var crewFriend = crew.first.map(friend)

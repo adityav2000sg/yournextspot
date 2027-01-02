@@ -181,8 +181,8 @@ test("the bill: 30% leaves 70%, it stays saved for both, and it has to add up", 
     const thirty = bill("percent", [{ userId: a.id, value: 30 }, { userId: b.id, value: 70 }]);
     const { outing } = await a.tag("a1", { friendIds: [b.id], bill: thirty });
     assert.equal(outing.yourShare, 60);
-    // The bill is only for people who said they were there.
-    assert.equal((await b.waiting()).invites[0].bill, undefined);
+    // Whoever was asked sees the bill with everything else, before answering too.
+    assert.equal((await b.waiting()).invites[0].bill.total, 200);
     await b.log("b1", { outingId: outing.id });
     assert.equal((await b.waiting()).outings[0].yourShare, 140);
     // Saving the visit again, and tagging with no bill in the message, both keep the split.
@@ -421,10 +421,10 @@ test("a bill typed by somebody who never saw there was one doesn't replace it", 
     const bill = { currency: "S$", total: 180, mode: "amount", parts: [{ userId: a.id, value: 80 }, { userId: cleo.id, value: 60 }, { userId: ben.id, value: 40 }] };
     const one = (await a.tag("n1", { friendIds: [cleo.id, ben.id], guests: [], bill, takenOff: [], namesOff: [] })).outing;
     const of = async (p: typeof a) => (await p.call("GET", `/outings/${one.id}`)).outing.bill;
-    // Asked, nothing about the bill. Said yes: the form opens on it.
-    assert.equal((await cleo.waiting()).invites[0].bill, undefined);
+    // Asked, and after saying yes: it's the same bill.
+    assert.equal((await cleo.waiting()).invites[0].bill.total, 180);
     assert.equal((await cleo.call("POST", `/outings/${one.id}/accept`)).outing.bill.total, 180);
-    assert.equal((await ben.waiting()).invites[0].bill, undefined);
+    assert.equal((await ben.waiting()).invites[0].bill.total, 180);
     // Typed without having seen it (no internet when the form opened).
     await cleo.log("c1", { outingId: one.id });
     const mine = { currency: "AED", total: 90, mode: "even", parts: [{ userId: a.id }, { userId: cleo.id }, { userId: ben.id }] };

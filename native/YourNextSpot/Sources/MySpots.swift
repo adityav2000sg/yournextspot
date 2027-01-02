@@ -313,6 +313,7 @@ struct MySpotsView: View {
             .animation(Weight.fade, value: country)
             .readableColumn()
         }
+        .groundTabEdge()
         .pullToRefresh { await store.refresh() }
         // Out here, where it outlives the empty page: the first log ends that one.
         .fullScreenCover(isPresented: $adding) { SearchAddView().environmentObject(store).chosenAppearance() }

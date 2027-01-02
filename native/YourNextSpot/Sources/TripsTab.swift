@@ -137,6 +137,7 @@ struct TripsView: View {
             .padding(.horizontal, Theme.margin).padding(.top, 16).padding(.bottom, 48)
             .readableColumn()
         }
+        .groundTabEdge()
         .scrollDismissesKeyboard(.interactively)
         .readsCalendar()
         .task(id: session.user?.id) { desk.recall() }

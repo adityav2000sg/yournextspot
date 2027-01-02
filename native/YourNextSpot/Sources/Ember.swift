@@ -627,16 +627,19 @@ extension View {
     @ViewBuilder func noTopEdgeEffect(_ hidden: Bool = true) -> some View {
         if #available(iOS 26, *) { scrollEdgeEffectHidden(hidden, for: .top) } else { self }
     }
-    /// Over a page with a map in it, iOS shades the tab bar's edge grey, which looks like dirt on cream. The page's own ground
-    /// fades in there instead. `height`: the tab bar's room.
-    func groundTabEdge(_ height: CGFloat) -> some View {
-        noBottomEdgeEffect().overlay(alignment: .bottom) {
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: height + 24)
+    /// The end of a page that scrolls under the tab bar. iOS shades that edge grey over a map, which looks like dirt on cream,
+    /// and lets the words under the bar show through it, bent. The page's own ground is there instead, full by the bar's top.
+    func groundTabEdge() -> some View {
+        noBottomEdgeEffect().overlay {
+            GeometryReader { g in
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground.opacity(0.96), location: 0.42), .init(color: Theme.ground.opacity(0.96), location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: g.safeAreaInsets.bottom + 24)
+                }
+                .frame(width: g.size.width, height: g.size.height + g.safeAreaInsets.bottom)
             }
-            .ignoresSafeArea(edges: .bottom).allowsHitTesting(false).accessibilityHidden(true)
+            .allowsHitTesting(false).accessibilityHidden(true)
         }
     }
     @ViewBuilder private func noBottomEdgeEffect() -> some View {

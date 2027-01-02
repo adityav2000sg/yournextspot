@@ -142,6 +142,7 @@ struct FriendsView: View {
             }
             #endif
             }
+            .groundTabEdge()
             .pullToRefresh {
                 // All at once: one after the other kept the spinner going for as long as you have friends.
                 async let news: Void = ActivityStore.shared.load(force: true)

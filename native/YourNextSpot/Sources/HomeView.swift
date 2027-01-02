@@ -232,7 +232,7 @@ struct HomeView: View {
                 let under = y > HomeHero.height - top - 60
                 if under != scrolled { withAnimation(Weight.fade) { scrolled = under } }
             }
-            .groundTabEdge(geo.safeAreaInsets.bottom)
+            .groundTabEdge()
             .overlay(alignment: .top) {
                 ChiliRefresh(pull: pull, refreshing: refreshing).offset(y: refreshing ? 6 : max(0, pull * 90 - 44) / 2)
                     .padding(.top, top)

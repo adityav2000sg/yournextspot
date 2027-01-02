@@ -375,10 +375,11 @@ struct TripBuildView: View {
             }
         }
         .readableColumn()
-        .padding(.horizontal, Theme.margin).padding(.top, 48).padding(.bottom, maker.problem == nil ? 8 : 24)
+        .padding(.horizontal, Theme.margin).padding(.top, 64).padding(.bottom, maker.problem == nil ? 8 : 24)
         .frame(maxWidth: .infinity)
         .background {
-            LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground.opacity(0.94), location: 0.27), .init(color: Theme.ground, location: 0.5)], startPoint: .top, endPoint: .bottom)
+            // Full by the first words: a city's name on the map never runs into them.
+            LinearGradient(stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground.opacity(0.94), location: 0.18), .init(color: Theme.ground, location: 0.3)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }

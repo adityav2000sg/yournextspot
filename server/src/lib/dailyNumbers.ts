@@ -1,5 +1,5 @@
 import { prisma } from "../prisma.js";
-import { addDays, cohorts, kFactor, loggers, numbersFor, PERSON_SOURCES, sgDay, type Cohort, type DayNumbers, type Loggers } from "./growth.js";
+import { addDays, cohorts, firstWeeks, firstWeeksLine, kFactor, loggers, numbersFor, PERSON_SOURCES, sgDay, type Cohort, type DayNumbers, type Loggers } from "./growth.js";
 import { shareLine, shareWeeks } from "./shares.js";
 import { eatLine, eatNumbers } from "./eat.js";
 import { sendAdminEmail } from "./email.js";
@@ -54,7 +54,7 @@ export async function sendDailyNumbers(now = new Date()) {
   const day = addDays(sgDay(now), -1);
   const since30 = new Date(now.getTime() - 30 * 86_400_000);
   const since7 = new Date(now.getTime() - 7 * 86_400_000);
-  const [n, cs, broughtIn, crashes, log, shares, eat] = await Promise.all([
+  const [n, cs, broughtIn, crashes, log, shares, eat, first] = await Promise.all([
     numbersFor(day),
     cohorts(12),
     prisma.user.count({ where: { createdAt: { gte: since30 }, source: { in: PERSON_SOURCES } } }),
@@ -62,8 +62,9 @@ export async function sendDailyNumbers(now = new Date()) {
     loggers(),
     shareWeeks(1, day),
     eatNumbers(1, day),
+    firstWeeks().catch(() => undefined),
   ]);
-  const mail = composeDaily(n, latestRates(cs), kFactor(broughtIn, n.mau), crashes.map((c) => ({ signature: c.signature, count: c._count._all })), log, [shareLine(shares, day), eatLine(eat)].filter(Boolean).join("\n"));
+  const mail = composeDaily(n, latestRates(cs), kFactor(broughtIn, n.mau), crashes.map((c) => ({ signature: c.signature, count: c._count._all })), log, [firstWeeksLine(first), shareLine(shares, day), eatLine(eat)].filter(Boolean).join("\n"));
   await sendAdminEmail(mail.subject, mail.text);
 }
 

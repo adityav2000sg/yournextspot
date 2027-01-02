@@ -3,64 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chili: keep your favourite restaurants, cafés and bars</title>
-<meta name="description" content="Chili is a free iPhone app that keeps every restaurant, café and bar you love in one place, with your photos and who you went with.">
+<title>Chili: every place you love, on one map</title>
+<meta name="description" content="Every restaurant, café and bar you’ve loved, on one map. So when someone asks where to go, you already know. Free on iPhone.">
 <meta name="theme-color" content="#6D0E22">
 <!--head-->
 <link rel="icon" href="img/logo.svg">
 <link rel="preload" href="fonts/bricolage-76.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="img/table/plate-chili.webp" as="image">
 <link rel="stylesheet" href="site.css">
 </head>
-<body class="table">
+<body>
 <a class="skip" href="#main">Skip to the page</a>
 <nav class="top" aria-label="Main">
   <a class="logo" href="index.html" aria-label="Chili, home"><img src="img/logo.svg" alt=""></a>
   <a href="merch.html">Merch</a>
-  <a href="https://apps.apple.com/app/id6843389615">Get the app</a>
+  <a class="btn" href="https://apps.apple.com/app/id6843389615">Get Chili</a>
 </nav>
 
 <main id="main">
-<div class="setting">
-  <div class="track" aria-hidden="true"><div class="cutlery"><img class="fork" src="img/table/fork.webp" alt=""><img class="knife" src="img/table/knife.webp" alt=""></div></div>
+<div class="show" data-scene="0">
+  <div class="stage">
+    <div class="photo" aria-hidden="true"><i class="hem"></i></div>
 
-  <header class="first">
-    <img class="plate" src="img/table/plate-chili.webp" width="1300" height="1240" alt="A red chili on a white plate, set with a fork and knife">
-    <h1>Never forget a&nbsp;good spot</h1>
-    <div class="say"><p>Chili keeps the restaurants, cafés and bars you love in one place.</p><a class="btn" href="https://apps.apple.com/app/id6843389615">Get the app</a></div>
-  </header>
+    <div class="phone" aria-hidden="true"><div class="screen">
+      <div class="scr" data-in="0 1"><img src="img/app/rate.webp" alt="">
+        <div class="rate"><b>Would go back</b><i></i></div></div>
+      <div class="scr up" data-in="1"><img src="img/app/logged.webp" alt=""></div>
+      <div class="scr" data-in="2"><img src="img/app/map.webp" alt=""></div>
+      <div class="scr ask" data-in="3">
+        <video muted playsinline preload="auto" src="img/app/ask-a.mp4"></video><video muted playsinline preload="auto" src="img/app/ask-b.mp4"></video>
+        <div class="talk"></div>
+        <img class="a-top" src="img/app/ask-top.webp" alt=""><img class="a-foot" src="img/app/ask-foot.webp" alt="">
+      </div>
+      <div class="scr" data-in="4"><img src="img/app/friends.webp" alt=""></div>
+    </div><img class="frame" src="img/app/frame.webp" alt=""></div>
 
-  <div class="meal">
-    <div class="track up" aria-hidden="true"><div class="phone"><div>
-      <img src="img/phone-log.webp" width="735" height="1500" alt=""><img src="img/phone-home.webp" width="735" height="1500" alt=""><img src="img/phone-ask2.webp" width="735" height="1500" alt="">
-    </div></div></div>
-    <section class="l">
-      <div class="words"><h2>Log a place in two taps</h2><p>Say how it was. Add your photos, the dishes and the bill when you have a minute.</p></div>
-      <img class="d croissant" src="img/table/croissant.webp" alt="" loading="lazy"><img class="d flatwhite" src="img/table/flatwhite.webp" alt="" loading="lazy"><img class="d cakes" src="img/table/cakes.webp" alt="" loading="lazy">
-    </section>
-    <section class="r">
-      <div class="words"><h2>See them all on one map</h2><p>Everywhere you’ve been and everywhere you want to go.</p></div>
-      <img class="d pizza" src="img/table/pizza.webp" alt="" loading="lazy"><img class="d oysters" src="img/table/oysters.webp" alt="" loading="lazy"><img class="d hummus" src="img/table/hummus.webp" alt="" loading="lazy">
-    </section>
-    <section class="l">
-      <div class="words"><h2>Ask if a place is worth it</h2><p>Chili looks at what your friends said about it.</p><small>Three picks a month are free. More with Chili Pro.</small></div>
-      <img class="d negroni" src="img/table/negroni.webp" alt="" loading="lazy"><img class="d rose" src="img/table/rose.webp" alt="" loading="lazy"><img class="d red" src="img/table/red.webp" alt="" loading="lazy">
-    </section>
+    <section class="words hi" data-in="0"><h1>“I know a&nbsp;place.”</h1><p>Every restaurant, café and bar you’ve loved, on one map. So when someone asks where to go, you already know.</p><a class="btn" href="https://apps.apple.com/app/id6843389615">Get Chili free</a></section>
+    <section class="words" data-in="1"><h2>Log a place</h2><p>Obsessed, or never again? Keep the photos, what you had and who you were with.</p></section>
+    <section class="words right" data-in="2"><h2>Your map</h2><p>That tiny bar from last summer, still there when you’re back in town.</p></section>
+    <section class="words" data-in="3"><h2>Ask Chili</h2><p>Ask it the way you’d ask a friend. It knows where yours have been and what they loved.</p>
+      <div class="asks" role="group" aria-label="Questions to try"></div><small>Three questions a month are free. More with Chili Pro.</small></section>
+    <section class="words top-l" data-in="4"><h2>Your friends’ favourites</h2><p>See where they went, what they ordered and if they’d go back.</p></section>
   </div>
 </div>
 
-<section class="friends">
-  <img class="d hand" src="img/table/hand.webp" alt="" loading="lazy">
-  <div class="words"><h2>See where your friends have been</h2><p>What they ordered, what they thought of it and whether they’d go back.</p></div>
-</section>
-<div class="under" role="img" aria-label="Friends reaching across a table full of small dishes"><i class="hem"></i><i class="hem up"></i></div>
-
-<section class="last">
-  <img class="fork" src="img/table/fork.webp" alt="" loading="lazy">
-  <div class="plate"><img class="stem" src="img/table/stem.webp" alt="" loading="lazy">
-    <h2>Chili is free on&nbsp;iPhone</h2><a class="btn" href="https://apps.apple.com/app/id6843389615">Get Chili on the App Store</a>
-    <div class="scan"><!--qr--><span>Or scan this with your iPhone</span></div></div>
-  <img class="knife" src="img/table/knife.webp" alt="" loading="lazy">
+<section class="end">
+  <img src="img/logo.svg" alt="" loading="lazy">
+  <h2 class="big">Start with the last place you&nbsp;loved</h2>
+  <a class="btn" href="https://apps.apple.com/app/id6843389615">Get Chili free</a>
+  <div class="scan"><!--qr--><span>Scan to get it on your iPhone</span></div>
 </section>
 </main>
 <footer><a href="merch.html">Merch</a><a href="https://www.instagram.com/chili.app/">Instagram</a><!--links--><span>© 2027 Chili</span></footer>

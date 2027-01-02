@@ -357,7 +357,7 @@ struct RequestRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(friend.name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink).lineLimit(2)
                 Group {
-                    if friends { Text("You're friends now.") } else { Text(Self.line(friend)) }
+                    if friends { Text("Friends now") } else { Text(Self.line(friend)) }
                 }
                 .font(.system(.subheadline)).foregroundStyle(Ember.ink2).transition(.opacity)
             }

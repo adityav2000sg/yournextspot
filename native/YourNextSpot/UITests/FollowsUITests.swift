@@ -133,7 +133,7 @@ final class FollowsUITests: XCTestCase {
         sleep(1); shot("private, requested")
 
         open(as: ana, "-tab", "friends")
-        XCTAssertTrue(says("1 person wants to follow you").waitForExistence(timeout: 12))
+        XCTAssertTrue(says("1 follow request").waitForExistence(timeout: 12))
         sleep(1); shot("a request")
         app.buttons["Accept " + leila.name].tapWhenReady()
         until("Leila follows Ana") { self.me(self.ana)["followerCount"] as? Int == 1 }
@@ -169,7 +169,7 @@ final class FollowsUITests: XCTestCase {
         yes.tapWhenReady()
         let spots = app.buttons["See Sam's spots"].firstMatch
         XCTAssertTrue(spots.waitForExistence(timeout: 10), "Nothing says you're friends")
-        XCTAssertTrue(says("You're friends now").exists)
+        XCTAssertTrue(says("Friends now").exists)
         XCTAssertEqual(spots.frame.midY, row, accuracy: 12, "The row moved")
         XCTAssertTrue(app.buttons["Accept " + mia.name].exists, "The other request went too")
         until("friends") { self.people(self.ana, "/friends", "friends").count == 1 }

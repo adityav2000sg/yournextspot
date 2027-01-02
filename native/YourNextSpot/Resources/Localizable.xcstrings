@@ -11825,19 +11825,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld persona quiere añadirte"
+                  "value": "%lld solicitud de amistad"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld personas quieren añadirte"
+                  "value": "%lld solicitudes de amistad"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld personas quieren añadirte"
+                  "value": "%lld solicitudes de amistad"
                 }
               }
             }
@@ -11849,19 +11849,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoa quer sua amizade"
+                  "value": "%lld pedido de amizade"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem sua amizade"
+                  "value": "%lld pedidos de amizade"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem sua amizade"
+                  "value": "%lld pedidos de amizade"
                 }
               }
             }
@@ -11873,19 +11873,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoa quer fazer amizade"
+                  "value": "%lld pedido de amizade"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem fazer amizade"
+                  "value": "%lld pedidos de amizade"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem fazer amizade"
+                  "value": "%lld pedidos de amizade"
                 }
               }
             }
@@ -11897,25 +11897,25 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld osoba zaprasza cię do znajomych"
+                  "value": "%lld zaproszenie"
                 }
               },
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld osoby zapraszają cię do znajomych"
+                  "value": "%lld zaproszenia"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld osób zaprasza cię do znajomych"
+                  "value": "%lld zaproszeń"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld osoby zaprasza cię do znajomych"
+                  "value": "%lld zaproszenia"
                 }
               }
             }
@@ -137803,13 +137803,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld person wants to follow you"
+                  "value": "%lld follow request"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld people want to follow you"
+                  "value": "%lld follow requests"
                 }
               }
             }
@@ -137821,19 +137821,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld persona quiere seguirte"
+                  "value": "%lld quiere seguirte"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld personas quieren seguirte"
+                  "value": "%lld quieren seguirte"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld personas quieren seguirte"
+                  "value": "%lld quieren seguirte"
                 }
               }
             }
@@ -137845,19 +137845,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoa quer seguir você"
+                  "value": "%lld quer seguir você"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem seguir você"
+                  "value": "%lld querem seguir você"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem seguir você"
+                  "value": "%lld querem seguir você"
                 }
               }
             }
@@ -137869,19 +137869,19 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoa quer seguir-te"
+                  "value": "%lld quer seguir-te"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem seguir-te"
+                  "value": "%lld querem seguir-te"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pessoas querem seguir-te"
+                  "value": "%lld querem seguir-te"
                 }
               }
             }
@@ -153428,6 +153428,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dotknij znajomego, aby zobaczyć miejsca dla was obojga."
+          }
+        }
+      }
+    },
+    "Friends now": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya sois amigos"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amizade feita"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amizade feita"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajomi"
           }
         }
       }

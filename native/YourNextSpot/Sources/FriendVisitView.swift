@@ -243,7 +243,7 @@ struct FriendVisitView: View {
             HStack(spacing: 12) {
                 Avatar(friend: visit.friend, size: 36)
                     .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 2.5))
-                Text("\(name)'s take").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
+                Text("\(name)'s visit").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Ember.ink)
                 Spacer(minLength: 8)
                 socialButtons
             }
@@ -392,7 +392,7 @@ struct FriendVisitView: View {
             }
             if o.invited {
                 // You were tagged and haven't rated it: the page's one job is to get your take in.
-                CreamButton(title: String(localized: "Add your take"), icon: "plus") { AppRouter.shared.openOuting = OutingRef(id: o.id) }
+                CreamButton(title: String(localized: "Add your rating"), icon: "plus") { AppRouter.shared.openOuting = OutingRef(id: o.id) }
                     .frame(maxWidth: .infinity)
                     .accessibilityHint("Rate it and it goes in your Passport too")
             }

@@ -192,8 +192,9 @@ struct AddFriendsSheet: View {
     @State private var entering = false
     @State private var code = ""
     @State private var search = ""
+    @State private var clinking = false
     var body: some View {
-        NavigationStack {
+        NavigationStack { ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 24) {
                     if search.isEmpty { UsernameCard() }
@@ -201,7 +202,12 @@ struct AddFriendsSheet: View {
                     // Out of the way while you're searching.
                     if search.isEmpty {
                         FriendCodeCard(onContacts: { contacts = true }, onEnterCode: { entering = true })
+                        #if !APPCLIP
+                        ClinkEntry { clinking = true }
+                        #endif
                         PhoneFindCard()
+                        // 1 friend a Host seal, 3 Ember and Saffron, 10 the Scoville finish.
+                        InviteLadderCard().id("unlock")
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -214,7 +220,15 @@ struct AddFriendsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .groundBar()
             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
-        }
+            #if DEBUG
+            .task {
+                if Launch.has("-invited") || Launch.has("-unlockReveal") || Launch.has("-unlockLocked") { try? await Task.sleep(for: .seconds(1)); proxy.scrollTo("unlock", anchor: .top) }
+            }
+            #endif
+        } }
+        #if !APPCLIP
+        .fullScreenCover(isPresented: $clinking) { ClinkView() }
+        #endif
         .presentationBackground(Theme.ground)
         .sheet(isPresented: $contacts, onDismiss: { Task { await store.pullFriends() } }) { FindFriendsView() }
         .alert("Add a friend by code", isPresented: $entering) {

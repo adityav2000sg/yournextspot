@@ -135,7 +135,7 @@ struct HomeView: View {
                         AppNewsCards().padding(.horizontal, Theme.margin)
                         // A friend tagged you before you'd logged anything: it waits here too, above the invitation to start.
                         OnYourPlate(onRate: { showRate = true }, onAll: { showWaiting = true }).padding(.horizontal, Theme.margin).gapAbove(24)
-                        HomeEmpty(onSearch: { e in searchFilter = e; showSearch = true }, onImport: { showImport = true }).padding(.horizontal, Theme.margin)
+                        HomeEmpty(onLog: { router.logNearest() }, onWhere: { withoutSlide { showNow = true } }, onImport: { showImport = true }).padding(.horizontal, Theme.margin)
                         #if !APPCLIP
                         FirstPicksShelf().gapAbove(32)
                         #endif
@@ -468,69 +468,29 @@ extension Experience {
 
 /// First launch: nothing logged, nothing saved. A map waiting for its first pins.
 struct HomeEmpty: View {
-    var onSearch: (Experience?) -> Void
+    var onLog: () -> Void
+    var onWhere: () -> Void
     var onImport: () -> Void = {}
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             EmptyMapHero().staggerIn(0)
             VStack(alignment: .leading, spacing: 8) {
                 Text("Log your first place").typo(.title).fixedSize(horizontal: false, vertical: true)
-                Text("Log the last great place you ate or drank at. Any city, any hour. Takes about 20 seconds.")
+                Text("Somewhere you are now, or somewhere you went before. Say how it was, and add your photos, what you had and the bill if you like.")
                     .font(Typo.body).foregroundStyle(Ember.ink2)
             }
             .staggerIn(1)
-            // All three titles on one line, or all three on two: "Ostatnia kawiarnia" pushed the card past the edge of the screen.
-            ViewThatFits(in: .horizontal) { tiles(twoLines: false); tiles(twoLines: true) }
-                .fixedSize(horizontal: false, vertical: true)
-                .staggerIn(2)
-            PrimaryButton(title: String(localized: "Search any spot"), icon: "magnifyingglass") { onSearch(nil) }.staggerIn(3)
+            // The same two buttons as on every other day.
+            HomeActions(onLog: onLog, onWhere: onWhere).staggerIn(2)
             Button(action: onImport) {
                 Label("Or bring your list from Notes, Google or Apple Maps", systemImage: "square.and.arrow.down.on.square")
                     .font(Typo.headline).frame(maxWidth: .infinity, minHeight: 40)
             }
             .tint(Ember.link)
-            .staggerIn(4)
+            .staggerIn(3)
         }
         .padding(16)
         .emberSurface(RoundedRectangle(cornerRadius: Corner.hero, style: .continuous))
-    }
-    private func tiles(twoLines: Bool) -> some View {
-        HStack(spacing: 12) {
-            QuickStart(experience: .restaurant, title: String(localized: "Last meal"), sub: String(localized: "Restaurants"), twoLines: twoLines) { onSearch(.restaurant) }
-            QuickStart(experience: .coffee, title: String(localized: "Last café"), sub: String(localized: "Cafés"), twoLines: twoLines) { onSearch(.coffee) }
-            QuickStart(experience: .bar, title: String(localized: "Last drink"), sub: String(localized: "Bars"), twoLines: twoLines) { onSearch(.bar) }
-        }
-    }
-}
-
-/// Three identical tiles: same size, same rhythm, whatever the label length.
-struct QuickStart: View {
-    let experience: Experience
-    let title: String
-    let sub: String
-    var twoLines = false
-    var action: () -> Void
-    /// On a small iPhone the button under the tiles has to clear the tab bar.
-    private var short: Bool { UIScreen.main.bounds.height < 700 }
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 0) {
-                experience.glyph(color: Ember.ink).frame(width: 18, height: 18)
-                    .frame(width: 38, height: 38).quiet(Circle())
-                Spacer(minLength: short ? 12 : 16)
-                Group {
-                    if twoLines { Text(title.replacingOccurrences(of: " ", with: "\n")).lineLimit(2).minimumScaleFactor(0.5) } else { Text(title).lineLimit(1).fixedSize() }
-                }
-                .font(.system(.subheadline, weight: .semibold)).foregroundStyle(.primary)
-                Text(sub).font(Typo.caption).foregroundStyle(Ember.ink2).lineLimit(2)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .frame(minHeight: short ? 88 : 118)
-            .padding(.vertical, short ? 12 : 16).padding(.horizontal, short ? 8 : 12)
-            .quiet(Corner.shape(Corner.card))
-        }
-        .buttonStyle(.pressable)
-        .accessibilityLabel("\(title), \(sub)")
     }
 }
 

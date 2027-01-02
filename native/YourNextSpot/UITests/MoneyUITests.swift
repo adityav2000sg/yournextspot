@@ -118,8 +118,7 @@ final class MoneyUITests: XCTestCase {
         for _ in 0..<8 where !(log.isHittable && log.frame.maxY < app.frame.height - 130) { app.swipeUp(velocity: .slow) }
         log.tap()
         XCTAssertTrue(app.asksHowItWas(8)); app.say("Would go back")
-        XCTAssertTrue(app.staticTexts["Saved. Add anything you like, or just tap Done."].waitForExistence(timeout: 10))
-        app.buttons["Done"].firstMatch.tap()
+        sleep(1); app.saveLog()
         XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20)); sleep(5); shot("card earned")
         let yours = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'This card is yours'")).firstMatch
         XCTAssertTrue(yours.exists, "The 27th doesn't show the card")

@@ -480,7 +480,7 @@ struct SearchAddView: View {
             if !recent.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.inside) {
                     HStack {
-                        Text("You were after").typo(.group)
+                        Text("Recent searches").typo(.group)
                         Spacer()
                         Button("Clear") { withAnimation { recentRaw = "" } }.font(Typo.secondary).foregroundStyle(Ember.ink2)
                     }

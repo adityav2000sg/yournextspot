@@ -22,7 +22,7 @@ final class OutNowUITests: XCTestCase {
         let told = "Tapped \(tapped). " + self.told
         shot("table-logged")
         XCUIDevice.shared.press(.home); app.activate()
-        XCTAssertTrue(app.buttons["Log round 2"].firstMatch.waitForExistence(timeout: 10), "Not saved, or saved twice. Said Logged: \(word), still asking: \(still). \(told)")
+        XCTAssertTrue(app.buttons["Log another visit"].firstMatch.waitForExistence(timeout: 10), "Not saved, or saved twice. Said Logged: \(word), still asking: \(still). \(told)")
         XCTAssertTrue(word, "Saved, but it never said Logged. Still asking: \(still). \(told)")
     }
 
@@ -135,8 +135,8 @@ final class OutNowUITests: XCTestCase {
         let b = app.buttons["I've been! Log it"].firstMatch
         XCTAssertTrue(b.waitForExistence(timeout: 40), "The place page didn't come back. App: \(labels(try? app.snapshot()).prefix(30).joined(separator: " | "))"); b.tap()
         XCTAssertTrue(app.asksHowItWas(), "Log it never asked"); sleep(1)
-        app.say(verdict)
-        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 20), "Not saved")
+        app.say(verdict); sleep(1); app.saveLog()
+        XCTAssertTrue(app.buttons["Share your card"].firstMatch.waitForExistence(timeout: 20), "Not saved")
     }
 
     /// Home, then the Lock Screen pulled down over it.

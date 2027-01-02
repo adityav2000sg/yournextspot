@@ -153,6 +153,9 @@ struct Visit: Identifiable, Hashable, Codable {
     /// which is the same as friends.
     var justMe: Bool? = nil
     var isJustMe: Bool { justMe == true }
+    /// Saved on a form that says everyone on a shared visit sees all of it. Nil: saved before the form said so, and the server
+    /// keeps to what it said then.
+    var openTable: Bool? = nil
     /// Logging this visit ticked the place off your Hit list: that's what the list's Ticked off section is made from.
     var fromHitList: Bool? = nil
     /// When it was written down, which settles two visits on the same day at the same meal. Nil on older visits.
@@ -619,6 +622,7 @@ extension Visit {
         takenOff = (try? c.decodeIfPresent([String].self, forKey: .takenOff)) ?? nil
         namesOff = (try? c.decodeIfPresent([String].self, forKey: .namesOff)) ?? nil
         justMe = (try? c.decodeIfPresent(Bool.self, forKey: .justMe)) ?? nil
+        openTable = (try? c.decodeIfPresent(Bool.self, forKey: .openTable)) ?? nil
         fromHitList = (try? c.decodeIfPresent(Bool.self, forKey: .fromHitList)) ?? nil
         loggedAt = (try? c.decodeIfPresent(Date.self, forKey: .loggedAt)) ?? nil
         // Saved before visits kept their day: take it from the instant, here and now, and keep it from then on.
@@ -2208,6 +2212,7 @@ final class Store: ObservableObject {
         v.loggedAt = l.loggedAt ?? v.loggedAt
         // A server that doesn't say: what you chose on this phone stands.
         if o.justMe == nil { v.justMe = l.justMe }
+        v.openTable = l.openTable
         // Logged before the day went up with visits: this phone's day stands over one read from the instant.
         if o.answers?[Visit.dayAnswer] == nil, let d = l.day { v.pin(to: d) }
         return v
@@ -2752,6 +2757,8 @@ struct VisitDTO: Encodable {
     let outingId: String?
     /// Left out until it's been chosen, so nothing here can show friends a visit another phone set to Just me.
     let justMe: Bool?
+    /// Everyone on the shared visit sees all of this one. Left out until the form has said so.
+    let openTable: Bool?
     /// Only the place is new (its area, city or kind): the server leaves the rest of the visit as it has it.
     var placeOnly: Bool? = nil
     /// What's different from the copy it was edited on: the server takes only those. Nil: a new visit, taken whole.
@@ -2778,7 +2785,7 @@ struct VisitDTO: Encodable {
         changedAnswers = Set(answers.keys).union(b.answers.keys).filter { answers[$0] != b.answers[$0] }.sorted()
     }
     init(_ v: Visit) {
-        justMe = v.justMe
+        justMe = v.justMe; openTable = v.openTable
         place = .init(v.place); visitDate = v.visitDate; verdict = v.rating.rawValue; rank = v.rank
         // The day rides along in answers (the server keeps them as they are), so another phone or a reinstall
         // gets the day you logged, not the one the instant falls on where it's read.

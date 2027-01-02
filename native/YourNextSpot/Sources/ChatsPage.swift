@@ -1,40 +1,21 @@
 import MapKit
 import SwiftUI
 
-// MARK: - Where chats live: a row at the top of Friends, the page behind it, and Message on somebody's profile
+// MARK: - Where chats live: a button at the top of Friends, the page behind it, and Message on somebody's profile
 
 struct ChatsPage: Hashable {}
 
-/// At the top of Friends: every chat is behind it, with what was said last and how much of it is new.
-struct ChatsRow: View {
+/// Beside Activity at the top of Friends, as messages are everywhere else, with how many chats have something new.
+struct ChatsButton: View {
     @ObservedObject private var chats = Chats.shared
-
     var body: some View {
-        let latest = chats.talks.first, new = chats.unreadCount
-        NavigationLink(value: ChatsPage()) {
-            HStack(spacing: 16) {
-                if let latest { ChatFace(chat: latest, size: 48).accessibilityHidden(true) } else { IconTile(icon: "bubble.left").frame(width: 48) }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Chats").font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)
-                    Text(line(latest)).font(.system(.subheadline, weight: new > 0 ? .medium : .regular)).foregroundStyle(new > 0 ? Ember.ink : Ember.ink2).lineLimit(2)
-                }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading).words()
-                if new > 0 { UnreadCount(new) }
-                EmberChevron()
-            }
-            .padding(.vertical, 12).frame(minHeight: 76).contentShape(Rectangle())
-        }
-        .buttonStyle(.row)
-        .accessibilityValue(new > 0 ? String(localized: "\(new) new") : "")
-        .accessibilityIdentifier("chats")
-        .lineBelow()
-    }
-
-    private func line(_ f: Friend?) -> String {
-        guard let f, let words = chats.line(f.id, since: nil, always: true)?.words else { return String(localized: "Message a friend or a crew") }
-        // Your own words say "You" already, and a crew's say who.
-        return f.crewId != nil || chats.rows[f.id]?.last.mine == true ? words : "\(f.short): \(words)"
+        let n = chats.unreadCount
+        NavigationLink(value: ChatsPage()) { HeaderIcon(icon: "bubble.left.and.bubble.right", count: n) }
+            .buttonStyle(.circle)
+            .animation(Weight.fade, value: n)
+            .accessibilityLabel("Chats")
+            .accessibilityValue(n > 0 ? String(localized: "\(n) new") : "")
+            .accessibilityIdentifier("chats")
     }
 }
 

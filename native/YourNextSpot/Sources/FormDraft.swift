@@ -16,6 +16,9 @@ struct FormDraft: Codable {
     var at = Date.now
     /// What the visit will be saved as.
     var visitID = ""
+    /// Where it was, for a new one: Home offers it by name.
+    var place: Place?
+    var key: String?
     /// The visit as it was when an edit started, and who's on the shared one with its bill: changed since, only what you
     /// touched comes back, and who came and the bill stay as they are now.
     var base: Visit?
@@ -92,12 +95,32 @@ struct FormDraft: Codable {
     }
 }
 
-/// Visits with something added that was never saved, for Home to say so.
+/// A new log that was never saved.
+struct HalfLog: Equatable {
+    let key: String
+    let place: Place
+    let date: Date
+    /// The day it was opened for, when a booking or an alert opened it.
+    var booked: Date? {
+        guard key != "new|" + place.id else { return nil }
+        let p = key.suffix(10).split(separator: "-").compactMap { Int($0) }
+        return p.count == 3 ? Facts.calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: 12)) : nil
+    }
+}
+
+/// Visits with something added that was never saved, and new ones left half done, for Home to say so.
 @MainActor
 final class UnfinishedVisits: ObservableObject {
     static let shared = UnfinishedVisits()
     fileprivate var owner: String?
     fileprivate var ids: Set<String> = []
+    fileprivate var new: [HalfLog] = []
+    fileprivate func put(_ key: String, _ h: HalfLog?) {
+        // The same place on the same day: nothing on Home changes while they type.
+        guard new.first(where: { $0.key == key }) != h else { return }
+        objectWillChange.send()
+        new = (h.map { [$0] } ?? []) + new.filter { $0.key != key }
+    }
     fileprivate func put(_ new: Set<String>) {
         guard new != ids else { return }
         objectWillChange.send()
@@ -137,14 +160,21 @@ enum FormDrafts {
         let all = UnfinishedVisits.shared
         if all.owner != owner {
             all.owner = owner
-            all.ids = Set(((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }.compactMap { url in
-                guard let d = read(url), d.owner == owner, let v = d.base, Date.now.timeIntervalSince(d.at) < keep, !spent.contains("edit|" + v.id) else { return nil }
-                return v.id
-            })
+            let mine = ((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }.compactMap(read)
+                .filter { $0.owner == owner && Date.now.timeIntervalSince($0.at) < keep }
+            all.ids = Set(mine.compactMap(\.base?.id).filter { !spent.contains("edit|" + $0) })
+            let kept = Set(Store.shared.visits.map(\.id))
+            all.new = mine.sorted { $0.at > $1.at }.compactMap { d in
+                guard let p = d.place, let key = d.key, !spent.contains(key), !kept.contains(d.visitID) else { return nil }
+                return HalfLog(key: key, place: p, date: d.visitDate)
+            }
         }
         return all.ids
     }
-    private static func note(_ key: String, _ waiting: Bool) {
+    static var halfLogs: [HalfLog] { _ = unfinished; return on ? UnfinishedVisits.shared.new : [] }
+    private static func note(_ key: String, _ d: FormDraft?) {
+        if key.hasPrefix("new|") { _ = unfinished; UnfinishedVisits.shared.put(key, d.flatMap { d in d.place.map { HalfLog(key: key, place: $0, date: d.visitDate) } }) }
+        let waiting = d != nil
         guard key.hasPrefix("edit|") else { return }
         let id = String(key.dropFirst(5)), now = unfinished
         UnfinishedVisits.shared.put(waiting ? now.union([id]) : now.subtracting([id]))
@@ -152,18 +182,18 @@ enum FormDrafts {
 
     static func load(_ key: String) -> FormDraft? {
         guard on, !spent.contains(key), let d = read(file(key)), d.owner == owner else { return nil }
-        guard Date.now.timeIntervalSince(d.at) < keep else { drop(file(key), d); note(key, false); return nil }
+        guard Date.now.timeIntervalSince(d.at) < keep else { drop(file(key), d); note(key, nil); return nil }
         return d
     }
 
     static func save(_ d: FormDraft, _ key: String) {
         guard on else { return }
         var d = d
-        d.owner = owner; d.at = .now
+        d.owner = owner; d.at = .now; d.key = key
         guard let data = try? JSONEncoder().encode(d) else { return }
         spent.remove(key)
         try? data.write(to: file(key), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        note(key, true)
+        note(key, d)
     }
 
     static func exists(_ key: String) -> Bool { on && !spent.contains(key) && FileManager.default.fileExists(atPath: file(key).path) }
@@ -174,7 +204,7 @@ enum FormDrafts {
         guard on else { return }
         let url = file(key)
         spent.insert(key)
-        note(key, false)
+        note(key, nil)
         guard FileManager.default.fileExists(atPath: url.path) else { return }
         guard saved else { drop(url, read(url)); return }
         Task {

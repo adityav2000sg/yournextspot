@@ -96,6 +96,28 @@ final class SmallFixesUITests: XCTestCase {
         XCTAssertFalse((field.value as? String ?? "").contains("coffee"), "Return didn't send it")
     }
 
+    /// The first of the month, and nobody has logged: no empty column beside the names, and a line that says why.
+    func testNobodyRankedYet() {
+        open(["-tab", "friends", "-boardEmpty"])
+        let line = app.staticTexts["Nobody is ranked yet this month. Log somewhere new and you're first."].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 20), "Nothing says why there's no order"); sleep(1); shot("nobody-ranked")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Priya' AND NOT identifier BEGINSWITH 'chats'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8)); XCTAssertFalse(row.label.contains("0 "), row.label)
+        XCTAssertLessThan(abs(row.frame.minX - line.frame.minX), 24, "The names stand in from the page's edge")
+    }
+
+    /// One button for how far, what cuisine and what price, and it says what's set.
+    func testOneDoorToTheFilters() {
+        open(["-explore"])
+        let door = app.buttons["explore.filters"]
+        XCTAssertTrue(door.waitForExistence(timeout: 30)); XCTAssertEqual(door.label, "Filters"); sleep(2); shot("find-a-spot"); door.tap()
+        let price = app.buttons["Up to $$"].firstMatch
+        XCTAssertTrue(app.buttons["Show spots"].waitForExistence(timeout: 8)); let show = app.buttons["Show spots"]
+        for _ in 0..<6 where !(price.isHittable && price.frame.maxY < show.frame.minY) { app.swipeUp(velocity: .slow) }
+        price.tap(); show.tap(); sleep(1)
+        XCTAssertEqual(door.label, "Up to $$"); shot("find-a-spot-set")
+    }
+
     /// No switch for a card's finish on Friends: the way to it opens every finish.
     func testNoSwitchForTheFinish() {
         open(["-tab", "friends", "-invited", "10"])
@@ -205,5 +227,11 @@ final class SmallFixesUITests: XCTestCase {
             return (middle(far.map(\.r)), middle(far.map(\.g)), middle(far.map(\.b)))
         }
         return read(Int(from * scale)..<Int((to ?? Double(e.frame.width) - 4) * scale))
+    }
+
+    private func shot(_ name: String) {
+        guard let out = ProcessInfo.processInfo.environment["LOG_OUT"] else { return }
+        try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: out).appendingPathComponent(name + ".png"))
     }
 }

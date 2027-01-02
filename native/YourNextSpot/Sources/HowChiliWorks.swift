@@ -41,12 +41,12 @@ struct HowChiliWorks: View {
             switch self {
             case .search: String(localized: "Every restaurant, café and bar, in every city. Search a name, a city or a dish.")
             case .rate: String(localized: "From Never again to Obsessed. Have a go, and Chili learns what you like.")
-            case .logged: String(localized: "Who came, what you spent, your photos. Add as much or as little as you like.")
+            case .logged: String(localized: "Who came, your photos, what you had and the bill are on one page. Only how it was is needed.")
             case .friends: String(localized: "Find them by name or username. Once you're connected, their places show up here.")
             case .board: String(localized: "See which friend has been to the most new places, by month, year or all time.")
             case .ask: String(localized: "In your own words. It only names places somebody rates highly.")
-            case .pick: String(localized: "Tap Recommend on Home for one good place near you, and who's behind it.")
-            case .passport: String(localized: "Every spot, visit and city, and what kind of eater they make you.")
+            case .pick: String(localized: "Tap Find a spot on Home for one good place near you, and who's behind it.")
+            case .passport: String(localized: "Every spot, visit and city, what you spent, and what kind of eater they make you.")
             }
         }
     }

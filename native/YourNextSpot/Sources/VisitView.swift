@@ -16,6 +16,10 @@ struct MediaItem: Identifiable, Hashable {
         v.photoFiles.map { MediaItem(id: $0, kind: .photo, file: $0) }
             + v.videoFiles.map { MediaItem(id: $0, kind: .video, url: Videos.url($0)) }
     }
+    /// One on a shared visit, from the server.
+    static func of(_ m: Outing.Media) -> MediaItem? {
+        MediaFetch.resolve(m.url).map { MediaItem(id: m.id, kind: m.kind == "video" ? .video : .photo, url: $0) }
+    }
 }
 
 /// The picture for a photo or a video's first frame, from this phone or the server.
@@ -333,7 +337,8 @@ struct VisitDetailView: View {
         return all[i + 1]
     }
 
-    private var media: [MediaItem] { MediaItem.of(visit) }
+    /// Yours first, then everyone else's from a shared visit. Whose each one is, is under Together.
+    private var media: [MediaItem] { MediaItem.of(visit) + (outing?.media ?? []).filter { $0.mine != true }.compactMap(MediaItem.of) }
     private var occasions: [String] { visit.vibes.filter(VibeWords.isOccasion) }
     private var vibes: [String] { visit.vibes.filter { !VibeWords.isOccasion($0) } }
     private var cost: String? { visit.answer("cost").map { Money.shown($0, country: visit.place.country) } }

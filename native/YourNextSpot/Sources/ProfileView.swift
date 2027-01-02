@@ -125,13 +125,23 @@ struct ProfileView: View {
                         page("bell.fill", String(localized: "Notifications"), String(localized: "What Chili tells you, and when")) { NotificationsPage() }
                         page("hand.raised.fill", String(localized: "Privacy"), privacyNote) { PrivacyPage() }
                     }
-                    EmberSection(title: String(localized: "Your data")) {
+                    EmberSection(title: String(localized: "Your account")) {
                         page("square.and.arrow.up.on.square.fill", String(localized: "Export and sync"), String(localized: "Download your spots, or bring your lists")) { DataPage() }
                         #if !APPCLIP
                         if reels.on {
                             page("play.rectangle.fill", String(localized: "Instagram"), reels.connected ? String(localized: "Connected") : String(localized: "Send Reels to @chili.app")) { ReelInboxPage(close: { dismiss() }) }
                         }
                         #endif
+                        if session.user != nil || SignInMethodsPage.demoData {
+                            page("key.fill", String(localized: "Sign-in methods"), signInsNote) { SignInMethodsPage() }
+                        }
+                        if session.user != nil {
+                            page("person.crop.circle.fill", String(localized: "Account"), String(localized: "Sign out or delete your account")) {
+                                AccountPage(deleting: $deleting, close: { dismiss() })
+                            }
+                        }
+                    }
+                    EmberSection(title: String(localized: "Help")) {
                         #if !APPCLIP
                         Button { how = true } label: {
                             EmberRowLabel(icon: "rectangle.stack.fill", title: String(localized: "How Chili works"), subtitle: String(localized: "Eight quick cards"))
@@ -150,14 +160,6 @@ struct ProfileView: View {
                         }
                         if session.user?.admin == true || GrowthAdminView.demoData {
                             page("chart.line.uptrend.xyaxis", "Growth", "Users, retention, sources and crashes") { GrowthAdminView() }
-                        }
-                        if session.user != nil || SignInMethodsPage.demoData {
-                            page("key.fill", String(localized: "Sign-in methods"), signInsNote) { SignInMethodsPage() }
-                        }
-                        if session.user != nil {
-                            page("person.crop.circle.fill", String(localized: "Account"), String(localized: "Sign out or delete your account")) {
-                                AccountPage(deleting: $deleting, close: { dismiss() })
-                            }
                         }
                     }
                     Text("Chili \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
@@ -489,7 +491,7 @@ struct PrivacyPage: View {
                         .tint(Ember.ember)
                 } header: { Text("Your visits") } footer: {
                     Text((me.follows == true ? String(localized: "When it's off, nobody can see where you've been, friends included.") : String(localized: "When it's off, friends can't see where you've been."))
-                         + " " + String(localized: "People on a shared visit with you see your rating there."))
+                         + " " + String(localized: "Everyone on a shared visit sees all of it: photos, what you ordered, ratings, notes and the bill."))
                 }
                 if session.user?.shareVisits ?? true {
                     Section {
@@ -560,9 +562,7 @@ struct PrivacyPage: View {
                       : session.user?.shareVisits != false && session.user?.account == "private" ? "Your photos are backed up to your account. Your followers can see them on your visits."
                       : session.user?.photosShown == true && session.user?.shareVisits != false
                       ? "Your photos are backed up to your account. Friends can see them on your visits."
-                      : session.user?.shareVisits != false && session.user?.account == nil
-                      ? "Your photos are backed up to your account. Only you, and friends on a shared visit with you, can see them."
-                      : "Your photos are backed up to your account and only you can see them.", systemImage: "lock.fill")
+                      : "Your photos are backed up to your account. Only you, and friends on a shared visit with you, can see them.", systemImage: "lock.fill")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink)
                 Label("We store your photos and videos securely, never sell them or use them for ads, and you can delete them at any time.", systemImage: "checkmark.shield.fill")
                     .font(.system(.subheadline)).foregroundStyle(Ember.ink)

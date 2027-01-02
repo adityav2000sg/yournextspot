@@ -153,12 +153,16 @@ final class Leaderboards: ObservableObject {
         // Yours are the ones Home and Passport count, so no two demo screens disagree. Priya is level with you this month.
         let store = Store.shared
         let mine = p == .month ? store.newThisMonth : p == .year ? store.newSpots(in: Facts.thisYear).count : Facts.spots(store.visits).count
-        let counts: [(Friend, Bool, [Int])] = [
+        var counts: [(Friend, Bool, [Int])] = [
             (Friend(id: "me", name: "You"), true, [mine, p == .month ? 1 : store.cityCount, p == .month ? 2 : 4]),
             (Friend(id: "f-priya", name: "Priya"), false, p == .month ? [mine, 2, 1] : p == .year ? [44, 3, 12] : [70, 5, 15]),
             (Friend(id: "f-arjun", name: "Arjun"), false, p == .month ? [2, 1, 0] : p == .year ? [21, 4, 3] : [52, 7, 6]),
             (Friend(id: "f-mei", name: "Mei"), false, p == .month ? [1, 1, 3] : p == .year ? [17, 2, 9] : [29, 3, 11]),
         ]
+        #if DEBUG
+        // -boardEmpty: the first of January, when nobody has been anywhere yet.
+        if Launch.has("-boardEmpty"), p != .all { counts = counts.map { ($0.0, $0.1, [0, 0, 0]) } }
+        #endif
         func ranks(_ i: Int) -> [String: Int] {
             let sorted = counts.filter { $0.2[i] > 0 }.sorted { $0.2[i] > $1.2[i] }
             var out: [String: Int] = [:]
@@ -227,12 +231,16 @@ struct FriendsRanking<Actions: View>: View {
         let p = period.wrappedValue
         // While another period loads, the last one stays up, faded, so the switch doesn't vanish under your thumb.
         let board = boards.boards[p] ?? boards.boards.values.first
-        let all = rows(board), loading = board != nil && boards.boards[p] == nil
+        // Nobody has a number yet, on the first of the month say: no column for it, and a line that says why.
+        let all = rows(board), ranked = all.contains { $0.rank != nil }, loading = board != nil && boards.boards[p] == nil
         VStack(alignment: .leading, spacing: 0) {
             LineTabs(options: BoardPeriod.allCases.map { ($0, $0.short) }, selection: period) { measure }
+            if let nobody, board != nil, !loading, !ranked {
+                Text(nobody).font(.system(.subheadline)).foregroundStyle(Ember.ink2).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
+            }
             VStack(spacing: 0) {
                 ForEach(all.prefix(Self.most)) { r in
-                    row(r).lineBelow()
+                    row(r, ranked: ranked).lineBelow()
                 }
             }
             .opacity(loading ? 0.45 : 1)
@@ -251,6 +259,14 @@ struct FriendsRanking<Actions: View>: View {
         }
         .animation(Weight.fade, value: "\(periodRaw)-\(metricRaw)-\(loading)")
         .task(id: periodRaw + store.friends.map(\.id).sorted().joined()) { await boards.load(p) }
+    }
+
+    private var nobody: String? {
+        switch period.wrappedValue {
+        case .month: String(localized: "Nobody is ranked yet this month. Log somewhere new and you're first.")
+        case .year: String(localized: "Nobody is ranked yet this year. Log somewhere new and you're first.")
+        case .all: nil
+        }
     }
 
     /// What the numbers count. The menu says it in full.
@@ -276,12 +292,12 @@ struct FriendsRanking<Actions: View>: View {
         r.rank.map { String(localized: "Number \($0)") } ?? (boards.boards.isEmpty ? nil : String(localized: "Not on the board yet"))
     }
 
-    @ViewBuilder private func row(_ r: Row) -> some View {
-        let label = FriendRankRow(rank: r.rank, count: r.count, name: r.me ? String(localized: "You") : r.friend.name, line: r.line, top: r.me || r.rank == 1) {
+    @ViewBuilder private func row(_ r: Row, ranked: Bool) -> some View {
+        let label = FriendRankRow(rank: r.rank, ranked: ranked, count: ranked ? r.count : nil, name: r.me ? String(localized: "You") : r.friend.name, line: r.line, top: r.me || r.rank == 1) {
             if r.me { MyFace(size: 48) } else { Avatar(friend: r.friend, size: 48) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([place(r), r.me ? String(localized: "You") : r.friend.name, r.count.map(metric.count), r.line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel([ranked ? place(r) : nil, r.me ? String(localized: "You") : r.friend.name, (ranked ? r.count : nil).map(metric.count), r.line].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         if r.me {
             Button { AppRouter.shared.tab = "passport" } label: { label }.buttonStyle(.row).accessibilityHint("Opens your Passport")
         } else {
@@ -296,7 +312,10 @@ struct FriendsRanking<Actions: View>: View {
 /// Rank, face, name with what they did last, and the count. The ranks share a left edge and the counts a right one, in
 /// figures all the same width, whatever the row says.
 struct FriendRankRow<Face: View>: View {
-    let rank: Int?, count: Int?
+    let rank: Int?
+    /// Somebody on the list has a place. Without one there's no column for it; with one, whoever hasn't shows a dash.
+    var ranked = true
+    let count: Int?
     let name: String, line: String
     var top = false
     @ViewBuilder var face: Face
@@ -304,9 +323,11 @@ struct FriendRankRow<Face: View>: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(rank.map(String.init) ?? "").typo(.group).monospacedDigit().lineLimit(1).fixedSize()
-                .foregroundStyle(top ? Ember.ink : Ember.ink2)
-                .frame(minWidth: rankWidth, alignment: .leading)
+            if ranked {
+                Text(rank.map(String.init) ?? "–").typo(.group).monospacedDigit().lineLimit(1).fixedSize()
+                    .foregroundStyle(top && rank != nil ? Ember.ink : Ember.ink2)
+                    .frame(minWidth: rankWidth, alignment: .leading)
+            }
             face.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(name).font(.system(.body, weight: .semibold)).foregroundStyle(Ember.ink)

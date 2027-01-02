@@ -12,7 +12,9 @@ struct MomentView: View {
     var coming = 0
     var onDone: () -> Void
     @EnvironmentObject var store: Store
+    #if !APPCLIP
     @ObservedObject private var tab = TabStore.shared
+    #endif
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.requestReview) private var requestReview
@@ -81,6 +83,7 @@ struct MomentView: View {
         .fullScreenCover(isPresented: $sharing) { ShareComposer(content: posterContent).chosenAppearance() }
         // Answered either way, it's Done: the question, this card and the form go together.
         .fullScreenCover(isPresented: $asking) { LeaveAskView(onClose: onDone).chosenAppearance() }
+        #if !APPCLIP
         .sheet(isPresented: $toTab) {
             NavigationStack {
                 TabPersonView(key: owed?.key ?? "")
@@ -88,7 +91,6 @@ struct MomentView: View {
             }
             .chosenAppearance()
         }
-        #if !APPCLIP
         .sheet(isPresented: $toCritics) {
             NavigationStack {
                 CriticsView(visit: visit).appDestinations()
@@ -242,7 +244,11 @@ struct MomentView: View {
             let of = o.half ? String(localized: "Half of \(o.total)") : o.people > 1 ? String(localized: "\(o.people) people") : String(localized: "Out of \(o.total)")
             let title = o.key == nil ? String(localized: "Your friends owe you") : o.youOwe ? String(localized: "moment.youOwe", defaultValue: "You owe \(o.name)", comment: "A friend's name, with the amount beside it") : String(localized: "\(o.name) owes you")
             // Only once the bill has reached the tab: before that there'd be nothing behind it.
+            #if APPCLIP
+            let there = false
+            #else
             let there = o.key.map { k in tab.person(k)?.bills.contains { $0.outingId == store.visits.first { $0.id == visit.id }?.outingId } ?? false } ?? false
+            #endif
             return Row(id: "owed", mark: o.friend.map { .face($0) } ?? .symbol(o.people > 1 ? "person.2.fill" : "person.fill"), title: title, sub: of, value: o.amount, go: there ? { toTab = true } : nil)
         }
         guard let c = visit.answer("cost"), !c.isEmpty else { return nil }
@@ -454,7 +460,9 @@ struct MomentView: View {
             try? await Task.sleep(for: .milliseconds(240))
             withAnimation(Weight.settle) { stage = .done }
         }
+        #if !APPCLIP
         if owed?.key != nil { Task { await findTab() } }
+        #endif
         if Launch.once("-share") { try? await Task.sleep(for: .milliseconds(900)); sharing = true; return }
         // A visit they loved, about a second and a half after saving: the one moment a rating ask feels earned.
         if ReviewAsk.due(rating: visit.rating, logs: store.visits.count) {
@@ -465,6 +473,7 @@ struct MomentView: View {
         }
     }
 
+    #if !APPCLIP
     /// The bill is still on its way up when this opens: a few looks, further apart each time.
     private func findTab() async {
         for wait in [0, 2, 4, 8] {
@@ -473,6 +482,7 @@ struct MomentView: View {
             if money?.go != nil { return }
         }
     }
+    #endif
 }
 
 /// "Your favourite of 3 restaurants in Singapore", "Second of your 5 restaurants in Singapore".

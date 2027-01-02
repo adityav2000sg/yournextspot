@@ -167,6 +167,23 @@ object Facts {
         return d.toList()
     }
 
+    /** The places you've been to more than once on your busiest day, three at most. */
+    fun usual(vs: List<Visit>, on: Peak): List<Ranked> = spots(vs.filter { it.weekday in on.weekdays }).filter { it.visits > 1 }.sortedByDescending { it.visits }.take(3)
+
+    // MARK: Times of day
+
+    val timeNames: List<String> get() = listOf(L("Breakfast"), L("Lunch"), L("Afternoon"), L("Dinner"), L("Late"))
+    /** Which of those a visit was, by the moment it was saved with. */
+    fun time(v: Visit): Int? = when (v.moment.lowercase(Locale.ROOT)) {
+        "breakfast", "brunch", "early morning", "morning" -> 0
+        "lunch", "midday" -> 1
+        "afternoon" -> 2
+        "dinner", "evening" -> 3
+        "late night" -> 4
+        else -> null
+    }
+    fun times(vs: List<Visit>): List<Int> { val n = IntArray(5); for (v in vs) time(v)?.let { n[it]++ }; return n.toList() }
+
     // MARK: Months
 
     data class Month(val year: Int, val month: Int) : Comparable<Month> {
@@ -178,6 +195,11 @@ object Facts {
     fun busiestMonth(vs: List<Visit>): Pair<Month, Int>? = most(vs.map { Month(it.year, it.month) to it }).firstOrNull()?.let { it.key to it.n }
     /** The month you tried the most places for the first time. */
     fun newestMonth(vs: List<Visit>): Pair<Month, Int>? = busiestMonth(YearGoal.firsts(vs))
+    /** Visits in each of the last months, this one last, the empty ones too. */
+    fun lastMonths(vs: List<Visit>, count: Int, now: LocalDate = LocalDate.now()): List<Pair<Month, Int>> {
+        val last = now.year * 12 + now.monthValue - 1
+        return (last - count + 1..last).map { m -> val month = Month(m / 12, m % 12 + 1); month to vs.count { it.year == month.year && it.month == month.month } }
+    }
     /** Visits in each month of these, January first. */
     fun months(vs: List<Visit>): List<Int> {
         val m = IntArray(12)

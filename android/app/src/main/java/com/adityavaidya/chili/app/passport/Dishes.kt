@@ -104,27 +104,46 @@ data class DishPage(val dish: BestDish) : Page
 fun EmberDishes(dishes: List<BestDish>, filter: Experience?, early: Boolean, modifier: Modifier = Modifier) = Column(modifier, Arrangement.spacedBy(4.dp)) {
     val pages = LocalPages.current
     Text(if (early) L("What you've had") else L("What you order"), Modifier.padding(bottom = 8.dp).semantics { heading() }, style = TypoStep.Section.style, color = Ember.ink)
-    Column { dishes.take(5).forEachIndexed { i, d -> if (i > 0) Hairline(); DishRow(d, large = !early && i == 0 && d.times > 1) } }
-    if (dishes.size > 5) TextLink(L("See all %lld", dishes.size)) { pages.push(DishesPage(filter)) }
+    Column {
+        dishes.take(3).forEachIndexed { i, d -> if (i > 0) Hairline(); DishRow(d, large = !early && i == 0 && d.times > 1) }
+        if (dishes.size > 3) { Hairline(); Box(Modifier.rowPress { pages.push(DishesPage(filter)) }) { PlainRowLabel(L("See all %lld dishes", dishes.size)) } }
+    }
 }
 
-/** A dish: its name, how often and where, and that you starred it when you did. */
+/** A dish: its name, how often and where, and that it's your favourite when it is. [stars]: off in a list that's only favourites. */
 @Composable
-private fun DishRow(d: BestDish, large: Boolean) {
+private fun DishRow(d: BestDish, large: Boolean, stars: Boolean = true) {
     val pages = LocalPages.current
     Row(Modifier.fillMaxWidth().rowPress { pages.push(DishPage(d)) }.heightIn(min = 60.dp).padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
             if (large) FullName(d.name, step = TypoStep.Title) else Text(d.name, style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink)
             Text(d.reason, style = if (large) Typo.body else Typo.subheadline, color = Ember.ink2)
-            if (d.starred) StarredLine()
+            if (d.starred && stars) StarredLine()
         }
         EmberChevron()
     }
 }
 
-/** The star with its meaning beside it, never on its own. */
+/** The star with its meaning beside it, never on its own. [mine]: not one of a friend's. */
 @Composable
-fun StarredLine() = Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { Icon(sf("star.fill"), null, Modifier.size(13.dp), tint = Ember.ember); Text(L("You starred it"), style = Typo.subheadline, color = Ember.ink2) }
+fun StarredLine(mine: Boolean = true) = Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { Icon(sf("star.fill"), null, Modifier.size(13.dp), tint = Ember.ember); Text(if (mine) L("Your favourite") else L("Favourite"), style = Typo.subheadline, color = Ember.ink2) }
+
+/** A place and the dishes you've had once, there. */
+class OncePlace(val id: String, val place: Place, val dishes: List<String>) {
+    companion object {
+        /** In the order the list has the dishes: the place with the first of them first. */
+        fun make(all: List<BestDish>): List<OncePlace> = all.filter { it.times < 2 && it.spots.isNotEmpty() }.groupBy { it.spots[0].id }.map { (id, d) -> OncePlace(id, d[0].spots[0].place, d.map { it.name }) }
+    }
+}
+/** The place's picture and name, and what you had there. */
+@Composable
+private fun OnceRow(o: OncePlace) { val pages = LocalPages.current
+    Row(Modifier.fillMaxWidth().rowPress { pages.push(Route.Place(o.place)) }.padding(vertical = 12.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        PlaceThumb(o.place, Modifier.size(56.dp), 112.dp, 14f)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Text(o.place.name, style = Typo.body.copy(fontWeight = FontWeight.SemiBold), color = Ember.ink); Text(o.dishes.joinToString(", "), style = Typo.subheadline, color = Ember.ink2) }
+        EmberChevron()
+    }
+}
 
 /** Everything you've had, most often first: all of it, or food, café orders and drinks on their own. */
 @Composable
@@ -134,14 +153,27 @@ fun DishesView(start: Experience?) {
     // Worked out when the kind or your visits change, not while you scroll.
     val all by produceState<List<BestDish>?>(null, filter, visits) { value = withContext(Dispatchers.Default) { BestDish.make(visits.filter { filter == null || it.place.experience == filter }) } }
     val list = all ?: emptyList(); val shown = if (query.isBlank()) list else list.filter { it.name.contains(query.trim(), ignoreCase = true) }
+    val again = list.filter { it.times > 1 }; val loved = list.filter { it.times < 2 && it.starred }; val rest = list.filter { it.times < 2 && !it.starred }; val once = remember(all) { OncePlace.make(rest) }
     ListPage(L("What you order"), hidesTabBar = false) {
         item { SearchField(query, { query = it }, L("Find a dish or drink"), Modifier.padding(bottom = 16.dp)) }
         if (kinds.size > 1) item { Segment(listOf<Pair<Experience?, String>>(null to L("All")) + kinds.map { it to when (it) { Experience.Restaurant -> L("Food"); Experience.Coffee -> L("Café"); else -> L("Drinks") } }, filter, { filter = it }, Modifier.fillMaxWidth().padding(bottom = 16.dp)) }
         if (all != null) {
             if (shown.isEmpty()) item { Text(if (query.isBlank()) L("Nothing yet. Add what you had when you log a visit.") else L("Nothing called \"%@\".", query), style = Typo.body, color = Ember.ink2) }
+            else if (query.isNotBlank()) items(shown.size, key = { shown[it].id }) { i -> Column { if (i > 0) Hairline(); DishRow(shown[i], large = false) } }
             else {
-                item { Text(L("What you have most comes first. Between two you've had as often, the one you starred."), Modifier.padding(bottom = 8.dp), style = Typo.subheadline, color = Ember.ink2) }
-                items(shown.size, key = { shown[it].id }) { i -> Column { if (i > 0) Hairline(); DishRow(shown[i], large = i == 0 && query.isBlank() && shown[i].times > 1) } }
+                // What you've had again is the list. The rest, each had once, goes under the place it was at: 37 dishes one under another were a wall of names.
+                if (again.isNotEmpty()) {
+                    item { TitleLine(L("More than once"), "${again.size}", Modifier.padding(bottom = 4.dp)) }
+                    items(again.size, key = { again[it].id }) { i -> Column { if (i > 0) Hairline(); DishRow(again[i], large = i == 0) } }
+                }
+                if (loved.isNotEmpty()) {
+                    item { TitleLine(L("Your favourites"), "${loved.size}", Modifier.padding(top = if (again.isEmpty()) 0.dp else 32.dp, bottom = 4.dp)) }
+                    items(loved.size, key = { loved[it].id }) { i -> Column { if (i > 0) Hairline(); DishRow(loved[i], large = false, stars = false) } }
+                }
+                if (once.isNotEmpty()) {
+                    item { TitleLine(L("Had once"), "${rest.size}", Modifier.padding(top = if (again.isEmpty() && loved.isEmpty()) 0.dp else 32.dp, bottom = 4.dp)) }
+                    items(once.size, key = { "at:" + once[it].id }) { i -> Column { if (i > 0) Hairline(); OnceRow(once[i]) } }
+                }
             }
         }
     }
@@ -151,7 +183,8 @@ fun DishesView(start: Experience?) {
 @Composable
 fun DishPlacesView(d: BestDish) {
     val pages = LocalPages.current
-    ListPage(d.name, hidesTabBar = false) {
+    // The name is right below, big: the bar doesn't say it again.
+    ListPage("", hidesTabBar = false) {
         item {
             Text(d.name, Modifier.semantics { heading() }, style = TypoStep.Title.style, color = Ember.ink)
             Text((if (d.times == 1) L("Had once") else L("Had %lld times", d.times)) + ", " + L("at %lld places", d.spots.size), Modifier.padding(top = 4.dp, bottom = 12.dp), style = Typo.subheadline, color = Ember.ink2)

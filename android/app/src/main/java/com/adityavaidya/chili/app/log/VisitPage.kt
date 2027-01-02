@@ -41,7 +41,7 @@ import com.adityavaidya.chili.kit.art.MediaViewer
 import com.adityavaidya.chili.kit.art.PlaceHero
 import com.adityavaidya.chili.kit.art.RatingMark
 import com.adityavaidya.chili.kit.art.VibeWords
-import com.adityavaidya.chili.kit.art.VisitDishes
+import com.adityavaidya.chili.app.passport.VisitDishes
 
 /** Parts of a visit's page that other pages build. */
 object VisitParts {
@@ -223,7 +223,7 @@ fun VisitDetailView(visit: Visit, onEdit: () -> Unit, onShare: () -> Unit, onDel
                 }
                 if (visit.note.isNotEmpty()) Text("\u201C${visit.note}\u201D", style = Typo.body, color = Ember.ink, modifier = Modifier.padding(top = 20.dp))
                 Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                    if (visit.orderItems.isNotEmpty()) VisitDishes(visit.orderItems, L("What you had"))
+                    if (visit.orderItems.isNotEmpty()) VisitDishes(visit.orderItems, L("What you had"), yours = true)
                     Facts(visit, outing)
                     // A shared visit: who else came, how they rated it, their photos and the split.
                     if (visit.outingId != null) TogetherSection(visit)

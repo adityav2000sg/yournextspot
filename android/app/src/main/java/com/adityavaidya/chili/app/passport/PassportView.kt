@@ -20,6 +20,9 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+import com.adityavaidya.chili.app.spots.SpotsIn
+import com.adityavaidya.chili.app.spots.SpotsScope
+import com.adityavaidya.chili.app.spots.VisitsOf
 import com.adityavaidya.chili.app.friends.countLabel
 import com.adityavaidya.chili.app.pro.*
 import com.adityavaidya.chili.core.*
@@ -90,8 +93,10 @@ fun PassportView() {
                             val part = Modifier.gapAbove(SECTION).then(side); val most = d.days.maxOrNull() ?: 0
                             // Three spots don't make anyone a kind of person yet.
                             if (d.spots >= 5) Critic(d, filter, part)
+                            // What the bills came to, right after what you thought of them: at the foot of the page nobody found it.
+                            if (filter == null) PassportParts.money?.invoke(part)
                             // Bars with nothing to say about them wait at the foot, with what brings them.
-                            if (d.peak != null || most > 2) Hunger(d, part)
+                            if (d.peak != null || most > 2) Hunger(d, filter, part)
                             if (dishes.isNotEmpty()) EmberDishes(dishes, filter, early = d.visits < 3, part)
                             if (d.cities.isNotEmpty()) Cities(d, filter, part)
                             if (d.areas > 0) Areas(filter, part)
@@ -103,7 +108,7 @@ fun PassportView() {
                             if (filter == null) {
                                 if (Store.ledCount > 0) LedToLine(Store.ledCount, part)
                                 val sent = com.adityavaidya.chili.app.trips.TripFacts.sent(BuiltTrips.all, visits); if (sent > 0) Box(part) { SentLine(sent) }
-                                PassportParts.tasteTwin?.invoke(part); PassportParts.money?.invoke(part)
+                                PassportParts.tasteTwin?.invoke(part)
                             }
                         }
                     }
@@ -186,18 +191,23 @@ private fun PassportShare(a: Archetype, cities: List<String>, share: () -> Unit,
 @Composable
 private fun HeroNumbers(filter: Experience?, d: PassportData, modifier: Modifier) {
     val pages = LocalPages.current; val words = if (d.spots == 1) L("1 spot on your map") else L("%@ on your map", countLabel(L("%lld spots", d.spots)))
-    Column(modifier.fillMaxWidth().pressable { pages.push(PassportParts.spots(filter, null, null, null)) }.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(16.dp)) {
-        BlockNumber(d.spots, words)
+    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth().pressable { pages.push(PassportParts.spots(filter, null, null, null)) }.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Box(Modifier.weight(1f)) { BlockNumber(d.spots, words) }; EmberChevron() }
+        // Each number opens what it counts.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Fact(d.visits, L("%lld visits", d.visits), Modifier.weight(1f)); Upright(); Fact(d.cityCount, L("%lld cities", d.cityCount), Modifier.weight(1f).padding(start = 16.dp)); Upright(); Fact(d.areas, L("%lld areas", d.areas), Modifier.weight(1f).padding(start = 16.dp))
+            Fact(d.visits, L("%lld visits", d.visits), Modifier.weight(1f).pressable { pages.push(VisitsOf(SpotsScope(filter))) }); Upright()
+            // The cities page counts every kind of place.
+            Fact(d.cityCount, L("%lld cities", d.cityCount), Modifier.weight(1f).pressable { pages.push(if (filter == null) Route.Coverage else SpotsIn(SpotsScope(filter))) }.padding(start = 16.dp)); Upright()
+            Fact(d.areas, L("%lld areas", d.areas), Modifier.weight(1f).pressable { pages.push(SpotsIn(SpotsScope(filter, byArea = true))) }.padding(start = 16.dp))
         }
     }
 }
 @Composable private fun Upright() = Box(Modifier.width(1.dp).height(40.dp).background(Ember.line))
 /** The number big, its word under it: [counted] is the whole "3 visits", so the word always agrees with the number. */
 @Composable
-private fun Fact(n: Int, counted: String, modifier: Modifier) = Column(modifier) {
-    FitText(whole(n), TypoStep.Title.style, color = Ember.ink, minScale = 0.6f); Text(counted.trim { !it.isLetter() }, style = scaled(15f, cap = 1.8f), color = Ember.ink2)
+private fun Fact(n: Int, counted: String, modifier: Modifier) = Column(modifier.semantics(mergeDescendants = true) {}) {
+    FitText(whole(n), TypoStep.Title.style, color = Ember.ink, minScale = 0.6f)
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { Text(counted.trim { !it.isLetter() }, Modifier.weight(1f, fill = false), style = scaled(15f, cap = 1.8f), color = Ember.ink2); EmberChevron() }
 }
 
 /**
@@ -237,18 +247,23 @@ private fun digits(n: Int): Pair<android.graphics.Path, android.graphics.RectF> 
 @Composable
 private fun Critic(d: PassportData, filter: Experience?, modifier: Modifier) {
     val top = d.topRating; val most = max(1, d.critic.maxOrNull() ?: 1); val total = d.critic.sum(); val word = top.word.lowercase(Days.locale); val n = d.critic[top.raw - 1]; val pages = LocalPages.current
-    var up by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { up = true }; val said = Rating.entries.joinToString("; ") { "${it.word}, ${d.critic[it.raw - 1]}" }; val label = L("Your verdicts")
+    var up by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { up = true }
+    // Two level at the top are both named.
+    val level = Rating.entries.filter { d.critic[it.raw - 1] == most }
     Column(modifier.fillMaxWidth()) {
         // Two of five is no kind of person: it takes half of them.
-        Text(if (n * 2 < total) L("Your verdicts so far") else if (top == Rating.Obsessed) L("You're an %@ kind of person.", word) else L("You're a %@ kind of person.", word), Modifier.semantics { heading() }, style = TypoStep.Title.style, color = Ember.ink)
-        Text(L("%lld of your %lld verdicts were %@.", n, total, top.word), Modifier.padding(top = 8.dp), style = Typo.body, color = Ember.ink2)
-        Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp).clearAndSetSemantics { contentDescription = label; stateDescription = said }, Arrangement.spacedBy(12.dp), Alignment.Bottom) {
+        Text(if (level.size > 1 || n * 2 < total) L("Your verdicts so far") else if (top == Rating.Obsessed) L("You're an %@ kind of person.", word) else L("You're a %@ kind of person.", word), Modifier.semantics { heading() }, style = TypoStep.Title.style, color = Ember.ink)
+        if (level.size < 3) Text(L("%lld of your %lld verdicts were %@.", most * level.size, total, Facts.andList(level.map { it.word })), Modifier.padding(top = 8.dp), style = Typo.body, color = Ember.ink2)
+        Text(L("Tap a verdict to see those visits."), Modifier.padding(top = 4.dp), style = Typo.subheadline, color = Ember.ink2)
+        Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
             Rating.entries.forEachIndexed { i, r ->
                 val c = d.critic[r.raw - 1]; val tall by animateFloatAsState(if (c == 0 || !up) 4f else max(16f, c.toFloat() / most * 140), delayedSettle(100 + (i + 1) * 50L), label = "bar")
-                Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f).then(if (c > 0) Modifier.pressable { pages.push(VisitsOf(SpotsScope(filter, ratings = setOf(r)))) } else Modifier).clearAndSetSemantics { contentDescription = "${r.word}, $c" }, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                     Text("$c", style = TypoStep.Section.style, color = if (c == 0) Ember.ink2 else Ember.ink)
                     Box(Modifier.fillMaxWidth().height(tall.coerceAtLeast(1f).dp).background(if (c == 0) Ember.line else r.color, corner(if (c == 0) 2f else 10f)))
-                    Text(r.short, style = scaled(13f, if (r == top) FontWeight.SemiBold else FontWeight.Normal, 1.25f), color = if (r == top) Ember.ink else Ember.ink2, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
+                    Text(r.short, style = scaled(13f, if (r in level) FontWeight.SemiBold else FontWeight.Normal, 1.25f), color = if (r in level) Ember.ink else Ember.ink2, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
+                    // The arrow every row that opens has: the bars once looked like a picture.
+                    Box(Modifier.alpha(if (c == 0) 0f else 1f)) { EmberChevron() }
                 }
             }
         }
@@ -259,15 +274,21 @@ private fun Critic(d: PassportData, filter: Experience?, modifier: Modifier) {
 internal fun delayedSettle(ms: Long): AnimationSpec<Float> = tween(620, ms.toInt(), Easing { t -> val w = 2 * Math.PI / 0.45; val z = 0.82; val s = t * 0.62; val wd = w * Math.sqrt(1 - z * z)
     (1 - Math.exp(-z * w * s) * (Math.cos(wd * s) + z * w / wd * sin(wd * s))).toFloat() })
 
-/** Your busiest day: its name, how many visits, and a bar for each day of the week. When no day stands out, none is picked out. */
+/** Your busiest day: its name, how many visits, and a bar for each day of the week. When no day stands out, none is picked out. All of it opens the page behind it, with the times and months too. */
 @Composable
-private fun Hunger(d: PassportData, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp)) {
-    val start = java.time.temporal.WeekFields.of(Days.locale).firstDayOfWeek.value - 1; val order = (0..6).map { (start + it) % 7 }; val p = d.peak
+private fun Hunger(d: PassportData, filter: Experience?, modifier: Modifier) { val pages = LocalPages.current
+  Column(modifier.fillMaxWidth().pressable { pages.push(GoingOutPage(filter)) }.semantics(mergeDescendants = true) {}) { Column(Modifier.padding(bottom = 16.dp), Arrangement.spacedBy(24.dp)) {
+    val order = weekOrder(); val p = d.peak
     if (p != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(L("You go out most on %@", p.often), Modifier.semantics { heading() }, style = TypoStep.Title.style, color = Ember.ink); Text(L("%lld of your %lld visits", p.visits, d.days.sum()), style = Typo.body, color = Ember.ink2)
+        Text(L("You go out most on %@", p.often), style = TypoStep.Title.style, color = Ember.ink); Text(L("%lld of your %lld visits", p.visits, d.days.sum()), style = Typo.body, color = Ember.ink2)
     } else TitleLine(L("Visits by day"))
     CountBars(order.map { d.days[it] }, order.map { shortDay(it) }, L("Visits by day"), full = order.map { Facts.dayName(it) }, on = { p?.weekdays?.contains(order[it]) == true })
+    }
+    Hairline(); PlainRowLabel(L("See your days, times and months"))
+  }
 }
+/** The week as this phone starts it; 0 is Monday. */
+internal fun weekOrder(): List<Int> { val start = java.time.temporal.WeekFields.of(Days.locale).firstDayOfWeek.value - 1; return (0..6).map { (start + it) % 7 } }
 /** "Mon". 0 is Monday. */
 internal fun shortDay(i: Int): String = java.time.DayOfWeek.of(i + 1).getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, Days.locale)
 
@@ -294,7 +315,7 @@ private fun Cities(d: PassportData, filter: Experience?, modifier: Modifier) = C
     Column {
         rows.forEach { (r, c) -> LaunchedEffect(c.id) { Store.loadIndex(c) }
             TrackRow(listOf(c.flag, cityShown(c.name)).filter { it.isNotEmpty() }.joinToString(" "), L("%lld spots", r.spots), r.spots / most.toFloat()) { pages.push(PassportParts.spots(filter, r.id, null, null)) } }
-        TextLink(L("By country, and by kind")) { pages.push(Route.Coverage) }
+        Box(Modifier.rowPress { pages.push(Route.Coverage) }) { PlainRowLabel(L("See by country and kind")) }
     }
 }
 
@@ -304,11 +325,11 @@ private fun Areas(filter: Experience?, modifier: Modifier) = Column(modifier.fil
     val pages = LocalPages.current; var every by remember { mutableStateOf(false) }
     // By how much you've been there, most first; level, the one you were in last.
     val r = remember(Store.visits, filter) { Store.stamps(filter).sortedWith(compareByDescending<AreaStamp> { it.visits }.thenByDescending { it.last }.thenBy { it.id }) }; val first = r.firstOrNull() ?: return@Column
-    // Home is somewhere you keep going back to, more than anywhere else.
-    Poster(if (first.visits >= 3 && (r.size < 2 || r[1].visits < first.visits)) L("%lld areas, and %@ is home.", r.size, first.area) else if (r.size == 1) L("%@ is on your map.", first.area) else L("%lld areas on your map.", r.size))
+    // Named once it's somewhere you keep going back to, more than anywhere else.
+    Poster(if (first.visits >= 3 && (r.size < 2 || r[1].visits < first.visits)) L("You go to %@ the most", first.area) else if (r.size == 1) L("%@ is on your map.", first.area) else L("%lld areas on your map.", r.size))
     Column {
         r.take(5).forEach { s -> TrackRow(s.area, L("%lld visits", s.visits), s.visits / max(1, first.visits).toFloat()) { pages.push(PassportParts.spots(filter, null, s.area, s.city)) } }
-        if (r.size > 5) TextLink(L("All %lld areas", r.size)) { every = true }
+        if (r.size > 5) Box(Modifier.rowPress { every = true }) { PlainRowLabel(L("See all %lld areas", r.size)) }
     }
     Sheet(every, { every = false }) { SheetPages { AllAreas(r, filter) { every = false } } }
 }
@@ -380,15 +401,15 @@ private fun EmptyPassport(filter: Experience?, modifier: Modifier, search: () ->
             Text(line("Every spot you log unlocks a page. Here's what's waiting.", "Every restaurant you log unlocks a page. Here's what's waiting.", "Every café you log unlocks a page. Here's what's waiting.", "Every bar you log unlocks a page. Here's what's waiting."), style = Typo.body, color = Ember.ink2)
             EmberButton(line("Log your first spot", "Log your first restaurant", "Log your first café", "Log your first bar"), Modifier.padding(top = 8.dp)) { search() }
         }
-        CriticLocked(L("Unlocks after 5")); HungerLocked(filter, L("Unlocks after 3"))
+        CriticLocked(L("After 5 spots")); HungerLocked(filter)
         LockedBlock(line("How much of each city you've eaten", "How much of each city you've eaten", "How much of each city you've sipped", "How much of each city you've drunk"), line("Unlocks with your first spot", "Unlocks with your first restaurant", "Unlocks with your first café", "Unlocks with your first bar")) {
             Text(L("Your city  0.4%"), style = TypoStep.Section.style, color = Ember.ink)
             Box(Modifier.fillMaxWidth().height(8.dp).background(Theme.ink.copy(alpha = 0.08f), Capsule)) { Box(Modifier.width(60.dp).fillMaxHeight().background(filter?.color ?: Theme.primary, Capsule)) }
         }
     }
 }
-@Composable private fun CriticLocked(unlock: String) = LockedBlock(L("Critic type"), unlock) { Text(L("You're a would go back kind of person."), style = TypoStep.Section.style, color = Ember.ink); FakeBars(5, Theme.primary, 70f) }
-@Composable private fun HungerLocked(filter: Experience?, unlock: String) = LockedBlock(if (filter == Experience.Coffee) L("Peak caffeine") else if (filter == Experience.Bar) L("Peak thirst") else L("Peak hunger"), unlock) {
+@Composable private fun CriticLocked(unlock: String) = LockedBlock(L("How you rate"), unlock) { Text(L("You're a would go back kind of person."), style = TypoStep.Section.style, color = Ember.ink); FakeBars(5, Theme.primary, 70f) }
+@Composable private fun HungerLocked(filter: Experience?) = LockedBlock(L("The day you go out most"), L("After 3 visits on the same day of the week")) {
     Text(Facts.dayName(4), style = TypoStep.Title.style, color = Ember.ink); FakeBars(7, filter?.color ?: Theme.primary, 60f)
 }
 /** The first few visits: the pages still to come, each with what brings it. */
@@ -396,7 +417,7 @@ private fun EmptyPassport(filter: Experience?, modifier: Modifier, search: () ->
 private fun ComingPages(d: PassportData, filter: Experience?, modifier: Modifier) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
     Text(L("Still to come"), Modifier.semantics { heading() }, style = TypoStep.Section.style, color = Ember.ink)
     if (d.spots < 5) CriticLocked(L("Spots so far: %lld of 5", d.spots))
-    if ((d.days.maxOrNull() ?: 0) < 3) HungerLocked(filter, L("When one day takes the lead"))
+    if ((d.days.maxOrNull() ?: 0) < 3) HungerLocked(filter)
 }
 /** A Passport page you haven't earned yet: blurred, with a lock. */
 @Composable

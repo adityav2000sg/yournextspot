@@ -35,6 +35,9 @@ test("GET /starter says which city a place is in, and only to an app that can sh
       assert.equal(r.status, 200);
       return ((await r.json()) as { places: { name: string; kind: string; why: string; city?: string }[] }).places;
     };
+    const open = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/starter?city=Singapore`);
+    assert.equal(open.status, 200, "setup offers places to try before there's an account");
+    assert.ok(((await open.json()) as { places: unknown[] }).places.length > 0);
     const at = { lat: String(GURUGRAM.lat), lng: String(GURUGRAM.lng) };
     assert.deepEqual(await ask({ city: "Gurugram" }), []);
     assert.deepEqual(await ask({ city: "Gurugram", ...at }), [], "the first-open grid sends where it is, and would call them Gurugram's");

@@ -15,8 +15,8 @@ xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/YourNextS
 xcrun simctl uninstall "$SIM" com.adityavaidya.chili
 run=$(ls build/Build/Products/*.xctestrun | head -1)
 only=(); for o in ${=ONLY}; do only+=("-only-testing:$o"); done
-# Alerts can only be sent from outside the simulator, so this test asks a small helper for them.
-[[ "$ONLY" == *AlertPhoto* ]] && { python3 scripts/alert-host.py "$SIM" & sleep 2 }
+# Alerts can only be sent from outside the simulator, so these tests ask a small helper for them.
+[[ "$ONLY" == *AlertPhoto* || "$ONLY" == *AddedAndSent* ]] && { python3 scripts/alert-host.py "$SIM" & sleep 2 }
 log="$RUNNER_TEMP/test.log"
 xcodebuild test-without-building -xctestrun "$run" -destination "id=$SIM" $only \
   -retry-tests-on-failure -test-iterations 2 > "$log" 2>&1 &

@@ -91234,6 +91234,122 @@
         }
       }
     },
+    "%@ added to your visit to %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ añadió algo a tu visita a %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ adicionou algo à sua visita: %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ acrescentou algo à tua visita: %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dodaje coś do waszej wizyty: %@"
+          }
+        }
+      }
+    },
+    "%@ sent you the tab": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ te envió la cuenta"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ enviou a conta para você"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ enviou-te a conta"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wysyła ci rozliczenie"
+          }
+        }
+      }
+    },
+    "Sent today": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviada hoy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviada hoje"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviada hoje"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wysłano dzisiaj"
+          }
+        }
+      }
+    },
+    "Sent on %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviada el %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviada em %@"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviada a %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wysłano %@"
+          }
+        }
+      }
+    },
     "Your side comes off the shared visit and friends stop seeing it. Everyone else who came keeps theirs.": {
       "extractionState": "manual",
       "localizations": {
@@ -150204,31 +150320,31 @@
         }
       }
     },
-    "Chili looks at your hit list and your own lists. Friends only hear about places they've saved too.": {
+    "Chili looks at your hit list and your own lists. It only works for a place you've both saved, and only if you've both said yes.": {
       "extractionState": "manual",
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili mira tu lista de antojos y tus listas. Tus amigos solo se enteran de los sitios que también tengan guardados."
+            "value": "Chili mira tu lista de antojos y tus listas. Solo funciona con un sitio que los dos tengáis guardado, y solo si los dos habéis dicho que sí."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Chili olha sua lista de desejos e suas listas. Seus amigos só ficam sabendo de lugares que também salvaram."
+            "value": "O Chili olha sua lista de desejos e suas listas. Só funciona com um lugar que vocês dois salvaram, e só se vocês dois disseram sim."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Chili vê a tua lista de desejos e as tuas listas. Os amigos só ficam a saber de sítios que também guardaram."
+            "value": "O Chili vê a tua lista de desejos e as tuas listas. Só funciona com um sítio que ambos guardaram, e só se ambos disseram que sim."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chili sprawdza Twoją listę życzeń i Twoje listy. Znajomi dowiadują się tylko o miejscach, które też mają zapisane."
+            "value": "Chili sprawdza Twoją listę życzeń i Twoje listy. Działa tylko dla miejsca, które macie zapisane oboje, i tylko gdy oboje się zgodzicie."
           }
         }
       }

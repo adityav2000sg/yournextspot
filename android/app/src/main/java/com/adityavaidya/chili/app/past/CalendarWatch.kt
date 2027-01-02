@@ -148,7 +148,7 @@ object CalendarWatch {
     fun start() { task?.cancel(); task = Store.scope.launch { run() } }
     fun scan() { if (task?.isActive != true || !scanning) start() }
     /** After the explainer: now let the phone ask, then look. */
-    suspend fun connect() { canAsk = false; if (CalendarReader.ask()) start() }
+    suspend fun connect() { canAsk = false; if (!com.adityavaidya.chili.app.pro.FreeRules.calendar) return; if (CalendarReader.ask()) start() }
 
     // MARK: Which calendar
 
@@ -252,8 +252,10 @@ object CalendarWatch {
 
     private suspend fun run() {
         if (AppConfig.demo) return
-        canAsk = CalendarReader.access == CalendarReader.Access.ask
+        // Only for who may connect it: nobody else is asked, and a phone that said yes isn't read any more.
+        canAsk = CalendarReader.access == CalendarReader.Access.ask && com.adityavaidya.chili.app.pro.FreeRules.calendar
         if (CalendarReader.access != CalendarReader.Access.yes) return
+        if (!com.adityavaidya.chili.app.pro.FreeRules.calendar) { com.adityavaidya.chili.app.nudges.TableTonight.keep(emptySet()); return }
         val me = ++run
         scanning = true; entriesRead = 0; found = null
         try { PastMap.use { look(me) } } finally { if (run == me) { scanning = false; reading = null } }

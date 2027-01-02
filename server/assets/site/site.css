@@ -51,7 +51,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .hero{background:var(--burgundy);color:var(--cream);display:flex;flex-direction:column;min-height:100svh}
 .hero h1{font-size:min(18.6vw,42svh);line-height:.86;letter-spacing:-.055em;padding:.05em var(--pad) 0;margin-left:-.035em;white-space:nowrap}
 .hero .write{font-size:min(18.6vw,42svh);height:.72em;margin:.1em var(--pad) 0}
-.write .sample,.write input{font-size:.72em;padding-bottom:.07em}
+.write .sample,.write input{font-size:.72em;padding-bottom:0;padding-top:.05em}
 .hero .tools{padding:10px var(--pad) 0;color:var(--pink)}
 .hero .say{display:flex;justify-content:space-between;align-items:center;gap:30px;padding:clamp(18px,2.6vh,34px) var(--pad) clamp(26px,3.6vh,44px)}
 .hero .say p{font:600 clamp(22px,2vw,32px)/1.18 Mid,sans-serif;letter-spacing:-.025em;max-width:25em}

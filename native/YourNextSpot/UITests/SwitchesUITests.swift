@@ -1,7 +1,7 @@
 import XCTest
 
 /// Turned off from the server without an update: what's off is gone, the rest stays, and it all comes back. Booking is in
-/// AskUITests (testBookingSwitchedOff). CHILI_API: the chats one wants a server.
+/// AskUITests (testBookingSwitchedOff), trips in TripUITests (testPlanningSwitchedOff). CHILI_API: the chats one wants a server.
 final class SwitchesUITests: ChatCase {
     private static let line = "http://localhost:8096"
 
@@ -15,6 +15,18 @@ final class SwitchesUITests: ChatCase {
             for _ in 0..<8 where !(timeline.exists && timeline.isHittable) { app.swipeUp(velocity: .slow) }
             XCTAssertTrue(timeline.exists, "The page isn't there. \(buttons)")
             XCTAssertEqual(photos.exists, !off, "Your photos, switched \(off ? "off" : "on")")
+            app.terminate()
+        }
+    }
+
+    /// Pick for me goes from Find a spot, and its picks and Pick with friends stay.
+    func testPickForMeOff() {
+        for off in [false, true] {
+            app.launchArguments = ["-demo", "-city", "singapore", "-onboarded", "YES", "-asked.account", "YES", "-whatsnew.seen", "9", "-tab", "home"] + (off ? ["-off", "pickForMe"] : [])
+            app.launch(); ready(app.buttons["Find a spot"], 30); app.buttons["Find a spot"].tap()
+            XCTAssertTrue(app.buttons["Another pick"].waitForExistence(timeout: 40), "No pick. \(buttons)")
+            XCTAssertTrue(app.buttons["Pick with friends"].waitForExistence(timeout: 10), "Pick with friends went too")
+            XCTAssertEqual(app.buttons["Pick for me"].exists, !off, "Pick for me, switched \(off ? "off" : "on")")
             app.terminate()
         }
     }

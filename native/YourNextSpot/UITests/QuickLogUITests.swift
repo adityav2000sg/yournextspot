@@ -272,7 +272,7 @@ final class QuickLogUITests: XCTestCase {
         launch(here: "cicheti", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
         logIt()
         XCTAssertTrue(app.asksHowItWas(8)); sleep(1); shot("large-ask")
-        for _ in 0..<4 where onScreen("Would go back") == nil { app.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where app.verdictSlider == nil && onScreen("Would go back") == nil { app.swipeUp(velocity: .slow) }
         app.say("Would go back"); sleep(1); shot("large-said")
         XCTAssertTrue(save.isHittable)
         for i in 0..<4 { app.swipeUp(velocity: .slow); sleep(1); shot("large-\(i)") }

@@ -797,6 +797,14 @@ final class TripUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.next").waitForExistence(timeout: 8)); sleep(4)
     }
 
+    /// Planning switched off from the server: it says so instead of starting, and back is the Trips page as it was.
+    func testPlanningSwitchedOff() {
+        open(nil, "Milan for three days", also: ["-off", "trips"])
+        XCTAssertTrue(app.staticTexts["Planning trips is off for now."].waitForExistence(timeout: 12), "It doesn't say it's off"); sleep(3)
+        XCTAssertFalse(app.buttons["Build my trip"].exists); XCTAssertFalse(id("trip.more").exists, "It planned one anyway"); shot("t90 off")
+        app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(id("trips.title").waitForExistence(timeout: 8))
+    }
+
     // MARK: Steps
 
     private func open(_ calendar: String?, _ sentence: String?, access: String = "yes", pro: Bool = false, dated: Bool = true, also: [String] = []) {

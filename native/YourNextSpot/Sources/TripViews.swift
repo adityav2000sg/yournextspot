@@ -51,7 +51,12 @@ struct TripMakeView: View {
     @State private var there = false
     var body: some View {
         ZStack {
-            if maker.needsAccount {
+            if !Switches.trips.isOn {
+                ScrollView {
+                    ask(String(localized: "Planning trips is off for now."), String(localized: "We're fixing something. Trips you've already made are still here.")) { EmptyView() }
+                        .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48).readableColumn()
+                }
+            } else if maker.needsAccount {
                 ScrollView {
                     ask(String(localized: "Sign in first."), String(localized: "Picks come from your friends and everyone on Chili.")) { SignInButtons() }
                         .padding(.horizontal, Theme.margin).padding(.top, 12).padding(.bottom, 48).readableColumn()
@@ -74,7 +79,7 @@ struct TripMakeView: View {
         .navigationBarTitleDisplayMode(.inline)
         // The days never run under the back button; the map does.
         .toolbarBackground(Theme.ground, for: .navigationBar).toolbarBackground(mapping ? .hidden : .visible, for: .navigationBar)
-        .onAppear { if maker.step == .reading, !maker.started { maker.start(order) } }
+        .onAppear { if Switches.trips.isOn, maker.step == .reading, !maker.started { maker.start(order) } }
         // Back stops it. Another tab doesn't: it's still being built when they return.
         .onDisappear { if TripDesk.shared.order?.id != order.id, maker.trip == nil { maker.stop() } }
         .fullScreenCover(isPresented: $offering) { ChiliProView(carriesOn: true, from: .trip) }

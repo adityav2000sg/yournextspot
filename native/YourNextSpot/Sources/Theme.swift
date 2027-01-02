@@ -306,17 +306,35 @@ struct PressableStyle: ButtonStyle {
     }
 }
 
-extension View {
-    /// A Done button over the keyboard, for number pads that have no return key.
-    func keyboardDone() -> some View {
-        toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
-                    .fontWeight(.semibold)
-            }
+/// Over a number pad, which has no key to close it: a raised bar with a clear Done. It runs on behind the keys, so the keyboard
+/// stands out from the page: black on black, nobody could see where one ended (Boss, 2 January 2027).
+struct NumberPadBar: View {
+    var body: some View {
+        HStack {
+            Spacer()
+            Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+                .buttonStyle(.chipFilled)
+        }
+        .padding(.horizontal, Theme.margin).padding(.vertical, 8)
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: Corner.card, topTrailingRadius: Corner.card, style: .continuous).fill(Ember.padGround)
+                .overlay(alignment: .top) { UnevenRoundedRectangle(topLeadingRadius: Corner.card, topTrailingRadius: Corner.card, style: .continuous).strokeBorder(Ember.line, lineWidth: 1) }
+                .shadow(color: Ember.shadow.opacity(0.25), radius: 16, y: -4)
+                .ignoresSafeArea()
         }
     }
+}
+
+/// A small filled pill: the page's ink, its words in the page's ground.
+struct FilledPillStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(.body, weight: .semibold)).foregroundStyle(Ember.selectedText)
+            .padding(.horizontal, 20).frame(minHeight: 44).background(Ember.selectedFill, in: Capsule())
+            .contentShape(Capsule()).weightedPress(configuration.isPressed, feel: PressFeel.secondary)
+    }
+}
+extension ButtonStyle where Self == FilledPillStyle {
+    static var chipFilled: FilledPillStyle { FilledPillStyle() }
 }
 
 extension ButtonStyle where Self == PressableStyle {

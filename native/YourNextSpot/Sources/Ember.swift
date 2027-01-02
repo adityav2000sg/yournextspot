@@ -60,6 +60,8 @@ enum Ember {
     static let selectedText = d(u(0x2A060C), u(0xFFF5EA))
     /// Segment thumbs are white in both; their text is deep wine at night, ink by day.
     static let thumbText = d(u(0x2A060C), u(inkL))
+    /// Behind a number pad and its Done: a step up from the page, in both looks.
+    static let padGround = d(u(0x2B2320), u(0xE6DDCF))
     static let solidGlass = d(u(0x241A18), u(0xFFFFFF, 0.96))
     /// Drop shadows: black at night, warm brown by day (never grey).
     static let shadow = d(u(0x000000), u(0x3A2A14))

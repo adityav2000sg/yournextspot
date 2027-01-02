@@ -302,7 +302,9 @@ struct OpeningHours {
         let m = minutes % 1440
         var c = DateComponents(); c.hour = m / 60; c.minute = m % 60
         let date = Calendar.current.date(from: c) ?? .now
-        return m % 60 == 0 ? date.formatted(.dateTime.hour()) : date.formatted(.dateTime.hour().minute())
+        // "6 PM" says it; on a 24-hour clock the hour alone is just a number, so "18" is written 18:00.
+        let hour = date.formatted(.dateTime.hour())
+        return m % 60 == 0 && !hour.allSatisfy(\.isNumber) ? hour : date.formatted(.dateTime.hour().minute())
     }
 }
 

@@ -163,6 +163,7 @@ struct TripPlanView: View {
                 .readableColumn()
             }
         }
+        .groundTabEdge()
         .frame(maxWidth: .infinity)
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)

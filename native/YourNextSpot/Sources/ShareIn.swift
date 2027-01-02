@@ -199,7 +199,7 @@ final class ShareIn: ObservableObject {
             guard !queue.isEmpty else { return }
         }
         // The next one after the sheet has gone.
-        Task { try? await Task.sleep(for: .seconds(0.6)); if queue.isEmpty { check() } else if current == nil { next() } }
+        NextSheet.once { [self] in if queue.isEmpty { check() } else if current == nil { next() } }
     }
 
     /// "I've been": the log card for it, once this sheet is out of the way.

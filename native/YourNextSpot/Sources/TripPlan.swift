@@ -119,8 +119,11 @@ struct TripPlanView: View {
                 VStack(alignment: .leading, spacing: 32) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(p.city.label).typo(.large).foregroundStyle(Ember.ink)
-                        Text(p.friendCount > 0 ? "\(p.friendCount) friends have favourites here." : "None of your friends have a favourite here yet.")
-                            .font(Typo.body).foregroundStyle(Ember.ink2)
+                        // Not before it's been looked up: "none" turning into "4" reads as a mistake.
+                        if p.friendCount > 0 || p.fetched != nil {
+                            Text(p.friendCount > 0 ? "\(p.friendCount) friends have favourites here." : "None of your friends have a favourite here yet.")
+                                .font(Typo.body).foregroundStyle(Ember.ink2)
+                        }
                         if trips.failed.contains(id) {
                             Text(p.fetched == nil ? "No connection. We'll fill this in when you're back online." : "No connection. Showing what's saved on your phone.")
                                 .font(Typo.secondary).foregroundStyle(Ember.kicker)

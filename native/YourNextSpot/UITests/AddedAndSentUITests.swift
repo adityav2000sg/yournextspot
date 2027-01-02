@@ -57,10 +57,10 @@ final class AddedAndSentUITests: ChatCase {
         let allow = ios.buttons["Allow"]; if allow.waitForExistence(timeout: 60) { allow.tap() }
         app.terminate(); open(ana); ready(app.tabBars.buttons["Friends"], 40); sleep(6)
         XCUIDevice.shared.press(.home); sleep(2)
-        let title = "\(ben.first) added to your visit to Duxton Cellar"
+        let title = "\(ben.first) added to your visit"
         let note = ios.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         var c = URLComponents(string: "http://127.0.0.1:8123/alert")!
-        c.queryItems = ["title": title, "body": "Open the visit to see it.", "kind": "outing", "event": "added", "outingId": o].map { .init(name: $0, value: $1) }
+        c.queryItems = ["title": title, "body": "Duxton Cellar", "kind": "outing", "event": "added", "outingId": o].map { .init(name: $0, value: $1) }
         // A new simulator can take minutes to show its first one.
         let end = Date.now + 420
         while Date.now < end, !note.exists {

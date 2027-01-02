@@ -18,10 +18,10 @@ for (const f of ["index.html", "merch.html"]) for (const next of [true, false]) 
 test("merch sells nothing until Boss says so", () => {
   assert.doesNotMatch(made("merch.html"), /checkout|add to (cart|bag)|[$₹€£]\s?\d|AED/i);
 });
-test("before 1.3.6 the page sells nothing people can't have yet", () => {
+test("before 1.3.6 the page says what people can't have yet", () => {
   const h = made("index.html", false, false);
-  assert.doesNotMatch(h, /Chili Pro|(?<!S)\$\d|data-go="plan"|Paid back|tick people|[Mm]erch/);
-  assert.equal(h.match(/Coming in the next update/g)?.length, 2);
+  assert.doesNotMatch(h, /Try Pro|data-go="plan"|tick them off|[Mm]erch/);
+  assert.equal(h.match(/Coming in the next update/g)?.length, 3);
   const n = made("index.html", true, false);
-  assert.match(n, /Chili Pro/); assert.doesNotMatch(n, /next update|[Mm]erch/);
+  assert.match(n, /Try Pro/); assert.doesNotMatch(n, /next update|[Mm]erch/);
 });

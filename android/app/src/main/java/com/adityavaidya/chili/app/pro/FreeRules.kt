@@ -36,20 +36,15 @@ object FreeRules {
     /** Asked once, the first time a version with these rules opens: this phone had already been through setup. */
     fun start() {
         if (!d.contains("free.early")) d.edit().putBoolean("free.early", d.getBoolean("onboarded", false)).apply()
-        // The same, the first time a version where the calendar is Pro opens: it was connected already.
-        if (!d.contains(connectedKey)) d.edit().putBoolean(connectedKey, ChiliApp.instance.checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED).apply()
         Links.savedListAdded = SavedLists::add
     }
     // Your calendar is Pro altogether, wherever Chili would read it: past visits, reminders and trips. Putting something into it
     // ("Add to calendar") is the phone's own calendar app, reads nothing and stays free.
-    private const val connectedKey = "free.calendar"
-    /** Whoever connected it while it was free keeps it, on that phone. False here makes it Pro for them too: it stops being read, and what it found stays. */
-    const val connectedKeep = false
-    /** `--ez calendarPro true` in a test build: free, and it wasn't connected before, whatever else is on. */
+    /** `--ez calendarPro true` in a test build: free, whatever else is on. */
     var testCalendar: Boolean? = null
-    private val connectedBefore: Boolean get() = connectedKeep && d.getBoolean(connectedKey, false)
-    /** Chili may ask for the calendar and read it. Having been here before isn't enough, and neither are prices that haven't come yet. */
-    val calendar: Boolean get() = testCalendar ?: (Pro.works || connectedBefore || AppConfig.demo)
+    /** Chili may ask for the calendar and read it. Having been here before isn't enough, and neither is having connected it while it
+     *  was free (Boss, 2 January 2027): it stops being read, and what it found stays. */
+    val calendar: Boolean get() = testCalendar ?: (Pro.works || AppConfig.demo)
 
     /** December's year is everyone's. Any other time, and any city, is Pro. */
     fun hotTakesFree(year: Int?): Boolean = open || (com.adityavaidya.chili.app.passport.HotTakesSeason.on && year == com.adityavaidya.chili.app.passport.HotTakesSeason.year)

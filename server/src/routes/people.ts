@@ -1,3 +1,4 @@
+import { addedToYours } from "../lib/addedTo.js";
 import { Router, type Request } from "express";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma.js";
@@ -34,8 +35,8 @@ const person = (u: U) => ({
 
 // ---------- Activity ----------
 
-export type ActivityKind = "like" | "comment" | "reply" | "request" | "yes" | "added" | "joined" | "outing" | "because" | "followed" | "followRequest" | "followYes";
-type Item = { id: string; kind: ActivityKind; by: U; visitId?: string; visitOwnerId?: string; placeName?: string; text?: string; createdAt: Date };
+export type ActivityKind = "like" | "comment" | "reply" | "request" | "yes" | "added" | "joined" | "outing" | "because" | "addedTo" | "tab" | "followed" | "followRequest" | "followYes";
+type Item = { id: string; kind: ActivityKind; by: U; visitId?: string; visitOwnerId?: string; outingId?: string; placeName?: string; text?: string; createdAt: Date };
 
 const PAGE = 50;
 
@@ -67,6 +68,9 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
 
   // Following news only for apps that know it (?follows=1), like "because" below.
   const follows = req.query.follows === "1";
+  // A friend adding to your shared visit, and being sent the tab (?table=1).
+  const table = req.query.table === "1";
+  const skip = [...(follows ? [] : ["followed", "followYes"]), ...(table ? [] : ["tab"])];
   // Replies: comments on someone else's visit after you'd commented there.
   const myThreads = await prisma.visitComment.groupBy({
     by: ["visitId"], where: { userId, visit: { userId: { not: userId } } }, _min: { createdAt: true }, orderBy: { _min: { createdAt: "desc" } }, take: 200,
@@ -97,7 +101,7 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
       include: { requester: { select: userSelect } },
       orderBy: { createdAt: "desc" }, take: PAGE,
     }),
-    prisma.activityNote.findMany({ where: { userId, ...(follows ? {} : { kind: { notIn: ["followed", "followYes"] } }), ...(at ? { createdAt: at } : {}) }, orderBy: { createdAt: "desc" }, take: PAGE }),
+    prisma.activityNote.findMany({ where: { userId, ...(skip.length ? { kind: { notIn: skip } } : {}), ...(at ? { createdAt: at } : {}) }, orderBy: { createdAt: "desc" }, take: PAGE }),
     prisma.outingMember.findMany({
       where: { userId, invitedById: { not: null }, status: { in: ["invited", "joined"] }, ...(at ? { createdAt: at } : {}) },
       include: { outing: { select: { id: true, place: true } } },
@@ -110,6 +114,7 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
   const replies = allReplies.filter((c) => open.has(c.visitId));
   // "Because of you", for apps that know it (older ones would count it as new and show nothing).
   const led = req.query.because === "1" ? await ledList(userId, PAGE, before ?? undefined) : [];
+  const added = table ? await addedToYours(userId, PAGE, before ?? undefined) : [];
   const asks = follows ? await prisma.follow.findMany({
     where: { followeeId: userId, status: "pending", ...(at ? { createdAt: at } : {}) },
     include: { follower: { select: userSelect } }, orderBy: { createdAt: "desc" }, take: PAGE,
@@ -131,6 +136,7 @@ peopleRouter.get("/activity", requireAuth, async (req, res) => {
       const by = extra.get(o.invitedById!);
       return by ? [{ id: `outing:${o.outingId}`, kind: "outing" as const, by, placeName: placeNameOf(o.outing.place), createdAt: o.createdAt }] : [];
     }),
+    added.map((a) => ({ id: `added:${a.outingId}:${a.by.id}`, kind: "addedTo" as const, by: a.by, outingId: a.outingId, placeName: a.placeName, createdAt: a.createdAt })),
     led.map((l) => ({ id: `because:${l.friendId}:${l.spot}`, kind: "because" as const, by: l.friend, visitId: l.visitId, visitOwnerId: l.friendId, placeName: l.visit.customName ?? undefined, createdAt: l.toldAt! })),
   ];
   const byIds = [...new Set(lists.flat().map((i) => i.by.id))];

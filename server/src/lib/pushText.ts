@@ -168,6 +168,25 @@ export const pushText = {
     "pt-PT": { title: `${who} ligou visitas passadas contigo`, body: "Avalia-as e entram também no teu Passaporte." },
     pl: { title: `${who} połączył(a) z tobą dawne wizyty`, body: "Oceń je, a trafią też do twojego Paszportu." },
   }, l),
+  /** A friend you tagged has rated it. What they thought stays out of it. */
+  addedTo: (who: string, place: string, l: Lang) => {
+    const p = short(place, l);
+    return pick({
+      en: { title: `${who} added to your visit to ${p}`, body: "Open the visit to see it." },
+      es: { title: `${who} ha añadido algo a tu visita a ${p}`, body: "Abre la visita para verlo." },
+      "pt-BR": { title: `${who} adicionou algo à sua visita a ${p}`, body: "Abra a visita para ver." },
+      "pt-PT": { title: `${who} acrescentou algo à tua visita a ${p}`, body: "Abre a visita para veres." },
+      pl: { title: `${who}: coś nowego w waszej wizycie, ${p}`, body: "Otwórz wizytę, żeby zobaczyć." },
+    }, l);
+  },
+  /** "Send Priya the tab", to Priya. */
+  tabSent: (who: string, amount: string, l: Lang) => pick({
+    en: { title: `${who} sent you the tab`, body: `You owe ${amount}. Open the tab to see the bills.` },
+    es: { title: `${who} te ha enviado la cuenta`, body: `Debes ${amount}. Abre la cuenta para ver los detalles.` },
+    "pt-BR": { title: `${who} enviou a conta para você`, body: `Você deve ${amount}. Abra a conta para ver os detalhes.` },
+    "pt-PT": { title: `${who} enviou-te a conta`, body: `Deves ${amount}. Abre a conta para veres os detalhes.` },
+    pl: { title: `${who}: wasze rozliczenie`, body: `Do oddania: ${amount}. Otwórz rozliczenia, żeby zobaczyć szczegóły.` },
+  }, l),
   /** They say they've paid you back. Only you can say it arrived. */
   tabPaid: (who: string, amount: string, l: Lang) => pick({
     en: { title: `${who} says they've paid you ${amount}`, body: "Open the tab to say it arrived." },
